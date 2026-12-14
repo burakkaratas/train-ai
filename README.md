@@ -18,7 +18,8 @@ Her kararın gerekçesi, değerlendirilen alternatifler ve kaynaklar ile birlikt
 
 ## Build
 
-Gereken tek şey JDK 25. Gradle kurulumu gerekmez, wrapper kendini indirir.
+Gereken: JDK 25 ve Docker. Gradle kurulumu gerekmez, wrapper kendini indirir. Docker, integration testlerinin
+başlattığı Keycloak container'ı için gerekir (Testcontainers, [ADR-0013](arch/adr/0013-jwt-dogrulama-gateway-ve-her-servis.md)).
 
 ```bash
 ./gradlew buildAll                 # kökten: tüm servisler (test, format ve stil denetimi dahil)
@@ -26,7 +27,7 @@ Gereken tek şey JDK 25. Gradle kurulumu gerekmez, wrapper kendini indirir.
 cd event-service && ./gradlew build  # tek bir servis, tamamen bağımsız
 ```
 
-Yerel altyapı (Keycloak; ileride Postgres, Redis, Kafka) için Docker gerekir. Build ve testler için gerekmez:
+Uygulamayı yerelde çalıştırmak için altyapı (Keycloak; ileride Postgres, Redis, Kafka) compose ile açılır:
 
 ```bash
 docker compose up -d --wait        # altyapıyı başlat ve hazır olmasını bekle
@@ -37,6 +38,7 @@ docker compose down                # durdur (veriler kalır); -v ile veriler de 
 |---|---|---|
 | Keycloak yönetim konsolu | http://localhost:8180/admin | `admin` / `admin` |
 | Test kullanıcıları (`ticketing` realm) | `ayse`, `john`, `orhan`, `zeynep`, `ada` | parola `test` ([ADR-0012](arch/adr/0012-kimlik-saglayici-keycloak-oidc.md)) |
+| API | http://localhost:8080/api/v1/... (gateway) | `Authorization: Bearer <token>`; token alma: [step-01.14](arch/steps/step-01.14.md#kendin-dene) |
 
 Servislerin ortak parçaları:
 
@@ -44,6 +46,7 @@ Servislerin ortak parçaları:
 |---|---|
 | `build-logic/` | Ortak build ayarları, convention plugin'ler ([ADR-0007](arch/adr/0007-ortak-build-mantigi-build-logic-convention-plugin.md)) |
 | `architecture-rules/` | Ortak ArchUnit kuralları, sadece testlerde ([ADR-0010](arch/adr/0010-hexagonal-paket-yapisi-ve-archunit.md)) |
+| `platform-starter/` | Ortak auto-configuration: JWT doğrulama; testler için Keycloak ve ortak güvenlik testi ([ADR-0013](arch/adr/0013-jwt-dogrulama-gateway-ve-her-servis.md)) |
 | `keycloak/` | Keycloak realm dosyası: roller, client'lar, test kullanıcıları |
 
 ## Bir adımı incelemek

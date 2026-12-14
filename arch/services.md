@@ -15,7 +15,7 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" 
 | **booking-service** | Rezervasyon | **Çekirdek** | Rezervasyon yaşam döngüsü, saga koordinasyonu | `booking_db`: rezervasyon, saga durumu, outbox | 8082 |
 | **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
-| **platform-starter** | - (kütüphane) | - | Hata formatı, i18n, logging altyapısı. İş mantığı **içermez** | - | - |
+| **platform-starter** | - (kütüphane) | - | Güvenlik (JWT doğrulama, step-01.14); ileride hata formatı, i18n, logging altyapısı. İş mantığı **içermez** | - | - |
 
 *Alt alan türü (DDD):* **Çekirdek** işi farklılaştıran alandır, en çok emek buraya harcanır.
 **Destekleyici** alan gereklidir ama farklılaştırıcı değildir. **Genel** alan hazır çözümle karşılanabilir
@@ -48,7 +48,7 @@ flowchart LR
 1. **Veri sahipliği:** Bir servis başka bir servisin veritabanına **asla** doğrudan erişmez. Veri sadece API veya olay ile alınır.
    Her servisin ayrı veritabanı ve ayrı veritabanı kullanıcısı olur (step-02).
 2. **Kod paylaşımı yok:** Servisler birbirinin kodunu (sınıf, DTO, entity) import etmez.
-   İstisnalar iş mantığı içermeyen iki kütüphanedir: `platform-starter` (step-01.23) ve sadece testlerde kullanılan
+   İstisnalar iş mantığı içermeyen iki kütüphanedir: `platform-starter` (step-01.14, ADR-0013) ve sadece testlerde kullanılan
    `architecture-rules` (ADR-0010).
 3. **Bağımsız build:** Her servis kendi klasöründe `./gradlew build` ile tek başına derlenir, test edilir ve paketlenir.
 4. **Bağımsız dağıtım:** Bir servisin yeni sürümü, diğerlerini yeniden dağıtmayı gerektirmemelidir.

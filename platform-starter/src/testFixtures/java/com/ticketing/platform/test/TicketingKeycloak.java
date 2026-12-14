@@ -1,0 +1,105 @@
+package com.ticketing.platform.test;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import dasniko.testcontainers.keycloak.KeycloakContainer;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Testler için gerçek bir Keycloak (Testcontainers). Docker Compose'un kullandığı realm dosyasının aynısını içe aktarır
+ * ({@code keycloak/ticketing-realm.json}): testteki kullanıcılar, roller ve client'lar yereldekiyle birebir aynıdır.
+ *
+ * <p>Container JVM başına bir kez ve ilk kullanımda başlar (holder idiom); aynı test çalıştırmasındaki tüm test sınıfları
+ * onu paylaşır. Testler bitince Testcontainers'ın Ryuk container'ı onu siler.
+ *
+ * <pre>{@code
+ * @DynamicPropertySource
+ * static void keycloak(DynamicPropertyRegistry registry) {
+ *     TicketingKeycloak.registerIssuer(registry);
+ * }
+ * ...
+ * String token = TicketingKeycloak.accessToken("ayse");
+ * }</pre>
+ */
+public final class TicketingKeycloak {
+
+    /** compose.yaml'daki imajla aynı tutulmalı: test ile yerel ortam aynı Keycloak sürümünü kullanır. */
+    public static final String IMAGE = "quay.io/keycloak/keycloak:26.8.2";
+
+    public static final String REALM = "ticketing";
+
+    /** Realm dosyasındaki tüm test kullanıcılarının parolası. */
+    private static final String PASSWORD = "test";
+
+    /** Password grant'e izin veren tek client; yalnızca yerel geliştirme ve test içindir (ADR-0012). */
+    private static final String DEV_CLIENT = "ticketing-dev-cli";
+
+    private TicketingKeycloak() {}
+
+    private static final class Holder {
+        private static final KeycloakContainer CONTAINER = start();
+
+        private static KeycloakContainer start() {
+            // try-with-resources değil: container test JVM'i boyunca açık kalmalı, Ryuk kapatır.
+            @SuppressWarnings("resource")
+            KeycloakContainer container =
+                    new KeycloakContainer(IMAGE).withRealmImportFile("/keycloak/ticketing-realm.json");
+            container.start();
+            return container;
+        }
+    }
+
+    /**
+     * Token'daki {@code iss} değeri. Container'da KC_HOSTNAME yoktur; Keycloak issuer'ı isteğin geldiği adresten üretir.
+     * Token alan test ile token doğrulayan uygulama Keycloak'a aynı adresten gittiği için değer tutarlıdır.
+     */
+    public static String issuerUri() {
+        String base = Holder.CONTAINER.getAuthServerUrl();
+        return (base.endsWith("/") ? base : base + "/") + "realms/" + REALM;
+    }
+
+    /** Uygulamanın token'ları bu Keycloak'a göre doğrulamasını sağlar (varsayılan localhost:8180'in yerine). */
+    public static void registerIssuer(DynamicPropertyRegistry registry) {
+        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", TicketingKeycloak::issuerUri);
+    }
+
+    /** Realm'deki bir kullanıcı için access token (password grant). Kullanıcılar: ayse, john, orhan, zeynep, ada. */
+    public static String accessToken(String username) {
+        return passwordGrant(issuerUri(), DEV_CLIENT, username, PASSWORD);
+    }
+
+    /**
+     * Keycloak'ın kendi yönetim realm'inden (master) alınan token. İmzası geçerlidir ama başka bir issuer'a ve başka
+     * anahtarlara aittir: "geçerli ama bizim değil" senaryosunu test etmek için.
+     */
+    public static String masterAdminToken() {
+        String base = Holder.CONTAINER.getAuthServerUrl();
+        String masterIssuer = (base.endsWith("/") ? base : base + "/") + "realms/master";
+        return passwordGrant(
+                masterIssuer, "admin-cli", Holder.CONTAINER.getAdminUsername(), Holder.CONTAINER.getAdminPassword());
+    }
+
+    private static String passwordGrant(String issuer, String clientId, String username, String password) {
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("grant_type", "password");
+        form.add("client_id", clientId);
+        form.add("username", username);
+        form.add("password", password);
+        TokenResponse response = RestClient.create()
+                .post()
+                .uri(issuer + "/protocol/openid-connect/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body(TokenResponse.class);
+        if (response == null) {
+            throw new IllegalStateException("Keycloak token yanıtı boş: " + username);
+        }
+        return response.accessToken();
+    }
+
+    /** Token yanıtından sadece ihtiyacımız olan alan. */
+    record TokenResponse(@JsonProperty("access_token") String accessToken) {}
+}

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.ticketing.event.application.port.in.EventCommands;
 import com.ticketing.event.application.port.in.EventQueries;
@@ -48,6 +49,7 @@ class EventControllerWebTest {
         given(commands.create(any())).willReturn(EVENT);
 
         assertThat(mvc.post()
+                        .with(jwt())
                         .uri("/api/v1/events")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -64,6 +66,7 @@ class EventControllerWebTest {
     @Test
     void invalidBodyIsRejectedBeforeReachingTheUseCase() {
         assertThat(mvc.post()
+                        .with(jwt())
                         .uri("/api/v1/events")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -77,12 +80,22 @@ class EventControllerWebTest {
     void getReturns404ForUnknownEvent() {
         given(queries.find(ID)).willReturn(Optional.empty());
 
-        assertThat(mvc.get().uri("/api/v1/events/{id}", ID)).hasStatus(404);
+        assertThat(mvc.get().with(jwt()).uri("/api/v1/events/{id}", ID)).hasStatus(404);
+    }
+
+    /**
+     * Güvenlik zinciri slice testinde de çalışır (ADR-0013): platform-starter kendini {@code @WebMvcTest}'e de ekler.
+     * Diğer testlerdeki {@code with(jwt())}, Keycloak'a gitmeden doğrulanmış bir token varmış gibi davranır.
+     */
+    @Test
+    void requestWithoutTokenIsRejectedBeforeReachingTheController() {
+        assertThat(mvc.get().uri("/api/v1/events/{id}", ID)).hasStatus(401);
+        verifyNoInteractions(queries);
     }
 
     @Test
     void unsupportedVersionIsRejected() {
-        assertThat(mvc.get().uri("/api/v9/events/{id}", ID)).hasStatus(400);
+        assertThat(mvc.get().with(jwt()).uri("/api/v9/events/{id}", ID)).hasStatus(400);
         verifyNoInteractions(queries);
     }
 
@@ -90,18 +103,19 @@ class EventControllerWebTest {
     void businessRuleViolationIsConflict() {
         given(commands.publish(ID)).willThrow(new IllegalStateException("Sadece taslak etkinlik yayınlanabilir"));
 
-        assertThat(mvc.post().uri("/api/v1/events/{id}/publish", ID)).hasStatus(409);
+        assertThat(mvc.post().with(jwt()).uri("/api/v1/events/{id}/publish", ID))
+                .hasStatus(409);
     }
 
     @Test
     void commandOnUnknownEventIs404() {
         given(commands.cancel(ID)).willThrow(new NoSuchElementException("yok"));
 
-        assertThat(mvc.post().uri("/api/v1/events/{id}/cancel", ID)).hasStatus(404);
+        assertThat(mvc.post().with(jwt()).uri("/api/v1/events/{id}/cancel", ID)).hasStatus(404);
     }
 
     @Test
     void limitIsValidated() {
-        assertThat(mvc.get().uri("/api/v1/events?limit=1000")).hasStatus(400);
+        assertThat(mvc.get().with(jwt()).uri("/api/v1/events?limit=1000")).hasStatus(400);
     }
 }

@@ -4,6 +4,23 @@ spring:
   threads:
     virtual:
       enabled: true
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          routes:
+            # İlk route (ADR-0013): token relay'i göstermek için. Routing, rate limit ve circuit breaker step-12'de.
+            # Gateway token'ı kendisi doğrular (platform-starter), sonra Authorization başlığını servise aynen iletir;
+            # servis de token'ı yeniden doğrular (zero trust).
+            - id: event-service
+              uri: ${services.event-service.url}
+              predicates:
+                - Path=/api/v1/events,/api/v1/events/**
+
+# Servis adresleri. Ortam değişkeniyle değişir: SERVICES_EVENTSERVICE_URL=http://event-service:8081
+services:
+  event-service:
+    url: http://localhost:8081
 
 server:
   port: 8080

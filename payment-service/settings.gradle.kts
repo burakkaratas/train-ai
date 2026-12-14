@@ -9,6 +9,8 @@ rootProject.name = "payment-service"
 
 // Ortak ArchUnit kuralları (ADR-0010): testImplementation("com.ticketing:architecture-rules") kaynak koddan derlenir.
 includeBuild("../architecture-rules")
+// Ortak auto-configuration (ADR-0013): implementation("com.ticketing:platform-starter") da kaynak koddan derlenir.
+includeBuild("../platform-starter")
 
 dependencyResolutionManagement {
     // Depolar merkezi olarak burada tanımlanır; build dosyasında repositories {} yazılırsa build kırılır.

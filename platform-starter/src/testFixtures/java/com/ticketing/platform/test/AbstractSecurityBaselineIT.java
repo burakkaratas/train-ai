@@ -1,0 +1,74 @@
+package com.ticketing.platform.test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+/**
+ * Her servisin geçmesi gereken güvenlik tabanı (ADR-0013). Servis bu sınıfı boş bir alt sınıfla çalıştırır:
+ *
+ * <pre>{@code
+ * class SecurityBaselineIT extends AbstractSecurityBaselineIT {}
+ * }</pre>
+ *
+ * <p>ArchitectureTest gibi: kural bir kez yazılır, beş servis aynı kuralı çalıştırır. Bir servis güvenlik zincirini
+ * kaybederse (ör. platform-starter bağımlılığı silinirse) o servisin build'i kırılır.
+ *
+ * <p>Keycloak gerekmez: token'sız istek doğrulayıcıya hiç ulaşmadan reddedilir. Gerçek token ile doğrulama
+ * platform-starter'ın kendi testlerinde ve event-service ile api-gateway'in API testlerinde yapılır.
+ */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@AutoConfigureRestTestClient
+public abstract class AbstractSecurityBaselineIT {
+
+    @Autowired
+    protected RestTestClient client;
+
+    @Autowired
+    protected Environment environment;
+
+    @Test
+    void healthNeedsNoToken() {
+        client.get().uri("/actuator/health").exchange().expectStatus().isOk();
+    }
+
+    @Test
+    void apiRejectsRequestWithoutToken() {
+        client.get()
+                .uri("/api/v1/security-baseline")
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                // RFC 6750 §3: 401 yanıtı, istemciye hangi kimlik doğrulama şemasını beklediğini söyler. Spring
+                // Security 7
+                // buna RFC 9728 resource_metadata adresini de ekler: Bearer
+                // resource_metadata="http://.../.well-known/..."
+                .expectHeader()
+                .value(HttpHeaders.WWW_AUTHENTICATE, value -> assertThat(value).startsWith("Bearer"));
+    }
+
+    @Test
+    void apiIgnoresNonBearerCredentials() {
+        client.get()
+                .uri("/api/v1/security-baseline")
+                .header(HttpHeaders.AUTHORIZATION, "Basic dXNlcjpwYXNz")
+                .exchange()
+                .expectStatus()
+                .isUnauthorized();
+    }
+
+    @Test
+    void tokensAreCheckedForTicketingAudience() {
+        assertThat(environment.getProperty("spring.security.oauth2.resourceserver.jwt.audiences"))
+                .isEqualTo("ticketing-api");
+        assertThat(environment.getProperty("spring.security.oauth2.resourceserver.jwt.issuer-uri"))
+                .endsWith("/realms/ticketing");
+    }
+}

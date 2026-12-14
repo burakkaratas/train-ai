@@ -14,7 +14,11 @@ plugins {
 
 dependencies {
     implementation(library("spring-boot-starter-actuator"))
+    // ADR-0013: ortak auto-configuration. Her servis JWT ister; güvenlik kodu servislerde yazılmaz.
+    implementation(library("platform-starter"))
     testImplementation(bundle("webmvc-test"))
+    // MockMvc'de jwt() ile sahte kimlik: slice testleri Keycloak'suz çalışır.
+    testImplementation(library("spring-boot-starter-security-oauth2-resource-server-test"))
     // ADR-0010: ortak mimari kuralları (ArchUnit + JUnit 6 motoru geçişli gelir).
     testImplementation(library("architecture-rules"))
 }
@@ -22,6 +26,8 @@ dependencies {
 testing.suites.named<JvmTestSuite>("integrationTest") {
     dependencies {
         implementation.bundle(bundle("webmvc-test"))
+        // ADR-0013: gerçek Keycloak (Testcontainers) ve her servisin miras aldığı AbstractSecurityBaselineIT.
+        implementation(testFixtures(library("platform-starter")))
     }
 }
 

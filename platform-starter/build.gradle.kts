@@ -1,0 +1,46 @@
+// Ortak auto-configuration kütüphanesi (ADR-0013). Uygulama değil: Spring Boot eklentisi yok, çalıştırılabilir jar üretmez.
+// Servis bu jar'ı classpath'e alınca içindeki @AutoConfiguration sınıfları kendiliğinden devreye girer.
+plugins {
+    id("ticketing.java-conventions")
+    `java-library`
+    // Servislerin testlerinde kullanılan ortak yardımcılar: src/testFixtures/java (Keycloak container'ı, güvenlik testi).
+    `java-test-fixtures`
+}
+
+dependencies {
+    // api: servisler Spring Security'yi ayrıca eklemez, bu kütüphaneyle birlikte gelir.
+    api(libs.spring.boot.starter.security.oauth2.resource.server)
+    // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
+    compileOnly(libs.jakarta.servlet.api)
+
+    testImplementation(libs.spring.boot.starter.webmvc)
+    testImplementation(libs.spring.boot.starter.actuator)
+    testImplementation(libs.spring.boot.starter.webmvc.test)
+    testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)
+
+    // testFixtures: servisler integrationTestImplementation(testFixtures(libs.platform.starter)) ile kullanır.
+    testFixturesImplementation(platform(libs.spring.boot.bom))
+    testFixturesApi(libs.testcontainers.keycloak)
+    testFixturesApi(libs.testcontainers.junit.jupiter)
+    testFixturesApi(libs.spring.boot.starter.webmvc.test)
+    testFixturesApi(libs.spring.boot.resttestclient)
+    testFixturesImplementation(libs.jspecify)
+}
+
+testing.suites.named<JvmTestSuite>("integrationTest") {
+    dependencies {
+        implementation(testFixtures(project()))
+        implementation(libs.spring.boot.starter.webmvc)
+        // Ortak güvenlik testi sağlık uç noktasını da denetler; servislerde Actuator build-logic'ten gelir.
+        implementation(libs.spring.boot.starter.actuator)
+    }
+}
+
+// Tek kaynak: Keycloak container'ı, docker compose'un kullandığı realm dosyasının aynısını içe aktarır.
+// Dosya kopyalanmaz, build sırasında testFixtures jar'ına classpath kaynağı olarak eklenir.
+tasks.named<ProcessResources>("processTestFixturesResources") {
+    from(layout.projectDirectory.dir("../keycloak")) {
+        include("ticketing-realm.json")
+        into("keycloak")
+    }
+}

@@ -24,6 +24,8 @@ errorprone-gradle-plugin = "5.2.0"
 nullaway = "0.14.4"
 # Mimari testleri (ADR-0010). Java 25 class dosyalarını 1.4.1'den beri okur.
 archunit = "1.5.1"
+# Testcontainers Keycloak modülü (ADR-0013). Spring Boot BOM'unda yok. 4.4.x: Testcontainers 2.0.5 ve Keycloak 26.8.
+testcontainers-keycloak = "4.4.1"
 
 [libraries]
 # --- BOM'lar ---
@@ -35,6 +37,14 @@ spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-st
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
 # Bean Validation (@NotBlank, @Positive): istek DTO'larının biçim denetimi (ADR-0011).
 spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+# JWT doğrulayan kaynak sunucusu (ADR-0013). Boot 4'teki adı; eski "spring-boot-starter-oauth2-resource-server" geçiş için duruyor.
+spring-boot-starter-security-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server" }
+
+# --- Ortak kütüphaneler (sürüm yok: composite build kaynak koddan derler, dependency substitution) ---
+# Tüm servislerin paylaştığı auto-configuration (ADR-0013: güvenlik).
+platform-starter = { module = "com.ticketing:platform-starter" }
+# Servlet API (DispatcherType). platform-starter'da compileOnly: çalışma anında servisin Tomcat'i sağlar.
+jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
 
 # --- Spring Cloud (sürüm spring-cloud BOM'undan gelir) ---
 # Gateway'in Servlet/WebMVC varyantı. WebMVC ile WebFlux karşılaştırması step-12'de ADR ile yapılacak.
@@ -49,6 +59,11 @@ mockito-core = { module = "org.mockito:mockito-core" }
 archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref = "archunit" }
 # Ortak mimari kuralları (ADR-0010). Sürüm yok: composite build kaynak koddan derler (dependency substitution).
 architecture-rules = { module = "com.ticketing:architecture-rules" }
+# MockMvc'de jwt() gibi yardımcılar (spring-security-test) ve güvenlik slice test desteği.
+spring-boot-starter-security-oauth2-resource-server-test = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test" }
+# Testcontainers 2.x (sürüm BOM'dan) ve Keycloak modülü (ADR-0013).
+testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainers-keycloak" }
 
 # --- Gradle eklentileri (build-logic'in bağımlılıkları, ADR-0007) ---
 # Convention plugin'lerin uyguladığı eklentiler burada "kütüphane" olarak tanımlanır: build-logic bunları

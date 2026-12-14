@@ -2,6 +2,7 @@ package com.ticketing.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ticketing.platform.test.TicketingKeycloak;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -12,11 +13,16 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
  * Uçtan uca API testi: gerçek sunucu, gerçek JSON, gerçek servis ve bellek içi depo. Bir etkinliğin tüm yaşam döngüsü
  * HTTP üzerinden: oluştur -> yayınla -> ertele -> iptal et.
+ *
+ * <p>Token gerçek Keycloak'tan (Testcontainers) gelir ve uygulama onu gerçekten doğrular: imza, issuer, audience
+ * (ADR-0013).
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -25,8 +31,16 @@ class EventApiIT {
     /** Yanıttan sadece ihtiyacımız olan alan. Ham {@code Map} yerine tip: -Werror altında unchecked uyarısı vermez. */
     record CreatedEvent(String id) {}
 
+    @DynamicPropertySource
+    static void keycloak(DynamicPropertyRegistry registry) {
+        TicketingKeycloak.registerIssuer(registry);
+    }
+
     @Autowired
     RestTestClient client;
+
+    /** Gerçek Keycloak'tan alınmış token: organizatör orhan. */
+    private final String token = TicketingKeycloak.accessToken("orhan");
 
     @Test
     void eventLifecycle() {
@@ -36,6 +50,7 @@ class EventApiIT {
                 .uri("/api/v1/events")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("name", "Konser", "venue", "Ankara Arena", "startsAt", startsAt, "capacity", 500))
+                .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
                 .isCreated()
@@ -49,6 +64,7 @@ class EventApiIT {
 
         client.post()
                 .uri("/api/v1/events/{id}/publish", id)
+                .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectBody()
                 .jsonPath("$.status")
@@ -58,12 +74,14 @@ class EventApiIT {
                 .uri("/api/v1/events/{id}/reschedule", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("startsAt", startsAt.plus(Duration.ofDays(1))))
+                .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
                 .isOk();
 
         client.post()
                 .uri("/api/v1/events/{id}/cancel", id)
+                .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectBody()
                 .jsonPath("$.status")
@@ -72,6 +90,7 @@ class EventApiIT {
         // İş kuralı: iptal edilmiş etkinlik yeniden iptal edilemez -> 409
         client.post()
                 .uri("/api/v1/events/{id}/cancel", id)
+                .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
                 .isEqualTo(409);
@@ -92,6 +111,7 @@ class EventApiIT {
                             Instant.now().plus(Duration.ofDays(5)),
                             "capacity",
                             10))
+                    .headers(headers -> headers.setBearerAuth(token))
                     .exchange()
                     .expectStatus()
                     .isCreated();
@@ -99,6 +119,7 @@ class EventApiIT {
 
         client.get()
                 .uri("/api/v1/events?limit=2")
+                .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectBody()
                 .jsonPath("$.items.length()")

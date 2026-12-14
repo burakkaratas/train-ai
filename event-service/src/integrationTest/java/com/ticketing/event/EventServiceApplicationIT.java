@@ -2,11 +2,14 @@ package com.ticketing.event;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ticketing.platform.test.TicketingKeycloak;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
@@ -21,6 +24,11 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 class EventServiceApplicationIT {
+
+    @DynamicPropertySource
+    static void keycloak(DynamicPropertyRegistry registry) {
+        TicketingKeycloak.registerIssuer(registry);
+    }
 
     @Autowired
     RestTestClient client;
@@ -45,6 +53,7 @@ class EventServiceApplicationIT {
     void requestsAreHandledOnVirtualThreads() {
         client.get()
                 .uri("/api/v1/internal/thread-info")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("ayse")))
                 .exchange()
                 .expectStatus()
                 .isOk()

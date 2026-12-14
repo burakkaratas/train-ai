@@ -46,7 +46,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.11` | 0010 Hexagonal paket yapısı ve ArchUnit | Ports & adapters, ortak `architecture-rules` kütüphanesi, her paket `@NullMarked` olmalı |
 | `step-01.12` | 0011 REST API kuralları | `/api/v1/events` komut uç noktaları (bellekte), UUID v7, cursor sayfalama, Spring 7 API versiyonlama, `@WebMvcTest`, `@MockitoBean` |
 | `step-01.13` | 0012 Kimlik sağlayıcı: Keycloak (OIDC) | Kökte `compose.yaml`: Keycloak 26.8 ve onun PostgreSQL 18 veritabanı; realm dosyası, roller (CUSTOMER, ORGANIZER, ADMIN), test kullanıcıları, `locale` claim |
-| `step-01.14` | 0013 JWT doğrulama: gateway ve her servis | `oauth2-resource-server`, token relay, güvenlik testleri |
+| `step-01.14` | 0013 JWT doğrulama: gateway ve her servis | `platform-starter` açıldı (güvenlik auto-config), `oauth2-resource-server`, `aud` denetimi, gateway'de ilk route ve token relay, Testcontainers Keycloak, her serviste `SecurityBaselineIT` |
 | `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | `Event.organizerId`, `@PreAuthorize`, sahiplik kontrolü domain'de |
 | `step-01.16` | 0015 OpenAPI / springdoc | Swagger UI |
 | `step-01.17` | 0016 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi (tip ve HTTP durumu sınıftan), `EVT-BUS-0001` kodları, ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |
@@ -55,7 +55,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.20` | 0019 JaCoCo | Kapsama raporu ve alt eşik |
 | `step-01.21` | 0020 CI: GitHub Actions | Servis başına build, test, statik analiz, wrapper doğrulama |
 | `step-01.22` | 0021 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
-| `step-01.23` | 0022 platform-starter | Exception hiyerarşisi, ProblemDetail handler ve hata kataloğunun auto-config starter'a taşınması |
+| `step-01.23` | 0022 platform-starter: hata modeli | Exception hiyerarşisi, ProblemDetail handler ve hata kataloğunun platform-starter'a taşınması (starter step-01.14'te güvenlik için açıldı) |
 
 ## Sonraki adımlar
 
@@ -71,7 +71,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | step-09 | Saga: Choreography | Saga senaryo ve telafi testleri |
 | step-10 | Transactional Outbox | Tutarlılık testleri |
 | step-11 | Saga: Orchestration | Saga senaryo testleri, step-09 ile karşılaştırma |
-| step-12 | api-gateway: routing, rate limit, circuit breaker | Rate limit testleri |
+| step-12 | api-gateway: routing, rate limit, circuit breaker; `X-Forwarded-*` ve `trusted-proxies` (step-01.14'teki `Location` sorunu) | Rate limit testleri |
 | step-13 | Uçtan uca testler | E2E, tam sistem Gatling, CI'da smoke ve E2E aşamaları |
 
 ## Güvenlik tasarımı
@@ -86,7 +86,8 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0012, ADR-001
 * **Yetki: rol ve sahiplik.** Rol, uç noktaya kimin gelebileceğini belirler (`@PreAuthorize`). Sahiplik, kaynağın
   kime ait olduğunu belirler: bir organizatör yalnızca kendi etkinliğini yayınlayabilir veya iptal edebilir. Bu bir
   iş kuralıdır ve domain'de denetlenir (`Event.organizerId`).
-* step-01.12'deki REST API bu kararlara kadar korumasızdır; step-01.13 ile step-01.15 arasında kapatılır.
+* step-01.12'deki REST API step-01.14'ten beri geçerli bir JWT ister (kimlik). Rol ve sahiplik kuralları step-01.15'te gelir.
+* Güvenlik kuralları `platform-starter`'da bir kez yazılır ve beş servise auto-configuration ile gelir (ADR-0013).
 
 ## Hata yönetimi tasarımı
 
