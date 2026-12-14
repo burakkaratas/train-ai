@@ -44,4 +44,4 @@ Bu projede ölçülen süreler: ilk build **4 dk 3 sn**, ikinci build **7 sn**.
 
 ## Sonraki adım
 
-`step-01.3`: Java 25 ve Spring Boot 4.2 (ADR-0003)
+[`step-01.3`](step-01.3.md): Java 25 ve Spring Boot 4.2 (ADR-0003)

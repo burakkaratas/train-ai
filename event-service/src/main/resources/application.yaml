@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: event-service
+  threads:
+    virtual:
+      # Sanal thread'ler (ADR-0003): Tomcat istekleri, @Async ve zamanlanmış görevler sanal thread'de çalışır.
+      # JDK 24+ ile 'synchronized' bloklarında pinning sorunu büyük ölçüde çözüldü (JEP 491).
+      enabled: true
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Şimdilik sadece sağlık ve bilgi uç noktaları açık. Gözlemlenebilirlik step-06'da genişleyecek.
+        include: health,info
+  info:
+    java:
+      enabled: true
+    os:
+      enabled: true
