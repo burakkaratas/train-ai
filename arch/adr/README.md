@@ -18,3 +18,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | No | Karar | Durum | Adım |
 |---|---|---|---|
 | [0001](0001-mimari-kararlari-madr-ile-kaydet.md) | Mimari kararları MADR ile kaydet | accepted | step-01.1 |
+| [0002](0002-build-araci-gradle-kotlin-dsl.md) | Build aracı olarak Gradle Kotlin DSL ve Gradle Wrapper kullan | accepted | step-01.2 |

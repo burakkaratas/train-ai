@@ -30,22 +30,27 @@ Sonraki büyük adımlar sırası geldiğinde step-01 gibi küçük alt adımlar
 
 | Tag | ADR | İçerik |
 |---|---|---|
+Kolay takip için `step-01.N` adımının ADR'si `000N` numaralıdır.
+
+| Tag | ADR | İçerik |
+|---|---|---|
 | `step-01.1` | 0001 Mimari kararları MADR ile kaydet | `git init`, `arch/` yapısı, ADR şablonu ve indeksi |
-| `step-01.2` | 0002 Gradle Kotlin DSL ve version catalog | Wrapper, `libs.versions.toml` |
-| `step-01.3` | 0003 Java 25 ve Spring Boot 4 | event-service iskeleti, Actuator, virtual threads |
-| `step-01.4` | 0004 Mikroservisler ve bağımsız projeler | Klasör yapısı, port haritası |
-| `step-01.5` | 0005 Test stratejisi | Test piramidi, JUnit 5, AssertJ, Mockito |
-| `step-01.6` | 0006 Kod stili: Spotless ve Checkstyle | Otomatik format, stil kuralları |
-| `step-01.7` | 0007 Paket yapısı ve ArchUnit | Feature bazlı paketleme, katman kuralları |
-| `step-01.8` | 0008 REST API kuralları | `/api/v1/events` CRUD (bellekte), `@WebMvcTest` |
-| `step-01.9` | 0009 OpenAPI / springdoc | Swagger UI |
-| `step-01.10` | 0010 RFC 9457 ProblemDetail ve errorCode | Standart hata yönetimi |
-| `step-01.11` | 0011 i18n | TR (varsayılan) ve EN, `Accept-Language` |
-| `step-01.12` | 0012 Yapılandırılmış JSON loglama | ECS formatı, MDC |
-| `step-01.13` | 0013 JaCoCo | Kapsama raporu ve alt eşik |
-| `step-01.14` | 0014 CI: GitHub Actions | Build, test, statik analiz |
-| `step-01.15` | 0015 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
-| `step-01.16` | 0016 platform-starter | Ortak kodun auto-config starter'a taşınması |
+| `step-01.2` | 0002 Build aracı: Gradle Kotlin DSL | event-service için boş Gradle projesi, wrapper (SHA-256 doğrulamalı), build cache |
+| `step-01.3` | 0003 Java 25 ve Spring Boot 4.2 | Toolchain, event-service iskeleti, Actuator, virtual threads |
+| `step-01.4` | 0004 Sürüm yönetimi: version catalog ve BOM | `libs.versions.toml`, Spring Boot BOM |
+| `step-01.5` | 0005 Mikroservisler ve bağımsız projeler | Klasör yapısı, port haritası |
+| `step-01.6` | 0006 Test stratejisi | Test piramidi, JUnit 5, AssertJ, Mockito |
+| `step-01.7` | 0007 Kod stili: Spotless ve Checkstyle | Otomatik format, stil kuralları |
+| `step-01.8` | 0008 Paket yapısı ve ArchUnit | Feature bazlı paketleme, katman kuralları |
+| `step-01.9` | 0009 REST API kuralları | `/api/v1/events` CRUD (bellekte), `@WebMvcTest` |
+| `step-01.10` | 0010 OpenAPI / springdoc | Swagger UI |
+| `step-01.11` | 0011 RFC 9457 ProblemDetail ve errorCode | Standart hata yönetimi |
+| `step-01.12` | 0012 i18n | TR (varsayılan) ve EN, `Accept-Language` |
+| `step-01.13` | 0013 Yapılandırılmış JSON loglama | ECS formatı, MDC |
+| `step-01.14` | 0014 JaCoCo | Kapsama raporu ve alt eşik |
+| `step-01.15` | 0015 CI: GitHub Actions | Build, test, statik analiz, wrapper doğrulama |
+| `step-01.16` | 0016 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
+| `step-01.17` | 0017 platform-starter | Ortak kodun auto-config starter'a taşınması |
 
 ## Sonraki adımlar
 

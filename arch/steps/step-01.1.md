@@ -33,4 +33,4 @@ deneme amaçlı bir ADR yazın. En az üç seçenek belirleyin ve her birine bir
 
 ## Sonraki adım
 
-`step-01.2`: Gradle Kotlin DSL ve version catalog (ADR-0002)
+[`step-01.2`](step-01.2.md): Build aracı, Gradle Kotlin DSL (ADR-0002)
