@@ -11,8 +11,18 @@ Her kararın gerekçesi, değerlendirilen alternatifler ve kaynaklar ile birlikt
 |---|---|
 | [arch/README.md](arch/README.md) | Mimari dokümanların giriş noktası |
 | [arch/roadmap.md](arch/roadmap.md) | Tüm adımların yol haritası |
+| [arch/services.md](arch/services.md) | Servisler, sorumlulukları ve port haritası |
 | [arch/adr/README.md](arch/adr/README.md) | Mimari karar kayıtları (ADR) indeksi |
 | [arch/steps/](arch/steps/) | Her adımın anlatımı ve deneme komutları |
+
+## Build
+
+Gereken tek şey JDK 25. Gradle kurulumu gerekmez, wrapper kendini indirir.
+
+```bash
+./gradlew buildAll                 # kökten: tüm servisler
+cd event-service && ./gradlew build  # tek bir servis, tamamen bağımsız
+```
 
 ## Bir adımı incelemek
 

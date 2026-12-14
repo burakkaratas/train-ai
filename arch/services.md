@@ -1,0 +1,70 @@
+# Servis Haritası
+
+Karar: [ADR-0005](adr/0005-mikroservisler-monorepo-bagimsiz-build.md)
+
+## Bounded context'ler ve servisler
+
+Her servis bir DDD *bounded context*'tir: kendi dili (ubiquitous language), kendi verisi ve kendi sorumluluğu vardır.
+Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" event-service'te fiziksel bir yerdir
+(salon, sıra, numara), booking-service'te ise sadece bir kimlik ve fiyattır.
+
+| Servis | Bounded context | Alt alan türü | Sorumluluk | Sahip olduğu veri | Port |
+|---|---|---|---|---|---|
+| **api-gateway** | Edge | - | Tek giriş noktası, routing, rate limit, traceId üretimi | - | 8080 |
+| **event-service** | Etkinlik kataloğu | Destekleyici | Etkinlik, salon ve koltuk bilgisi, koltuk durumu ve geçici tutma (hold) | `event_db`: etkinlik, salon, koltuk. Redis: hold kayıtları | 8081 |
+| **booking-service** | Rezervasyon | **Çekirdek** | Rezervasyon yaşam döngüsü, saga koordinasyonu | `booking_db`: rezervasyon, saga durumu, outbox | 8082 |
+| **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
+| **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
+| **platform-starter** | - (kütüphane) | - | Hata formatı, i18n, logging altyapısı. İş mantığı **içermez** | - | - |
+
+*Alt alan türü (DDD):* **Çekirdek** işi farklılaştıran alandır, en çok emek buraya harcanır.
+**Destekleyici** alan gereklidir ama farklılaştırıcı değildir. **Genel** alan hazır çözümle karşılanabilir
+(gerçek hayatta Stripe, iyzico gibi bir ödeme sağlayıcısı).
+
+## Context map
+
+```mermaid
+flowchart LR
+    client([İstemci]) --> gw[api-gateway]
+    gw --> ev[event-service<br/>Etkinlik kataloğu]
+    gw --> bk[booking-service<br/>Rezervasyon]
+
+    bk -- "HTTP: koltuk tut / bırak / sat<br/>(customer-supplier)" --> ev
+    bk -- "HTTP: ödeme al / iade et<br/>(anti-corruption layer)" --> pay[payment-service<br/>Ödeme]
+
+    bk -. "Kafka: BookingConfirmed,<br/>BookingCancelled<br/>(published language)" .-> nt[notification-service<br/>Bildirim]
+    pay -. "Kafka: PaymentCompleted,<br/>PaymentFailed" .-> bk
+```
+
+- Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08).
+- **Customer-supplier:** booking-service (müşteri) event-service'in (tedarikçi) API'sine bağımlıdır.
+  Tedarikçi, müşteriyi kırmadan API'sini geliştirmekle yükümlüdür (contract test, step-05).
+- **Anti-corruption layer:** booking-service, ödeme sağlayıcısının modelini kendi modeline çeviren bir katmanla konuşur.
+  Sağlayıcı değişirse rezervasyon modeli etkilenmez.
+- **Published language:** Olaylar, servislerin ortak sözleşmesidir. Kod olarak paylaşılmaz, şema olarak belgelenir (step-08).
+
+## Kurallar
+
+1. **Veri sahipliği:** Bir servis başka bir servisin veritabanına **asla** doğrudan erişmez. Veri sadece API veya olay ile alınır.
+   Her servisin ayrı veritabanı ve ayrı veritabanı kullanıcısı olur (ADR-0011, step-02).
+2. **Kod paylaşımı yok:** Servisler birbirinin kodunu (sınıf, DTO, entity) import etmez.
+   Tek istisna, iş mantığı içermeyen `platform-starter` kütüphanesidir.
+3. **Bağımsız build:** Her servis kendi klasöründe `./gradlew build` ile tek başına derlenir, test edilir ve paketlenir.
+4. **Bağımsız dağıtım:** Bir servisin yeni sürümü, diğerlerini yeniden dağıtmayı gerektirmemelidir.
+
+## Port haritası
+
+| Bileşen | Port | Adım |
+|---|---|---|
+| api-gateway | 8080 | step-12 |
+| event-service | 8081 | step-01.3 |
+| booking-service | 8082 | step-05 |
+| payment-service | 8083 | step-05 |
+| notification-service | 8084 | step-08 |
+| PostgreSQL | 5432 | step-02 |
+| Redis | 6379 | step-04 |
+| Kafka | 9092 | step-08 |
+| Kafka UI | 8090 | step-08 |
+| Grafana (otel-lgtm) | 3000 | step-06 |
+| OTLP gRPC / HTTP | 4317 / 4318 | step-06 |
+| SonarQube | 9000 | step-05 |

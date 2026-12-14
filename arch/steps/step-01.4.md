@@ -71,4 +71,4 @@ cd event-service
 
 ## Sonraki adım
 
-`step-01.5`: Mikroservisler ve bağımsız projeler (ADR-0005)
+[`step-01.5`](step-01.5.md): Mikroservisler ve bağımsız projeler (ADR-0005)
