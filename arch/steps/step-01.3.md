@@ -29,9 +29,9 @@ Her özellik, projede gerçek bir ihtiyacı karşıladığı adımda devreye gir
 
 | Özellik | Adım | Projedeki ihtiyaç |
 |---|---|---|
-| **Flexible Constructor Bodies** (JEP 513) | step-01.14 | `BusinessException` alt sınıflarında, `super(...)` çağrısından önce errorCode ve argüman doğrulaması |
-| **sealed + pattern matching switch** (Java 21) | step-01.14, step-08 | Hata tiplerinin ve Kafka olay hiyerarşisinin kapalı tanımı. `switch`'te eksik durum derleme hatası verir |
-| **Scoped Values** (JEP 506) | step-01.16, step-09 | İstek bağlamını (traceId, kullanıcı, dil) ve saga bağlamını `ThreadLocal` yerine güvenli biçimde taşımak |
+| **Flexible Constructor Bodies** (JEP 513) | step-01.17 | `BusinessException` alt sınıflarında, `super(...)` çağrısından önce errorCode ve argüman doğrulaması |
+| **sealed + pattern matching switch** (Java 21) | step-01.17, step-08 | Hata tiplerinin ve Kafka olay hiyerarşisinin kapalı tanımı. `switch`'te eksik durum derleme hatası verir |
+| **Scoped Values** (JEP 506) | step-01.19, step-09 | İstek bağlamını (traceId, kullanıcı, dil) ve saga bağlamını `ThreadLocal` yerine güvenli biçimde taşımak |
 | **Compact Source Files ve Module Import** (JEP 512, 511) | step-05 | `java scripts/SmokeTest.java` ile derleme gerektirmeyen smoke test betiği (`import module java.net.http;`) |
 | **Sanal thread'lerin yük altında ölçümü** | step-04 | Gatling ile aynı koltuğa 500 eşzamanlı istek: platform ve sanal thread karşılaştırması, HikariCP havuz sınırı |
 

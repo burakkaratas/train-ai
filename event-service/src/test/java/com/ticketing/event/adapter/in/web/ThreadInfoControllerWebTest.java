@@ -30,7 +30,7 @@ class ThreadInfoControllerWebTest {
 
     @Test
     void returnsThreadInfoAsJson() {
-        assertThat(mvc.get().uri("/internal/thread-info"))
+        assertThat(mvc.get().uri("/api/v1/internal/thread-info"))
                 .hasStatusOk()
                 .hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON)
                 .bodyJson()
@@ -43,6 +43,6 @@ class ThreadInfoControllerWebTest {
 
     @Test
     void returnsNotFoundForUnknownPath() {
-        assertThat(mvc.get().uri("/internal/yok")).hasStatus(404);
+        assertThat(mvc.get().uri("/api/v1/internal/yok")).hasStatus(404);
     }
 }

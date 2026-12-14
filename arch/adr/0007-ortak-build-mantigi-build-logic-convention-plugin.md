@@ -97,7 +97,7 @@ Uygulama kuralları:
 ### Doğrulama
 
 * Servis `build.gradle.kts` dosyalarında `java {}`, `testing {}`, `tasks.withType<...>` gibi ortak bloklar bulunmamalı.
-  Code review'da kontrol edilir; ileride CI'da (step-01.18) grep ile denetlenebilir.
+  Code review'da kontrol edilir; ileride CI'da (step-01.21) grep ile denetlenebilir.
 * Her servis tek başına `gradlew build` ile ve kökten `gradlew buildAll` ile başarılı olmalı.
 * `gradlew buildAll --warning-mode all` hiçbir deprecation uyarısı vermemeli.
 
@@ -189,7 +189,7 @@ Kök build, alt projelerin hepsine ortak ayarları dışarıdan uygular.
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md), [ADR-0004](0004-surum-yonetimi-version-catalog-ve-bom.md)
   (eklenti kuralı bu ADR ile değişti), [ADR-0005](0005-mikroservisler-monorepo-bagimsiz-build.md),
   [ADR-0006](0006-test-stratejisi.md) (test suite'leri ve Mockito agent artık convention plugin'de).
-* platform-starter (step-01.20) bir kütüphane olacağı için yalnızca `ticketing.java-conventions`'ı uygulayacak ve
+* platform-starter (step-01.23) bir kütüphane olacağı için yalnızca `ticketing.java-conventions`'ı uygulayacak ve
   gerekirse ayrı bir `ticketing.java-library` eklentisi eklenecek.
 * Yeniden değerlendirme: servisler ayrı depolara taşınırsa veya `build-logic`'in yapılandırma maliyeti
   (her değişiklikte tüm build'lerin geçersiz kalması) sorun olmaya başlarsa.

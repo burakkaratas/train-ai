@@ -129,4 +129,4 @@ Her alıştırmadan sonra değişikliği geri alın (`git checkout -- .` ve yeni
 
 ## Sonraki adım
 
-`step-01.12`: REST API kuralları (ADR-0011). `/api/v1/events` CRUD; hexagonal yapının ilk gerçek kullanımı.
+[`step-01.12`](step-01.12.md): REST API kuralları ([ADR-0011](../adr/0011-rest-api-kurallari.md)). `/api/v1/events`; hexagonal yapının ilk gerçek kullanımı.

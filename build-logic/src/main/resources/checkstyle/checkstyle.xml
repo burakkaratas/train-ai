@@ -67,7 +67,7 @@
         <module name="UpperEll"/>
         <module name="ArrayTypeStyle"/>
 
-        <!-- Konsola yazmak yerine logger (yapılandırılmış loglama step-01.16'da). -->
+        <!-- Konsola yazmak yerine logger (yapılandırılmış loglama step-01.19'da). -->
         <module name="RegexpSinglelineJava">
             <property name="id" value="noSystemOut"/>
             <property name="format" value="System\.(out|err)\.print"/>

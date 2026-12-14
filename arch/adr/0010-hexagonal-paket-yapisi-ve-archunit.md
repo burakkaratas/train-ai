@@ -53,7 +53,7 @@ Kuralların paylaşımı:
 
 * Her serviste kopya
 * **Ayrı bir kütüphane (`architecture-rules`), composite build ile kaynak koddan**
-* platform-starter (step-01.20)
+* platform-starter (step-01.23)
 
 ## Karar
 
@@ -95,7 +95,7 @@ Gerekçe:
 | `CONTROLLERS_LIVE_IN_WEB_ADAPTER` | `@RestController` yalnızca `adapter.in.web` içinde |
 | `CODE_IS_NULL_MARKED` | her sınıf `@NullMarked` bir pakette (ADR-0009'daki boşluğu kapatır) |
 | `NO_FIELD_INJECTION` | `@Autowired` alanlar yok, constructor injection |
-| `NO_JAVA_UTIL_LOGGING` | `java.util.logging` yok (SLF4J, step-01.16) |
+| `NO_JAVA_UTIL_LOGGING` | `java.util.logging` yok (SLF4J, step-01.19) |
 
 Uygulama kuralları:
 
@@ -112,7 +112,7 @@ Uygulama kuralları:
 * İyi, çünkü paket yapısı artık bir test: domain'e bir Spring importu eklemek veya bir controller'ı yanlış pakete koymak build'i kırar.
   İlk çalıştırmada kural, `system` paketindeki `ThreadInfoController`'ı yakaladı; sınıf `adapter.in.web`'e taşındı.
 * İyi, çünkü ADR-0009'daki boşluk kapandı: `package-info.java` dosyası unutulan yeni bir paket artık build'i kırıyor.
-* İyi, çünkü kurallar tek yerde. Yeni bir kural (ör. step-01.14'teki exception kuralı) bir kez yazılır, beş serviste çalışır.
+* İyi, çünkü kurallar tek yerde. Yeni bir kural (ör. step-01.17'deki exception kuralı) bir kez yazılır, beş serviste çalışır.
 * İyi, çünkü Java'nın kendi görünürlük kuralları ilk savunma hattıdır. Package-private bir sınıfa başka paketten erişim, ArchUnit'e
   gelmeden derleyicide durur. ArchUnit, public sınıflar arasındaki istenmeyen bağımlılıkları yakalar.
 * Kötü, çünkü hexagonal yapı daha fazla sınıf ve arayüz demektir. Her dış bağlantı için bir port arayüzü ve bir adapter sınıfı gerekir.
@@ -214,7 +214,7 @@ denetler. Arka planda ArchUnit kullanır; jMolecules varsa onun kurallarını da
 
 * **Her serviste kopya:** basit, ama step-01.7'de yaşadığımız tekrar sorunu geri gelir.
 * **`architecture-rules` kütüphanesi (seçilen):** yalnızca test bağımlılığıdır; composite build ile kaynak koddan derlenir.
-* **platform-starter:** çalışma zamanı auto-config kütüphanesidir (step-01.20). Test kurallarını oraya koymak, uygulamanın
+* **platform-starter:** çalışma zamanı auto-config kütüphanesidir (step-01.23). Test kurallarını oraya koymak, uygulamanın
   classpath'ine ArchUnit sokmak demektir.
 
 ## Ek Bilgiler
@@ -222,7 +222,7 @@ denetler. Arka planda ArchUnit kullanır; jMolecules varsa onun kurallarını da
 * Sürüm: ArchUnit 1.5.1 (`archunit-junit6`).
 * İlgili ADR'ler: [ADR-0005](0005-mikroservisler-monorepo-bagimsiz-build.md), [ADR-0006](0006-test-stratejisi.md),
   [ADR-0007](0007-ortak-build-mantigi-build-logic-convention-plugin.md), [ADR-0009](0009-derleme-zamani-hata-analizi-error-prone-ve-nullaway.md).
-* Sonraki kurallar: step-01.14'te hata yönetimi kuralı ("sadece dört exception tipi atılır"), step-02'de JPA entity'lerinin yalnızca
+* Sonraki kurallar: step-01.17'de hata yönetimi kuralı ("sadece dört exception tipi atılır"), step-02'de JPA entity'lerinin yalnızca
   `adapter.out.persistence` içinde bulunması.
 * İleride: ArchUnit'in `FreezingArchRule` özelliği, mevcut ihlalleri dondurup sadece yenilerini engellemeye yarar. Yeni bir kural
   eskiden yazılmış kodu kırarsa kullanılabilir.

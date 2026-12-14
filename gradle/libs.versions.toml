@@ -33,6 +33,8 @@ spring-cloud-bom = { module = "org.springframework.cloud:spring-cloud-dependenci
 # --- Spring Boot starter'ları (sürüm BOM'dan gelir) ---
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+# Bean Validation (@NotBlank, @Positive): istek DTO'larının biçim denetimi (ADR-0011).
+spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
 
 # --- Spring Cloud (sürüm spring-cloud BOM'undan gelir) ---
 # Gateway'in Servlet/WebMVC varyantı. WebMVC ile WebFlux karşılaştırması step-12'de ADR ile yapılacak.

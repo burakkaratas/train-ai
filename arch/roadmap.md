@@ -44,15 +44,18 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.9` | 0008 Kod stili: Spotless ve Checkstyle | Otomatik format, stil kuralları |
 | `step-01.10` | 0009 Derleme zamanı hata analizi: Error Prone ve NullAway | JSpecify `@NullMarked` kurallarının derleyicide denetlenmesi |
 | `step-01.11` | 0010 Hexagonal paket yapısı ve ArchUnit | Ports & adapters, ortak `architecture-rules` kütüphanesi, her paket `@NullMarked` olmalı |
-| `step-01.12` | 0011 REST API kuralları | `/api/v1/events` CRUD (bellekte), `@WebMvcTest`, `@MockitoBean` |
-| `step-01.13` | 0012 OpenAPI / springdoc | Swagger UI |
-| `step-01.14` | 0013 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi (tip ve HTTP durumu sınıftan), `EVT-BUS-0001` kodları, ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |
-| `step-01.15` | 0014 i18n ve hata mesajı çözümleme zinciri | Katalog zinciri, ilk katman classpath dosyası; TR (varsayılan) ve EN, `Accept-Language` |
-| `step-01.16` | 0015 Yapılandırılmış JSON loglama | ECS formatı, MDC |
-| `step-01.17` | 0016 JaCoCo | Kapsama raporu ve alt eşik |
-| `step-01.18` | 0017 CI: GitHub Actions | Servis başına build, test, statik analiz, wrapper doğrulama |
-| `step-01.19` | 0018 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
-| `step-01.20` | 0019 platform-starter | Exception hiyerarşisi, ProblemDetail handler ve hata kataloğunun auto-config starter'a taşınması |
+| `step-01.12` | 0011 REST API kuralları | `/api/v1/events` komut uç noktaları (bellekte), UUID v7, cursor sayfalama, Spring 7 API versiyonlama, `@WebMvcTest`, `@MockitoBean` |
+| `step-01.13` | 0012 Kimlik sağlayıcı: Keycloak (OIDC) | Docker Compose ile Keycloak, realm, roller (CUSTOMER, ORGANIZER, ADMIN), test kullanıcıları, `locale` claim |
+| `step-01.14` | 0013 JWT doğrulama: gateway ve her servis | `oauth2-resource-server`, token relay, güvenlik testleri |
+| `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | `Event.organizerId`, `@PreAuthorize`, sahiplik kontrolü domain'de |
+| `step-01.16` | 0015 OpenAPI / springdoc | Swagger UI |
+| `step-01.17` | 0016 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi (tip ve HTTP durumu sınıftan), `EVT-BUS-0001` kodları, ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |
+| `step-01.18` | 0017 i18n ve hata mesajı çözümleme zinciri | Katalog zinciri, ilk katman classpath dosyası; TR (varsayılan) ve EN, `Accept-Language` |
+| `step-01.19` | 0018 Yapılandırılmış JSON loglama | ECS formatı, MDC |
+| `step-01.20` | 0019 JaCoCo | Kapsama raporu ve alt eşik |
+| `step-01.21` | 0020 CI: GitHub Actions | Servis başına build, test, statik analiz, wrapper doğrulama |
+| `step-01.22` | 0021 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
+| `step-01.23` | 0022 platform-starter | Exception hiyerarşisi, ProblemDetail handler ve hata kataloğunun auto-config starter'a taşınması |
 
 ## Sonraki adımlar
 
@@ -71,6 +74,20 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | step-12 | api-gateway: routing, rate limit, circuit breaker | Rate limit testleri |
 | step-13 | Uçtan uca testler | E2E, tam sistem Gatling, CI'da smoke ve E2E aşamaları |
 
+## Güvenlik tasarımı
+
+Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0012, ADR-0013 ve ADR-0014'te yazılacak.
+
+* **Kimlik sağlayıcı:** Keycloak (OIDC). Kullanıcı yönetimi, giriş ekranı ve token üretimi servislerin işi değildir.
+  Yerelde Docker Compose ile çalışır; realm tanımı repoda dosya olarak durur ve açılışta içe aktarılır.
+* **Roller:** `CUSTOMER` (bilet alır), `ORGANIZER` (etkinlik oluşturur ve yönetir), `ADMIN` (her şey).
+* **Doğrulama iki yerde:** Gateway token'ı doğrular ve servislere iletir (token relay). Her servis de token'ı
+  kendisi doğrular (`oauth2-resource-server`). Gateway atlanırsa servis yine korunur (zero trust).
+* **Yetki: rol ve sahiplik.** Rol, uç noktaya kimin gelebileceğini belirler (`@PreAuthorize`). Sahiplik, kaynağın
+  kime ait olduğunu belirler: bir organizatör yalnızca kendi etkinliğini yayınlayabilir veya iptal edebilir. Bu bir
+  iş kuralıdır ve domain'de denetlenir (`Event.organizerId`).
+* step-01.12'deki REST API bu kararlara kadar korumasızdır; step-01.13 ile step-01.15 arasında kapatılır.
+
 ## Hata yönetimi tasarımı
 
 Hedef tasarım (kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ilgili ADR'lerde yazılacak):
@@ -86,7 +103,7 @@ Hedef tasarım (kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler i
   throw new ValidationException("EVT-VAL-0001", date);
   ```
 
-* **HTTP durumu da tipten gelir.** Handler `switch` ile eşler; ilk öneri şöyle (ADR-0013'te kesinleşecek):
+* **HTTP durumu da tipten gelir.** Handler `switch` ile eşler; ilk öneri şöyle (ADR-0016'da kesinleşecek):
 
   | Tip | HTTP |
   |---|---|
@@ -110,7 +127,7 @@ Hedef tasarım (kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler i
 
   | Katman | Adım |
   |---|---|
-  | Classpath dosyası (TR/EN mesajlar; son çare, her zaman var) | step-01.15 |
+  | Classpath dosyası (TR/EN mesajlar; son çare, her zaman var) | step-01.18 |
   | DB: `error_message` tablosu (deploy etmeden ekleme ve değiştirme) | step-02 |
   | L1 Caffeine (servis belleği) | step-02 |
   | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04 |
@@ -118,12 +135,12 @@ Hedef tasarım (kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler i
 * **Build sırasında doğrulama:** Kod string olduğu için yazım hatası derleyicide yakalanmaz. Bir test şunları denetleyecek:
   kaynak koddaki her kod classpath kataloğunda TR ve EN olarak var mı, ve koddaki tip parçası fırlatılan sınıfla
   uyumlu mu (`new BusinessException("EVT-VAL-...")` hatadır).
-* Başka exception atılmasını bir ArchUnit kuralı yasaklar (step-01.14).
-* İlk olarak event-service'te yazılır; step-01.20'de platform-starter'a taşınır ve beş servis onu kullanır.
+* Başka exception atılmasını bir ArchUnit kuralı yasaklar (step-01.17).
+* İlk olarak event-service'te yazılır; step-01.23'te platform-starter'a taşınır ve beş servis onu kullanır.
 
 ## i18n tasarımı
 
-Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0014'te (step-01.15) yazılacak.
+Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0017'de (step-01.18) yazılacak.
 
 * **Fırlatma:** Hata başına ek tanım yoktur. Exception kodu ve parametreleri taşır:
   `throw new BusinessException("EVT-BUS-0002", eventName, 3);`
@@ -141,7 +158,7 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0014'te (step
   `errorCode` ve `traceId` hiçbir zaman çevrilmez. Yanıt `Content-Language` başlığı taşır. Validation hatalarında
   alan başına çevrilmiş bir `errors` listesi döner.
 * **Locale belirleme:** Öncelik sırası:
-  1. Kullanıcının profilde seçtiği dil (kullanıcı kimliği geldiğinde; istek dışı mesajlar, ör. notification-service e-postaları için de gerekli)
+  1. Kullanıcının profilde seçtiği dil (Keycloak'taki `locale` özniteliği, JWT'de `locale` claim'i olarak gelir; istek dışı mesajlar, ör. notification-service e-postaları için de gerekli)
   2. `Accept-Language` başlığı, `q` değerlerine göre desteklenen dillerle en iyi eşleşme (`en-GB` → `en`)
   3. Varsayılan `tr`. Bu değer yapılandırmadan gelir, JVM'in `Locale.getDefault()` değerinden değil.
 

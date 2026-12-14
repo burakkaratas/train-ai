@@ -15,7 +15,9 @@ class ThreadInfoController {
     /** İsteği işleyen thread'in özeti. Java {@code record}: değişmez veri taşıyıcı. */
     record ThreadInfo(String name, boolean virtual, String javaVersion) {}
 
-    @GetMapping("/internal/thread-info")
+    // Path-segment versiyonlama (ADR-0011) her yola uygulanır: "/internal/thread-info" yolunda 1. segment
+    // ("thread-info") sürüm olarak okunamaz. Bu yüzden teşhis uç noktası da sürümlü bir yolda.
+    @GetMapping(path = "/api/{version}/internal/thread-info", version = "1")
     ThreadInfo threadInfo() {
         Thread current = Thread.currentThread();
         return new ThreadInfo(

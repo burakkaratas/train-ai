@@ -48,7 +48,7 @@ flowchart LR
 1. **Veri sahipliği:** Bir servis başka bir servisin veritabanına **asla** doğrudan erişmez. Veri sadece API veya olay ile alınır.
    Her servisin ayrı veritabanı ve ayrı veritabanı kullanıcısı olur (step-02).
 2. **Kod paylaşımı yok:** Servisler birbirinin kodunu (sınıf, DTO, entity) import etmez.
-   İstisnalar iş mantığı içermeyen iki kütüphanedir: `platform-starter` (step-01.20) ve sadece testlerde kullanılan
+   İstisnalar iş mantığı içermeyen iki kütüphanedir: `platform-starter` (step-01.23) ve sadece testlerde kullanılan
    `architecture-rules` (ADR-0010).
 3. **Bağımsız build:** Her servis kendi klasöründe `./gradlew build` ile tek başına derlenir, test edilir ve paketlenir.
 4. **Bağımsız dağıtım:** Bir servisin yeni sürümü, diğerlerini yeniden dağıtmayı gerektirmemelidir.

@@ -101,7 +101,7 @@ Uygulama kuralları:
 
 * `gradlew buildAll`, her serviste `spotlessCheck` ve `checkstyleMain/Test/IntegrationTest` görevlerini çalıştırır.
   İhlal varsa build kırılır.
-* CI'da (step-01.18) aynı görevler çalışacak; yerelde geçen kod CI'da da geçer.
+* CI'da (step-01.21) aynı görevler çalışacak; yerelde geçen kod CI'da da geçer.
 
 ## Seçeneklerin Artı ve Eksileri
 

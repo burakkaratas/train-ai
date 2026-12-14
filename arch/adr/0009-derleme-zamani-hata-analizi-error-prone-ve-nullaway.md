@@ -169,5 +169,5 @@ JSpecify spesifikasyonunun referans uygulaması.
   [ADR-0007](0007-ortak-build-mantigi-build-logic-convention-plugin.md),
   [ADR-0008](0008-kod-stili-spotless-ve-checkstyle.md) (çakışan Checkstyle kuralları çıkarıldı), ADR-0010 (ArchUnit, step-01.11).
 * İleride: Error Prone'un `-XepPatchChecks` özelliğiyle bazı hatalar otomatik düzeltilebilir. Ayrıca kendi kontrollerimizi
-  (ör. step-01.14'teki exception kuralları) Error Prone kontrolü olarak yazmak, ArchUnit'e bir alternatif olabilir.
+  (ör. step-01.17'deki exception kuralları) Error Prone kontrolü olarak yazmak, ArchUnit'e bir alternatif olabilir.
 * Yeniden değerlendirme: JDK yükseltmelerinde (Error Prone uyumu) ve NullAway'in `JSpecifyMode`'u kararlı hale geldiğinde.

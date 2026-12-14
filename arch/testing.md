@@ -48,6 +48,10 @@ Domain mantığı (koltuk kuralları, saga durum geçişleri) yine unit testlerl
 5. **Spring Boot 4'te `@MockBean` yoktur.** `@MockitoBean` ve `@MockitoSpyBean` kullanılır.
 6. **Mockito agent olarak yüklenir** (`-javaagent`). Çalışma anında kendini ekleme (self-attach) uyarısı kabul edilmez.
 7. **Unit test sınıfları paralel çalışır** (`junit-platform.properties`). Integration testleri sırayla çalışır.
+8. **Kendi port'larımız için mock yerine fake tercih edilir.** Uygulama servisi, gerçek bir bellek içi depo
+   (`InMemoryEventRepository`) ile test edilir; sonuç doğrulanır, çağrı sırası değil. Mock, slice testlerinde
+   (`@WebMvcTest` + `@MockitoBean`) katmanı yalıtmak için kullanılır (step-01.12).
+9. **Zaman sabitlenir.** Kod `Instant.now()` çağırmaz, `Clock` bean'i kullanır; testler `Clock.fixed(...)` verir (step-01.12).
 
 ## event-service'te aynı bileşen, üç seviye
 

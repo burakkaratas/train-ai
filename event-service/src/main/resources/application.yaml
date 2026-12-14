@@ -6,6 +6,13 @@ spring:
       # Sanal thread'ler (ADR-0003): Tomcat istekleri, @Async ve zamanlanmış görevler sanal thread'de çalışır.
       # JDK 24+ ile 'synchronized' bloklarında pinning sorunu büyük ölçüde çözüldü (JEP 491).
       enabled: true
+  mvc:
+    apiversion:
+      # Spring Framework 7: yerleşik API versiyonlama (ADR-0011). Sürüm yolun 1. segmentinde: /api/{version}/...
+      #   /api/v1/events -> segment 0 = "api", segment 1 = "v1"
+      use:
+        path-segment: 1
+      supported: 1
 
 server:
   port: 8081

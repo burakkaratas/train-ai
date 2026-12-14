@@ -44,7 +44,7 @@ class EventServiceApplicationIT {
     @Test
     void requestsAreHandledOnVirtualThreads() {
         client.get()
-                .uri("/internal/thread-info")
+                .uri("/api/v1/internal/thread-info")
                 .exchange()
                 .expectStatus()
                 .isOk()
