@@ -1,0 +1,11 @@
+# Satır sonlarını depoda LF olarak sakla (Windows/Linux/CI arası tutarlılık)
+* text=auto eol=lf
+
+# Windows betikleri CRLF kalmalı
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# İkili dosyalar
+*.jar binary
+*.png binary
+*.jpg binary

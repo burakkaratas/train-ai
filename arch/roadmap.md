@@ -1,0 +1,65 @@
+# Yol Haritası
+
+Her satır bir git tag'idir. ADR numaraları plandır; adım sırasında kesinleşir.
+Sonraki büyük adımlar sırası geldiğinde step-01 gibi küçük alt adımlara bölünecektir.
+
+## Hedef mimari
+
+```
+                 ┌──────────────┐
+  istemci ──────▶│ api-gateway  │ :8080  (routing, rate limit, traceId)
+                 └──────┬───────┘
+        ┌───────────────┼────────────────┐
+        ▼               ▼                ▼
+ ┌─────────────┐ ┌──────────────┐ ┌───────────────┐
+ │event-service│ │booking-service│ │payment-service│
+ │ :8081       │ │ :8082 (saga)  │ │ :8083         │
+ └──────┬──────┘ └──────┬────────┘ └──────┬────────┘
+        │   HTTP Interface (@HttpExchange) + Resilience4j
+        └───────────────┼──────────────────┘
+                        ▼
+                   ┌─────────┐        ┌──────────────────────┐
+                   │  Kafka  │──────▶ │ notification-service │ :8084
+                   └─────────┘        └──────────────────────┘
+
+ Postgres (servis başına şema) · Redis (cache, koltuk hold, rate limit)
+ grafana/otel-lgtm (Loki, Tempo, Prometheus, Grafana) · SonarQube
+```
+
+## step-01: Temeller
+
+| Tag | ADR | İçerik |
+|---|---|---|
+| `step-01.1` | 0001 Mimari kararları MADR ile kaydet | `git init`, `arch/` yapısı, ADR şablonu ve indeksi |
+| `step-01.2` | 0002 Gradle Kotlin DSL ve version catalog | Wrapper, `libs.versions.toml` |
+| `step-01.3` | 0003 Java 25 ve Spring Boot 4 | event-service iskeleti, Actuator, virtual threads |
+| `step-01.4` | 0004 Mikroservisler ve bağımsız projeler | Klasör yapısı, port haritası |
+| `step-01.5` | 0005 Test stratejisi | Test piramidi, JUnit 5, AssertJ, Mockito |
+| `step-01.6` | 0006 Kod stili: Spotless ve Checkstyle | Otomatik format, stil kuralları |
+| `step-01.7` | 0007 Paket yapısı ve ArchUnit | Feature bazlı paketleme, katman kuralları |
+| `step-01.8` | 0008 REST API kuralları | `/api/v1/events` CRUD (bellekte), `@WebMvcTest` |
+| `step-01.9` | 0009 OpenAPI / springdoc | Swagger UI |
+| `step-01.10` | 0010 RFC 9457 ProblemDetail ve errorCode | Standart hata yönetimi |
+| `step-01.11` | 0011 i18n | TR (varsayılan) ve EN, `Accept-Language` |
+| `step-01.12` | 0012 Yapılandırılmış JSON loglama | ECS formatı, MDC |
+| `step-01.13` | 0013 JaCoCo | Kapsama raporu ve alt eşik |
+| `step-01.14` | 0014 CI: GitHub Actions | Build, test, statik analiz |
+| `step-01.15` | 0015 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
+| `step-01.16` | 0016 platform-starter | Ortak kodun auto-config starter'a taşınması |
+
+## Sonraki adımlar
+
+| Adım | Konu | Kalite / test |
+|---|---|---|
+| step-02 | Postgres, Flyway, Hibernate 7, N+1 | `@DataJpaTest`, Testcontainers Postgres |
+| step-03 | Optimistic locking (`@Version`) | Eşzamanlılık testi, PIT mutation testing |
+| step-04 | Redis cache ve koltuk hold (`SET NX PX`) | Gatling yük testi (aynı koltuğa 500 istek) |
+| step-05 | booking- ve payment-service, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
+| step-06 | Distributed tracing ve logging (OpenTelemetry, LGTM) | Trace doğrulama |
+| step-07 | Resilience: Spring 7 `@Retryable` ve Resilience4j | WireMock ile hata enjeksiyonu, circuit breaker testleri |
+| step-08 | Kafka ve notification-service, retry, DLT | Contract testing (Kafka mesajları) |
+| step-09 | Saga: Choreography | Saga senaryo ve telafi testleri |
+| step-10 | Transactional Outbox | Tutarlılık testleri |
+| step-11 | Saga: Orchestration | Saga senaryo testleri, step-09 ile karşılaştırma |
+| step-12 | api-gateway: routing, rate limit, circuit breaker | Rate limit testleri |
+| step-13 | Uçtan uca testler | E2E, tam sistem Gatling, CI'da smoke ve E2E aşamaları |
