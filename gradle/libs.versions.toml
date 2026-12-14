@@ -34,9 +34,14 @@ spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-re
 # Mockito jar'ı test JVM'ine -javaagent olarak verilir (JEP 451, ADR-0006). Sürüm BOM'dan.
 mockito-core = { module = "org.mockito:mockito-core" }
 
+# --- Gradle eklentileri (build-logic'in bağımlılıkları, ADR-0007) ---
+# Convention plugin'lerin uyguladığı eklentiler burada "kütüphane" olarak tanımlanır: build-logic bunları
+# classpath'ine alır, convention plugin de sürümsüz id("...") ile uygular. Eklenti ve BOM yine aynı
+# version.ref'i kullandığı için birlikte yükselir.
+spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }
+
 [bundles]
 # Birlikte kullanılan bağımlılık grupları: build dosyasında tek satır.
 webmvc-test = ["spring-boot-starter-webmvc-test", "spring-boot-resttestclient"]
 
-[plugins]
-spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+# [plugins] bölümü kaldırıldı: servisler eklentileri doğrudan değil, convention plugin'ler üzerinden alır (ADR-0007).

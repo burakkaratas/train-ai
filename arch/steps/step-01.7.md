@@ -88,4 +88,4 @@ notification-service   :8084  UP
 
 ## Sonraki adım
 
-`step-01.8`: Kod stili ve convention plugin'ler (ADR-0007)
+[`step-01.8`](step-01.8.md): Convention plugin'ler (ADR-0007)

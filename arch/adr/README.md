@@ -23,3 +23,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0004](0004-surum-yonetimi-version-catalog-ve-bom.md) | Bağımlılık sürümlerini ortak bir version catalog ve Spring Boot BOM (platform) ile yönet | accepted | step-01.4 |
 | [0005](0005-mikroservisler-monorepo-bagimsiz-build.md) | Sistemi bounded context'lere göre mikroservislere böl; tek depoda bağımsız Gradle build'leri olarak tut | accepted | step-01.5 |
 | [0006](0006-test-stratejisi.md) | Integration ağırlıklı test stratejisi; JUnit 6, AssertJ, Mockito agent ve Gradle test suite'leri kullan | accepted | step-01.6 |
+| [0007](0007-ortak-build-mantigi-build-logic-convention-plugin.md) | Servislerin ortak build mantığını `build-logic` included build'indeki convention plugin'lerde topla | accepted | step-01.8 |

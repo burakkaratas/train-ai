@@ -57,7 +57,7 @@ flowchart LR
 | Bileşen | Port | Paket | İskelet | İş mantığı |
 |---|---|---|---|---|
 | api-gateway | 8080 | `com.ticketing.gateway` | step-01.7 | step-12 |
-| event-service | 8081 | `com.ticketing.event` | step-01.3 | step-01.10, step-02 |
+| event-service | 8081 | `com.ticketing.event` | step-01.3 | step-01.12, step-02 |
 | booking-service | 8082 | `com.ticketing.booking` | step-01.7 | step-05 |
 | payment-service | 8083 | `com.ticketing.payment` | step-01.7 | step-05 |
 | notification-service | 8084 | `com.ticketing.notification` | step-01.7 | step-08 |

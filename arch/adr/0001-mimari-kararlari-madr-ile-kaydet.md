@@ -65,7 +65,7 @@ Uygulama kuralları:
 ### Doğrulama
 
 * Code review: Yeni bir teknoloji veya desen getiren her adımda ilgili ADR'nin bulunması kontrol edilir.
-* step-01.15 (CI) ile birlikte Markdown dosyaları `markdownlint` ile denetlenebilir. MADR projesi de markdownlint kullanır.
+* step-01.18 (CI) ile birlikte Markdown dosyaları `markdownlint` ile denetlenebilir. MADR projesi de markdownlint kullanır.
 
 ## Seçeneklerin Artı ve Eksileri
 

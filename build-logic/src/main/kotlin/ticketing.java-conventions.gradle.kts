@@ -1,0 +1,65 @@
+// Convention plugin: tüm Java projelerinin (servisler ve ileride platform-starter) ortak ayarları.
+// Kullanım: plugins { id("ticketing.java-conventions") }
+
+plugins {
+    java
+}
+
+group = "com.ticketing"
+version = "0.0.1-SNAPSHOT"
+
+java {
+    // ADR-0003: Gradle'ı hangi JDK çalıştırırsa çalıştırsın, kod Java 25 ile derlenir.
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+// ADR-0006: Mockito jar'ı test JVM'ine -javaagent olarak verilir (JEP 451).
+val mockitoAgent = configurations.create("mockitoAgent")
+
+dependencies {
+    // ADR-0004: Spring Boot BOM, Gradle'ın yerleşik platform() desteğiyle.
+    implementation(platform(library("spring-boot-bom")))
+    testImplementation(platform(library("spring-boot-bom")))
+    mockitoAgent(platform(library("spring-boot-bom")))
+    // Sadece mockito-core jar'ı lazım, geçişli bağımlılıkları değil.
+    mockitoAgent(library("mockito-core")) { isTransitive = false }
+}
+
+// ADR-0006: Gradle JVM Test Suites.
+//   src/test/java            -> "test": unit ve slice testleri
+//   src/integrationTest/java -> "integrationTest": uygulama gerçekten ayağa kalkar (*IT)
+testing {
+    suites {
+        val test = getByName<JvmTestSuite>("test") {
+            useJUnitJupiter()
+        }
+
+        register<JvmTestSuite>("integrationTest") {
+            useJUnitJupiter()
+            dependencies {
+                implementation(project())
+                implementation(platform(library("spring-boot-bom")))
+            }
+            targets.configureEach {
+                testTask.configure {
+                    shouldRunAfter(test)
+                }
+            }
+        }
+    }
+}
+
+tasks.named("check") {
+    dependsOn(testing.suites.named("integrationTest"))
+}
+
+tasks.withType<Test>().configureEach {
+    jvmArgs("-javaagent:${mockitoAgent.asPath}")
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    // -parameters: Spring'in metot parametre adlarını yansıma (reflection) ile okuyabilmesi için.
+    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all"))
+}

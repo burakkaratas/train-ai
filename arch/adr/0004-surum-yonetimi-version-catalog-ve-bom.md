@@ -28,7 +28,7 @@ Sürümleri nerede tanımlamalı, Spring Boot BOM'unu nasıl içe aktarmalıyız
 * **Tek doğruluk kaynağı:** Bir sürüm tek yerde değişmeli.
 * **Bağımsız build'ler:** Her servis yine tek başına build edilebilmeli.
 * **BOM uyumu:** Spring'in test edip uyumlu hale getirdiği sürüm kümesi bozulmamalı.
-* **Otomatik güncelleme:** Dependabot veya Renovate sürümleri bulup PR açabilmeli (step-01.17).
+* **Otomatik güncelleme:** Dependabot veya Renovate sürümleri bulup PR açabilmeli (step-01.19).
 * **Tip güvenliği ve IDE desteği:** Yanlış yazılan bağımlılık adı build öncesinde fark edilmeli.
 * **Build hızı.**
 
@@ -62,7 +62,7 @@ Gerekçe:
   `from(files("../gradle/libs.versions.toml"))` ile içe aktarılabilir. Gradle dokümantasyonu aynı depodaki
   build'ler için bu yolu tarif eder. Yayınlama altyapısı gerekmez.
 * `platform()`, Spring Boot dokümantasyonunun belirttiği iki yoldan biridir ve büyük olasılıkla daha hızlı build sağlar.
-  Ayrıca kütüphane projelerinde (platform-starter, step-01.18) de aynı şekilde çalışır. Spring Boot eklentisini
+  Ayrıca kütüphane projelerinde (platform-starter, step-01.20) de aynı şekilde çalışır. Spring Boot eklentisini
   uygulamayan bir kütüphane de BOM'u kullanabilir.
 
 Uygulama kuralları:
@@ -141,7 +141,7 @@ Her servisin kendi `gradle/libs.versions.toml` dosyası (Gradle'ın varsayılan 
 * İyi, çünkü Renovate `gradle/` klasöründeki `.toml` dosyalarını varsayılan olarak tanır.
   ([Renovate: Java/Gradle](https://docs.renovatebot.com/java))
 * Kötü, çünkü yalnızca aynı depoda çalışır.
-* Nötr, çünkü Dependabot'un bu dosyayı nasıl bulacağı step-01.17'de ayrıca doğrulanacaktır.
+* Nötr, çünkü Dependabot'un bu dosyayı nasıl bulacağı step-01.19'da ayrıca doğrulanacaktır.
   ([GitHub changelog: Dependabot ve version catalog](https://github.blog/changelog/2023-03-13-dependabot-version-updates-keeps-gradle-version-catalogs-up-to-date/))
 
 ### Yayınlanmış version catalog artifact'i
@@ -194,6 +194,6 @@ BOM'daki her sürümü `strictly` kısıtına çevirir. Grafikteki hiçbir bağ�
   çalıştırılabildiği bir açığı kapattı. Bu, catalog dosyasının da kod gibi gözden geçirilmesi gerektiğini gösterir.
   ([Gradle sürüm notları](https://docs.gradle.org/current/release-notes.html))
 * **İleride:** Bağımlılık doğrulama (`gradle/verification-metadata.xml`, checksum ve PGP imzası) ve
-  dependency locking, tedarik zinciri güvenliği kapsamında step-01.17'de (ADR-0016) değerlendirilecektir.
+  dependency locking, tedarik zinciri güvenliği kapsamında step-01.19'da (ADR-0018) değerlendirilecektir.
   ([Gradle: Dependency Verification](https://docs.gradle.org/current/userguide/dependency_verification.html))
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md), [ADR-0003](0003-java-25-ve-spring-boot-4-2.md).

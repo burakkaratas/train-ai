@@ -65,7 +65,7 @@ Uygulama kuralları:
 ### Doğrulama
 
 * Depoda `build.gradle` (Groovy) veya `pom.xml` bulunmamalı. Code review'da kontrol edilir.
-* step-01.16 (CI) ile CI, `gradle/actions/wrapper-validation` ile wrapper jar'ının resmi olduğunu doğrular.
+* step-01.18 (CI) ile CI, `gradle/actions/wrapper-validation` ile wrapper jar'ının resmi olduğunu doğrular.
 
 ## Seçeneklerin Artı ve Eksileri
 
@@ -157,6 +157,6 @@ JetBrains'in deneysel, bağımsız build aracı. Kısa ve bildirimsel YAML yapı
 * **Java 25 uyumu:** Gradle, Java 25'i 9.1.0'dan (Eylül 2025) itibaren destekler. Gradle 8.x Java 25 üzerinde çalışamaz.
   ([Gradle uyumluluk matrisi](https://docs.gradle.org/current/userguide/compatibility.html))
 * **Güvenlik:** Gradle 9.9.x yamaları, Kotlin DSL eklenti erişimcilerinde kod enjeksiyonu dahil güvenlik açıklarını kapatmıştır.
-  Bu yüzden en son yama (9.9.4) seçilmiştir. Güncellemeler step-01.17'deki Dependabot ile takip edilecektir.
+  Bu yüzden en son yama (9.9.4) seçilmiştir. Güncellemeler step-01.19'daki Dependabot ile takip edilecektir.
   ([Gradle 9.9.4 sürüm notları](https://docs.gradle.org/current/release-notes.html), [Gradle sürümleri](https://gradle.org/releases/))
 * İlgili ADR'ler: ADR-0004 (version catalog ile sürüm yönetimi). Convention plugin'ler ortak build mantığı gerektiğinde (step-01.8 civarı) ayrı bir ADR ile değerlendirilecektir.

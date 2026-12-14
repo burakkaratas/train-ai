@@ -36,7 +36,7 @@ event-service/src/
 | **JUnit 6** (Boot 4.2 BOM'u ile 6.1.3) | JUnit 5; Platform 1.x, Jupiter 5.x ayrı sürümlerde | Tek sürüm numarası, Java 17 tabanı, JSpecify | Tüm testler |
 | **`MockMvcTester`** (Framework 6.2+) | `mockMvc.perform(get(..)).andExpect(jsonPath("$.x", is(..)))` | `assertThat(mvc.get().uri(..)).hasStatusOk().bodyJson()...` | `ThreadInfoControllerWebTest` |
 | **`@WebMvcTest` yeni paketi** (Boot 4) | `org.springframework.boot.test.autoconfigure.web.servlet` | `org.springframework.boot.webmvc.test.autoconfigure` | `ThreadInfoControllerWebTest` |
-| **`@MockBean` kaldırıldı** (Boot 4) | `@MockBean` | `@MockitoBean` (step-01.10'da kullanılacak) | - |
+| **`@MockBean` kaldırıldı** (Boot 4) | `@MockBean` | `@MockitoBean` (step-01.12'de kullanılacak) | - |
 | **Mockito `-javaagent`** (JEP 451) | Mockito çalışma anında kendini ekler, JDK uyarı verir | Agent JVM başlarken yüklenir | `build.gradle.kts` → `mockitoAgent` |
 | **JVM Test Suites** (Gradle) | Tek `src/test` veya üçüncü taraf eklenti | `testing { suites { register<JvmTestSuite>("integrationTest") } }` | `build.gradle.kts` |
 | **Gradle 9.6 delegate deprecation'ı** | `val x by configurations.creating`, `val t by getting(...)` | `configurations.create("x")`, `getByName<T>("t")` | `build.gradle.kts` |

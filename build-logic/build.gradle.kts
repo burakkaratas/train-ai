@@ -1,0 +1,11 @@
+plugins {
+    // kotlin-dsl: src/main/kotlin altındaki *.gradle.kts dosyalarını "precompiled script plugin"lere derler.
+    // Dosya adı eklenti id'si olur: ticketing.java-conventions.gradle.kts -> id("ticketing.java-conventions")
+    `kotlin-dsl`
+}
+
+dependencies {
+    // Convention plugin'lerin uyguladığı üçüncü taraf eklentiler build-logic'in classpath'inde olmalı.
+    // Burada (normal bir build dosyasında) catalog erişimcileri çalışır.
+    implementation(libs.spring.boot.gradle.plugin)
+}

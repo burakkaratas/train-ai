@@ -88,7 +88,7 @@ Uygulama kuralları:
 
 * `EventServiceApplicationTest.runsOnJava25` testi çalışma zamanının Java 25 olduğunu doğrular.
 * `EventServiceApplicationTest.requestsAreHandledOnVirtualThreads` testi isteklerin sanal thread'de işlendiğini doğrular.
-* Spring Boot 4.2.x yamaları step-01.17'de kurulacak Dependabot ile takip edilir.
+* Spring Boot 4.2.x yamaları step-01.19'da kurulacak Dependabot ile takip edilir.
 
 ## Seçeneklerin Artı ve Eksileri
 
@@ -160,7 +160,7 @@ RFC 9457 hata yönetiminin kolay etkinleştirilmesi, AMQP 1.0 desteği, Kafka ka
 [tecadmin: Boot 4.2](https://tecadmin.net/software/spring-boot/4-2/))
 
 * İyi, çünkü en güncel sürümdür ve en uzun OSS desteğine sahiptir (Aralık 2027).
-* İyi, çünkü Framework 7.1'in hata yönetimi kolaylığı step-01.12 (ProblemDetail) için doğrudan işimize yarar.
+* İyi, çünkü Framework 7.1'in hata yönetimi kolaylığı step-01.14 (ProblemDetail) için doğrudan işimize yarar.
 * Kötü, çünkü bir aylık yeni bir sürümdür. 4.2.0'da hatalar çıkabilir, yamalar takip edilmelidir.
 
 ### Quarkus

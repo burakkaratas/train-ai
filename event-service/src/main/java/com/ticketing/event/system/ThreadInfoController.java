@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Öğretici amaçlı geçici uç nokta: isteğin hangi tür thread'de işlendiğini gösterir.
  * {@code spring.threads.virtual.enabled=true} açıkken Tomcat her isteği bir sanal thread'de çalıştırır.
  *
- * <p>Gerçek REST API kuralları step-01.10'da (ADR-0009) gelecek.
+ * <p>Gerçek REST API kuralları step-01.12'de (ADR-0011) gelecek.
  */
 @RestController
 class ThreadInfoController {
