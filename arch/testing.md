@@ -1,0 +1,62 @@
+# Test Stratejisi
+
+Karar: [ADR-0006](adr/0006-test-stratejisi.md). Bu dosya yaşayan bir dokümandır; yeni test türleri eklendikçe güncellenir.
+
+## Şekil: mikroservis için "petek" ağırlıklı piramit
+
+```
+                 ┌──────────┐
+                 │   E2E    │  az: kritik kullanıcı akışları (step-13)
+              ┌──┴──────────┴──┐
+              │ Contract/Smoke │  servisler arası sözleşme, dağıtım sonrası kontrol (step-05)
+          ┌───┴────────────────┴───┐
+          │      Integration       │  ÇOK: gerçek Spring context, Testcontainers ile gerçek Postgres/Redis/Kafka
+          │  (slice + full + TC)   │
+      ┌───┴────────────────────────┴───┐
+      │             Unit               │  domain mantığı: saf Java, milisaniyeler
+      └────────────────────────────────┘
+        + statik analiz: Checkstyle, ArchUnit, JSpecify (step-01.7, 01.8)
+        + yük ve mutasyon testleri: Gatling, PIT (step-03, step-04)
+```
+
+Klasik piramitten farkı: mikroservislerde hataların çoğu bileşenlerin **birleştiği** yerde çıkar
+(SQL, JSON, Kafka serileştirme, HTTP istemcisi). Bu yüzden integration katmanı geniş tutulur.
+Domain mantığı (koltuk kuralları, saga durum geçişleri) yine unit testlerle kapsanır.
+
+## Test türleri
+
+| Tür | Nerede | Gradle görevi | Ad kalıbı | Araçlar | Ne zaman? |
+|---|---|---|---|---|---|
+| **Unit** | `src/test` | `test` | `*Test` | JUnit 6, AssertJ, Mockito | Saf mantık; Spring yok |
+| **Slice** | `src/test` | `test` | `*WebTest`, `*RepositoryTest` | `@WebMvcTest` + `MockMvcTester`, `@DataJpaTest` | Bir katmanın çatıyla entegrasyonu |
+| **Integration** | `src/integrationTest` | `integrationTest` | `*IT` | `@SpringBootTest`, `RestTestClient`, Testcontainers (step-02) | Uygulama gerçekten ayağa kalkar |
+| **Contract** | step-05 | | | Spring Cloud Contract | Servisler arası API ve mesaj sözleşmesi |
+| **Smoke** | step-05 | | | Java betiği (`java SmokeTest.java`) | Dağıtım sonrası "sistem ayakta mı?" |
+| **Yük** | step-04 | | | Gatling | Eşzamanlılık ve performans |
+| **Mutasyon** | step-03 | | | PIT | Testler gerçekten hata yakalıyor mu? |
+| **E2E** | step-13 | | | | Kritik kullanıcı akışları |
+
+`./gradlew check` hem `test` hem `integrationTest` görevlerini çalıştırır. Önce hızlı testler çalışır.
+
+## Kurallar
+
+1. **Her özellik testiyle gelir.** Testi olmayan kod commit'lenmez.
+2. **En alt uygun seviyede test et.** Bir davranış unit testle doğrulanabiliyorsa integration testi yazılmaz.
+   Sadece üst seviyenin görebildiği davranış (ör. sanal thread'ler, gerçek veritabanı kısıtı) üst seviyede test edilir.
+3. **Given / When / Then** yapısı kullanılır.
+4. **Doğrulamalar AssertJ ile yazılır.** Hamcrest ve JUnit'in `assertEquals` metodu kullanılmaz.
+5. **Spring Boot 4'te `@MockBean` yoktur.** `@MockitoBean` ve `@MockitoSpyBean` kullanılır.
+6. **Mockito agent olarak yüklenir** (`-javaagent`). Çalışma anında kendini ekleme (self-attach) uyarısı kabul edilmez.
+7. **Unit test sınıfları paralel çalışır** (`junit-platform.properties`). Integration testleri sırayla çalışır.
+
+## event-service'te aynı bileşen, üç seviye
+
+`ThreadInfoController` üç seviyede test edilir. Her seviye neyi görebildiğini ve göremediğini gösterir:
+
+| Test | Seviye | Süre* | Ne görebilir? | Ne göremez? |
+|---|---|---|---|---|
+| `ThreadInfoControllerTest` | Unit | 0.16 sn | Metodun döndürdüğü değer; sanal thread'i kendisi başlatıp deneyebilir | URL, JSON, HTTP durum kodu |
+| `ThreadInfoControllerWebTest` | Slice | 3.6 sn | URL eşleşmesi, JSON biçimi, 404 | Tomcat, sanal thread'ler (istek test thread'inde çalışır) |
+| `EventServiceApplicationIT` | Integration | 4.2 sn | Gerçek sunucu, sanal thread'ler, Actuator | - (ama en yavaşı) |
+
+\* Bu makinede ölçülmüştür; ilk Spring context yüklemesi dahildir.

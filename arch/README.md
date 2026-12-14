@@ -8,6 +8,7 @@ arch/
 ├── README.md        # bu dosya
 ├── roadmap.md       # adımların yol haritası
 ├── services.md      # servis haritası: bounded context'ler, context map, portlar
+├── testing.md       # test stratejisi: test türleri, kurallar, araçlar
 ├── adr/             # Mimari Karar Kayıtları (Architecture Decision Records)
 │   ├── README.md    # ADR indeksi ve durumları
 │   ├── template.md  # MADR şablonu (Türkçe)

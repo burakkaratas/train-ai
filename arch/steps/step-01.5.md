@@ -70,4 +70,4 @@ cd event-service
 
 ## Sonraki adım
 
-`step-01.6`: Test stratejisi (ADR-0006)
+[`step-01.6`](step-01.6.md): Test stratejisi (ADR-0006)

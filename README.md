@@ -12,6 +12,7 @@ Her kararın gerekçesi, değerlendirilen alternatifler ve kaynaklar ile birlikt
 | [arch/README.md](arch/README.md) | Mimari dokümanların giriş noktası |
 | [arch/roadmap.md](arch/roadmap.md) | Tüm adımların yol haritası |
 | [arch/services.md](arch/services.md) | Servisler, sorumlulukları ve port haritası |
+| [arch/testing.md](arch/testing.md) | Test stratejisi ve test türleri |
 | [arch/adr/README.md](arch/adr/README.md) | Mimari karar kayıtları (ADR) indeksi |
 | [arch/steps/](arch/steps/) | Her adımın anlatımı ve deneme komutları |
 

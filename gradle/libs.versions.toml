@@ -23,7 +23,8 @@ spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-
 # --- Test ---
 spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
 spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-resttestclient" }
-junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+# Mockito jar'ı test JVM'ine -javaagent olarak verilir (JEP 451, ADR-0006). Sürüm BOM'dan.
+mockito-core = { module = "org.mockito:mockito-core" }
 
 [bundles]
 # Birlikte kullanılan bağımlılık grupları: build dosyasında tek satır.

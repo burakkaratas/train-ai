@@ -10,14 +10,17 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Uygulamayı rastgele bir portta gerçekten ayağa kaldırır ve gerçek HTTP istekleri atar.
+ * Integration testi (test piramidinde üst seviye, ADR-0006).
  *
- * <p>YENİ (Framework 7): {@link RestTestClient}. Eskiden ya MockMvc (sunucusuz) ya da TestRestTemplate
- * (Boot 4.2'de deprecated) kullanılırdı. RestTestClient ikisini de tek bir akıcı API ile kapsar.
+ * <p>Uygulama rastgele bir portta gerçekten ayağa kalkar (Tomcat, sanal thread'ler, Actuator dahil)
+ * ve gerçek HTTP istekleri atılır. En gerçekçi ama en yavaş test türüdür.
+ * Sadece alt seviyelerin göremediği davranışlar burada test edilir.
+ *
+ * <p>Adlandırma: integration testleri {@code *IT} ile biter ve {@code src/integrationTest} altında durur.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
-class EventServiceApplicationTest {
+class EventServiceApplicationIT {
 
     @Autowired
     RestTestClient client;
@@ -30,16 +33,16 @@ class EventServiceApplicationTest {
                 .expectBody().jsonPath("$.status").isEqualTo("UP");
     }
 
+    /**
+     * Sadece burada test edilebilir: sanal thread'leri Tomcat kullanır.
+     * Slice testinde (MockMvc) gerçek bir sunucu olmadığı için istek test thread'inde çalışır.
+     */
     @Test
     void requestsAreHandledOnVirtualThreads() {
-        var body = client.get().uri("/internal/thread-info")
+        client.get().uri("/internal/thread-info")
                 .exchange()
                 .expectStatus().isOk()
-                .expectBody(String.class)
-                .returnResult()
-                .getResponseBody();
-
-        assertThat(body).contains("\"virtual\":true");
+                .expectBody().jsonPath("$.virtual").isEqualTo(true);
     }
 
     @Test

@@ -1,0 +1,47 @@
+package com.ticketing.event.system;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+/**
+ * Slice testi (piramidin orta seviyesi, ADR-0006).
+ *
+ * <p>{@code @WebMvcTest} uygulamanın tamamını değil, sadece web katmanını (controller, JSON dönüşümü,
+ * hata yönetimi) yükler. Gerçek sunucu yoktur; istekler MockMvc ile bellekte işlenir.
+ * Bu sayede URL eşleşmesi, HTTP durum kodu ve JSON biçimi hızlıca test edilir.
+ *
+ * <p>YENİ (Framework 6.2 / Boot 3.4+): {@link MockMvcTester}. Klasik MockMvc'nin
+ * {@code andExpect(jsonPath(...))} zinciri yerine AssertJ ile akıcı doğrulama yapar.
+ *
+ * <p>YENİ (Boot 4): {@code @WebMvcTest} paketi değişti
+ * ({@code org.springframework.boot.webmvc.test.autoconfigure}) ve {@code @MockBean} kaldırıldı.
+ * Yerine Framework'ün {@code @MockitoBean} anotasyonu kullanılır (step-01.9'da göreceğiz).
+ */
+@WebMvcTest(ThreadInfoController.class)
+class ThreadInfoControllerWebTest {
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @Test
+    void returnsThreadInfoAsJson() {
+        assertThat(mvc.get().uri("/internal/thread-info"))
+                .hasStatusOk()
+                .hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON)
+                .bodyJson()
+                .hasPathSatisfying("$.javaVersion", v -> assertThat(v).asString().startsWith("25"))
+                // DİKKAT: MockMvc'de gerçek Tomcat olmadığı için istek test thread'inde işlenir.
+                // Sanal thread davranışı bu seviyede GÖRÜLEMEZ, onu integration testi doğrular.
+                .hasPathSatisfying("$.virtual", v -> assertThat(v).isEqualTo(false));
+    }
+
+    @Test
+    void returnsNotFoundForUnknownPath() {
+        assertThat(mvc.get().uri("/internal/yok")).hasStatus(404);
+    }
+}
