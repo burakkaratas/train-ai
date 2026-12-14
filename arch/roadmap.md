@@ -45,7 +45,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.10` | 0009 Derleme zamanı hata analizi: Error Prone ve NullAway | JSpecify `@NullMarked` kurallarının derleyicide denetlenmesi |
 | `step-01.11` | 0010 Hexagonal paket yapısı ve ArchUnit | Ports & adapters, ortak `architecture-rules` kütüphanesi, her paket `@NullMarked` olmalı |
 | `step-01.12` | 0011 REST API kuralları | `/api/v1/events` komut uç noktaları (bellekte), UUID v7, cursor sayfalama, Spring 7 API versiyonlama, `@WebMvcTest`, `@MockitoBean` |
-| `step-01.13` | 0012 Kimlik sağlayıcı: Keycloak (OIDC) | Docker Compose ile Keycloak, realm, roller (CUSTOMER, ORGANIZER, ADMIN), test kullanıcıları, `locale` claim |
+| `step-01.13` | 0012 Kimlik sağlayıcı: Keycloak (OIDC) | Kökte `compose.yaml`: Keycloak 26.8 ve onun PostgreSQL 18 veritabanı; realm dosyası, roller (CUSTOMER, ORGANIZER, ADMIN), test kullanıcıları, `locale` claim |
 | `step-01.14` | 0013 JWT doğrulama: gateway ve her servis | `oauth2-resource-server`, token relay, güvenlik testleri |
 | `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | `Event.organizerId`, `@PreAuthorize`, sahiplik kontrolü domain'de |
 | `step-01.16` | 0015 OpenAPI / springdoc | Swagger UI |

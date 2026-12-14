@@ -67,6 +67,8 @@ flowchart LR
 
 | Altyapı | Port | Adım |
 |---|---|---|
+| Keycloak (OIDC) | 8180 (yönetim portu 9000 host'a açık değil) | step-01.13 |
+| Keycloak'ın PostgreSQL'i | host'a açık değil | step-01.13 |
 | PostgreSQL | 5432 | step-02 |
 | Redis | 6379 | step-04 |
 | Kafka | 9092 | step-08 |

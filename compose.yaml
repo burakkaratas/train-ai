@@ -1,0 +1,70 @@
+# Yerel geliştirme altyapısı. Servisler bu dosyaya bağlı değildir; her biri yine tek başına build edilir.
+#
+#   docker compose up -d            her şeyi başlat
+#   docker compose up -d keycloak   sadece Keycloak (ve bağımlı olduğu veritabanı)
+#   docker compose down             durdur (veriler volume'de kalır)
+#   docker compose down -v          durdur ve verileri sil (realm dosyası bir sonraki açılışta yeniden içe aktarılır)
+#
+# Şifreler sadece yerel geliştirme içindir. Değiştirmek için kökte bir .env dosyası yazın (git'e girmez).
+name: ticketing
+
+services:
+  # Keycloak'ın kendi veritabanı (ADR-0012). Servislerin veritabanları step-02'de ayrıca gelir.
+  # Sürüm 18: Keycloak 26.8 PostgreSQL 14-18'i destekler, 19'u henüz desteklemez.
+  keycloak-db:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+    volumes:
+      # postgres:18 imajı veriyi /var/lib/postgresql/18/docker altına yazar; volume bir üst klasöre bağlanır.
+      - keycloak-db-data:/var/lib/postgresql
+    # Host'a port açılmaz: bu veritabanına sadece Keycloak, compose ağının içinden erişir.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Kimlik sağlayıcı (OIDC), ADR-0012.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # start-dev: HTTP'ye izin verir, tema önbelleği kapalıdır. Üretimde "start" ve TLS kullanılır.
+    # --import-realm: /opt/keycloak/data/import altındaki realm dosyalarını, realm henüz yoksa içe aktarır.
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:-keycloak}
+      # Token'lardaki "iss" değeri isteğin geldiği adresten değil, buradan gelir. Böylece host'tan (localhost:8180)
+      # ve ileride compose ağının içinden (keycloak:8080) gelen istekler aynı issuer'ı görür.
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # master realm'indeki yönetici (http://localhost:8180/admin). Uygulama kullanıcıları ticketing realm'indedir.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak/ticketing-realm.json:/opt/keycloak/data/import/ticketing-realm.json:ro
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    healthcheck:
+      # İmajda curl yok; bash'in /dev/tcp özelliğiyle yönetim portuna (9000) düz bir HTTP isteği gönderilir.
+      test:
+        - "CMD-SHELL"
+        - >-
+          exec 3<>/dev/tcp/localhost/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          cat <&3 | grep -q '"UP"'
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  keycloak-db-data:

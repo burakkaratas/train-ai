@@ -180,4 +180,4 @@ Kod değiştiren alıştırmalardan sonra değişikliği geri alın (`git checko
 
 ## Sonraki adım
 
-`step-01.13`: Kimlik sağlayıcı: Keycloak (ADR-0012). Docker Compose ile Keycloak, realm, roller ve test kullanıcıları.
+[`step-01.13`](step-01.13.md): Kimlik sağlayıcı: Keycloak ([ADR-0012](../adr/0012-kimlik-saglayici-keycloak-oidc.md)). Docker Compose ile Keycloak, realm, roller ve test kullanıcıları.

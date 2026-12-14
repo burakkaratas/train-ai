@@ -1,0 +1,137 @@
+{
+  "realm": "ticketing",
+  "displayName": "Ticketing",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["tr", "en"],
+  "defaultLocale": "tr",
+  "accessTokenLifespan": 300,
+  "roles": {
+    "realm": [
+      { "name": "CUSTOMER", "description": "Bilet arar ve satın alır" },
+      { "name": "ORGANIZER", "description": "Kendi etkinliklerini oluşturur ve yönetir" },
+      { "name": "ADMIN", "description": "Tüm etkinlikleri ve rezervasyonları yönetir" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ticketing-web",
+      "name": "Ticketing web istemcisi",
+      "description": "Tarayıcı istemcisi: Authorization Code + PKCE (S256). Gizli anahtarı yoktur (public client).",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:8080/*", "http://127.0.0.1:9999/callback"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-ticketing-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ticketing-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "ticketing-dev-cli",
+      "name": "Sadece yerel geliştirme: curl ve testler",
+      "description": "Resource Owner Password Credentials grant açık. OAuth 2.1'de kaldırıldı; üretimde bu client olmaz (ADR-0012).",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-ticketing-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "ticketing-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ayse",
+      "email": "ayse@ticketing.test",
+      "emailVerified": true,
+      "firstName": "Ayşe",
+      "lastName": "Yılmaz",
+      "enabled": true,
+      "attributes": { "locale": ["tr"] },
+      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "realmRoles": ["CUSTOMER"]
+    },
+    {
+      "username": "john",
+      "email": "john@ticketing.test",
+      "emailVerified": true,
+      "firstName": "John",
+      "lastName": "Smith",
+      "enabled": true,
+      "attributes": { "locale": ["en"] },
+      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "realmRoles": ["CUSTOMER"]
+    },
+    {
+      "username": "orhan",
+      "email": "orhan@ticketing.test",
+      "emailVerified": true,
+      "firstName": "Orhan",
+      "lastName": "Demir",
+      "enabled": true,
+      "attributes": { "locale": ["tr"] },
+      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "realmRoles": ["ORGANIZER"]
+    },
+    {
+      "username": "zeynep",
+      "email": "zeynep@ticketing.test",
+      "emailVerified": true,
+      "firstName": "Zeynep",
+      "lastName": "Kaya",
+      "enabled": true,
+      "attributes": { "locale": ["tr"] },
+      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "realmRoles": ["ORGANIZER"]
+    },
+    {
+      "username": "ada",
+      "email": "ada@ticketing.test",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Aydın",
+      "enabled": true,
+      "attributes": { "locale": ["tr"] },
+      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "realmRoles": ["ADMIN"]
+    }
+  ]
+}

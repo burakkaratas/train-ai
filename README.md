@@ -26,12 +26,25 @@ Gereken tek şey JDK 25. Gradle kurulumu gerekmez, wrapper kendini indirir.
 cd event-service && ./gradlew build  # tek bir servis, tamamen bağımsız
 ```
 
+Yerel altyapı (Keycloak; ileride Postgres, Redis, Kafka) için Docker gerekir. Build ve testler için gerekmez:
+
+```bash
+docker compose up -d --wait        # altyapıyı başlat ve hazır olmasını bekle
+docker compose down                # durdur (veriler kalır); -v ile veriler de silinir
+```
+
+| Bileşen | Adres | Giriş |
+|---|---|---|
+| Keycloak yönetim konsolu | http://localhost:8180/admin | `admin` / `admin` |
+| Test kullanıcıları (`ticketing` realm) | `ayse`, `john`, `orhan`, `zeynep`, `ada` | parola `test` ([ADR-0012](arch/adr/0012-kimlik-saglayici-keycloak-oidc.md)) |
+
 Servislerin ortak parçaları:
 
 | Klasör | İçerik |
 |---|---|
 | `build-logic/` | Ortak build ayarları, convention plugin'ler ([ADR-0007](arch/adr/0007-ortak-build-mantigi-build-logic-convention-plugin.md)) |
 | `architecture-rules/` | Ortak ArchUnit kuralları, sadece testlerde ([ADR-0010](arch/adr/0010-hexagonal-paket-yapisi-ve-archunit.md)) |
+| `keycloak/` | Keycloak realm dosyası: roller, client'lar, test kullanıcıları |
 
 ## Bir adımı incelemek
 

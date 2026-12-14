@@ -28,3 +28,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0009](0009-derleme-zamani-hata-analizi-error-prone-ve-nullaway.md) | Derleme sırasında Error Prone ile hata kalıplarını, NullAway ile JSpecify null güvenliğini denetle; uyarıları hata say | accepted | step-01.10 |
 | [0010](0010-hexagonal-paket-yapisi-ve-archunit.md) | Servislerin içini hexagonal (ports & adapters) paketlere ayır; kuralları ortak bir ArchUnit kütüphanesiyle her serviste test et | accepted | step-01.11 |
 | [0011](0011-rest-api-kurallari.md) | REST API'yi yolda sürümle (`/api/v1`), kimlikleri UUID v7 yap, durumu komut uç noktalarıyla değiştir ve listeleri cursor ile sayfala | accepted | step-01.12 |
+| [0012](0012-kimlik-saglayici-keycloak-oidc.md) | Kimlik sağlayıcı olarak Keycloak (OIDC) kullan; yerelde Docker Compose ile, kendi PostgreSQL veritabanıyla ve repodaki realm dosyasından çalıştır | accepted | step-01.13 |
