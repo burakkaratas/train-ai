@@ -46,7 +46,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.11` | 0010 Paket yapısı ve ArchUnit | Feature bazlı paketleme, katman kuralları |
 | `step-01.12` | 0011 REST API kuralları | `/api/v1/events` CRUD (bellekte), `@WebMvcTest`, `@MockitoBean` |
 | `step-01.13` | 0012 OpenAPI / springdoc | Swagger UI |
-| `step-01.14` | 0013 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi, hata kataloğu ve `raise(...)` fabrikası (`EVT-BUS-0001`), ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |
+| `step-01.14` | 0013 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi (tip ve HTTP durumu sınıftan), `EVT-BUS-0001` kodları, ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |
 | `step-01.15` | 0014 i18n ve hata mesajı çözümleme zinciri | Katalog zinciri, ilk katman classpath dosyası; TR (varsayılan) ve EN, `Accept-Language` |
 | `step-01.16` | 0015 Yapılandırılmış JSON loglama | ECS formatı, MDC |
 | `step-01.17` | 0016 JaCoCo | Kapsama raporu ve alt eşik |
@@ -58,7 +58,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-02 | Postgres, Flyway, Hibernate 7, N+1; hata kataloğu için DB katmanı (`error_definition` tablosu) ve Caffeine L1 cache | `@DataJpaTest`, Testcontainers Postgres |
+| step-02 | Postgres, Flyway, Hibernate 7, N+1; hata kataloğu için DB katmanı (`error_message` tablosu) ve Caffeine L1 cache | `@DataJpaTest`, Testcontainers Postgres |
 | step-03 | Optimistic locking (`@Version`) | Eşzamanlılık testi, PIT mutation testing |
 | step-04 | Redis cache ve koltuk hold (`SET NX PX`); hata kataloğu için Redis L2 cache ve pub/sub ile L1 temizleme | Gatling yük testi (aynı koltuğa 500 istek) |
 | step-05 | booking- ve payment-service iş mantığı, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
@@ -78,27 +78,45 @@ Hedef tasarım (kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler i
 * **Hata başına exception sınıfı yazılmaz.** `EventNotFoundException` gibi sınıflar yoktur. Sadece dört **tip** sınıfı vardır:
   `sealed` bir `TicketingException`, yalnızca `BusinessException`, `ValidationException`, `ApiCallException` ve
   `SystemException` alt tiplerine izin verir (`permits`). Handler bunları pattern matching `switch` ile eksiksiz işler.
-* **Hatalar ortak bir dış katalogda tanımlanır**, kodda değil. Her kayıt kodu, tipi, HTTP durumunu ve TR/EN mesajları içerir:
+* **Tip, fırlatılan exception'dan gelir; katalog tip tutmaz.** Geliştirici dört sınıftan birini fırlatır, katalog sadece
+  kodun mesajlarını sağlar:
+
+  ```java
+  throw new BusinessException("EVT-BUS-0001", eventId);
+  throw new ValidationException("EVT-VAL-0001", date);
+  ```
+
+* **HTTP durumu da tipten gelir.** Handler `switch` ile eşler; ilk öneri şöyle (ADR-0013'te kesinleşecek):
+
+  | Tip | HTTP |
+  |---|---|
+  | `ValidationException` | 400 |
+  | `BusinessException` | 422 |
+  | `ApiCallException` | 502 / 503 |
+  | `SystemException` | 500 |
+
+* **Ortak dış katalog yalnızca kod ve mesajları tutar**, kodda tanım yoktur:
 
   ```
-  code         | type       | http | tr                          | en
-  EVT-BUS-0001 | BUSINESS   | 404  | Etkinlik bulunamadı: {0}    | Event not found: {0}
-  EVT-VAL-0001 | VALIDATION | 400  | Geçersiz tarih: {0}         | Invalid date: {0}
+  code         | locale | message
+  EVT-BUS-0001 | tr     | Etkinlik bulunamadı: {0}
+  EVT-BUS-0001 | en     | Event not found: {0}
   ```
 
-* **Kod hatayı katalogdan okuyup fırlatır:** `throw errors.raise("EVT-BUS-0001", eventId);`
-  Fabrika kaydı katalogdan bulur ve tipine göre doğru exception'ı üretir. Kod biçimi `SERVİS-TİP-NUMARA`'dır.
-  Bilinmeyen bir kod `SystemException`'a dönüşür ve loglanır.
+  Kod biçimi `SERVİS-TİP-NUMARA`'dır. Koddaki tip parçası (`BUS`, `VAL`, `API`, `SYS`) destek ekibinin kodu okuyarak
+  tipi anlaması içindir ve fırlatılan sınıfla tutarlı olmalıdır.
+  Katalogda bulunmayan bir kod, mesaj yerine kodun kendisiyle döner ve uyarı olarak loglanır.
 * **Katalog zinciri:** `cache → DB → classpath dosyası`. Her katman kendi adımında eklenir:
 
   | Katman | Adım |
   |---|---|
-  | Classpath dosyası (tanımlar ve TR/EN mesajlar; son çare, her zaman var) | step-01.14, step-01.15 |
-  | DB: `error_definition` tablosu (deploy etmeden ekleme ve değiştirme) | step-02 |
+  | Classpath dosyası (TR/EN mesajlar; son çare, her zaman var) | step-01.15 |
+  | DB: `error_message` tablosu (deploy etmeden ekleme ve değiştirme) | step-02 |
   | L1 Caffeine (servis belleği) | step-02 |
   | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04 |
 
-* **Bilinen takas:** Kod string olduğu için yanlış yazılmış bir kod derleme anında yakalanmaz. Bunu bir testle telafi edeceğiz:
-  kaynak koddaki her `raise("...")` kodunun classpath kataloğunda bulunduğu build sırasında doğrulanır.
+* **Build sırasında doğrulama:** Kod string olduğu için yazım hatası derleyicide yakalanmaz. Bir test şunları denetleyecek:
+  kaynak koddaki her kod classpath kataloğunda TR ve EN olarak var mı, ve koddaki tip parçası fırlatılan sınıfla
+  uyumlu mu (`new BusinessException("EVT-VAL-...")` hatadır).
 * Başka exception atılmasını bir ArchUnit kuralı yasaklar (step-01.14).
 * İlk olarak event-service'te yazılır; step-01.20'de platform-starter'a taşınır ve beş servis onu kullanır.
