@@ -26,6 +26,8 @@ nullaway = "0.14.4"
 archunit = "1.5.1"
 # Testcontainers Keycloak modülü (ADR-0013). Spring Boot BOM'unda yok. 4.4.x: Testcontainers 2.0.5 ve Keycloak 26.8.
 testcontainers-keycloak = "4.4.1"
+# API belgesi (ADR-0015). springdoc Spring Boot BOM'unda yok. 3.x hattı Spring Boot 4 içindir; 3.3.0, Boot 4.2.0 üzerine kurulu.
+springdoc = "3.3.0"
 
 [libraries]
 # --- BOM'lar ---
@@ -47,6 +49,8 @@ platform-starter = { module = "com.ticketing:platform-starter" }
 jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
 # Spring MVC (HandlerMethodArgumentResolver). platform-starter'da compileOnly: servis webmvc starter'ını kendisi getirir.
 spring-webmvc = { module = "org.springframework:spring-webmvc" }
+# OpenAPI belgesi + Swagger UI (ADR-0015). platform-starter üzerinden her servise gelir.
+springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
 
 # --- Spring Cloud (sürüm spring-cloud BOM'undan gelir) ---
 # Gateway'in Servlet/WebMVC varyantı. WebMVC ile WebFlux karşılaştırması step-12'de ADR ile yapılacak.

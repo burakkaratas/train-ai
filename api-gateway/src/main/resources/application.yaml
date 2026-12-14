@@ -16,6 +16,23 @@ spring:
               uri: ${services.event-service.url}
               predicates:
                 - Path=/api/v1/events,/api/v1/events/**
+            # ADR-0015: event-service'in API belgesi, gateway'deki Swagger UI için. Belge token istemez (iki tarafta
+            # da platform-starter'ın belge zinciri). İstek servise /v3/api-docs olarak gider.
+            - id: event-service-api-docs
+              uri: ${services.event-service.url}
+              predicates:
+                - Path=/v3/api-docs/event-service
+              filters:
+                - SetPath=/v3/api-docs
+
+# ADR-0015: gateway'in kendi controller'ı yok; Swagger UI servislerin belgelerini listeler. Belgelerde sunucu adresi
+# göreli ("/") olduğu için "Try it out" istekleri de gateway'den geçer. Yeni servisin API'si gelince buraya eklenir.
+springdoc:
+  swagger-ui:
+    urls:
+      - name: event-service
+        url: /v3/api-docs/event-service
+    urls-primary-name: event-service
 
 # Servis adresleri. Ortam değişkeniyle değişir: SERVICES_EVENTSERVICE_URL=http://event-service:8081
 services:

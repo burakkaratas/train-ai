@@ -10,6 +10,8 @@ plugins {
 dependencies {
     // api: servisler Spring Security'yi ayrıca eklemez, bu kütüphaneyle birlikte gelir.
     api(libs.spring.boot.starter.security.oauth2.resource.server)
+    // ADR-0015: OpenAPI belgesi (/v3/api-docs) ve Swagger UI. api: servis ayrıca eklemez, belge ayarları da buradan gelir.
+    api(libs.springdoc.openapi.starter.webmvc.ui)
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
     compileOnly(libs.jakarta.servlet.api)
     compileOnly(libs.spring.webmvc)
@@ -18,6 +20,8 @@ dependencies {
     testImplementation(libs.spring.boot.starter.actuator)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)
+    // RecordContractModelConverterTest: @NotBlank kısıtlı örnek record.
+    testImplementation(libs.spring.boot.starter.validation)
 
     // testFixtures: servisler integrationTestImplementation(testFixtures(libs.platform.starter)) ile kullanır.
     testFixturesImplementation(platform(libs.spring.boot.bom))

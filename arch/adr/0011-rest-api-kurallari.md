@@ -1,4 +1,4 @@
----
+t---
 status: "accepted"
 date: 2026-12-14
 decision-makers: [proje ekibi]
@@ -106,6 +106,9 @@ class EventController {
   farktır (bkz. aşağıda artı ve eksiler).
 * Sürüm, tüm uygulama için `/api/{version}` önekinde **tek bir yerdedir**. Yeni bir sürüm, aynı controller'da
   `version = "2"` olan yeni bir metottur; değişmeyen uç noktalar `version = "1+"` (1 ve sonrası) ile tek kalır.
+* **Güncelleme (step-01.16, ADR-0015):** mapping `/api/v{version}/...` oldu. `{version}` yalnızca sayıyı yakalar; sabit
+  `v` öneki yolda kalır. İstemcinin gördüğü adres değişmedi (`/api/v1/events`). Ama belge artık adresi doğru gösteriyor
+  (eskisi `/api/1/events` yazıyordu) ve `/api/1/events` 404 dönüyor. `path-segment: 1` aynı kaldı.
 
 ### Kimlik: UUID v7
 

@@ -1,2 +1,3 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-  com.ticketing.platform.security.SecurityDefaultsEnvironmentPostProcessor
+  com.ticketing.platform.security.SecurityDefaultsEnvironmentPostProcessor,\
+  com.ticketing.platform.openapi.OpenApiDefaultsEnvironmentPostProcessor

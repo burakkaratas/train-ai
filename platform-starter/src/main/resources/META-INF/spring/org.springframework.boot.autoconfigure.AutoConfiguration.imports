@@ -1,1 +1,2 @@
 com.ticketing.platform.security.TicketingSecurityAutoConfiguration
+com.ticketing.platform.openapi.TicketingOpenApiAutoConfiguration

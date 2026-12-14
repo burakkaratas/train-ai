@@ -1,5 +1,7 @@
 package com.ticketing.event.adapter.in.web;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>Gerçek REST API kuralları step-01.12'de (ADR-0011) gelecek.
  */
+@Tag(name = "internal", description = "Teşhis uç noktaları; yalnızca yönetici")
 @RestController
 class ThreadInfoController {
 
@@ -18,9 +21,10 @@ class ThreadInfoController {
 
     // Path-segment versiyonlama (ADR-0011) her yola uygulanır: "/internal/thread-info" yolunda 1. segment
     // ("thread-info") sürüm olarak okunamaz. Bu yüzden teşhis uç noktası da sürümlü bir yolda.
-    @GetMapping(path = "/api/{version}/internal/thread-info", version = "1")
+    @GetMapping(path = "/api/v{version}/internal/thread-info", version = "1")
     // Teşhis bilgisi (JVM sürümü, thread adı) sadece yöneticiye (ADR-0014).
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(operationId = "getThreadInfo", summary = "İsteği işleyen thread'in türünü gösterir (sanal mı?)")
     ThreadInfo threadInfo() {
         Thread current = Thread.currentThread();
         return new ThreadInfo(

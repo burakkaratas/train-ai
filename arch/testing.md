@@ -30,6 +30,7 @@ Domain mantığı (koltuk kuralları, saga durum geçişleri) yine unit testlerl
 | **Unit** | `src/test` | `test` | `*Test` | JUnit 6, AssertJ, Mockito | Saf mantık; Spring yok |
 | **Slice** | `src/test` | `test` | `*WebTest`, `*RepositoryTest` | `@WebMvcTest` + `MockMvcTester`, `@DataJpaTest` | Bir katmanın çatıyla entegrasyonu |
 | **Integration** | `src/integrationTest` | `integrationTest` | `*IT` | `@SpringBootTest`, `RestTestClient`, Testcontainers (step-02) | Uygulama gerçekten ayağa kalkar |
+| **OpenAPI sözleşmesi** | `src/integrationTest` | `integrationTest` | `OpenApiContractIT` | `AbstractOpenApiContractIT` (platform-starter testFixtures) | Üretilen belge `src/main/openapi/openapi.yaml` ile aynı mı? Bilerek değişiklik: `updateOpenApi` (step-01.16) |
 | **Contract** | step-05 | | | Spring Cloud Contract | Servisler arası API ve mesaj sözleşmesi |
 | **Smoke** | step-05 | | | Java betiği (`java SmokeTest.java`) | Dağıtım sonrası "sistem ayakta mı?" |
 | **Yük** | step-04 | | | Gatling | Eşzamanlılık ve performans |

@@ -23,6 +23,8 @@ import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
@@ -132,6 +134,17 @@ class EventControllerWebTest {
     @Test
     void unsupportedVersionIsRejected() {
         assertThat(mvc.get().with(customer()).uri("/api/v9/events/{id}", ID)).hasStatus(400);
+        verifyNoInteractions(queries);
+    }
+
+    /**
+     * Eşleme {@code v{version}}: tek geçerli adres {@code /api/v1}. Eskiden ({@code {version}}) {@code /api/1} ve
+     * {@code /api/V1} de aynı kaynağa çıkıyordu; OpenAPI belgesi bunu ortaya çıkardı (ADR-0015).
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/1/events/{id}", "/api/V1/events/{id}"})
+    void versionWithoutLowercasePrefixIsNotAnAlias(String path) {
+        assertThat(mvc.get().with(customer()).uri(path, ID)).hasStatus(404);
         verifyNoInteractions(queries);
     }
 

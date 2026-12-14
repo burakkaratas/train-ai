@@ -25,6 +25,7 @@ başlattığı Keycloak container'ı için gerekir (Testcontainers, [ADR-0013](a
 ./gradlew buildAll                 # kökten: tüm servisler (test, format ve stil denetimi dahil)
 ./gradlew formatAll                # kökten: tüm servislerin kodunu formatla (Spotless)
 cd event-service && ./gradlew build  # tek bir servis, tamamen bağımsız
+cd event-service && ./gradlew updateOpenApi  # API bilerek değiştiyse sözleşme dosyasını (src/main/openapi) yeniden yaz
 ```
 
 Uygulamayı yerelde çalıştırmak için altyapı (Keycloak; ileride Postgres, Redis, Kafka) compose ile açılır:
@@ -39,6 +40,7 @@ docker compose down                # durdur (veriler kalır); -v ile veriler de 
 | Keycloak yönetim konsolu | http://localhost:8180/admin | `admin` / `admin` |
 | Test kullanıcıları (`ticketing` realm) | `ayse`, `john`, `orhan`, `zeynep`, `ada` | parola `test`; roller: ayse ve john müşteri, orhan ve zeynep organizatör, ada yönetici ([ADR-0012](arch/adr/0012-kimlik-saglayici-keycloak-oidc.md)) |
 | API | http://localhost:8080/api/v1/... (gateway) | `Authorization: Bearer <token>`; token alma: [step-01.14](arch/steps/step-01.14.md#kendin-dene) |
+| API belgesi (Swagger UI) | http://localhost:8080/swagger-ui.html (gateway, tüm servisler), http://localhost:8081/swagger-ui.html (tek servis) | **Authorize** → Keycloak girişi ([ADR-0015](arch/adr/0015-api-belgesi-openapi-springdoc.md), [step-01.16](arch/steps/step-01.16.md#kendin-dene)) |
 
 Servislerin ortak parçaları:
 
@@ -46,7 +48,7 @@ Servislerin ortak parçaları:
 |---|---|
 | `build-logic/` | Ortak build ayarları, convention plugin'ler ([ADR-0007](arch/adr/0007-ortak-build-mantigi-build-logic-convention-plugin.md)) |
 | `architecture-rules/` | Ortak ArchUnit kuralları, sadece testlerde ([ADR-0010](arch/adr/0010-hexagonal-paket-yapisi-ve-archunit.md)) |
-| `platform-starter/` | Ortak auto-configuration: JWT doğrulama, roller ve `AuthenticatedUser` ([ADR-0014](arch/adr/0014-yetkilendirme-rol-ve-sahiplik.md)); testler için Keycloak ve ortak güvenlik testi ([ADR-0013](arch/adr/0013-jwt-dogrulama-gateway-ve-her-servis.md)) |
+| `platform-starter/` | Ortak auto-configuration: JWT doğrulama, roller ve `AuthenticatedUser` ([ADR-0014](arch/adr/0014-yetkilendirme-rol-ve-sahiplik.md)); OpenAPI belgesi ([ADR-0015](arch/adr/0015-api-belgesi-openapi-springdoc.md)); testler için Keycloak ve ortak güvenlik testi ([ADR-0013](arch/adr/0013-jwt-dogrulama-gateway-ve-her-servis.md)) |
 | `keycloak/` | Keycloak realm dosyası: roller, client'lar, test kullanıcıları |
 
 ## Bir adımı incelemek

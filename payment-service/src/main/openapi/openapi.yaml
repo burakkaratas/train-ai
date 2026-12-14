@@ -1,0 +1,30 @@
+openapi: 3.1.0
+info:
+  description: "Ticketing platformu, payment-service API'si. Deneme için \"Authorize\"\
+    \ ile Keycloak'a giriş yapın (kullanıcılar: README)."
+  title: payment-service
+  version: dev
+servers:
+- url: /
+security:
+- keycloak:
+  - openid
+- bearer: []
+paths: {}
+components:
+  securitySchemes:
+    bearer:
+      bearerFormat: JWT
+      description: Başka yoldan alınmış access token (ör. step-01.13'teki Get-Token)
+      scheme: bearer
+      type: http
+    keycloak:
+      description: "Keycloak ile giriş: Authorization Code + PKCE"
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/auth
+          refreshUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/token
+          scopes:
+            openid: OpenID Connect girişi
+          tokenUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/token
+      type: oauth2

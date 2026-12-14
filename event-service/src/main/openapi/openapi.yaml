@@ -1,0 +1,377 @@
+openapi: 3.1.0
+info:
+  description: "Ticketing platformu, event-service API'si. Deneme için \"Authorize\"\
+    \ ile Keycloak'a giriş yapın (kullanıcılar: README)."
+  title: event-service
+  version: dev
+servers:
+- url: /
+security:
+- keycloak:
+  - openid
+- bearer: []
+tags:
+- description: Teşhis uç noktaları; yalnızca yönetici
+  name: internal
+- description: "Etkinlikler: oluşturma, yayınlama, erteleme, iptal ve listeleme"
+  name: events
+paths:
+  /api/v1/events:
+    get:
+      description: |-
+        Kullanıcının görebildiği etkinlikler: yayınlanmış ve iptal edilmiş olanlar ile kendi taslakları. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+
+        **Yetki:** CUSTOMER, ORGANIZER, ADMIN
+      operationId: listEvents
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - in: query
+        name: after
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventPageResponse"
+          description: Bir sayfa etkinlik
+        "400":
+          description: limit 1 ile 100 arasında değil
+        "401":
+          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
+            \ Bearer"
+        "403":
+          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
+            cıya ait değil"
+      summary: Etkinlikleri sayfa sayfa listeler
+      tags:
+      - events
+      x-required-roles:
+      - CUSTOMER
+      - ORGANIZER
+      - ADMIN
+    post:
+      description: |-
+        Etkinlik DRAFT durumunda doğar ve yayınlanana kadar yalnızca sahibi ile ADMIN görür. Sahibi, token'daki kullanıcıdır.
+
+        **Yetki:** ORGANIZER, ADMIN
+      operationId: createEvent
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEventRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResponse"
+          description: Oluşturuldu
+          headers:
+            Location:
+              description: Yeni etkinliğin adresi
+              style: simple
+        "400":
+          description: Gövde geçersiz ya da başlangıç zamanı geçmişte
+        "401":
+          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
+            \ Bearer"
+        "403":
+          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
+            cıya ait değil"
+      summary: Taslak etkinlik oluşturur
+      tags:
+      - events
+      x-required-roles:
+      - ORGANIZER
+      - ADMIN
+  /api/v1/events/{id}:
+    get:
+      description: "**Yetki:** CUSTOMER, ORGANIZER, ADMIN"
+      operationId: getEvent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResponse"
+          description: Etkinlik
+        "401":
+          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
+            \ Bearer"
+        "403":
+          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
+            cıya ait değil"
+        "404":
+          description: "Etkinlik yok ya da başkasının taslağı. İkisi ayırt edilmez:\
+            \ taslağın varlığı sızmaz."
+      summary: Tek etkinliği döner
+      tags:
+      - events
+      x-required-roles:
+      - CUSTOMER
+      - ORGANIZER
+      - ADMIN
+  /api/v1/events/{id}/cancel:
+    post:
+      description: "**Yetki:** ORGANIZER, ADMIN"
+      operationId: cancelEvent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResponse"
+          description: İptal edildi
+        "401":
+          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
+            \ Bearer"
+        "403":
+          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
+            cıya ait değil"
+        "404":
+          description: Etkinlik yok ya da başkasının taslağı
+        "409":
+          description: Etkinlik zaten iptal edilmiş
+      summary: Etkinliği iptal eder
+      tags:
+      - events
+      x-required-roles:
+      - ORGANIZER
+      - ADMIN
+  /api/v1/events/{id}/publish:
+    post:
+      description: "**Yetki:** ORGANIZER, ADMIN"
+      operationId: publishEvent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResponse"
+          description: Yayınlandı
+        "401":
+          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
+            \ Bearer"
+        "403":
+          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
+            cıya ait değil"
+        "404":
+          description: Etkinlik yok ya da başkasının taslağı
+        "409":
+          description: Etkinlik taslak değil
+      summary: Taslağı yayınlar; etkinlik herkese görünür olur
+      tags:
+      - events
+      x-required-roles:
+      - ORGANIZER
+      - ADMIN
+  /api/v1/events/{id}/reschedule:
+    post:
+      description: "**Yetki:** ORGANIZER, ADMIN"
+      operationId: rescheduleEvent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RescheduleEventRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventResponse"
+          description: Ertelendi
+        "400":
+          description: Yeni zaman geçmişte ya da gövde geçersiz
+        "401":
+          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
+            \ Bearer"
+        "403":
+          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
+            cıya ait değil"
+        "404":
+          description: Etkinlik yok ya da başkasının taslağı
+        "409":
+          description: Etkinlik iptal edilmiş
+      summary: Etkinliği yeni bir zamana erteler
+      tags:
+      - events
+      x-required-roles:
+      - ORGANIZER
+      - ADMIN
+  /api/v1/internal/thread-info:
+    get:
+      description: '**Yetki:** ADMIN'
+      operationId: getThreadInfo
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreadInfo"
+          description: OK
+        "401":
+          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
+            \ Bearer"
+        "403":
+          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
+            cıya ait değil"
+      summary: İsteği işleyen thread'in türünü gösterir (sanal mı?)
+      tags:
+      - internal
+      x-required-roles:
+      - ADMIN
+components:
+  schemas:
+    CreateEventRequest:
+      type: object
+      properties:
+        capacity:
+          type: integer
+          format: int32
+          exclusiveMinimum: 0
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+        startsAt:
+          type: string
+          format: date-time
+        venue:
+          type: string
+          maxLength: 200
+          minLength: 1
+      required:
+      - capacity
+      - name
+      - startsAt
+      - venue
+    EventPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventResponse"
+        next:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - items
+    EventResponse:
+      type: object
+      properties:
+        capacity:
+          type: integer
+          format: int32
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        organizerId:
+          type: string
+          format: uuid
+        startsAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - PUBLISHED
+          - CANCELLED
+        venue:
+          type: string
+      required:
+      - capacity
+      - id
+      - name
+      - organizerId
+      - startsAt
+      - status
+      - venue
+    RescheduleEventRequest:
+      type: object
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+      required:
+      - startsAt
+    ThreadInfo:
+      type: object
+      properties:
+        javaVersion:
+          type: string
+        name:
+          type: string
+        virtual:
+          type: boolean
+      required:
+      - javaVersion
+      - name
+      - virtual
+  securitySchemes:
+    bearer:
+      bearerFormat: JWT
+      description: Başka yoldan alınmış access token (ör. step-01.13'teki Get-Token)
+      scheme: bearer
+      type: http
+    keycloak:
+      description: "Keycloak ile giriş: Authorization Code + PKCE"
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/auth
+          refreshUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/token
+          scopes:
+            openid: OpenID Connect girişi
+          tokenUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/token
+      type: oauth2

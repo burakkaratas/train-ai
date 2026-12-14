@@ -23,12 +23,44 @@ dependencies {
     testImplementation(library("architecture-rules"))
 }
 
+// ADR-0015: servisin yayınlanmış API sözleşmesi. Koddan üretilen belgenin repodaki kopyasıdır; API değişikliği
+// PR diff'inde bu dosyada görünür.
+val openApiContract = layout.projectDirectory.file("src/main/openapi/openapi.yaml")
+val contractFileProperty = "ticketing.openapi.contract-file"
+
 testing.suites.named<JvmTestSuite>("integrationTest") {
     dependencies {
         implementation.bundle(bundle("webmvc-test"))
         // ADR-0013: gerçek Keycloak (Testcontainers) ve her servisin miras aldığı AbstractSecurityBaselineIT.
+        // ADR-0015: AbstractOpenApiContractIT de buradan gelir.
         implementation(testFixtures(library("platform-starter")))
     }
+    targets.configureEach {
+        testTask.configure {
+            systemProperty(contractFileProperty, openApiContract.asFile.absolutePath)
+            // Dosya elle değiştirilirse test yeniden çalışır; yoksa Gradle "up-to-date" deyip atlardı.
+            inputs.files(openApiContract).withPropertyName("openApiContract")
+        }
+    }
+}
+
+// ADR-0015: bilinçli bir API değişikliğinden sonra sözleşme dosyasını yeniden yazar.
+//   ./gradlew updateOpenApi
+// Yalnızca sözleşme testi çalışır; Keycloak (Docker) gerekmez.
+tasks.register<Test>("updateOpenApi") {
+    group = "documentation"
+    description = "src/main/openapi/openapi.yaml dosyasını koddan üretilen OpenAPI belgesiyle yeniden yazar."
+    val integrationTest = sourceSets.named("integrationTest").get()
+    testClassesDirs = integrationTest.output.classesDirs
+    classpath = integrationTest.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching("*OpenApiContractIT.publishedContractMatchesCode")
+    }
+    systemProperty(contractFileProperty, openApiContract.asFile.absolutePath)
+    systemProperty("ticketing.openapi.update", "true")
+    outputs.file(openApiContract)
+    outputs.upToDateWhen { _ -> false }
 }
 
 tasks.named<BootRun>("bootRun") {

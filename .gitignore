@@ -1,6 +1,8 @@
 # Gradle
 .gradle/
 build/
+# Kotlin derleyicisinin (Gradle Kotlin DSL) oturum dosyaları
+.kotlin/
 !gradle/wrapper/gradle-wrapper.jar
 
 # IDE

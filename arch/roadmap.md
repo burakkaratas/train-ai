@@ -48,12 +48,12 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.13` | 0012 Kimlik sağlayıcı: Keycloak (OIDC) | Kökte `compose.yaml`: Keycloak 26.8 ve onun PostgreSQL 18 veritabanı; realm dosyası, roller (CUSTOMER, ORGANIZER, ADMIN), test kullanıcıları, `locale` claim |
 | `step-01.14` | 0013 JWT doğrulama: gateway ve her servis | `platform-starter` açıldı (güvenlik auto-config), `oauth2-resource-server`, `aud` denetimi, gateway'de ilk route ve token relay, Testcontainers Keycloak, her serviste `SecurityBaselineIT` |
 | `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | Keycloak rolleri ve hiyerarşi (platform-starter), `@PreAuthorize`, `AuthenticatedUser`, `Event.organizerId`, sahiplik ve taslak görünürlüğü domain'de, ArchUnit: her uç nokta yetkisini yazar |
-| `step-01.16` | 0015 OpenAPI / springdoc | Swagger UI |
+| `step-01.16` | 0015 OpenAPI / springdoc | Belge koddan (platform-starter), Swagger UI'dan Keycloak girişi (PKCE), roller ve `required` belgede, gateway'de toplu UI, sözleşme dosyası + `OpenApiContractIT` + `updateOpenApi`, ArchUnit: her uç nokta `@Operation(operationId, summary)` taşır, yol `/api/v{version}` |
 | `step-01.17` | 0016 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi (tip ve HTTP durumu sınıftan), `EVT-BUS-0001` kodları, ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |
 | `step-01.18` | 0017 i18n ve hata mesajı çözümleme zinciri | Katalog zinciri, ilk katman classpath dosyası; TR (varsayılan) ve EN, `Accept-Language` |
 | `step-01.19` | 0018 Yapılandırılmış JSON loglama | ECS formatı, MDC |
 | `step-01.20` | 0019 JaCoCo | Kapsama raporu ve alt eşik |
-| `step-01.21` | 0020 CI: GitHub Actions | Servis başına build, test, statik analiz, wrapper doğrulama |
+| `step-01.21` | 0020 CI: GitHub Actions | Servis başına build, test, statik analiz, wrapper doğrulama; OpenAPI sözleşmesinde kırıcı değişiklik denetimi (oasdiff) |
 | `step-01.22` | 0021 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
 | `step-01.23` | 0022 platform-starter: hata modeli | Exception hiyerarşisi, ProblemDetail handler ve hata kataloğunun platform-starter'a taşınması (starter step-01.14'te güvenlik için açıldı) |
 
@@ -89,6 +89,14 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0012, ADR-001
 * step-01.12'deki REST API step-01.14'ten beri geçerli bir JWT ister (kimlik), step-01.15'ten beri rol ve sahiplik denetler.
 * Ret yanıtları: rol yetmezse 403, görünmeyen kaynak (başkasının taslağı) 404, görünen ama başkasına ait kaynak 403 (ADR-0014).
 * Her uç nokta metodu `@PreAuthorize` taşır; eksikse ArchUnit build'i kırar.
+* API belgesi (Swagger UI) Keycloak'a public istemci `ticketing-web` ve PKCE ile girer. Belge üretimde
+  `SPRINGDOC_API_DOCS_ENABLED=false` ile kapatılır (ADR-0015).
+* **Bilinen sorunlar:**
+  * `@Valid` doğrulaması `@PreAuthorize`'dan önce çalışır. Yetkisiz kullanıcı geçersiz gövdeyle 403 yerine 400 alır
+    ve doğrulama kurallarını öğrenir (step-01.16'da görüldü; kurallar zaten belgede açık).
+  * Belgeyi üretimde kapatmak dağıtımın işi; ilk dağıtımda (step-05) bu ayar eklenmeli.
+  * palantir-java-format, build-logic değişikliğinden sonra arada bir `NoClassDefFoundError` ile çöküyor. Kök neden
+    bilinmiyor (ADR-0015, Ek bilgiler). Görülürse `./gradlew --no-daemon` ile tekrar çalıştırın.
 * Güvenlik kuralları `platform-starter`'da bir kez yazılır ve beş servise auto-configuration ile gelir (ADR-0013).
 
 ## Hata yönetimi tasarımı
