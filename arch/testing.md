@@ -15,7 +15,7 @@ Karar: [ADR-0006](adr/0006-test-stratejisi.md). Bu dosya yaşayan bir dokümand�
       ┌───┴────────────────────────┴───┐
       │             Unit               │  domain mantığı: saf Java, milisaniyeler
       └────────────────────────────────┘
-        + statik analiz: Checkstyle, ArchUnit, JSpecify (step-01.7, 01.8)
+        + statik analiz: Checkstyle, ArchUnit, JSpecify (step-01.8, 01.9)
         + yük ve mutasyon testleri: Gatling, PIT (step-03, step-04)
 ```
 

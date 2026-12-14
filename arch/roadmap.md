@@ -28,9 +28,8 @@ Sonraki büyük adımlar sırası geldiğinde step-01 gibi küçük alt adımlar
 
 ## step-01: Temeller
 
-| Tag | ADR | İçerik |
-|---|---|---|
-Kolay takip için `step-01.N` adımının ADR'si `000N` numaralıdır.
+Her ADR bir adıma bağlıdır. `step-01.7` yeni bir karar getirmez, ADR-0005'i uygular.
+Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazladır (`step-01.8` → ADR-0007).
 
 | Tag | ADR | İçerik |
 |---|---|---|
@@ -39,18 +38,19 @@ Kolay takip için `step-01.N` adımının ADR'si `000N` numaralıdır.
 | `step-01.3` | 0003 Java 25 ve Spring Boot 4.2 | Toolchain, event-service iskeleti, Actuator, virtual threads |
 | `step-01.4` | 0004 Sürüm yönetimi: version catalog ve BOM | `libs.versions.toml`, Spring Boot BOM |
 | `step-01.5` | 0005 Mikroservisler ve bağımsız projeler | Klasör yapısı, port haritası |
-| `step-01.6` | 0006 Test stratejisi | Test piramidi, JUnit 5, AssertJ, Mockito |
-| `step-01.7` | 0007 Kod stili: Spotless ve Checkstyle | Otomatik format, stil kuralları |
-| `step-01.8` | 0008 Paket yapısı ve ArchUnit | Feature bazlı paketleme, katman kuralları |
-| `step-01.9` | 0009 REST API kuralları | `/api/v1/events` CRUD (bellekte), `@WebMvcTest` |
-| `step-01.10` | 0010 OpenAPI / springdoc | Swagger UI |
-| `step-01.11` | 0011 RFC 9457 ProblemDetail ve errorCode | Standart hata yönetimi |
-| `step-01.12` | 0012 i18n | TR (varsayılan) ve EN, `Accept-Language` |
-| `step-01.13` | 0013 Yapılandırılmış JSON loglama | ECS formatı, MDC |
-| `step-01.14` | 0014 JaCoCo | Kapsama raporu ve alt eşik |
-| `step-01.15` | 0015 CI: GitHub Actions | Build, test, statik analiz, wrapper doğrulama |
-| `step-01.16` | 0016 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
-| `step-01.17` | 0017 platform-starter | Ortak kodun auto-config starter'a taşınması |
+| `step-01.6` | 0006 Test stratejisi | Test suite'leri (unit/slice, integration), JUnit 6, AssertJ, Mockito agent |
+| `step-01.7` | *(ADR-0005'i uygular)* | 4 servis iskeleti daha (gateway, booking, payment, notification), Spring Cloud 2026.0 |
+| `step-01.8` | 0007 Kod stili ve convention plugin'ler | Otomatik format, stil kuralları, 5 servisteki build tekrarının tek yere toplanması |
+| `step-01.9` | 0008 Paket yapısı ve ArchUnit | Feature bazlı paketleme, katman kuralları |
+| `step-01.10` | 0009 REST API kuralları | `/api/v1/events` CRUD (bellekte), `@WebMvcTest`, `@MockitoBean` |
+| `step-01.11` | 0010 OpenAPI / springdoc | Swagger UI |
+| `step-01.12` | 0011 RFC 9457 ProblemDetail ve errorCode | Standart hata yönetimi |
+| `step-01.13` | 0012 i18n | TR (varsayılan) ve EN, `Accept-Language` |
+| `step-01.14` | 0013 Yapılandırılmış JSON loglama | ECS formatı, MDC |
+| `step-01.15` | 0014 JaCoCo | Kapsama raporu ve alt eşik |
+| `step-01.16` | 0015 CI: GitHub Actions | Servis başına build, test, statik analiz, wrapper doğrulama |
+| `step-01.17` | 0016 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
+| `step-01.18` | 0017 platform-starter | Ortak kodun auto-config starter'a taşınması |
 
 ## Sonraki adımlar
 
@@ -59,7 +59,7 @@ Kolay takip için `step-01.N` adımının ADR'si `000N` numaralıdır.
 | step-02 | Postgres, Flyway, Hibernate 7, N+1 | `@DataJpaTest`, Testcontainers Postgres |
 | step-03 | Optimistic locking (`@Version`) | Eşzamanlılık testi, PIT mutation testing |
 | step-04 | Redis cache ve koltuk hold (`SET NX PX`) | Gatling yük testi (aynı koltuğa 500 istek) |
-| step-05 | booking- ve payment-service, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
+| step-05 | booking- ve payment-service iş mantığı, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
 | step-06 | Distributed tracing ve logging (OpenTelemetry, LGTM) | Trace doğrulama |
 | step-07 | Resilience: Spring 7 `@Retryable` ve Resilience4j | WireMock ile hata enjeksiyonu, circuit breaker testleri |
 | step-08 | Kafka ve notification-service, retry, DLT | Contract testing (Kafka mesajları) |

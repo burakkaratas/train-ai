@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
  *
  * <p>YENİ (Boot 4): {@code @WebMvcTest} paketi değişti
  * ({@code org.springframework.boot.webmvc.test.autoconfigure}) ve {@code @MockBean} kaldırıldı.
- * Yerine Framework'ün {@code @MockitoBean} anotasyonu kullanılır (step-01.9'da göreceğiz).
+ * Yerine Framework'ün {@code @MockitoBean} anotasyonu kullanılır (step-01.10'da göreceğiz).
  */
 @WebMvcTest(ThreadInfoController.class)
 class ThreadInfoControllerWebTest {

@@ -9,10 +9,9 @@
 // ortak bir yapılandırma paylaşmaz. Her biri kendi settings, wrapper ve build dosyasına sahiptir.
 rootProject.name = "ticketing"
 
+includeBuild("api-gateway")
 includeBuild("event-service")
-// Sonraki adımlarda eklenecek:
-// includeBuild("platform-starter")      // step-01.17
-// includeBuild("booking-service")       // step-05
-// includeBuild("payment-service")       // step-05
-// includeBuild("notification-service")  // step-08
-// includeBuild("api-gateway")           // step-12
+includeBuild("booking-service")
+includeBuild("payment-service")
+includeBuild("notification-service")
+// includeBuild("platform-starter")  // step-01.18

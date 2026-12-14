@@ -11,14 +11,22 @@
 
 [versions]
 spring-boot = "4.2.0"
+# Spring Cloud release train: Boot 4.2.x ile 2026.0.x (Paddington) eşleşir. Birlikte yükseltilmeli;
+# uyumsuz sürüm, derlemede değil çalışma anında (compatibility verifier) hata verir.
+spring-cloud = "2026.0.0"
 
 [libraries]
-# --- BOM ---
+# --- BOM'lar ---
 spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-cloud-bom = { module = "org.springframework.cloud:spring-cloud-dependencies", version.ref = "spring-cloud" }
 
 # --- Spring Boot starter'ları (sürüm BOM'dan gelir) ---
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+
+# --- Spring Cloud (sürüm spring-cloud BOM'undan gelir) ---
+# Gateway'in Servlet/WebMVC varyantı. WebMVC ile WebFlux karşılaştırması step-12'de ADR ile yapılacak.
+spring-cloud-starter-gateway-server-webmvc = { module = "org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc" }
 
 # --- Test ---
 spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }

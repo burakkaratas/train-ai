@@ -46,7 +46,7 @@ flowchart LR
 ## Kurallar
 
 1. **Veri sahipliği:** Bir servis başka bir servisin veritabanına **asla** doğrudan erişmez. Veri sadece API veya olay ile alınır.
-   Her servisin ayrı veritabanı ve ayrı veritabanı kullanıcısı olur (ADR-0011, step-02).
+   Her servisin ayrı veritabanı ve ayrı veritabanı kullanıcısı olur (step-02).
 2. **Kod paylaşımı yok:** Servisler birbirinin kodunu (sınıf, DTO, entity) import etmez.
    Tek istisna, iş mantığı içermeyen `platform-starter` kütüphanesidir.
 3. **Bağımsız build:** Her servis kendi klasöründe `./gradlew build` ile tek başına derlenir, test edilir ve paketlenir.
@@ -54,13 +54,16 @@ flowchart LR
 
 ## Port haritası
 
-| Bileşen | Port | Adım |
+| Bileşen | Port | Paket | İskelet | İş mantığı |
+|---|---|---|---|---|
+| api-gateway | 8080 | `com.ticketing.gateway` | step-01.7 | step-12 |
+| event-service | 8081 | `com.ticketing.event` | step-01.3 | step-01.10, step-02 |
+| booking-service | 8082 | `com.ticketing.booking` | step-01.7 | step-05 |
+| payment-service | 8083 | `com.ticketing.payment` | step-01.7 | step-05 |
+| notification-service | 8084 | `com.ticketing.notification` | step-01.7 | step-08 |
+
+| Altyapı | Port | Adım |
 |---|---|---|
-| api-gateway | 8080 | step-12 |
-| event-service | 8081 | step-01.3 |
-| booking-service | 8082 | step-05 |
-| payment-service | 8083 | step-05 |
-| notification-service | 8084 | step-08 |
 | PostgreSQL | 5432 | step-02 |
 | Redis | 6379 | step-04 |
 | Kafka | 9092 | step-08 |

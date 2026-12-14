@@ -71,7 +71,7 @@ Uygulama kuralları [servis haritasında](../services.md#kurallar) tanımlıdır
   daha karmaşık test ve dağıtım. Gerçek bir projede bu boyutta bir sistem için önce modüler monolit önerilirdi.
   Bu maliyeti öğrenme hedefi nedeniyle bilerek kabul ediyoruz.
 * Kötü, çünkü Fowler'ın listelediği önkoşulları (hızlı ortam kurulumu, temel izleme, hızlı dağıtım) da kurmamız gerekir.
-  Bunları step-02 (Docker Compose), step-06 (gözlemlenebilirlik) ve step-01.15 (CI) karşılayacak.
+  Bunları step-02 (Docker Compose), step-06 (gözlemlenebilirlik) ve step-01.16 (CI) karşılayacak.
 * Kötü, çünkü her serviste wrapper ve settings gibi tekrarlanan dosyalar olur. Ortak build mantığı ileride
   convention plugin'lerle azaltılabilir.
 * Nötr, çünkü monorepo'da servislerin birbirine sıkı bağlanma riski vardır. Kod paylaşımı yasağı ve bağımsız build'ler bunu sınırlar.
@@ -79,7 +79,7 @@ Uygulama kuralları [servis haritasında](../services.md#kurallar) tanımlıdır
 ### Doğrulama
 
 * Her servis klasörü kendi `settings.gradle.kts` ve `gradlew` dosyasına sahip olmalı ve tek başına build edilebilmeli.
-  step-01.15'te CI her servisi ayrı bir job'da, kendi klasöründen build edecek.
+  step-01.16'da CI her servisi ayrı bir job'da, kendi klasöründen build edecek.
 * Bir servisin `build.gradle.kts` dosyası başka bir servise bağımlılık (`com.ticketing:booking-service` vb.) içermemeli. Code review'da kontrol edilir.
 * Bir servisin veritabanı kullanıcısı yalnızca kendi veritabanına yetkili olmalı (step-02).
 
@@ -173,4 +173,4 @@ ama composite build onların görevlerine bağımlılık tanımlayabilir.
 * Servis sınırları, sorumluluklar, context map ve port haritası: [arch/services.md](../services.md).
 * Kaynaklara göre monorepo bir **depolama** kararıdır, dağıtım kararı değildir. Monorepo'daki servisler yine bağımsız dağıtılabilir.
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md), [ADR-0004](0004-surum-yonetimi-version-catalog-ve-bom.md),
-  ADR-0011 (PostgreSQL ve servis başına veritabanı, step-02), ADR-0017 (platform-starter).
+  ADR-0018 (PostgreSQL ve servis başına veritabanı, step-02), ADR-0017 (platform-starter).

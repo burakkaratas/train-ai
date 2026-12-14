@@ -100,7 +100,7 @@ Gerekçe:
   `Mockito is currently self-attaching ... This will no longer work in future releases of the JDK` ve
   `WARNING: A Java agent has been loaded dynamically`.
 * **Süreler:** Unit 0.16 sn, slice 3.6 sn, integration 4.2 sn (bkz. [testing.md](../testing.md)).
-* Code review: Her yeni özellik en az bir test içermeli. step-01.14'te JaCoCo kapsama eşiği bunu otomatik denetleyecek.
+* Code review: Her yeni özellik en az bir test içermeli. step-01.15'te JaCoCo kapsama eşiği bunu otomatik denetleyecek.
 
 ## Seçeneklerin Artı ve Eksileri
 
@@ -213,7 +213,7 @@ Google'ın akıcı kütüphanesi, AssertJ'ye benzer ama API'si daha küçüktür
 ## Ek Bilgiler
 
 * **JUnit 6** (Ekim 2025): Java 17 tabanı, birleşik sürüm numarası (Platform ve Jupiter aynı sürüm),
-  JSpecify null anotasyonları. **6.1**: `@DefaultLocale` ve `@DefaultTimeZone` eklentileri (i18n testlerinde step-01.12'de kullanılacak),
+  JSpecify null anotasyonları. **6.1**: `@DefaultLocale` ve `@DefaultTimeZone` eklentileri (i18n testlerinde step-01.13'te kullanılacak),
   paralel çalıştırma için yeni bir thread havuzu tabanlı yürütücü, `AssertionFailedError` stack trace'lerinin kırpılması.
   ([JUnit 6.0.0 sürüm notları](https://docs.junit.org/6.0.0/release-notes/),
   [JUnit 6.1.0 sürüm notları](https://docs.junit.org/6.1.0/release-notes.html),
