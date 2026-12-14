@@ -120,3 +120,38 @@ Hedef tasarım (kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler i
   uyumlu mu (`new BusinessException("EVT-VAL-...")` hatadır).
 * Başka exception atılmasını bir ArchUnit kuralı yasaklar (step-01.14).
 * İlk olarak event-service'te yazılır; step-01.20'de platform-starter'a taşınır ve beş servis onu kullanır.
+
+## i18n tasarımı
+
+Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0014'te (step-01.15) yazılacak.
+
+* **Fırlatma:** Hata başına ek tanım yoktur. Exception kodu ve parametreleri taşır:
+  `throw new BusinessException("EVT-BUS-0002", eventName, 3);`
+* **Parametre biçimi:** Java `MessageFormat`, sıralı parametreler (`{0}`, `{1}`). Spring'in varsayılanıdır, ek kütüphane gerekmez.
+  Sayı ve tarih parametreleri locale'e göre biçimlenir (`{1,number}`, `{2,date,long}`).
+
+  ```properties
+  # messages_tr.properties
+  EVT-BUS-0002={0} için sadece {1} koltuk kaldı
+  # messages_en.properties
+  EVT-BUS-0002=Only {1} seat(s) left for {0}
+  ```
+
+* **Çevrilen alanlar:** ProblemDetail'de `title` (tipe göre kısa başlık, ör. "İş kuralı ihlali") ve `detail` (kodun mesajı).
+  `errorCode` ve `traceId` hiçbir zaman çevrilmez. Yanıt `Content-Language` başlığı taşır. Validation hatalarında
+  alan başına çevrilmiş bir `errors` listesi döner.
+* **Locale belirleme:** Öncelik sırası:
+  1. Kullanıcının profilde seçtiği dil (kullanıcı kimliği geldiğinde; istek dışı mesajlar, ör. notification-service e-postaları için de gerekli)
+  2. `Accept-Language` başlığı, `q` değerlerine göre desteklenen dillerle en iyi eşleşme (`en-GB` → `en`)
+  3. Varsayılan `tr`. Bu değer yapılandırmadan gelir, JVM'in `Locale.getDefault()` değerinden değil.
+
+  Desteklenen diller açıkça listelenir: `tr`, `en`. Gateway `Accept-Language` başlığını servislere aynen iletir.
+* **Loglar çevrilmez:** Log satırı kullanıcının dilinden bağımsız olarak hep aynıdır: kod ve İngilizce açıklama.
+* **Kalite kuralları:**
+  * Bir test, `messages_tr` ve `messages_en` dosyalarında aynı anahtarların ve aynı parametre numaralarının bulunduğunu denetler.
+    Eksik çeviri build'i kırar.
+  * Türkçe locale tuzağı: Türkçe locale'de `"title".toUpperCase()` `"TİTLE"` (noktalı İ) döner. Locale'siz
+    `toUpperCase()`, `toLowerCase()` ve `String.format(...)` çağrıları Checkstyle ile yasaklanır; `Locale.ROOT` zorunludur.
+  * Bean Validation mesajları (`@NotNull`, `@Size`) ayrı bir `ValidationMessages.properties` dosyasından değil, aynı katalogdan
+    ve aynı kod biçiminden okunur.
+  * Eksik anahtarda güvenli düşüş: istenen dil → `tr` → kodun kendisi, uyarı logu ile. Kullanıcı asla boş mesaj veya stack trace görmez.
