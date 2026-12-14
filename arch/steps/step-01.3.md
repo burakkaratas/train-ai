@@ -69,4 +69,4 @@ curl http://localhost:8081/actuator/info
 
 ## Sonraki adım
 
-`step-01.4`: Sürüm yönetimi, version catalog ve BOM (ADR-0004)
+[`step-01.4`](step-01.4.md): Sürüm yönetimi, version catalog ve BOM (ADR-0004)

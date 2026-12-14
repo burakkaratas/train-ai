@@ -1,0 +1,33 @@
+# Ortak version catalog (ADR-0004)
+#
+# Tüm bağımsız projeler (event-service, booking-service, ...) bu dosyayı kendi settings.gradle.kts'lerinden
+# içe aktarır. Böylece servisler ayrı ayrı build edilse de aynı sürümleri kullanır.
+#
+# Kural: Spring Boot BOM'unun yönettiği kütüphanelere burada SÜRÜM YAZILMAZ; sürümü BOM belirler.
+#        Sadece BOM dışındaki kütüphaneler (ör. ArchUnit, springdoc, Resilience4j) sürüm alır.
+#
+# Erişim: tire ve nokta, Kotlin DSL'de noktaya dönüşür:
+#   spring-boot-starter-webmvc  ->  libs.spring.boot.starter.webmvc
+
+[versions]
+spring-boot = "4.2.0"
+
+[libraries]
+# --- BOM ---
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+
+# --- Spring Boot starter'ları (sürüm BOM'dan gelir) ---
+spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+
+# --- Test ---
+spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-resttestclient" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+
+[bundles]
+# Birlikte kullanılan bağımlılık grupları: build dosyasında tek satır.
+webmvc-test = ["spring-boot-starter-webmvc-test", "spring-boot-resttestclient"]
+
+[plugins]
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }

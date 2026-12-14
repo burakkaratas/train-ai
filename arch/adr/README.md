@@ -20,3 +20,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0001](0001-mimari-kararlari-madr-ile-kaydet.md) | Mimari kararları MADR ile kaydet | accepted | step-01.1 |
 | [0002](0002-build-araci-gradle-kotlin-dsl.md) | Build aracı olarak Gradle Kotlin DSL ve Gradle Wrapper kullan | accepted | step-01.2 |
 | [0003](0003-java-25-ve-spring-boot-4-2.md) | Platform olarak Java 25 (LTS) ve Spring Boot 4.2 kullan, sanal thread'leri aç | accepted | step-01.3 |
+| [0004](0004-surum-yonetimi-version-catalog-ve-bom.md) | Bağımlılık sürümlerini ortak bir version catalog ve Spring Boot BOM (platform) ile yönet | accepted | step-01.4 |

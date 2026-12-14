@@ -1,11 +1,9 @@
 // Kotlin DSL: derleme zamanında tip kontrolü yapılır, IDE otomatik tamamlama sunar (bkz. ADR-0002).
-import org.springframework.boot.gradle.plugin.SpringBootPlugin
-
 plugins {
     java
     // Spring Boot Gradle eklentisi: bootRun, bootJar (çalıştırılabilir jar), bootBuildImage görevleri.
-    // NOT: Sürüm şimdilik burada yazılı. step-01.4'te version catalog'a taşınacak (ADR-0004).
-    id("org.springframework.boot") version "4.2.0"
+    // Sürüm version catalog'dan gelir (ADR-0004). "libs" tip güvenlidir: yanlış yazılırsa derleme hatası.
+    alias(libs.plugins.spring.boot)
 }
 
 group = "com.ticketing"
@@ -19,25 +17,22 @@ java {
     }
 }
 
-repositories {
-    mavenCentral()
-}
+// Depolar settings.gradle.kts'te merkezi olarak tanımlı (repositoriesMode = FAIL_ON_PROJECT_REPOS).
 
 dependencies {
-    // Spring Boot BOM: aşağıdaki bağımlılıkların sürümlerini belirler, biz sürüm yazmayız.
-    // Gradle'ın yerleşik platform() desteği kullanılıyor. Alternatifleri step-01.4'te (ADR-0004) tartışılacak.
-    implementation(platform(SpringBootPlugin.BOM_COORDINATES))
-    testImplementation(platform(SpringBootPlugin.BOM_COORDINATES))
+    // Spring Boot BOM, Gradle'ın yerleşik platform() desteğiyle içe aktarılır (ADR-0004).
+    // BOM'daki sürümler "öneri"dir: grafikte daha yüksek bir sürüm istenirse o kazanır.
+    implementation(platform(libs.spring.boot.bom))
+    testImplementation(platform(libs.spring.boot.bom))
 
     // YENİ (Boot 4): Starter'lar modülerleşti. "starter-web" yerine teknolojiye özel "starter-webmvc".
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation(libs.spring.boot.starter.webmvc)
+    implementation(libs.spring.boot.starter.actuator)
 
-    // YENİ (Boot 4): Her starter'ın kendi test starter'ı var; sadece ihtiyaç duyulan test altyapısı gelir.
-    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-    // YENİ (Framework 7): RestTestClient, çalışan sunucuya gerçek HTTP isteği atan test istemcisi.
-    testImplementation("org.springframework.boot:spring-boot-resttestclient")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    // YENİ (Boot 4): Her starter'ın kendi test starter'ı var. RestTestClient (Framework 7) gerçek HTTP isteği atar.
+    // bundle: catalog'da tanımlı bağımlılık grubu, tek satırda.
+    testImplementation(libs.bundles.webmvc.test)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.withType<JavaCompile>().configureEach {
