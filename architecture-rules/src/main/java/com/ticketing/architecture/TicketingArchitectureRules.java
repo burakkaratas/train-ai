@@ -1,0 +1,129 @@
+package com.ticketing.architecture;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.Architectures.onionArchitecture;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.GeneralCodingRules;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * Tüm servislerin uyduğu mimari kurallar (ADR-0010).
+ *
+ * <p>Her servis bu kuralları kendi test kodunda tek satırla çalıştırır:
+ *
+ * <pre>{@code
+ * @AnalyzeClasses(packagesOf = EventServiceApplication.class, importOptions = ImportOption.DoNotIncludeTests.class)
+ * class ArchitectureTest {
+ *     @ArchTest
+ *     static final ArchTests TICKETING = ArchTests.in(TicketingArchitectureRules.class);
+ * }
+ * }</pre>
+ *
+ * <p>Paket düzeni (hexagonal, "ports and adapters"):
+ *
+ * <pre>
+ * com.ticketing.&lt;servis&gt;
+ * ├── domain/                 iş kuralları; Spring, JPA, Jackson yok
+ * ├── application/
+ * │   ├── port/in/            use case arayüzleri (dışarıdan içeriye)
+ * │   ├── port/out/           domain'in dış dünyadan istekleri (DB, başka servis)
+ * │   └── service/            use case'lerin gerçekleştirimi
+ * └── adapter/
+ *     ├── in/web/             REST controller'lar
+ *     └── out/...             port/out gerçekleştirimleri (persistence, http istemcisi)
+ * </pre>
+ *
+ * <p>Bağımlılık yalnızca içeriye doğrudur: {@code adapter -> application -> domain}. Gelen ve giden adapter'lar
+ * birbirini tanımaz.
+ */
+public final class TicketingArchitectureRules {
+
+    private TicketingArchitectureRules() {}
+
+    /** Hexagonal katmanlar. Henüz kodu olmayan katmanlar (ör. domain) boş olabilir. */
+    @ArchTest
+    public static final ArchRule HEXAGONAL_LAYERS = onionArchitecture()
+            .domainModels("..domain..")
+            .applicationServices("..application..")
+            .adapter("in", "..adapter.in..")
+            .adapter("out", "..adapter.out..")
+            .withOptionalLayers(true)
+            .because("bağımlılıklar yalnızca içeriye doğru olmalı: adapter -> application -> domain (ADR-0010)");
+
+    /** Domain, çerçevelerden bağımsızdır: test etmek için Spring context'i veya veritabanı gerekmez. */
+    @ArchTest
+    public static final ArchRule DOMAIN_IS_FRAMEWORK_FREE = noClasses()
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "tools.jackson..", "com.fasterxml..")
+            .allowEmptyShould(true)
+            .because("domain sadece iş kurallarını içerir; çerçeve bağımlılıkları adapter'lara aittir (ADR-0010)");
+
+    /** REST controller'lar sadece gelen web adapter'ında durur. */
+    @ArchTest
+    public static final ArchRule CONTROLLERS_LIVE_IN_WEB_ADAPTER = classes()
+            .that()
+            .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+            .should()
+            .resideInAPackage("..adapter.in.web..")
+            .allowEmptyShould(true)
+            .because("HTTP, dış dünyadan gelen bir adapter'dır (ADR-0010)");
+
+    /**
+     * Her sınıf @NullMarked bir pakette (veya kendisi @NullMarked) olmalı. NullAway sadece @NullMarked kodu denetler
+     * (ADR-0009, OnlyNullMarked): package-info.java dosyası unutulan bir paket sessizce denetim dışı kalırdı.
+     */
+    @ArchTest
+    public static final ArchRule CODE_IS_NULL_MARKED = classes()
+            .that()
+            .resideInAPackage("com.ticketing..")
+            .and()
+            .doNotHaveSimpleName("package-info")
+            .should(beNullMarked())
+            .because(
+                    "NullAway sadece @NullMarked kodu denetler; eksik package-info.java bir boşluk bırakır (ADR-0009)");
+
+    /** Bağımlılıklar constructor ile verilir: alan enjeksiyonu test edilemez ve final alanlara izin vermez. */
+    @ArchTest
+    // Alanı hiç olmayan bir serviste (ör. sadece Application sınıfı) kural "hiçbir şey denetlemedi" diye kırılmasın:
+    // ArchUnit, varsayılan olarak boş geçen kuralı hata sayar (yanlış yazılmış paket deseni sessizce geçmesin diye).
+    public static final ArchRule NO_FIELD_INJECTION =
+            GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true);
+
+    /** Loglama SLF4J üzerinden (step-01.16): java.util.logging kullanılmaz. */
+    @ArchTest
+    public static final ArchRule NO_JAVA_UTIL_LOGGING = GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING;
+
+    private static ArchCondition<JavaClass> beNullMarked() {
+        return new ArchCondition<>("be @NullMarked (package-info.java or class)") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                boolean marked = javaClass.getPackage().isAnnotatedWith(NullMarked.class)
+                        || topLevelClass(javaClass).isAnnotatedWith(NullMarked.class);
+                if (!marked) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass,
+                            javaClass.getName() + " @NullMarked değil: " + javaClass.getPackageName()
+                                    + " paketine @NullMarked bir package-info.java ekleyin"));
+                }
+            }
+        };
+    }
+
+    private static JavaClass topLevelClass(JavaClass javaClass) {
+        JavaClass current = javaClass;
+        while (current.getEnclosingClass().isPresent()) {
+            current = current.getEnclosingClass().get();
+        }
+        return current;
+    }
+}

@@ -1,4 +1,4 @@
-package com.ticketing.event.system;
+package com.ticketing.event.adapter.in.web;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;

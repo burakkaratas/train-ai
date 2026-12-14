@@ -22,6 +22,8 @@ checkstyle = "14.5.0"
 errorprone = "2.53.0"
 errorprone-gradle-plugin = "5.2.0"
 nullaway = "0.14.4"
+# Mimari testleri (ADR-0010). Java 25 class dosyalarını 1.4.1'den beri okur.
+archunit = "1.5.1"
 
 [libraries]
 # --- BOM'lar ---
@@ -41,6 +43,10 @@ spring-boot-starter-webmvc-test = { module = "org.springframework.boot:spring-bo
 spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-resttestclient" }
 # Mockito jar'ı test JVM'ine -javaagent olarak verilir (JEP 451, ADR-0006). Sürüm BOM'dan.
 mockito-core = { module = "org.mockito:mockito-core" }
+# ArchUnit, JUnit 6 motoruyla (@AnalyzeClasses, @ArchTest).
+archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref = "archunit" }
+# Ortak mimari kuralları (ADR-0010). Sürüm yok: composite build kaynak koddan derler (dependency substitution).
+architecture-rules = { module = "com.ticketing:architecture-rules" }
 
 # --- Gradle eklentileri (build-logic'in bağımlılıkları, ADR-0007) ---
 # Convention plugin'lerin uyguladığı eklentiler burada "kütüphane" olarak tanımlanır: build-logic bunları

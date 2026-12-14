@@ -7,6 +7,9 @@ pluginManagement {
 
 rootProject.name = "api-gateway"
 
+// Ortak ArchUnit kuralları (ADR-0010): testImplementation("com.ticketing:architecture-rules") kaynak koddan derlenir.
+includeBuild("../architecture-rules")
+
 dependencyResolutionManagement {
     // Depolar merkezi olarak burada tanımlanır; build dosyasında repositories {} yazılırsa build kırılır.
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS

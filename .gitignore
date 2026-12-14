@@ -10,8 +10,12 @@ build/
 .classpath
 .project
 .settings/
-bin/
-out/
+# IDE çıktı klasörleri sadece proje köklerinde: "out/" tek başına yazılırsa adapter/out ve port/out
+# kaynak paketlerini de gizler (ADR-0010).
+/bin/
+/*/bin/
+/out/
+/*/out/
 
 # OS
 .DS_Store

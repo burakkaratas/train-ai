@@ -15,6 +15,8 @@ plugins {
 dependencies {
     implementation(library("spring-boot-starter-actuator"))
     testImplementation(bundle("webmvc-test"))
+    // ADR-0010: ortak mimari kuralları (ArchUnit + JUnit 6 motoru geçişli gelir).
+    testImplementation(library("architecture-rules"))
 }
 
 testing.suites.named<JvmTestSuite>("integrationTest") {

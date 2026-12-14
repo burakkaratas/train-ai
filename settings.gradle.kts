@@ -14,4 +14,6 @@ includeBuild("event-service")
 includeBuild("booking-service")
 includeBuild("payment-service")
 includeBuild("notification-service")
+// Ortak ArchUnit kuralları (ADR-0010): buildAll onun da testlerini ve denetimlerini çalıştırır.
+includeBuild("architecture-rules")
 // includeBuild("platform-starter")  // step-01.20

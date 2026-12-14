@@ -1,0 +1,9 @@
+/**
+ * Giden adapter'lar (ADR-0010): çıkış portlarının gerçekleştirimleri.
+ *
+ * <p>Alt paketler teknolojiye göre ayrılır: {@code persistence} (step-02), {@code client} (step-05), {@code messaging} (step-08).
+ */
+@NullMarked
+package com.ticketing.event.adapter.out;
+
+import org.jspecify.annotations.NullMarked;

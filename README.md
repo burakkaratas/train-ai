@@ -26,8 +26,12 @@ Gereken tek şey JDK 25. Gradle kurulumu gerekmez, wrapper kendini indirir.
 cd event-service && ./gradlew build  # tek bir servis, tamamen bağımsız
 ```
 
-Servislerin ortak build ayarları `build-logic/` klasöründeki convention plugin'lerdedir
-([ADR-0007](arch/adr/0007-ortak-build-mantigi-build-logic-convention-plugin.md)).
+Servislerin ortak parçaları:
+
+| Klasör | İçerik |
+|---|---|
+| `build-logic/` | Ortak build ayarları, convention plugin'ler ([ADR-0007](arch/adr/0007-ortak-build-mantigi-build-logic-convention-plugin.md)) |
+| `architecture-rules/` | Ortak ArchUnit kuralları, sadece testlerde ([ADR-0010](arch/adr/0010-hexagonal-paket-yapisi-ve-archunit.md)) |
 
 ## Bir adımı incelemek
 

@@ -1,4 +1,4 @@
-package com.ticketing.event.system;
+package com.ticketing.event.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

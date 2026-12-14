@@ -43,7 +43,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.8` | 0007 Convention plugin'ler (`build-logic`) | 5 servisteki build tekrarının tek yere toplanması |
 | `step-01.9` | 0008 Kod stili: Spotless ve Checkstyle | Otomatik format, stil kuralları |
 | `step-01.10` | 0009 Derleme zamanı hata analizi: Error Prone ve NullAway | JSpecify `@NullMarked` kurallarının derleyicide denetlenmesi |
-| `step-01.11` | 0010 Paket yapısı ve ArchUnit | Feature bazlı paketleme, katman kuralları, her paket `@NullMarked` olmalı |
+| `step-01.11` | 0010 Hexagonal paket yapısı ve ArchUnit | Ports & adapters, ortak `architecture-rules` kütüphanesi, her paket `@NullMarked` olmalı |
 | `step-01.12` | 0011 REST API kuralları | `/api/v1/events` CRUD (bellekte), `@WebMvcTest`, `@MockitoBean` |
 | `step-01.13` | 0012 OpenAPI / springdoc | Swagger UI |
 | `step-01.14` | 0013 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi (tip ve HTTP durumu sınıftan), `EVT-BUS-0001` kodları, ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |

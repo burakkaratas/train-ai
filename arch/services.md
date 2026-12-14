@@ -48,9 +48,12 @@ flowchart LR
 1. **Veri sahipliği:** Bir servis başka bir servisin veritabanına **asla** doğrudan erişmez. Veri sadece API veya olay ile alınır.
    Her servisin ayrı veritabanı ve ayrı veritabanı kullanıcısı olur (step-02).
 2. **Kod paylaşımı yok:** Servisler birbirinin kodunu (sınıf, DTO, entity) import etmez.
-   Tek istisna, iş mantığı içermeyen `platform-starter` kütüphanesidir.
+   İstisnalar iş mantığı içermeyen iki kütüphanedir: `platform-starter` (step-01.20) ve sadece testlerde kullanılan
+   `architecture-rules` (ADR-0010).
 3. **Bağımsız build:** Her servis kendi klasöründe `./gradlew build` ile tek başına derlenir, test edilir ve paketlenir.
 4. **Bağımsız dağıtım:** Bir servisin yeni sürümü, diğerlerini yeniden dağıtmayı gerektirmemelidir.
+5. **İç yapı hexagonal:** Her servisin içi `domain`, `application` (`port/in`, `port/out`, `service`) ve `adapter` (`in`, `out`)
+   paketlerine ayrılır. Kurallar her serviste `ArchitectureTest` ile denetlenir ([ADR-0010](adr/0010-hexagonal-paket-yapisi-ve-archunit.md)).
 
 ## Port haritası
 
