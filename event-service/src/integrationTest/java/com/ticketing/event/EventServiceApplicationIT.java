@@ -53,7 +53,7 @@ class EventServiceApplicationIT {
     void requestsAreHandledOnVirtualThreads() {
         client.get()
                 .uri("/api/v1/internal/thread-info")
-                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("ayse")))
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("ada")))
                 .exchange()
                 .expectStatus()
                 .isOk()

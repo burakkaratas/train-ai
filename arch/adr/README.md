@@ -30,3 +30,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0011](0011-rest-api-kurallari.md) | REST API'yi yolda sürümle (`/api/v1`), kimlikleri UUID v7 yap, durumu komut uç noktalarıyla değiştir ve listeleri cursor ile sayfala | accepted | step-01.12 |
 | [0012](0012-kimlik-saglayici-keycloak-oidc.md) | Kimlik sağlayıcı olarak Keycloak (OIDC) kullan; yerelde Docker Compose ile, kendi PostgreSQL veritabanıyla ve repodaki realm dosyasından çalıştır | accepted | step-01.13 |
 | [0013](0013-jwt-dogrulama-gateway-ve-her-servis.md) | JWT'yi hem gateway'de hem her serviste yerel olarak doğrula; güvenlik kurallarını tek bir platform-starter kütüphanesinden beş servise uygula | accepted | step-01.14 |
+| [0014](0014-yetkilendirme-rol-ve-sahiplik.md) | Rolü uç noktada `@PreAuthorize` ile, sahipliği ve görünürlüğü domain'de denetle; her uç noktanın yetkisini ArchUnit ile zorunlu kıl | accepted | step-01.15 |

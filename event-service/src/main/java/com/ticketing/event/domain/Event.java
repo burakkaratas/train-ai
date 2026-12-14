@@ -13,16 +13,30 @@ import java.util.Objects;
  *   <li>Başlangıç zamanı gelecekte olmalıdır (oluşturma ve erteleme).
  *   <li>Sadece taslak (DRAFT) etkinlik yayınlanır.
  *   <li>İptal edilmiş etkinlik değiştirilemez.
+ *   <li><b>Sahiplik (ADR-0014):</b> Etkinliği yalnızca sahibi ve yönetici yönetir (yayınla, ertele, iptal et).
+ *   <li><b>Görünürlük:</b> Taslağı yalnızca sahibi ve yönetici görür; yayınlanmış ve iptal edilmiş etkinlik herkese
+ *       açıktır.
  * </ul>
  *
+ * <p>Rol ("organizatör mü?") uç noktada denetlenir ({@code @PreAuthorize}). Sahiplik ("bu etkinlik onun mu?") veriye
+ * bağlı bir iş kuralıdır, bu yüzden burada: hangi adapter'dan gelinirse gelinsin (REST, ileride Kafka) atlanamaz.
+ *
  * <p>GEÇİCİ: Kural ihlalleri şimdilik JDK exception'larıyla bildiriliyor ({@code IllegalArgumentException},
- * {@code IllegalStateException}). step-01.17'de kodlu ve i18n destekli {@code ValidationException} ve
- * {@code BusinessException}'a geçilecek.
+ * {@code IllegalStateException}, sahiplikte {@code SecurityException}). step-01.17'de kodlu ve i18n destekli
+ * exception tiplerine geçilecek.
  */
-public record Event(EventId id, String name, String venue, Instant startsAt, int capacity, EventStatus status) {
+public record Event(
+        EventId id,
+        OrganizerId organizerId,
+        String name,
+        String venue,
+        Instant startsAt,
+        int capacity,
+        EventStatus status) {
 
     public Event {
         Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(organizerId, "organizerId");
         Objects.requireNonNull(startsAt, "startsAt");
         Objects.requireNonNull(status, "status");
         if (name.isBlank()) {
@@ -37,31 +51,60 @@ public record Event(EventId id, String name, String venue, Instant startsAt, int
     }
 
     /** Yeni bir taslak etkinlik. {@code now}, saat dışarıdan verilir: test edilebilirlik için {@code Clock} kullanılmaz. */
-    public static Event draft(EventId id, String name, String venue, Instant startsAt, int capacity, Instant now) {
+    public static Event draft(
+            EventId id,
+            OrganizerId organizerId,
+            String name,
+            String venue,
+            Instant startsAt,
+            int capacity,
+            Instant now) {
         requireFuture(startsAt, now);
-        return new Event(id, name, venue, startsAt, capacity, EventStatus.DRAFT);
+        return new Event(id, organizerId, name, venue, startsAt, capacity, EventStatus.DRAFT);
     }
 
-    public Event publish() {
+    /** Bu kullanıcı etkinliği yönetebilir mi? Sahibi veya yönetici. */
+    public boolean isManagedBy(Requester requester) {
+        return requester.admin() || organizerId.value().equals(requester.userId());
+    }
+
+    /** Bu kullanıcı etkinliği görebilir mi? Taslak sadece yönetenlere görünür. */
+    public boolean isVisibleTo(Requester requester) {
+        return status != EventStatus.DRAFT || isManagedBy(requester);
+    }
+
+    // Sahiplik, durum kurallarından ÖNCE denetlenir: sahibi olmayan biri, hata mesajından etkinliğin durumunu
+    // öğrenememeli ("zaten iptal edilmiş" yerine "senin değil").
+
+    public Event publish(Requester requester) {
+        requireManagedBy(requester);
         if (status != EventStatus.DRAFT) {
             throw new IllegalStateException("Sadece taslak etkinlik yayınlanabilir, durum: " + status);
         }
         return withStatus(EventStatus.PUBLISHED);
     }
 
-    public Event reschedule(Instant newStartsAt, Instant now) {
+    public Event reschedule(Instant newStartsAt, Instant now, Requester requester) {
+        requireManagedBy(requester);
         requireNotCancelled();
         requireFuture(newStartsAt, now);
-        return new Event(id, name, venue, newStartsAt, capacity, status);
+        return new Event(id, organizerId, name, venue, newStartsAt, capacity, status);
     }
 
-    public Event cancel() {
+    public Event cancel(Requester requester) {
+        requireManagedBy(requester);
         requireNotCancelled();
         return withStatus(EventStatus.CANCELLED);
     }
 
     private Event withStatus(EventStatus newStatus) {
-        return new Event(id, name, venue, startsAt, capacity, newStatus);
+        return new Event(id, organizerId, name, venue, startsAt, capacity, newStatus);
+    }
+
+    private void requireManagedBy(Requester requester) {
+        if (!isManagedBy(requester)) {
+            throw new SecurityException("Etkinliği sadece sahibi yönetebilir: " + id);
+        }
     }
 
     private void requireNotCancelled() {

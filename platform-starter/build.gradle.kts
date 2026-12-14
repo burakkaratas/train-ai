@@ -12,6 +12,7 @@ dependencies {
     api(libs.spring.boot.starter.security.oauth2.resource.server)
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
     compileOnly(libs.jakarta.servlet.api)
+    compileOnly(libs.spring.webmvc)
 
     testImplementation(libs.spring.boot.starter.webmvc)
     testImplementation(libs.spring.boot.starter.actuator)

@@ -2,7 +2,9 @@ package com.ticketing.event.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
@@ -11,13 +13,21 @@ import com.ticketing.event.application.port.in.EventQueries;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.EventStatus;
+import com.ticketing.event.domain.OrganizerId;
+import com.ticketing.event.domain.Requester;
 import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
@@ -31,9 +41,16 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 @WebMvcTest(EventController.class)
 class EventControllerWebTest {
 
+    static final UUID ORHAN_ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
     static final EventId ID = EventId.parse("019b1c3e-7a2f-7c41-9e0a-3f5d8b2a1c77");
-    static final Event EVENT =
-            new Event(ID, "Konser", "Ankara Arena", Instant.parse("2027-01-15T19:00:00Z"), 500, EventStatus.DRAFT);
+    static final Event EVENT = new Event(
+            ID,
+            new OrganizerId(ORHAN_ID),
+            "Konser",
+            "Ankara Arena",
+            Instant.parse("2027-01-15T19:00:00Z"),
+            500,
+            EventStatus.DRAFT);
 
     @Autowired
     MockMvcTester mvc;
@@ -44,12 +61,31 @@ class EventControllerWebTest {
     @MockitoBean
     EventQueries queries;
 
+    /**
+     * Keycloak'a gitmeden, rolü belli bir kullanıcı. {@code jwt()} bizim rol çeviricimizi çalıştırmaz: yetki
+     * ({@code ROLE_...}) ve {@code AuthenticatedUser}'ın okuduğu {@code realm_access} claim'i ayrı ayrı verilir.
+     */
+    static JwtRequestPostProcessor user(UUID id, String role) {
+        return jwt().jwt(token -> token.subject(id.toString())
+                        .claim("preferred_username", role.toLowerCase(Locale.ROOT))
+                        .claim("realm_access", Map.of("roles", List.of(role))))
+                .authorities(new SimpleGrantedAuthority("ROLE_" + role));
+    }
+
+    static JwtRequestPostProcessor organizer() {
+        return user(ORHAN_ID, "ORGANIZER");
+    }
+
+    static JwtRequestPostProcessor customer() {
+        return user(UUID.fromString("44444444-4444-4444-8444-444444444444"), "CUSTOMER");
+    }
+
     @Test
     void createReturns201WithLocation() {
-        given(commands.create(any())).willReturn(EVENT);
+        given(commands.create(any(), any())).willReturn(EVENT);
 
         assertThat(mvc.post()
-                        .with(jwt())
+                        .with(organizer())
                         .uri("/api/v1/events")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -66,7 +102,7 @@ class EventControllerWebTest {
     @Test
     void invalidBodyIsRejectedBeforeReachingTheUseCase() {
         assertThat(mvc.post()
-                        .with(jwt())
+                        .with(organizer())
                         .uri("/api/v1/events")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -78,9 +114,9 @@ class EventControllerWebTest {
 
     @Test
     void getReturns404ForUnknownEvent() {
-        given(queries.find(ID)).willReturn(Optional.empty());
+        given(queries.find(eq(ID), any())).willReturn(Optional.empty());
 
-        assertThat(mvc.get().with(jwt()).uri("/api/v1/events/{id}", ID)).hasStatus(404);
+        assertThat(mvc.get().with(customer()).uri("/api/v1/events/{id}", ID)).hasStatus(404);
     }
 
     /**
@@ -95,27 +131,73 @@ class EventControllerWebTest {
 
     @Test
     void unsupportedVersionIsRejected() {
-        assertThat(mvc.get().with(jwt()).uri("/api/v9/events/{id}", ID)).hasStatus(400);
+        assertThat(mvc.get().with(customer()).uri("/api/v9/events/{id}", ID)).hasStatus(400);
         verifyNoInteractions(queries);
     }
 
     @Test
     void businessRuleViolationIsConflict() {
-        given(commands.publish(ID)).willThrow(new IllegalStateException("Sadece taslak etkinlik yayınlanabilir"));
+        given(commands.publish(eq(ID), any()))
+                .willThrow(new IllegalStateException("Sadece taslak etkinlik yayınlanabilir"));
 
-        assertThat(mvc.post().with(jwt()).uri("/api/v1/events/{id}/publish", ID))
+        assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/publish", ID))
                 .hasStatus(409);
     }
 
     @Test
     void commandOnUnknownEventIs404() {
-        given(commands.cancel(ID)).willThrow(new NoSuchElementException("yok"));
+        given(commands.cancel(eq(ID), any())).willThrow(new NoSuchElementException("yok"));
 
-        assertThat(mvc.post().with(jwt()).uri("/api/v1/events/{id}/cancel", ID)).hasStatus(404);
+        assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/cancel", ID))
+                .hasStatus(404);
     }
 
     @Test
     void limitIsValidated() {
-        assertThat(mvc.get().with(jwt()).uri("/api/v1/events?limit=1000")).hasStatus(400);
+        assertThat(mvc.get().with(customer()).uri("/api/v1/events?limit=1000")).hasStatus(400);
+    }
+
+    // --- Yetki (ADR-0014) ---
+
+    @Test
+    void customerCannotCreateEvent() {
+        assertThat(mvc.post()
+                        .with(customer())
+                        .uri("/api/v1/events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Konser","venue":"Ankara Arena","startsAt":"2027-01-15T19:00:00Z","capacity":500}
+                                """))
+                .hasStatus(403);
+        verifyNoInteractions(commands);
+    }
+
+    /** Rol hiyerarşisi: ADMIN, ORGANIZER isteyen uç noktaya da girer. */
+    @Test
+    void adminCanDoWhatOrganizerCan() {
+        given(commands.cancel(eq(ID), any())).willReturn(EVENT);
+
+        assertThat(mvc.post()
+                        .with(user(UUID.fromString("33333333-3333-4333-8333-333333333333"), "ADMIN"))
+                        .uri("/api/v1/events/{id}/cancel", ID))
+                .hasStatusOk();
+    }
+
+    /** Controller kimliği token'dan alır ve domain'in kavramına çevirir: sahiplik kararını domain verir. */
+    @Test
+    void requesterComesFromTheToken() {
+        given(commands.cancel(eq(ID), any())).willReturn(EVENT);
+
+        assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/cancel", ID))
+                .hasStatusOk();
+        then(commands).should().cancel(ID, Requester.user(ORHAN_ID));
+    }
+
+    @Test
+    void foreignEventIsForbidden() {
+        given(commands.cancel(eq(ID), any())).willThrow(new SecurityException("Etkinliği sadece sahibi yönetebilir"));
+
+        assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/cancel", ID))
+                .hasStatus(403);
     }
 }

@@ -1,16 +1,24 @@
 package com.ticketing.platform.security;
 
 import jakarta.servlet.DispatcherType;
+import java.util.List;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.web.OAuth2ResourceServerWebSecurityAutoConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.security.config.Customizer;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Her servisin güvenlik zinciri (ADR-0013). Servis bu kütüphaneyi classpath'e aldığında kendiliğinden devreye girer; servis
@@ -24,6 +32,8 @@ import org.springframework.security.web.SecurityFilterChain;
  *   <li>Oturum yok (STATELESS): her istek kendi token'ıyla gelir, sunucu kimseyi hatırlamaz.
  *   <li>CSRF kapalı: CSRF, tarayıcının otomatik gönderdiği cookie'leri kötüye kullanır. Bearer token'ı tarayıcı otomatik
  *       göndermez, bu yüzden bu API'de CSRF saldırı yüzeyi yoktur.
+ *   <li>Roller {@code realm_access.roles} claim'inden okunur ({@link KeycloakRealmRoleConverter}) ve
+ *       {@code ADMIN > ORGANIZER > CUSTOMER} hiyerarşisiyle {@code @PreAuthorize} ifadelerinde kullanılır (ADR-0014).
  * </ul>
  *
  * <p>Spring Boot'un kendi varsayılan zinciri ({@code anyRequest().authenticated()}), bizim {@link SecurityFilterChain}
@@ -36,6 +46,8 @@ import org.springframework.security.web.SecurityFilterChain;
 @AutoConfiguration(
         before = {ServletWebSecurityAutoConfiguration.class, OAuth2ResourceServerWebSecurityAutoConfiguration.class})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+// Method security (ADR-0014): @PreAuthorize("hasRole('ORGANIZER')") her serviste çalışır.
+@EnableMethodSecurity
 public final class TicketingSecurityAutoConfiguration {
 
     /** Token istemeyen yollar. Yalnızca altyapı içindir; iş uç noktası bu listeye girmez. */
@@ -43,18 +55,46 @@ public final class TicketingSecurityAutoConfiguration {
 
     @Bean
     SecurityFilterChain ticketingSecurityFilterChain(HttpSecurity http) {
+        var jwtConverter = new JwtAuthenticationConverter();
+        jwtConverter.setJwtGrantedAuthoritiesConverter(new KeycloakRealmRoleConverter());
         return http.authorizeHttpRequests(requests -> requests.requestMatchers(PUBLIC_PATHS)
                         .permitAll()
-                        // Hata sayfasına iç yönlendirme (ERROR dispatch) yeniden kimlik istemez. Yoksa izinli bir yolda
-                        // oluşan
-                        // 404 veya 500, token'sız istekte 401'e dönüşür ve gerçek hata gizlenir.
+                        // Hata sayfasına iç yönlendirme (ERROR dispatch) yeniden kimlik istemez. Yoksa izinli bir
+                        // yolda oluşan 404 veya 500, token'sız istekte 401'e dönüşür ve gerçek hata gizlenir.
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
                         .anyRequest()
                         .authenticated())
-                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
+                .oauth2ResourceServer(
+                        resourceServer -> resourceServer.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
                 .build();
+    }
+
+    /**
+     * {@code ADMIN > ORGANIZER > CUSTOMER}. Method security bu bean'i kendiliğinden kullanır
+     * ({@code RoleAuthorizationIT}: ada, ORGANIZER isteyen uç noktaya girer). {@code static}: Spring Security
+     * belgelerindeki örnek de böyledir; altyapı bean'i, yapılandırma sınıfı oluşturulmadan önce hazır olur.
+     */
+    @Bean
+    static RoleHierarchy ticketingRoleHierarchy() {
+        return RoleHierarchyImpl.withDefaultRolePrefix()
+                .role(Roles.ADMIN)
+                .implies(Roles.ORGANIZER)
+                .role(Roles.ORGANIZER)
+                .implies(Roles.CUSTOMER)
+                .build();
+    }
+
+    /** Controller metotlarına {@link AuthenticatedUser} parametresi. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(WebMvcConfigurer.class)
+    static class AuthenticatedUserWebConfiguration implements WebMvcConfigurer {
+
+        @Override
+        public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+            resolvers.add(new AuthenticatedUserArgumentResolver());
+        }
     }
 }

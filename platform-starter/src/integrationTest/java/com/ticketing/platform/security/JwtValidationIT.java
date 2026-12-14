@@ -42,7 +42,7 @@ class JwtValidationIT {
                 .expectBody()
                 .jsonPath("$.username")
                 .isEqualTo("ayse")
-                .jsonPath("$.sub")
+                .jsonPath("$.id")
                 .isNotEmpty();
     }
 

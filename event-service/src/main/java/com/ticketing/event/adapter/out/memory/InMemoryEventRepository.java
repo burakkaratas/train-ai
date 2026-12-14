@@ -3,6 +3,7 @@ package com.ticketing.event.adapter.out.memory;
 import com.ticketing.event.application.port.out.EventRepository;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
+import com.ticketing.event.domain.Requester;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,8 +40,11 @@ public class InMemoryEventRepository implements EventRepository {
     }
 
     @Override
-    public List<Event> findAfter(@Nullable EventId after, int limit) {
+    public List<Event> findAfter(@Nullable EventId after, int limit, Requester viewer) {
         var tail = after == null ? events : events.tailMap(after.value(), false);
-        return tail.values().stream().limit(limit).toList();
+        return tail.values().stream()
+                .filter(event -> event.isVisibleTo(viewer))
+                .limit(limit)
+                .toList();
     }
 }

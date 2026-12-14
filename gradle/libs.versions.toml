@@ -45,6 +45,8 @@ spring-boot-starter-security-oauth2-resource-server = { module = "org.springfram
 platform-starter = { module = "com.ticketing:platform-starter" }
 # Servlet API (DispatcherType). platform-starter'da compileOnly: çalışma anında servisin Tomcat'i sağlar.
 jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
+# Spring MVC (HandlerMethodArgumentResolver). platform-starter'da compileOnly: servis webmvc starter'ını kendisi getirir.
+spring-webmvc = { module = "org.springframework:spring-webmvc" }
 
 # --- Spring Cloud (sürüm spring-cloud BOM'undan gelir) ---
 # Gateway'in Servlet/WebMVC varyantı. WebMVC ile WebFlux karşılaştırması step-12'de ADR ile yapılacak.

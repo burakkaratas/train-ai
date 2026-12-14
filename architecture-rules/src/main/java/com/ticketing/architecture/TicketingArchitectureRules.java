@@ -1,6 +1,7 @@
 package com.ticketing.architecture;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.onionArchitecture;
 
@@ -77,6 +78,27 @@ public final class TicketingArchitectureRules {
             .resideInAPackage("..adapter.in.web..")
             .allowEmptyShould(true)
             .because("HTTP, dış dünyadan gelen bir adapter'dır (ADR-0010)");
+
+    /**
+     * Her REST uç noktası kimin girebileceğini açıkça söyler (ADR-0014). Varsayılan "reddet"tir: yetkisi yazılmamış
+     * bir uç nokta derlenir ama build'i kırar. Herkese açık olması gereken bir uç nokta da bunu
+     * {@code @PreAuthorize("isAuthenticated()")} ile açıkça yazar.
+     *
+     * <p>Kural sınıf düzeyindeki anotasyonu kabul etmez: her metot kendi kuralını taşır, gözden geçirirken tek bakışta
+     * görülür ve sonradan eklenen bir metot sınıfın kuralını sessizce devralmaz.
+     */
+    @ArchTest
+    public static final ArchRule ENDPOINTS_DECLARE_AUTHORIZATION = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+            .and()
+            .areMetaAnnotatedWith("org.springframework.web.bind.annotation.RequestMapping")
+            .should()
+            .beAnnotatedWith("org.springframework.security.access.prepost.PreAuthorize")
+            .allowEmptyShould(true)
+            .because(
+                    "yetkisi unutulmuş bir uç nokta herkese açık kalır; kural her metotta açıkça yazılmalı (ADR-0014)");
 
     /**
      * Her sınıf @NullMarked bir pakette (veya kendisi @NullMarked) olmalı. NullAway sadece @NullMarked kodu denetler

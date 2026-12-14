@@ -5,6 +5,7 @@ import com.ticketing.event.application.port.in.EventQueries;
 import com.ticketing.event.application.port.out.EventRepository;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
+import com.ticketing.event.domain.Requester;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -31,10 +32,11 @@ class EventService implements EventCommands, EventQueries {
     }
 
     @Override
-    public Event create(CreateEventCommand command) {
+    public Event create(CreateEventCommand command, Requester requester) {
         Instant now = clock.instant();
         Event event = Event.draft(
                 EventId.newId(now.toEpochMilli()),
+                requester.asOrganizer(),
                 command.name(),
                 command.venue(),
                 command.startsAt(),
@@ -44,29 +46,29 @@ class EventService implements EventCommands, EventQueries {
     }
 
     @Override
-    public Event publish(EventId id) {
-        return update(id, Event::publish);
+    public Event publish(EventId id, Requester requester) {
+        return update(id, requester, event -> event.publish(requester));
     }
 
     @Override
-    public Event reschedule(EventId id, Instant newStartsAt) {
-        return update(id, event -> event.reschedule(newStartsAt, clock.instant()));
+    public Event reschedule(EventId id, Instant newStartsAt, Requester requester) {
+        return update(id, requester, event -> event.reschedule(newStartsAt, clock.instant(), requester));
     }
 
     @Override
-    public Event cancel(EventId id) {
-        return update(id, Event::cancel);
+    public Event cancel(EventId id, Requester requester) {
+        return update(id, requester, event -> event.cancel(requester));
     }
 
     @Override
-    public Optional<Event> find(EventId id) {
-        return events.findById(id);
+    public Optional<Event> find(EventId id, Requester requester) {
+        return events.findById(id).filter(event -> event.isVisibleTo(requester));
     }
 
     @Override
-    public EventPage list(@Nullable EventId after, int limit) {
+    public EventPage list(@Nullable EventId after, int limit, Requester requester) {
         // Bir fazla oku: limit+1. eleman varsa sonraki sayfa da var demektir (ayrı bir COUNT sorgusu gerekmez).
-        List<Event> found = events.findAfter(after, limit + 1);
+        List<Event> found = events.findAfter(after, limit + 1, requester);
         if (found.size() <= limit) {
             return new EventPage(found, null);
         }
@@ -74,8 +76,12 @@ class EventService implements EventCommands, EventQueries {
         return new EventPage(List.copyOf(page), page.getLast().id());
     }
 
-    private Event update(EventId id, UnaryOperator<Event> change) {
-        Event current = events.findById(id).orElseThrow(() -> new NoSuchElementException("Etkinlik bulunamadı: " + id));
+    /**
+     * Göremediği etkinlik kullanıcı için yoktur (404); var olduğunu bile öğrenmez. Görebildiği ama yönetemediği
+     * etkinlikte domain komutu reddeder (403).
+     */
+    private Event update(EventId id, Requester requester, UnaryOperator<Event> change) {
+        Event current = find(id, requester).orElseThrow(() -> new NoSuchElementException("Etkinlik bulunamadı: " + id));
         return events.save(change.apply(current));
     }
 }

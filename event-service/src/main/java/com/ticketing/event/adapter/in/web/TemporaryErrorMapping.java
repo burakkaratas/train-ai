@@ -25,6 +25,12 @@ class TemporaryErrorMapping {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, String.valueOf(ex.getMessage()));
     }
 
+    /** Sahiplik ihlali (ADR-0014): etkinlik görünür ama bu kullanıcıya ait değil. */
+    @ExceptionHandler(SecurityException.class)
+    ProblemDetail forbidden(SecurityException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, String.valueOf(ex.getMessage()));
+    }
+
     @ExceptionHandler(IllegalStateException.class)
     ProblemDetail conflict(IllegalStateException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, String.valueOf(ex.getMessage()));

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 /**
@@ -31,7 +32,9 @@ class ThreadInfoControllerWebTest {
 
     @Test
     void returnsThreadInfoAsJson() {
-        assertThat(mvc.get().with(jwt()).uri("/api/v1/internal/thread-info"))
+        assertThat(mvc.get()
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .uri("/api/v1/internal/thread-info"))
                 .hasStatusOk()
                 .hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON)
                 .bodyJson()
@@ -42,8 +45,20 @@ class ThreadInfoControllerWebTest {
                 .hasPathSatisfying("$.virtual", v -> assertThat(v).isEqualTo(false));
     }
 
+    /** Teşhis bilgisi sadece yöneticiye (ADR-0014). */
+    @Test
+    void onlyAdminSeesThreadInfo() {
+        assertThat(mvc.get()
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ORGANIZER")))
+                        .uri("/api/v1/internal/thread-info"))
+                .hasStatus(403);
+    }
+
     @Test
     void returnsNotFoundForUnknownPath() {
-        assertThat(mvc.get().with(jwt()).uri("/api/v1/internal/yok")).hasStatus(404);
+        assertThat(mvc.get()
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
+                        .uri("/api/v1/internal/yok"))
+                .hasStatus(404);
     }
 }

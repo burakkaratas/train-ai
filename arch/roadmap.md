@@ -47,7 +47,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.12` | 0011 REST API kuralları | `/api/v1/events` komut uç noktaları (bellekte), UUID v7, cursor sayfalama, Spring 7 API versiyonlama, `@WebMvcTest`, `@MockitoBean` |
 | `step-01.13` | 0012 Kimlik sağlayıcı: Keycloak (OIDC) | Kökte `compose.yaml`: Keycloak 26.8 ve onun PostgreSQL 18 veritabanı; realm dosyası, roller (CUSTOMER, ORGANIZER, ADMIN), test kullanıcıları, `locale` claim |
 | `step-01.14` | 0013 JWT doğrulama: gateway ve her servis | `platform-starter` açıldı (güvenlik auto-config), `oauth2-resource-server`, `aud` denetimi, gateway'de ilk route ve token relay, Testcontainers Keycloak, her serviste `SecurityBaselineIT` |
-| `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | `Event.organizerId`, `@PreAuthorize`, sahiplik kontrolü domain'de |
+| `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | Keycloak rolleri ve hiyerarşi (platform-starter), `@PreAuthorize`, `AuthenticatedUser`, `Event.organizerId`, sahiplik ve taslak görünürlüğü domain'de, ArchUnit: her uç nokta yetkisini yazar |
 | `step-01.16` | 0015 OpenAPI / springdoc | Swagger UI |
 | `step-01.17` | 0016 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi (tip ve HTTP durumu sınıftan), `EVT-BUS-0001` kodları, ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |
 | `step-01.18` | 0017 i18n ve hata mesajı çözümleme zinciri | Katalog zinciri, ilk katman classpath dosyası; TR (varsayılan) ve EN, `Accept-Language` |
@@ -61,7 +61,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-02 | Postgres, Flyway, Hibernate 7, N+1; hata kataloğu için DB katmanı (`error_message` tablosu) ve Caffeine L1 cache | `@DataJpaTest`, Testcontainers Postgres |
+| step-02 | Postgres, Flyway, Hibernate 7, N+1; taslak görünürlüğünün SQL karşılığı (`status <> 'DRAFT' OR organizer_id = :me`); hata kataloğu için DB katmanı (`error_message` tablosu) ve Caffeine L1 cache | `@DataJpaTest`, Testcontainers Postgres |
 | step-03 | Optimistic locking (`@Version`) | Eşzamanlılık testi, PIT mutation testing |
 | step-04 | Redis cache ve koltuk hold (`SET NX PX`); hata kataloğu için Redis L2 cache ve pub/sub ile L1 temizleme | Gatling yük testi (aynı koltuğa 500 istek) |
 | step-05 | booking- ve payment-service iş mantığı, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
@@ -86,7 +86,9 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0012, ADR-001
 * **Yetki: rol ve sahiplik.** Rol, uç noktaya kimin gelebileceğini belirler (`@PreAuthorize`). Sahiplik, kaynağın
   kime ait olduğunu belirler: bir organizatör yalnızca kendi etkinliğini yayınlayabilir veya iptal edebilir. Bu bir
   iş kuralıdır ve domain'de denetlenir (`Event.organizerId`).
-* step-01.12'deki REST API step-01.14'ten beri geçerli bir JWT ister (kimlik). Rol ve sahiplik kuralları step-01.15'te gelir.
+* step-01.12'deki REST API step-01.14'ten beri geçerli bir JWT ister (kimlik), step-01.15'ten beri rol ve sahiplik denetler.
+* Ret yanıtları: rol yetmezse 403, görünmeyen kaynak (başkasının taslağı) 404, görünen ama başkasına ait kaynak 403 (ADR-0014).
+* Her uç nokta metodu `@PreAuthorize` taşır; eksikse ArchUnit build'i kırar.
 * Güvenlik kuralları `platform-starter`'da bir kez yazılır ve beş servise auto-configuration ile gelir (ADR-0013).
 
 ## Hata yönetimi tasarımı
