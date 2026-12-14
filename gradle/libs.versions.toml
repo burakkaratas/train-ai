@@ -18,6 +18,10 @@ spring-cloud = "2026.0.0"
 spotless = "8.12.0"
 palantir-java-format = "2.103.0"
 checkstyle = "14.5.0"
+# Derleme zamanı hata analizi (ADR-0009). Error Prone 2.43+ en az JDK 21 ister.
+errorprone = "2.53.0"
+errorprone-gradle-plugin = "5.2.0"
+nullaway = "0.14.4"
 
 [libraries]
 # --- BOM'lar ---
@@ -44,11 +48,19 @@ mockito-core = { module = "org.mockito:mockito-core" }
 # version.ref'i kullandığı için birlikte yükselir.
 spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
+errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-gradle-plugin" }
 
 # --- Kod stili araçları (ADR-0008) ---
 # Doğrudan bağımlılık olarak eklenmezler; convention plugin sürümü catalog.findVersion(...) ile okur.
 palantir-java-format = { module = "com.palantir.javaformat:palantir-java-format", version.ref = "palantir-java-format" }
 checkstyle = { module = "com.puppycrawl.tools:checkstyle", version.ref = "checkstyle" }
+
+# --- Derleme zamanı hata analizi (ADR-0009) ---
+# "errorprone" configuration'ına eklenir: derleyici eklentisidir, uygulamanın classpath'ine girmez.
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
+nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
+# @NullMarked ve @Nullable anotasyonları. Sürüm Spring Boot BOM'undan.
+jspecify = { module = "org.jspecify:jspecify" }
 
 [bundles]
 # Birlikte kullanılan bağımlılık grupları: build dosyasında tek satır.

@@ -107,5 +107,5 @@ Her alıştırmadan sonra değişikliği geri alın (`git checkout -- .`).
 
 ## Sonraki adım
 
-`step-01.10`: Derleme zamanı hata analizi, Error Prone ve NullAway (ADR-0009). JSpecify `@NullMarked` paketlerinde
+[`step-01.10`](step-01.10.md): Derleme zamanı hata analizi, Error Prone ve NullAway (ADR-0009). JSpecify `@NullMarked` paketlerinde
 `null` hataları derleyicide yakalanacak.

@@ -52,14 +52,14 @@
         <module name="PatternVariableName"/>
         <module name="LambdaParameterName"/>
 
-        <!-- Hata kaynağı olan yapılar -->
+        <!-- Hata kaynağı olan yapılar.
+             EqualsHashCode, StringLiteralEquality ve FallThrough burada yok: derleyici bunları zaten yakalıyor
+             (javac -Xlint: [overrides], [fallthrough]; Error Prone: [ReferenceEquality]) ve -Werror ile build kırılıyor
+             (ADR-0009). Aynı kuralı iki araç denetlemez. -->
         <module name="NeedBraces"/>
         <module name="EmptyCatchBlock"/>
-        <module name="EqualsHashCode"/>
-        <module name="StringLiteralEquality"/>
         <module name="SimplifyBooleanExpression"/>
         <module name="SimplifyBooleanReturn"/>
-        <module name="FallThrough"/>
         <module name="OneStatementPerLine"/>
         <module name="MultipleVariableDeclarations"/>
         <module name="OneTopLevelClass"/>

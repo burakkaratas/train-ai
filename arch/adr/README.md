@@ -25,3 +25,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0006](0006-test-stratejisi.md) | Integration ağırlıklı test stratejisi; JUnit 6, AssertJ, Mockito agent ve Gradle test suite'leri kullan | accepted | step-01.6 |
 | [0007](0007-ortak-build-mantigi-build-logic-convention-plugin.md) | Servislerin ortak build mantığını `build-logic` included build'indeki convention plugin'lerde topla | accepted | step-01.8 |
 | [0008](0008-kod-stili-spotless-ve-checkstyle.md) | Kod biçimini Spotless ve palantir-java-format ile otomatik uygula; formatlayıcının kapsamadığı kuralları küçük bir Checkstyle setiyle denetle | accepted | step-01.9 |
+| [0009](0009-derleme-zamani-hata-analizi-error-prone-ve-nullaway.md) | Derleme sırasında Error Prone ile hata kalıplarını, NullAway ile JSpecify null güvenliğini denetle; uyarıları hata say | accepted | step-01.10 |

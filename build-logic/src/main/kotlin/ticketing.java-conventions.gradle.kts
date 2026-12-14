@@ -5,6 +5,8 @@ plugins {
     java
     // ADR-0008: format (Spotless) ve stil kuralları (Checkstyle).
     id("ticketing.code-style")
+    // ADR-0009: derleme zamanı hata analizi (Error Prone) ve null güvenliği (NullAway).
+    id("ticketing.error-prone")
 }
 
 group = "com.ticketing"
@@ -27,6 +29,8 @@ dependencies {
     mockitoAgent(platform(library("spring-boot-bom")))
     // Sadece mockito-core jar'ı lazım, geçişli bağımlılıkları değil.
     mockitoAgent(library("mockito-core")) { isTransitive = false }
+    // ADR-0009: @NullMarked ve @Nullable. Spring de geçişli getiriyor; platform-starter gibi Spring'siz projeler için açıkça.
+    implementation(library("jspecify"))
 }
 
 // ADR-0006: Gradle JVM Test Suites.
