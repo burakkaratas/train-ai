@@ -14,6 +14,10 @@ spring-boot = "4.2.0"
 # Spring Cloud release train: Boot 4.2.x ile 2026.0.x (Paddington) eşleşir. Birlikte yükseltilmeli;
 # uyumsuz sürüm, derlemede değil çalışma anında (compatibility verifier) hata verir.
 spring-cloud = "2026.0.0"
+# Kod stili araçları (ADR-0008). Kütüphane olarak da tanımlılar ki Dependabot sürümleri güncelleyebilsin.
+spotless = "8.12.0"
+palantir-java-format = "2.103.0"
+checkstyle = "14.5.0"
 
 [libraries]
 # --- BOM'lar ---
@@ -39,6 +43,12 @@ mockito-core = { module = "org.mockito:mockito-core" }
 # classpath'ine alır, convention plugin de sürümsüz id("...") ile uygular. Eklenti ve BOM yine aynı
 # version.ref'i kullandığı için birlikte yükselir.
 spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "spring-boot" }
+spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
+
+# --- Kod stili araçları (ADR-0008) ---
+# Doğrudan bağımlılık olarak eklenmezler; convention plugin sürümü catalog.findVersion(...) ile okur.
+palantir-java-format = { module = "com.palantir.javaformat:palantir-java-format", version.ref = "palantir-java-format" }
+checkstyle = { module = "com.puppycrawl.tools:checkstyle", version.ref = "checkstyle" }
 
 [bundles]
 # Birlikte kullanılan bağımlılık grupları: build dosyasında tek satır.

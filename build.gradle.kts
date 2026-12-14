@@ -13,3 +13,10 @@ tasks.register("cleanAll") {
     description = "Tüm bağımsız servislerin build çıktılarını siler."
     dependsOn(gradle.includedBuilds.map { it.task(":clean") })
 }
+
+// Tüm servislerin kodunu formatlar (Spotless, ADR-0008). Commit'ten önce çalıştırın.
+tasks.register("formatAll") {
+    group = "ticketing"
+    description = "Tüm bağımsız servislerde spotlessApply çalıştırır."
+    dependsOn(gradle.includedBuilds.map { it.task(":spotlessApply") })
+}

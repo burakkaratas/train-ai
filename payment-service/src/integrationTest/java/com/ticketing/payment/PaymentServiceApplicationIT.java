@@ -17,9 +17,13 @@ class PaymentServiceApplicationIT {
 
     @Test
     void healthEndpointIsUp() {
-        client.get().uri("/actuator/health")
+        client.get()
+                .uri("/actuator/health")
                 .exchange()
-                .expectStatus().isOk()
-                .expectBody().jsonPath("$.status").isEqualTo("UP");
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.status")
+                .isEqualTo("UP");
     }
 }

@@ -21,7 +21,8 @@ Her kararın gerekçesi, değerlendirilen alternatifler ve kaynaklar ile birlikt
 Gereken tek şey JDK 25. Gradle kurulumu gerekmez, wrapper kendini indirir.
 
 ```bash
-./gradlew buildAll                 # kökten: tüm servisler
+./gradlew buildAll                 # kökten: tüm servisler (test, format ve stil denetimi dahil)
+./gradlew formatAll                # kökten: tüm servislerin kodunu formatla (Spotless)
 cd event-service && ./gradlew build  # tek bir servis, tamamen bağımsız
 ```
 

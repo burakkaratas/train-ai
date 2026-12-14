@@ -34,7 +34,8 @@ class ThreadInfoControllerWebTest {
                 .hasStatusOk()
                 .hasContentTypeCompatibleWith(MediaType.APPLICATION_JSON)
                 .bodyJson()
-                .hasPathSatisfying("$.javaVersion", v -> assertThat(v).asString().startsWith("25"))
+                .hasPathSatisfying(
+                        "$.javaVersion", v -> assertThat(v).asString().startsWith("25"))
                 // DİKKAT: MockMvc'de gerçek Tomcat olmadığı için istek test thread'inde işlenir.
                 // Sanal thread davranışı bu seviyede GÖRÜLEMEZ, onu integration testi doğrular.
                 .hasPathSatisfying("$.virtual", v -> assertThat(v).isEqualTo(false));

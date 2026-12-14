@@ -109,4 +109,4 @@ Her alıştırmadan sonra değişikliği geri alın (`git checkout -- .`).
 
 ## Sonraki adım
 
-`step-01.9`: Kod stili, Spotless ve Checkstyle (ADR-0008). Bu araçlar convention plugin olarak eklenecek.
+[`step-01.9`](step-01.9.md): Kod stili, Spotless ve Checkstyle (ADR-0008). Bu araçlar convention plugin olarak eklenecek.

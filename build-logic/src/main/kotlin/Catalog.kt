@@ -23,3 +23,8 @@ internal fun Project.bundle(alias: String): Provider<ExternalModuleDependencyBun
     catalog.findBundle(alias).orElseThrow {
         GradleException("gradle/libs.versions.toml içinde '$alias' bundle'ı yok")
     }
+
+internal fun Project.versionOf(alias: String): String =
+    catalog.findVersion(alias).orElseThrow {
+        GradleException("gradle/libs.versions.toml içinde '$alias' sürümü yok")
+    }.requiredVersion

@@ -8,4 +8,5 @@ dependencies {
     // Convention plugin'lerin uyguladığı üçüncü taraf eklentiler build-logic'in classpath'inde olmalı.
     // Burada (normal bir build dosyasında) catalog erişimcileri çalışır.
     implementation(libs.spring.boot.gradle.plugin)
+    implementation(libs.spotless.gradle.plugin)
 }

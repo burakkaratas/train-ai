@@ -27,10 +27,14 @@ class EventServiceApplicationIT {
 
     @Test
     void healthEndpointIsUp() {
-        client.get().uri("/actuator/health")
+        client.get()
+                .uri("/actuator/health")
                 .exchange()
-                .expectStatus().isOk()
-                .expectBody().jsonPath("$.status").isEqualTo("UP");
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.status")
+                .isEqualTo("UP");
     }
 
     /**
@@ -39,10 +43,14 @@ class EventServiceApplicationIT {
      */
     @Test
     void requestsAreHandledOnVirtualThreads() {
-        client.get().uri("/internal/thread-info")
+        client.get()
+                .uri("/internal/thread-info")
                 .exchange()
-                .expectStatus().isOk()
-                .expectBody().jsonPath("$.virtual").isEqualTo(true);
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.virtual")
+                .isEqualTo(true);
     }
 
     @Test

@@ -1,0 +1,78 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+        "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+        "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<!--
+  Ticketing Checkstyle kuralları (ADR-0008).
+
+  Bilinçli olarak KÜÇÜK bir kural seti: sadece formatlayıcının (Spotless + palantir-java-format) düzeltemeyeceği
+  kurallar. Girinti, boşluk, satır uzunluğu, import sırası gibi biçim kuralları burada YOK; onları Spotless yönetir.
+  Hazır google_checks.xml / sun_checks.xml biçim kuralları da içerdiği için palantir formatıyla çakışır.
+
+  Bir kuralı tek bir yerde susturmak için:  @SuppressWarnings("checkstyle:<kuraladı>")  ör. "checkstyle:regexpsinglelinejava"
+-->
+<module name="Checker">
+    <property name="severity" value="error"/>
+    <property name="charset" value="UTF-8"/>
+    <property name="fileExtensions" value="java"/>
+
+    <!-- @SuppressWarnings("checkstyle:...") desteği (TreeWalker içindeki SuppressWarningsHolder ile birlikte). -->
+    <module name="SuppressWarningsFilter"/>
+
+    <!-- Sekme karakteri yasak (formatlayıcı da boşluk kullanır; bu, metin bloklarındaki sekmeleri yakalar). -->
+    <module name="FileTabCharacter"/>
+
+    <module name="TreeWalker">
+        <module name="SuppressWarningsHolder"/>
+
+        <!-- Importlar -->
+        <!-- Yıldızlı import, hangi sınıfın nereden geldiğini gizler ve isim çakışmalarına açıktır. -->
+        <module name="AvoidStarImport"/>
+        <module name="IllegalImport">
+            <!-- JDK iç API'leri (sun.*) ve JUnit 4 (org.junit.Test vb.). JUnit 6 kullanıyoruz (ADR-0006); JUnit 4 classpath'e
+                 geçişli bir bağımlılıkla (ör. eski bir test kütüphanesi) sızabilir, bu kural onu yakalar.
+                 org.junit.jupiter.* ve org.junit.platform.* serbest. -->
+            <property name="regexp" value="true"/>
+            <property name="illegalPkgs" value="^sun\..*, ^org\.junit\.(?!jupiter\.|platform\.).*"/>
+        </module>
+
+        <!-- İsimlendirme (Java'nın genel kuralları) -->
+        <module name="PackageName">
+            <property name="format" value="^com\.ticketing(\.[a-z][a-z0-9]*)*$"/>
+            <message key="name.invalidPattern" value="Paket adı ''{0}'' com.ticketing altında ve küçük harfle olmalı."/>
+        </module>
+        <module name="TypeName"/>
+        <module name="MethodName"/>
+        <module name="MemberName"/>
+        <module name="ParameterName"/>
+        <module name="LocalVariableName"/>
+        <module name="ConstantName"/>
+        <module name="RecordComponentName"/>
+        <module name="PatternVariableName"/>
+        <module name="LambdaParameterName"/>
+
+        <!-- Hata kaynağı olan yapılar -->
+        <module name="NeedBraces"/>
+        <module name="EmptyCatchBlock"/>
+        <module name="EqualsHashCode"/>
+        <module name="StringLiteralEquality"/>
+        <module name="SimplifyBooleanExpression"/>
+        <module name="SimplifyBooleanReturn"/>
+        <module name="FallThrough"/>
+        <module name="OneStatementPerLine"/>
+        <module name="MultipleVariableDeclarations"/>
+        <module name="OneTopLevelClass"/>
+        <module name="ModifierOrder"/>
+        <module name="UpperEll"/>
+        <module name="ArrayTypeStyle"/>
+
+        <!-- Konsola yazmak yerine logger (yapılandırılmış loglama step-01.16'da). -->
+        <module name="RegexpSinglelineJava">
+            <property name="id" value="noSystemOut"/>
+            <property name="format" value="System\.(out|err)\.print"/>
+            <property name="ignoreComments" value="true"/>
+            <property name="message" value="System.out/err yerine logger kullanın (org.slf4j.Logger)."/>
+        </module>
+    </module>
+</module>

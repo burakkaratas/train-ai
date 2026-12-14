@@ -18,6 +18,7 @@ class ThreadInfoController {
     @GetMapping("/internal/thread-info")
     ThreadInfo threadInfo() {
         Thread current = Thread.currentThread();
-        return new ThreadInfo(current.toString(), current.isVirtual(), Runtime.version().toString());
+        return new ThreadInfo(
+                current.toString(), current.isVirtual(), Runtime.version().toString());
     }
 }

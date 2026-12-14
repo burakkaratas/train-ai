@@ -35,7 +35,10 @@ class ThreadInfoControllerTest {
         var result = new AtomicReference<ThreadInfoController.ThreadInfo>();
 
         // When
-        Thread.ofVirtual().name("test-sanal").start(() -> result.set(controller.threadInfo())).join();
+        Thread.ofVirtual()
+                .name("test-sanal")
+                .start(() -> result.set(controller.threadInfo()))
+                .join();
 
         // Then
         assertThat(result.get().virtual()).isTrue();

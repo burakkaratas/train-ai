@@ -3,6 +3,8 @@
 
 plugins {
     java
+    // ADR-0008: format (Spotless) ve stil kuralları (Checkstyle).
+    id("ticketing.code-style")
 }
 
 group = "com.ticketing"
