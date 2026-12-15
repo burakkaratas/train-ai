@@ -39,7 +39,25 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("event");
     }
 
-    /** Üretimde parola ortamdan gelmeli; varsayılan bir parola yok. */
+    /** Flyway şemanın sahibiyle bağlanır (ADR-0023); uygulama yalnızca veri rolüyle. */
+    @Test
+    void flywayConnectsAsTheSchemaOwner() {
+        var environment = withSchema("event");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.flyway.user")).isEqualTo("event_owner");
+        assertThat(environment.getProperty("spring.flyway.default-schema")).isEqualTo("event");
+        assertThat(environment.getProperty("spring.flyway.create-schemas")).isEqualTo("false");
+        assertThat(environment.getProperty("spring.flyway.locations"))
+                .isEqualTo("classpath:db/migration,classpath:com/ticketing/platform/persistence/flyway");
+        assertThat(environment.getProperty("spring.flyway.validate-migration-naming"))
+                .isEqualTo("true");
+        assertThat(environment.getProperty("spring.flyway.placeholders[application_role]"))
+                .isEqualTo("event");
+    }
+
+    /** Üretimde parolalar ortamdan gelmeli; varsayılan bir parola yok. */
     @Test
     void noPasswordOutsideTheLocalProfile() {
         var environment = withSchema("event");
@@ -47,6 +65,7 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty("spring.datasource.password")).isNull();
+        assertThat(environment.getProperty("spring.flyway.password")).isNull();
     }
 
     /** bootRun: build-logic spring.profiles.default=local verir; compose'daki parola. */
@@ -58,6 +77,7 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty("spring.datasource.password")).isEqualTo("booking");
+        assertThat(environment.getProperty("spring.flyway.password")).isEqualTo("booking_owner");
     }
 
     /** Ortam değişkeni (SPRING_DATASOURCE_URL) ya da application.yaml her zaman üstün gelir. */
@@ -103,5 +123,18 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
                 .isInstanceOfSatisfying(
                         SystemException.class,
                         exception -> assertThat(exception.code()).isEqualTo(PlatformErrorCodes.CONFIGURATION_INVALID));
+    }
+
+    /** PostgreSQL adları en çok 63 bayt; "_owner" eki sığmalı. 57 karakter geçer, 58 geçmez. */
+    @Test
+    void schemaLeavesRoomForTheOwnerSuffix() {
+        String longest = "a".repeat(57);
+        var accepted = withSchema(longest);
+        postProcessor.postProcessEnvironment(accepted, new SpringApplication());
+        assertThat(accepted.getProperty("spring.flyway.user")).hasSize(63);
+
+        assertThatThrownBy(
+                        () -> postProcessor.postProcessEnvironment(withSchema("a".repeat(58)), new SpringApplication()))
+                .isInstanceOf(SystemException.class);
     }
 }

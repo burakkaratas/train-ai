@@ -6,6 +6,10 @@ decision-makers: [proje ekibi]
 
 # PostgreSQL: tek veritabanı, servis başına rol ve şema; bağlantı ayarları platform-starter'da, testlerde kendiliğinden Testcontainers
 
+> **step-02.2 (ADR-0023) ile değişti:** servis başına tek rol yerine iki rol var. Şemanın sahibi `event_owner`
+> (Flyway), uygulamanın rolü `event` ise yalnızca veri okuyup yazabiliyor. Aşağıdaki "servisin rolü şemanın sahibidir"
+> ifadeleri step-02.1'in durumudur.
+
 ## Bağlam ve Problem
 
 event-service etkinlikleri bellekte tutuyor (`InMemoryEventRepository`, step-01.12): servis yeniden başlayınca her

@@ -58,6 +58,9 @@ spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-star
 postgresql = { module = "org.postgresql:postgresql" }
 # JdbcTemplate. platform-starter testFixtures'ında compileOnly: veritabanı olmayan gateway'in testlerine JDBC girmesin.
 spring-jdbc = { module = "org.springframework:spring-jdbc" }
+# Flyway (ADR-0023): Boot 4'te ayrı starter; PostgreSQL desteği ayrı modülde (Flyway 10'dan beri).
+spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
 
 # --- Ortak kütüphaneler (sürüm yok: composite build kaynak koddan derler, dependency substitution) ---
 # Tüm servislerin paylaştığı auto-configuration (ADR-0013: güvenlik).

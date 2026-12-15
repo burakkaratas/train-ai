@@ -1,0 +1,40 @@
+# Uygulanmış Flyway migration'larının değişmezliği (ADR-0023).
+#
+# PR'ın hedef dalındaki her V*.sql dosyası, PR'da aynen durmalıdır: değiştirilmiş ya da silinmiş bir migration, onu
+# daha önce uygulamış veritabanında (üretimde) uygulamanın açılmasını engeller. Testler boş bir veritabanıyla çalıştığı
+# için bunu yakalayamaz. Etiketle geçme yolu yok: düzeltme her zaman yeni bir migration'dır.
+name: Migrations
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrations-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  immutable:
+    name: değişmezlik
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: PR'ın kodu
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Hedef dalın migration'ları
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .base
+          persist-credentials: false
+          sparse-checkout: |
+            */src/main/resources/db/migration/
+          sparse-checkout-cone-mode: false
+
+      - name: Karşılaştır
+        run: .github/scripts/migrations-immutable.sh .base

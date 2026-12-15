@@ -78,10 +78,16 @@ services:
       # Yönetici: yalnızca hazırlık betiği ve elle bakım için. Servisler kendi rolleriyle bağlanır.
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      # Uygulamanın rolü (yalnızca veri): event, booking, ...
       EVENT_DB_PASSWORD: ${EVENT_DB_PASSWORD:-event}
       BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:-booking}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification}
+      # Şemanın sahibi (Flyway, ADR-0023): event_owner, booking_owner, ...
+      EVENT_OWNER_DB_PASSWORD: ${EVENT_OWNER_DB_PASSWORD:-event_owner}
+      BOOKING_OWNER_DB_PASSWORD: ${BOOKING_OWNER_DB_PASSWORD:-booking_owner}
+      PAYMENT_OWNER_DB_PASSWORD: ${PAYMENT_OWNER_DB_PASSWORD:-payment_owner}
+      NOTIFICATION_OWNER_DB_PASSWORD: ${NOTIFICATION_OWNER_DB_PASSWORD:-notification_owner}
     ports:
       # Servisler bootRun ile host'ta çalışır ve localhost:5432'ye bağlanır (platform-starter varsayılanı).
       - "5432:5432"

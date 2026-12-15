@@ -65,7 +65,7 @@ teknolojisine göre `@DataJpaTest` ya da eşdeğeri.
 | Tag | ADR | İçerik |
 |---|---|---|
 | `step-02.1` | 0022 PostgreSQL: tek veritabanı, servis başına şema | PostgreSQL 18.7 (compose ve Testcontainers); `postgres/init/10-service-schemas.sh`: servis başına rol ve o role ait şema, başka şemaya ve public'e erişim yok; platform-starter bağlantı varsayılanları (`ticketing.persistence.schema`), parola yalnızca `local` profilde; build-logic `ticketing.persistence` dört serviste (gateway durumsuz); testFixtures `TicketingPostgres` her Spring testine kendiliğinden, `AbstractPostgresIsolationIT` her serviste |
-| `step-02.2` | 0023 Şema göçleri: Flyway | Sürümlü göçler, adlandırma, servis başına şema geçmişi, CI'da doğrulama |
+| `step-02.2` | 0023 Şema göçleri: Flyway | Flyway 12.11 uygulama açılırken; servis başına iki rol: `<servis>_owner` şemanın sahibi (Flyway), `<servis>` yalnızca veri (varsayılan yetkiler); ayarlar platform-starter'da, ad denetimi açık, `afterMigrate.sql` geçmişi salt okunur yapar; event-service `V1__create_event.sql`; CI'da uygulanmış göç değişmez (`migrations.yml`) |
 | `step-02.3` | 0024 Kalıcılık teknolojisi | JPA/Hibernate 7, Spring Data JDBC ya da jOOQ; event-service'in bellek içi deposunun yerine adaptör |
 | `step-02.4` | 0025 Sorgular | Taslak görünürlüğünün SQL karşılığı (`status <> 'DRAFT' OR organizer_id = :me`), imleçli sayfalama SQL'de, N+1 tespiti |
 | `step-02.5` | 0026 Hata kataloğu: veritabanı katmanı | `error_message` tablosu (deploy etmeden ekleme ve değiştirme), zincir: DB → classpath |

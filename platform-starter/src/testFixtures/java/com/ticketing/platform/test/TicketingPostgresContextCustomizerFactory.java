@@ -16,7 +16,7 @@ import org.springframework.test.context.MergedContextConfiguration;
  *
  * <p>Ölçüt servisin kendi ayarı: ortamda {@code ticketing.persistence.schema} varsa container başlatılır ve bağlantı
  * adresi en yüksek öncelikle oraya çevrilir; kullanıcı ve şema yine platform-starter'ın varsayılanlarından gelir
- * (servisin kendi rolü). Ayar yoksa (gateway, platform-starter'ın kendi testleri) hiçbir şey yapılmaz, container da
+ * (uygulamanın ve Flyway'in rolleri, ADR-0023). Ayar yoksa (gateway, platform-starter'ın kendi testleri) hiçbir şey yapılmaz, container da
  * başlamaz.
  *
  * <p>Ortam, Spring Boot testlerinde {@code application.yaml} okunduktan sonra, bean'ler oluşmadan önce bu noktaya
@@ -49,7 +49,8 @@ public final class TicketingPostgresContextCustomizerFactory implements ContextC
                             PROPERTY_SOURCE_NAME,
                             Map.of(
                                     "spring.datasource.url", TicketingPostgres.jdbcUrl(),
-                                    "spring.datasource.password", TicketingPostgres.password(schema))));
+                                    "spring.datasource.password", TicketingPostgres.password(schema),
+                                    "spring.flyway.password", TicketingPostgres.ownerPassword(schema))));
         }
 
         @Override

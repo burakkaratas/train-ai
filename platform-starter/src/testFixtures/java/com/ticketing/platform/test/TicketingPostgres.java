@@ -45,8 +45,13 @@ public final class TicketingPostgres {
         return Holder.CONTAINER.getJdbcUrl();
     }
 
-    /** Servisin rolünün parolası: hazırlık betiğinin yerel varsayılanı, rolün (şemanın) adı. */
+    /** Uygulamanın rolünün parolası: hazırlık betiğinin yerel varsayılanı, rolün (şemanın) adı. */
     public static String password(String schema) {
         return schema;
+    }
+
+    /** Şemanın sahibinin (Flyway) parolası: yerel varsayılan, sahip rolünün adı ({@code event_owner}). */
+    public static String ownerPassword(String schema) {
+        return schema + "_owner";
     }
 }

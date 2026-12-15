@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Servislerin veritabanı hazırlığı (ADR-0022): tek veritabanı (ticketing), servis başına bir rol ve o role ait bir şema.
+# Servislerin veritabanı hazırlığı (ADR-0022, ADR-0023): tek veritabanı (ticketing), servis başına bir şema ve iki rol.
 #
 # PostgreSQL resmi imajı bu klasördeki betikleri yalnızca veri klasörü BOŞKEN, ilk açılışta bir kez çalıştırır
 # (/docker-entrypoint-initdb.d). Değiştirdikten sonra yeniden çalışması için: docker compose down -v
@@ -7,9 +7,11 @@
 # Aynı betik testlerde de çalışır (platform-starter testFixtures: TicketingPostgres): test ile yerel ortam aynı rolleri,
 # şemaları ve yetkileri kullanır.
 #
-# Yetki modeli:
-#   * Her servis kendi rolüyle bağlanır ve yalnızca kendi şemasının sahibidir: orada tablo açar, okur, yazar.
-#   * Başka bir servisin şemasına erişim yetkisi yoktur ("permission denied for schema"). Servisler birbirinin
+# Yetki modeli (event için; diğer servisler aynı):
+#   * event_owner: şemanın sahibi. Yalnızca Flyway bununla bağlanır; tabloları o açar, değiştirir (DDL).
+#   * event: uygulamanın rolü. Tablolarda yalnızca SELECT, INSERT, UPDATE, DELETE; tablo açamaz, silemez, değiştiremez.
+#     Uygulamada bir SQL injection olsa bile şema bozulamaz.
+#   * Başka bir servisin şemasına iki rolün de erişimi yoktur ("permission denied for schema"). Servisler birbirinin
 #     tablolarını okuyamaz; veri API ya da olay (step-08) ile paylaşılır.
 #   * public şeması ve veritabanının kendisi kimseye varsayılan olarak açık değildir.
 set -euo pipefail
@@ -30,14 +32,34 @@ REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
 SQL
 
 for service in "${services[@]}"; do
-  # Parola ortamdan: EVENT_DB_PASSWORD, BOOKING_DB_PASSWORD, ... Yoksa yerel varsayılan: servisin adı.
-  variable="${service^^}_DB_PASSWORD"
-  password="${!variable:-$service}"
+  # Parolalar ortamdan: EVENT_DB_PASSWORD (uygulama), EVENT_OWNER_DB_PASSWORD (Flyway), ... Yoksa yerel varsayılan:
+  # rolün adı (event, event_owner).
+  app_variable="${service^^}_DB_PASSWORD"
+  owner_variable="${service^^}_OWNER_DB_PASSWORD"
   # psql değişkenleri (:"ad" tanımlayıcı, :'değer' metin olarak) güvenli tırnaklanır; parola SQL'e elle eklenmez.
-  psql_admin -v role="$service" -v password="$password" -v db="$POSTGRES_DB" <<'SQL'
-CREATE ROLE :"role" LOGIN PASSWORD :'password';
-GRANT CONNECT ON DATABASE :"db" TO :"role";
-CREATE SCHEMA :"role" AUTHORIZATION :"role";
-ALTER ROLE :"role" SET search_path = :"role";
+  psql_admin \
+    -v schema="$service" \
+    -v app="$service" \
+    -v owner="${service}_owner" \
+    -v app_password="${!app_variable:-$service}" \
+    -v owner_password="${!owner_variable:-${service}_owner}" \
+    -v db="$POSTGRES_DB" <<'SQL'
+CREATE ROLE :"owner" LOGIN PASSWORD :'owner_password';
+CREATE ROLE :"app" LOGIN PASSWORD :'app_password';
+GRANT CONNECT ON DATABASE :"db" TO :"owner", :"app";
+
+CREATE SCHEMA :"schema" AUTHORIZATION :"owner";
+-- USAGE: şemadaki nesneleri adıyla bulabilir. CREATE verilmez: uygulama tablo açamaz.
+GRANT USAGE ON SCHEMA :"schema" TO :"app";
+
+-- Sahibin İLERİDE açacağı her tablo ve sequence için uygulamaya verilecek yetkiler. Flyway her migration'dan sonra
+-- GRANT yazmak zorunda kalmaz; unutulan bir GRANT uygulamayı üretimde kırmaz.
+ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA :"schema"
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app";
+ALTER DEFAULT PRIVILEGES FOR ROLE :"owner" IN SCHEMA :"schema"
+  GRANT USAGE, SELECT ON SEQUENCES TO :"app";
+
+ALTER ROLE :"owner" SET search_path = :"schema";
+ALTER ROLE :"app" SET search_path = :"schema";
 SQL
 done

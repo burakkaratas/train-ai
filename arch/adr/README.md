@@ -39,3 +39,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0020](0020-ci-github-actions.md) | CI: GitHub Actions'ta yedi build'in hepsi matrisle, action'lar SHA ile sabit; API sözleşmesinde kırıcı değişiklik PR'ı kırar | accepted | step-01.21 |
 | [0021](0021-dependency-security.md) | Bağımlılık güvenliği: Dependabot haftalık ve gruplu; OWASP dependency-check her gün, GitHub bağımlılık grafiği ve PR incelemesi; CVSS 7+ kırar | accepted | step-01.22 |
 | [0022](0022-postgresql-servis-basina-sema.md) | PostgreSQL: tek veritabanı, servis başına rol ve şema; bağlantı ayarları platform-starter'da, testlerde kendiliğinden Testcontainers | accepted | step-02.1 |
+| [0023](0023-sema-gocleri-flyway.md) | Şema göçleri: Flyway, uygulama açılırken, şemanın sahibi rolüyle; uygulamanın rolü yalnızca veri | accepted | step-02.2 |
