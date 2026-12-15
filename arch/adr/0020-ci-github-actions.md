@@ -272,8 +272,11 @@ işi yeniden çalıştırmak bazen bir, bazen iki denemede geçiyordu. Neden ön
 * **Anahtar proje başına:** `gradle-home-v1-<işletim sistemi>-<proje>-<build dosyalarının hash'i>`. Yedek anahtar
   `gradle-home-v1-<işletim sistemi>-<proje>-`: build dosyaları değişince aynı projenin en yeni önbelleği gelir, yalnızca
   değişen bağımlılıklar iner.
-* **Yalnızca main yazar** (PR'lar okur, önbellek zehirlenmez). Build kırılsa da indirilenler kaydedilir. Tam anahtar
-  geri yüklendiyse kaydedilmez: anahtarlar değiştirilemez.
+* **Yalnızca main yazar** (PR'lar okur, önbellek zehirlenmez), **yalnızca build geçtiyse.** Anahtarlar
+  değiştirilemez: ilk sürümde kırılan koşular da kaydediyordu ve 429 ile yarıda kalan booking-service koşusu tam
+  anahtara 129 MB'lık yarım bir önbellek bıraktı (öbürleri ~520 MB). Sonraki koşular onu "tam isabet" sayıp hiç
+  tamamlamayacaktı. Kırılan koşu kaydetmez; sonraki koşu yedek anahtardan eski ama tam önbelleği alır. Tam anahtar geri
+  yüklendiyse de kaydedilmez.
 * **dependency-graph** aynı anahtarı **yalnızca okur**. CI ile aynı anda başlar; o da kaydetseydi iki iş aynı anahtar
   için yarışırdı.
 * **dependency-check** (tek iş, yedi build) kendi anahtarını tutar: `gradle-home-v1-<işletim sistemi>-dependency-check-`.

@@ -80,10 +80,11 @@ jobs:
         working-directory: ${{ matrix.project }}
         run: ./gradlew build
 
-      # Önbelleği yalnızca main yazar; PR'lar okur. Bir PR'ın önbelleği zehirlemesi önlenir. Build kırılsa da
-      # indirilenler kaydedilir. Anahtarlar değiştirilemez: tam anahtar geri yüklendiyse kaydedecek yeni bir şey yok.
+      # Önbelleği yalnızca main yazar; PR'lar okur. Bir PR'ın önbelleği zehirlemesi önlenir. Yalnızca build geçtiyse:
+      # anahtarlar değiştirilemez, yarım kalmış bir önbellek (ör. 429 ile kırılan koşu) o anahtarda kalıcı olurdu.
+      # Tam anahtar geri yüklendiyse kaydedecek yeni bir şey yok.
       - name: Gradle önbelleği (kaydet)
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        if: ${{ success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
