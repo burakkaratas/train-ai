@@ -1,0 +1,65 @@
+package com.ticketing.platform.test;
+
+import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.test.context.ContextConfigurationAttributes;
+import org.springframework.test.context.ContextCustomizer;
+import org.springframework.test.context.ContextCustomizerFactory;
+import org.springframework.test.context.MergedContextConfiguration;
+
+/**
+ * Veritabanı kullanan servisin her Spring testini {@link TicketingPostgres}'e bağlar (ADR-0022). Servis testleri hiçbir
+ * şey yazmaz: {@code META-INF/spring.factories} ile Spring TestContext her test bağlamı için bunu çağırır.
+ *
+ * <p>Ölçüt servisin kendi ayarı: ortamda {@code ticketing.persistence.schema} varsa container başlatılır ve bağlantı
+ * adresi en yüksek öncelikle oraya çevrilir; kullanıcı ve şema yine platform-starter'ın varsayılanlarından gelir
+ * (servisin kendi rolü). Ayar yoksa (gateway, platform-starter'ın kendi testleri) hiçbir şey yapılmaz, container da
+ * başlamaz.
+ *
+ * <p>Ortam, Spring Boot testlerinde {@code application.yaml} okunduktan sonra, bean'ler oluşmadan önce bu noktaya
+ * gelir: ayarın kendisine bakılabilir.
+ */
+public final class TicketingPostgresContextCustomizerFactory implements ContextCustomizerFactory {
+
+    static final String SCHEMA = "ticketing.persistence.schema";
+    static final String PROPERTY_SOURCE_NAME = "ticketingPostgresTestcontainer";
+
+    @Override
+    public @Nullable ContextCustomizer createContextCustomizer(
+            Class<?> testClass, List<ContextConfigurationAttributes> configAttributes) {
+        return new Customizer();
+    }
+
+    /** Durumsuz: her test bağlamında eşit sayılır, Spring'in bağlam önbelleği bozulmaz. */
+    private static final class Customizer implements ContextCustomizer {
+
+        @Override
+        public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
+            var environment = context.getEnvironment();
+            String schema = environment.getProperty(SCHEMA);
+            if (schema == null) {
+                return;
+            }
+            environment
+                    .getPropertySources()
+                    .addFirst(new MapPropertySource(
+                            PROPERTY_SOURCE_NAME,
+                            Map.of(
+                                    "spring.datasource.url", TicketingPostgres.jdbcUrl(),
+                                    "spring.datasource.password", TicketingPostgres.password(schema))));
+        }
+
+        @Override
+        public boolean equals(@Nullable Object other) {
+            return other instanceof Customizer;
+        }
+
+        @Override
+        public int hashCode() {
+            return Customizer.class.hashCode();
+        }
+    }
+}

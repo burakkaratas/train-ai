@@ -30,11 +30,12 @@ Domain mantığı (koltuk kuralları, saga durum geçişleri) yine unit testlerl
 |---|---|---|---|---|---|
 | **Unit** | `src/test` | `test` | `*Test` | JUnit 6, AssertJ, Mockito | Saf mantık; Spring yok |
 | **Slice** | `src/test` | `test` | `*WebTest`, `*RepositoryTest` | `@WebMvcTest` + `MockMvcTester`, `@DataJpaTest` | Bir katmanın çatıyla entegrasyonu |
-| **Integration** | `src/integrationTest` | `integrationTest` | `*IT` | `@SpringBootTest`, `RestTestClient`, Testcontainers (step-02) | Uygulama gerçekten ayağa kalkar |
+| **Integration** | `src/integrationTest` | `integrationTest` | `*IT` | `@SpringBootTest`, `RestTestClient`, Testcontainers: Keycloak (step-01.14), PostgreSQL (step-02.1, veritabanı olan servisin her Spring testine kendiliğinden) | Uygulama gerçekten ayağa kalkar |
 | **OpenAPI sözleşmesi** | `src/integrationTest` | `integrationTest` | `OpenApiContractIT` | `AbstractOpenApiContractIT` (platform-starter testFixtures) | Üretilen belge `src/main/openapi/openapi.yaml` ile aynı mı? Bilerek değişiklik: `updateOpenApi` (step-01.16) |
 | **Hata kataloğu** | `src/test` | `test` | `ErrorCatalogTest` | `AbstractErrorCatalogTest` (platform-starter testFixtures) | Kaynaktaki her hata kodu katalogda mı, tipi fırlatılan sınıfla uyumlu mu, mesajlar geçerli `MessageFormat` mı (step-01.17); TR ve EN aynı anahtar ve parametrelerde mi, dilsiz dosya yok mu (step-01.18) |
 | **Hata modeli** | `src/integrationTest` | `integrationTest` | `ErrorModelIT` | `AbstractErrorModelIT` (platform-starter testFixtures) | 401 ProblemDetail ve `WWW-Authenticate`, `traceparent` sürüyor, tek handler platform'unki (step-01.17); `Accept-Language` ve `Content-Language` (step-01.18) |
 | **Log biçimi** | `src/integrationTest` | `integrationTest` | `StructuredLoggingIT` | `AbstractStructuredLoggingIT`, `LogLines` (platform-starter testFixtures) | Satır ECS JSON, `service.name` = `spring.application.name`, anahtar-değer ayrı alan; yığın izi kök nedenden ve en çok 8192 karakter (step-01.19) |
+| **Veritabanı sınırı** | `src/integrationTest` | `integrationTest` | `PostgresIsolationIT` | `AbstractPostgresIsolationIT`, `TicketingPostgres` (platform-starter testFixtures) | Servis kendi rolüyle ve kendi şemasına bağlanıyor; başka servisin şemasına ve `public`'e erişemiyor (step-02.1). Veritabanı olan dört serviste |
 | **Contract** | step-05 | | | Spring Cloud Contract | Servisler arası API ve mesaj sözleşmesi |
 | **Smoke** | step-05 | | | Java betiği (`java SmokeTest.java`) | Dağıtım sonrası "sistem ayakta mı?" |
 | **Yük** | step-04 | | | Gatling | Eşzamanlılık ve performans |

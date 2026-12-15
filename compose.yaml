@@ -2,14 +2,16 @@
 #
 #   docker compose up -d            her şeyi başlat
 #   docker compose up -d keycloak   sadece Keycloak (ve bağımlı olduğu veritabanı)
+#   docker compose up -d postgres   sadece servislerin veritabanı
 #   docker compose down             durdur (veriler volume'de kalır)
-#   docker compose down -v          durdur ve verileri sil (realm dosyası bir sonraki açılışta yeniden içe aktarılır)
+#   docker compose down -v          durdur ve verileri sil (realm dosyası ve postgres/init betikleri bir sonraki
+#                                   açılışta yeniden çalışır)
 #
 # Şifreler sadece yerel geliştirme içindir. Değiştirmek için kökte bir .env dosyası yazın (git'e girmez).
 name: ticketing
 
 services:
-  # Keycloak'ın kendi veritabanı (ADR-0012). Servislerin veritabanları step-02'de ayrıca gelir.
+  # Keycloak'ın kendi veritabanı (ADR-0012). Servislerinkinden ayrı: kimlik sağlayıcı ayrı bir sistemdir.
   # Sürüm 18: Keycloak 26.8 PostgreSQL 14-18'i destekler, 19'u henüz desteklemez.
   keycloak-db:
     image: postgres:18.7
@@ -66,5 +68,33 @@ services:
       retries: 30
       start_period: 20s
 
+  # Servislerin veritabanı (ADR-0022): tek veritabanı, servis başına rol ve şema (postgres/init/10-service-schemas.sh).
+  # Sürüm 18, Keycloak'ın veritabanıyla aynı: PostgreSQL 19.0 Kasım 2026'da çıktı, Flyway 12 resmi olarak 18'e kadar
+  # destekliyor (ADR-0022).
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: ticketing
+      # Yönetici: yalnızca hazırlık betiği ve elle bakım için. Servisler kendi rolleriyle bağlanır.
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      EVENT_DB_PASSWORD: ${EVENT_DB_PASSWORD:-event}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:-booking}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification}
+    ports:
+      # Servisler bootRun ile host'ta çalışır ve localhost:5432'ye bağlanır (platform-starter varsayılanı).
+      - "5432:5432"
+    volumes:
+      # postgres:18 imajı veriyi /var/lib/postgresql/18/docker altına yazar; volume bir üst klasöre bağlanır.
+      - postgres-data:/var/lib/postgresql
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ticketing"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   keycloak-db-data:
+  postgres-data:

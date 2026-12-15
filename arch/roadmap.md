@@ -56,11 +56,25 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.21` | 0020 CI: GitHub Actions | `.github/workflows/ci.yml`: yedi build matriste, her seferde hepsi (`./gradlew build`: derleme, statik analiz, testler, kapsam eşiği); action'lar tam SHA ile, `contents: read`, wrapper doğrulama, açık kaynak `basic` Gradle önbelleği; kapsam iş özetinde, raporlar artifact; `openapi.yml`: PR'da oasdiff (digest'i sabit imaj), kırıcı değişiklik PR'ı kırar, `breaking-change` etiketiyle geçer; `platform-starter/gradlew` çalıştırılabilir yapıldı |
 | `step-01.22` | 0021 Bağımlılık güvenliği | build-logic `ticketing.dependency-check` (OWASP dependency-check 13.1.0, yedi projede, `runtimeClasspath`, CVSS ≥ 7 kırar, `check`'e bağlı değil, NVD anahtarı `NVD_API_KEY`'den; kökte `dependencyCheckAll`); `dependency-check.yml` her gün + elle, NVD önbelleği; GitHub bağımlılık grafiği (`dependency-graph.yml` yetkisiz üretir, `dependency-submit.yml` `workflow_run` ile gönderir) ve `dependency-review.yml` (PR'a yüksek/kritik açıklı bağımlılık girerse kırılır); `dependabot.yml`: Gradle kataloğu + sekiz wrapper, Actions, compose; haftalık, gruplu, cooldown |
 
+## step-02: Veritabanı
+
+step-02, step-01 gibi alt adımlara bölündü (2026-12-15). Her alt adım bir tag ve bir ADR'dir; ADR numaraları
+step-01'in bittiği yerden sürer (`step-02.1` → ADR-0022, `step-02.6` → ADR-0027). Test: Testcontainers PostgreSQL, kalıcılık
+teknolojisine göre `@DataJpaTest` ya da eşdeğeri.
+
+| Tag | ADR | İçerik |
+|---|---|---|
+| `step-02.1` | 0022 PostgreSQL: tek veritabanı, servis başına şema | PostgreSQL 18.7 (compose ve Testcontainers); `postgres/init/10-service-schemas.sh`: servis başına rol ve o role ait şema, başka şemaya ve public'e erişim yok; platform-starter bağlantı varsayılanları (`ticketing.persistence.schema`), parola yalnızca `local` profilde; build-logic `ticketing.persistence` dört serviste (gateway durumsuz); testFixtures `TicketingPostgres` her Spring testine kendiliğinden, `AbstractPostgresIsolationIT` her serviste |
+| `step-02.2` | 0023 Şema göçleri: Flyway | Sürümlü göçler, adlandırma, servis başına şema geçmişi, CI'da doğrulama |
+| `step-02.3` | 0024 Kalıcılık teknolojisi | JPA/Hibernate 7, Spring Data JDBC ya da jOOQ; event-service'in bellek içi deposunun yerine adaptör |
+| `step-02.4` | 0025 Sorgular | Taslak görünürlüğünün SQL karşılığı (`status <> 'DRAFT' OR organizer_id = :me`), imleçli sayfalama SQL'de, N+1 tespiti |
+| `step-02.5` | 0026 Hata kataloğu: veritabanı katmanı | `error_message` tablosu (deploy etmeden ekleme ve değiştirme), zincir: DB → classpath |
+| `step-02.6` | 0027 Hata kataloğu: L1 Caffeine | Servis belleğinde önbellek, zincir: cache → DB → classpath |
+
 ## Sonraki adımlar
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-02 | Postgres, Flyway, Hibernate 7, N+1; taslak görünürlüğünün SQL karşılığı (`status <> 'DRAFT' OR organizer_id = :me`); hata kataloğu için DB katmanı (`error_message` tablosu) ve Caffeine L1 cache | `@DataJpaTest`, Testcontainers Postgres |
 | step-03 | Optimistic locking (`@Version`) | Eşzamanlılık testi, PIT mutation testing |
 | step-04 | Redis cache ve koltuk hold (`SET NX PX`); hata kataloğu için Redis L2 cache ve pub/sub ile L1 temizleme | Gatling yük testi (aynı koltuğa 500 istek) |
 | step-05 | booking- ve payment-service iş mantığı, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
@@ -146,8 +160,8 @@ ADR-0016'da.
   |---|---|
   | Classpath dosyası, yalnızca TR | step-01.17 |
   | Dil seçimi ve EN: `errors/messages_tr.properties`, `_en`, `errors/platform-messages_tr.properties`, `_en` | step-01.18 |
-  | DB: `error_message` tablosu (deploy etmeden ekleme ve değiştirme) | step-02 |
-  | L1 Caffeine (servis belleği) | step-02 |
+  | DB: `error_message` tablosu (deploy etmeden ekleme ve değiştirme) | step-02.5 |
+  | L1 Caffeine (servis belleği) | step-02.6 |
   | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04 |
 
 * **Build sırasında doğrulama** (`ErrorCatalogTest`, her projede): kaynak koddaki her kod katalogda var mı, koddaki tip

@@ -52,6 +52,13 @@ spring-boot-starter-security-oauth2-resource-server = { module = "org.springfram
 spring-boot-micrometer-tracing-opentelemetry = { module = "org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry" }
 micrometer-tracing-bridge-otel = { module = "io.micrometer:micrometer-tracing-bridge-otel" }
 
+# --- Veritabanı (ADR-0022, sürüm BOM'dan gelir) ---
+# JDBC, HikariCP bağlantı havuzu, DataSource sağlık denetimi. Kalıcılık teknolojisi (JPA, Spring Data JDBC, jOOQ) step-02.3'te.
+spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
+postgresql = { module = "org.postgresql:postgresql" }
+# JdbcTemplate. platform-starter testFixtures'ında compileOnly: veritabanı olmayan gateway'in testlerine JDBC girmesin.
+spring-jdbc = { module = "org.springframework:spring-jdbc" }
+
 # --- Ortak kütüphaneler (sürüm yok: composite build kaynak koddan derler, dependency substitution) ---
 # Tüm servislerin paylaştığı auto-configuration (ADR-0013: güvenlik).
 platform-starter = { module = "com.ticketing:platform-starter" }
@@ -79,6 +86,7 @@ architecture-rules = { module = "com.ticketing:architecture-rules" }
 spring-boot-starter-security-oauth2-resource-server-test = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test" }
 # Testcontainers 2.x (sürüm BOM'dan) ve Keycloak modülü (ADR-0013).
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
+testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainers-keycloak" }
 
 # --- Gradle eklentileri (build-logic'in bağımlılıkları, ADR-0007) ---

@@ -28,3 +28,9 @@ management:
       enabled: true
     os:
       enabled: true
+
+# Veritabanı (ADR-0022): rol ve şema "event". Bağlantı ayarları platform-starter'dan; üretimde SPRING_DATASOURCE_URL,
+# SPRING_DATASOURCE_PASSWORD ortamdan.
+ticketing:
+  persistence:
+    schema: event

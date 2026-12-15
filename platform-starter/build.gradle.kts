@@ -33,6 +33,10 @@ dependencies {
     testFixturesImplementation(platform(libs.spring.boot.bom))
     testFixturesApi(libs.testcontainers.keycloak)
     testFixturesApi(libs.testcontainers.junit.jupiter)
+    // ADR-0022: servislerin testlerindeki PostgreSQL (TicketingPostgres). JDBC yalnızca derleme için: veritabanı olmayan
+    // gateway'in testlerine JdbcTemplate ve DataSource auto-configuration'ı girmesin; servis kendi JDBC'sini getirir.
+    testFixturesApi(libs.testcontainers.postgresql)
+    testFixturesCompileOnly(libs.spring.jdbc)
     testFixturesApi(libs.spring.boot.starter.webmvc.test)
     testFixturesApi(libs.spring.boot.resttestclient)
     testFixturesImplementation(libs.jspecify)
@@ -53,5 +57,13 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
     from(layout.projectDirectory.dir("../keycloak")) {
         include("ticketing-realm.json")
         into("keycloak")
+    }
+}
+
+// Tek kaynak: PostgreSQL container'ı, docker compose'un çalıştırdığı hazırlık betiğinin aynısını çalıştırır (ADR-0022).
+tasks.named<ProcessResources>("processTestFixturesResources") {
+    from(layout.projectDirectory.dir("../postgres")) {
+        include("init/*.sh")
+        into("postgres")
     }
 }

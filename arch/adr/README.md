@@ -38,3 +38,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0019](0019-test-kapsami-jacoco.md) | Test kapsamını JaCoCo ile ölç: unit ve IT birlikte, her projede satır %80 ve dal %70 alt eşiği | accepted | step-01.20 |
 | [0020](0020-ci-github-actions.md) | CI: GitHub Actions'ta yedi build'in hepsi matrisle, action'lar SHA ile sabit; API sözleşmesinde kırıcı değişiklik PR'ı kırar | accepted | step-01.21 |
 | [0021](0021-dependency-security.md) | Bağımlılık güvenliği: Dependabot haftalık ve gruplu; OWASP dependency-check her gün, GitHub bağımlılık grafiği ve PR incelemesi; CVSS 7+ kırar | accepted | step-01.22 |
+| [0022](0022-postgresql-servis-basina-sema.md) | PostgreSQL: tek veritabanı, servis başına rol ve şema; bağlantı ayarları platform-starter'da, testlerde kendiliğinden Testcontainers | accepted | step-02.1 |

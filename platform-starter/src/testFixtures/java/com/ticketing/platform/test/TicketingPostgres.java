@@ -1,0 +1,52 @@
+package com.ticketing.platform.test;
+
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
+
+/**
+ * Testler için gerçek bir PostgreSQL (Testcontainers), yereldekiyle aynı hazırlıkla: docker compose'un çalıştırdığı
+ * betik ({@code postgres/init/10-service-schemas.sh}) container'ın ilk açılışında burada da çalışır. Testteki roller,
+ * şemalar ve yetkiler yereldekiyle birebir aynıdır.
+ *
+ * <p>Servis testlerinin bunu çağırması gerekmez: {@code ticketing.persistence.schema} ayarlı her Spring Boot testine
+ * {@link TicketingPostgresContextCustomizerFactory} kendiliğinden bağlar.
+ *
+ * <p>Container JVM başına bir kez ve ilk kullanımda başlar (holder idiom); aynı test çalıştırmasındaki tüm test sınıfları
+ * onu paylaşır. Testler bitince Testcontainers'ın Ryuk container'ı onu siler.
+ */
+public final class TicketingPostgres {
+
+    /** compose.yaml'daki imajla aynı tutulmalı: test ile yerel ortam aynı PostgreSQL sürümünü kullanır. */
+    public static final String IMAGE = "postgres:18.7";
+
+    public static final String DATABASE = "ticketing";
+
+    private TicketingPostgres() {}
+
+    private static final class Holder {
+        private static final PostgreSQLContainer CONTAINER = start();
+
+        private static PostgreSQLContainer start() {
+            // try-with-resources değil: container test JVM'i boyunca açık kalmalı, Ryuk kapatır.
+            @SuppressWarnings("resource")
+            PostgreSQLContainer container = new PostgreSQLContainer(IMAGE)
+                    .withDatabaseName(DATABASE)
+                    // Hazırlık betiği compose'daki gibi yönetici olarak, veritabanı ilk açılırken çalışır.
+                    .withCopyFileToContainer(
+                            MountableFile.forClasspathResource("postgres/init/10-service-schemas.sh", 0755),
+                            "/docker-entrypoint-initdb.d/10-service-schemas.sh");
+            container.start();
+            return container;
+        }
+    }
+
+    /** {@code jdbc:postgresql://localhost:<rastgele port>/ticketing}. */
+    public static String jdbcUrl() {
+        return Holder.CONTAINER.getJdbcUrl();
+    }
+
+    /** Servisin rolünün parolası: hazırlık betiğinin yerel varsayılanı, rolün (şemanın) adı. */
+    public static String password(String schema) {
+        return schema;
+    }
+}
