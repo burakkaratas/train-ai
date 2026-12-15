@@ -180,7 +180,7 @@ class EventController {
   `TemporaryErrorMapping` bunları `ProblemDetail`'e çeviriyor. step-01.17'de kodlu, i18n destekli hata modeli gelir.
   Bu adımda yaşanan bir hata, genel JDK exception'larını yakalamanın tehlikesini gösterdi: Spring'in kendi
   `IllegalStateException`'ı (yukarıdaki sürüm hatası) da 409'a dönüştü ve asıl sorunu gizledi. Kalıcı hata modelinde
-  yalnızca kendi exception tiplerimiz yakalanacak.
+  yalnızca kendi exception tiplerimiz yakalanacak. (Not, step-01.17: `TemporaryErrorMapping` silindi; ADR-0016.)
 
 ### Doğrulama
 

@@ -40,8 +40,8 @@ import org.springframework.security.web.SecurityFilterChain;
  *   <li>İki güvenlik şeması vardır, biri yeter: {@code keycloak} (tarayıcıyla giriş) ve {@code bearer} (komut satırında
  *       alınmış token'ı yapıştırmak için).
  *   <li>Her işlemin istediği roller {@code @PreAuthorize}'dan okunur ({@link AuthorizationOperationCustomizer}).
- *   <li>Record'larda zorunlu alanlar ve {@code @NotBlank} ({@link RecordContractModelConverter}); hata yanıtlarına
- *       başarılı yanıtın gövdesi kopyalanmaz ({@link ErrorResponseContentCustomizer}).
+ *   <li>Record'larda zorunlu alanlar ve {@code @NotBlank} ({@link RecordContractModelConverter}); hata yanıtlarının
+ *       gövdesi RFC 9457 ProblemDetail ({@link ProblemResponseCustomizer}, {@link ProblemSchema}, ADR-0016).
  * </ul>
  *
  * <p>Belge ve arayüz token istemez: Swagger UI giriş yapılmadan önce belgeyi okuyabilmeli. İş uç noktaları yine token
@@ -120,8 +120,13 @@ public final class TicketingOpenApiAutoConfiguration {
     }
 
     @Bean
-    ErrorResponseContentCustomizer ticketingErrorResponseContentCustomizer() {
-        return new ErrorResponseContentCustomizer();
+    ProblemResponseCustomizer ticketingProblemResponseCustomizer() {
+        return new ProblemResponseCustomizer();
+    }
+
+    @Bean
+    ProblemSchema ticketingProblemSchema() {
+        return new ProblemSchema();
     }
 
     @Bean

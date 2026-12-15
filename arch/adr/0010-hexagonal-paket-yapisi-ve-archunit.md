@@ -53,7 +53,7 @@ Kuralların paylaşımı:
 
 * Her serviste kopya
 * **Ayrı bir kütüphane (`architecture-rules`), composite build ile kaynak koddan**
-* platform-starter (step-01.23)
+* platform-starter (step-01.14 ile açıldı)
 
 ## Karar
 
@@ -214,7 +214,7 @@ denetler. Arka planda ArchUnit kullanır; jMolecules varsa onun kurallarını da
 
 * **Her serviste kopya:** basit, ama step-01.7'de yaşadığımız tekrar sorunu geri gelir.
 * **`architecture-rules` kütüphanesi (seçilen):** yalnızca test bağımlılığıdır; composite build ile kaynak koddan derlenir.
-* **platform-starter:** çalışma zamanı auto-config kütüphanesidir (step-01.23). Test kurallarını oraya koymak, uygulamanın
+* **platform-starter:** çalışma zamanı auto-config kütüphanesidir (step-01.14 ile açıldı). Test kurallarını oraya koymak, uygulamanın
   classpath'ine ArchUnit sokmak demektir.
 
 ## Ek Bilgiler

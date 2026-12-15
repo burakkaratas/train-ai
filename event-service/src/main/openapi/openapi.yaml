@@ -49,13 +49,25 @@ paths:
                 $ref: "#/components/schemas/EventPageResponse"
           description: Bir sayfa etkinlik
         "400":
-          description: limit 1 ile 100 arasında değil
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: limit 1 ile 100 arasında değil (`PLT-VAL-0001`)
         "401":
-          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
-            \ Bearer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
         "403":
-          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
-            cıya ait değil"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
       summary: Etkinlikleri sayfa sayfa listeler
       tags:
       - events
@@ -87,13 +99,26 @@ paths:
               description: Yeni etkinliğin adresi
               style: simple
         "400":
-          description: Gövde geçersiz ya da başlangıç zamanı geçmişte
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Gövde geçersiz (`PLT-VAL-0001`) ya da başlangıç zamanı geçmişte
+            (`EVT-VAL-0004`)
         "401":
-          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
-            \ Bearer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
         "403":
-          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
-            cıya ait değil"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
       summary: Taslak etkinlik oluşturur
       tags:
       - events
@@ -119,14 +144,26 @@ paths:
                 $ref: "#/components/schemas/EventResponse"
           description: Etkinlik
         "401":
-          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
-            \ Bearer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
         "403":
-          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
-            cıya ait değil"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
         "404":
-          description: "Etkinlik yok ya da başkasının taslağı. İkisi ayırt edilmez:\
-            \ taslağın varlığı sızmaz."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`). İ\
+            kisi ayırt edilmez: taslağın varlığı sızmaz."
       summary: Tek etkinliği döner
       tags:
       - events
@@ -153,15 +190,31 @@ paths:
                 $ref: "#/components/schemas/EventResponse"
           description: İptal edildi
         "401":
-          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
-            \ Bearer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
         "403":
-          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
-            cıya ait değil"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
         "404":
-          description: Etkinlik yok ya da başkasının taslağı
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)
         "409":
-          description: Etkinlik zaten iptal edilmiş
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik zaten iptal edilmiş (`EVT-BUS-0003`)
       summary: Etkinliği iptal eder
       tags:
       - events
@@ -187,15 +240,31 @@ paths:
                 $ref: "#/components/schemas/EventResponse"
           description: Yayınlandı
         "401":
-          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
-            \ Bearer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
         "403":
-          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
-            cıya ait değil"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
         "404":
-          description: Etkinlik yok ya da başkasının taslağı
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)
         "409":
-          description: Etkinlik taslak değil
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik taslak değil (`EVT-BUS-0002`)
       summary: Taslağı yayınlar; etkinlik herkese görünür olur
       tags:
       - events
@@ -227,17 +296,37 @@ paths:
                 $ref: "#/components/schemas/EventResponse"
           description: Ertelendi
         "400":
-          description: Yeni zaman geçmişte ya da gövde geçersiz
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Yeni zaman geçmişte (`EVT-VAL-0004`) ya da gövde geçersiz (`PLT-VAL-0001`)
         "401":
-          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
-            \ Bearer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
         "403":
-          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
-            cıya ait değil"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
         "404":
-          description: Etkinlik yok ya da başkasının taslağı
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)
         "409":
-          description: Etkinlik iptal edilmiş
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik iptal edilmiş (`EVT-BUS-0003`)
       summary: Etkinliği yeni bir zamana erteler
       tags:
       - events
@@ -256,11 +345,19 @@ paths:
                 $ref: "#/components/schemas/ThreadInfo"
           description: OK
         "401":
-          description: "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate:\
-            \ Bearer"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
         "403":
-          description: "Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanı\
-            cıya ait değil"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
       summary: İsteği işleyen thread'in türünü gösterir (sanal mı?)
       tags:
       - internal
@@ -338,6 +435,57 @@ components:
       - startsAt
       - status
       - venue
+    ProblemDetail:
+      type: object
+      description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\
+        \ türünü HTTP durumu ve `errorCode` söyler. İstemci `detail` metnini değil\
+        \ `errorCode` değerini karşılaştırır."
+      properties:
+        detail:
+          type: string
+          description: "Kullanıcıya gösterilecek mesaj, hata kataloğundan"
+          example: Bu işlem için yetkiniz yok.
+        errorCode:
+          type: string
+          description: "Hata kodu: SERVİS-TİP-NUMARA. Yayınlandıktan sonra anlamı\
+            \ değişmez"
+          example: PLT-SEC-0002
+          pattern: "^[A-Z]{3}-(BUS|VAL|API|SYS|SEC)-[0-9]{4}$"
+        errors:
+          type: array
+          description: "Yalnızca PLT-VAL-0001'de: geçersiz alanların listesi"
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                description: Alan ya da parametre adı
+              message:
+                type: string
+                description: Alanın neden geçersiz olduğu
+            required:
+            - field
+            - message
+        status:
+          type: integer
+          format: int32
+          description: HTTP durum kodu
+          example: 403
+        title:
+          type: string
+          description: HTTP durumunun Türkçe ifadesi; aynı durumda değişmez
+          example: Erişim reddedildi
+        traceId:
+          type: string
+          description: İsteğin izi (W3C Trace Context). Destek ekibi logdaki kaydı
+            bununla bulur
+          example: 4bf92f3577b34da6a3ce929d0e0e4736
+          pattern: "^[0-9a-f]{32}$"
+      required:
+      - detail
+      - errorCode
+      - status
+      - title
     RescheduleEventRequest:
       type: object
       properties:

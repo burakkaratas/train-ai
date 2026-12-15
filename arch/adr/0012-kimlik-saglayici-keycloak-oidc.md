@@ -126,7 +126,7 @@ Gerekçe:
   [Keycloak: Running in a container](https://www.keycloak.org/server/containers))
 * **PostgreSQL 18, 19 değil:** PostgreSQL 19, 2026-11-19'da çıktı. Ama Keycloak 26.x'in desteklediği sürümler 14–18
   arasıdır. Altyapı sürümünü en yeni olana göre değil, onu kullanan yazılımın desteklediğine göre seçiyoruz.
-  Servislerin veritabanı sürümü step-02'de (ADR-0023) ayrıca seçilecek.
+  Servislerin veritabanı sürümü step-02'de (ADR-0022) ayrıca seçilecek.
   ([Keycloak: Supported configurations](https://www.keycloak.org/server/supported-configurations),
   [PostgreSQL 19 sürüm notları](https://www.postgresql.org/docs/release/19.0/))
 

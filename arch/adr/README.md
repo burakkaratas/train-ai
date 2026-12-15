@@ -32,3 +32,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0013](0013-jwt-dogrulama-gateway-ve-her-servis.md) | JWT'yi hem gateway'de hem her serviste yerel olarak doğrula; güvenlik kurallarını tek bir platform-starter kütüphanesinden beş servise uygula | accepted | step-01.14 |
 | [0014](0014-yetkilendirme-rol-ve-sahiplik.md) | Rolü uç noktada `@PreAuthorize` ile, sahipliği ve görünürlüğü domain'de denetle; her uç noktanın yetkisini ArchUnit ile zorunlu kıl | accepted | step-01.15 |
 | [0015](0015-api-belgesi-openapi-springdoc.md) | API belgesini springdoc ile koddan üret; sözleşmeyi dosya olarak depoda tut ve farkı testle yakala; Swagger UI'dan Keycloak'a PKCE ile gir; gateway'de toplu UI; üretimde kapat | accepted | step-01.16 |
+| [0016](0016-hata-modeli-problemdetail.md) | Hataları dört kodlu exception tipiyle fırlat, her yanıtı RFC 9457 ProblemDetail olarak platform-starter'dan yaz, traceId ekle | accepted | step-01.17 |

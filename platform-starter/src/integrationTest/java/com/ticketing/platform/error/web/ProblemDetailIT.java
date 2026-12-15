@@ -1,0 +1,249 @@
+package com.ticketing.platform.error.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.ticketing.platform.security.TestApplication;
+import com.ticketing.platform.test.TicketingKeycloak;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+/**
+ * Hata modelinin bütün yolları, gerçek Keycloak token'larıyla (ADR-0016): bizim exception tiplerimiz, Spring MVC'nin
+ * hataları, Spring Security'nin retleri ve beklenmeyen hatalar. Hepsi aynı biçimde ProblemDetail döner.
+ */
+@SpringBootTest(classes = TestApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
+@AutoConfigureRestTestClient
+class ProblemDetailIT {
+
+    /** Her hata yanıtında bulunan alanlar; ne eksik ne fazla. */
+    private static final List<String> FIELDS = List.of("detail", "errorCode", "status", "title", "traceId");
+
+    @DynamicPropertySource
+    static void keycloak(DynamicPropertyRegistry registry) {
+        TicketingKeycloak.registerIssuer(registry);
+    }
+
+    @Autowired
+    RestTestClient client;
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource({
+        "RULE_VIOLATION, 422, İşlenemeyen istek",
+        "NOT_FOUND,      404, Bulunamadı",
+        "ACCESS_DENIED,  403, Erişim reddedildi",
+        "CONFLICT,       409, Çakışma",
+    })
+    void businessReasonDecidesTheStatus(String reason, int status, String title) {
+        Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/business/" + reason, "orhan", status);
+
+        assertThat(body)
+                .containsEntry("errorCode", "TST-BUS-0001")
+                .containsEntry("title", title)
+                .containsEntry("detail", "Test iş kuralı reddetti: " + reason);
+    }
+
+    @Test
+    void validationExceptionIsBadRequestWithItsParameters() {
+        assertThat(problem(HttpMethod.GET, "/api/v1/errors/validation", "orhan", 400))
+                .containsEntry("errorCode", "TST-VAL-0001")
+                .containsEntry("detail", "Değer geçersiz: 42");
+    }
+
+    /** Asıl hata (adres, port) yalnızca loga gider; RFC 9457 §5 ve OWASP: iç ayrıntı yanıta sızmaz. */
+    @Test
+    void apiCallFailureHidesTheCause() {
+        Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/api-call", "orhan", 502);
+
+        assertThat(body).containsEntry("errorCode", "TST-API-0001");
+        assertThat(body.toString()).doesNotContain("10.0.0.7");
+    }
+
+    @Test
+    void systemExceptionHidesItsParameters() {
+        Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/system", "orhan", 500);
+
+        assertThat(body).containsEntry("errorCode", "TST-SYS-0001").containsEntry("detail", "Test sistem hatası.");
+        assertThat(body.toString()).doesNotContain("disk full");
+    }
+
+    @Test
+    void unexpectedExceptionBecomesGenericServerError() {
+        Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/unexpected", "orhan", 500);
+
+        assertThat(body).containsEntry("errorCode", "PLT-SYS-0001").containsEntry("title", "Sunucu hatası");
+        assertThat(body.toString()).doesNotContain("hunter2");
+    }
+
+    @Test
+    void unreachableDownstreamIsBadGateway() {
+        Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/unreachable", "orhan", 502);
+
+        assertThat(body).containsEntry("errorCode", "PLT-API-0001");
+        assertThat(body.toString()).doesNotContain("10.0.0.7");
+    }
+
+    @Test
+    void codeMissingFromCatalogFallsBackToTheCode() {
+        assertThat(problem(HttpMethod.GET, "/api/v1/errors/unknown-code", "orhan", 400))
+                .containsEntry("detail", "TST-VAL-9999");
+    }
+
+    @Test
+    void invalidBodyListsEveryField() {
+        Map<String, Object> body = client.post()
+                .uri("/api/v1/errors/validated")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("orhan")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"name\":\"\",\"capacity\":0}")
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(Objects.requireNonNull(body)).containsEntry("errorCode", "PLT-VAL-0001");
+        assertThat(fields(body)).containsExactlyInAnyOrder("name", "capacity");
+    }
+
+    @Test
+    void invalidParameterIsListedToo() {
+        Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/limited?limit=500", "orhan", 400);
+
+        assertThat(body).containsEntry("errorCode", "PLT-VAL-0001");
+        assertThat(fields(body)).containsExactly("limit");
+    }
+
+    @Test
+    void unreadableBodyHidesSpringsMessage() {
+        Map<String, Object> body = client.post()
+                .uri("/api/v1/errors/validated")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("orhan")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"name\":")
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(Objects.requireNonNull(body)).containsEntry("errorCode", "PLT-VAL-0002");
+        assertThat(body.keySet()).containsExactlyInAnyOrderElementsOf(FIELDS);
+    }
+
+    @Test
+    void unknownPathIsNotFound() {
+        assertThat(problem(HttpMethod.GET, "/api/v1/nowhere", "orhan", 404)).containsEntry("errorCode", "PLT-VAL-0005");
+    }
+
+    @Test
+    void wrongMethodKeepsTheAllowHeader() {
+        client.delete()
+                .uri("/api/v1/me")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("orhan")))
+                .exchange()
+                .expectStatus()
+                .isEqualTo(405)
+                .expectHeader()
+                .exists(HttpHeaders.ALLOW)
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("PLT-VAL-0006")
+                .jsonPath("$.detail")
+                .isEqualTo("Bu adres DELETE yöntemini desteklemiyor.");
+    }
+
+    /**
+     * {@code @PreAuthorize} reddi önce MVC'nin exception handler'ına gelir. Handler onu güvenlik zincirine geri
+     * bırakmasaydı, genel {@code Exception} handler'ı onu 500'e çevirirdi.
+     */
+    @Test
+    void roleDenialStaysForbiddenWithBearerHeader() {
+        Map<String, Object> body = client.get()
+                .uri("/api/v1/organizer-area")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("ayse")))
+                .exchange()
+                .expectStatus()
+                .isForbidden()
+                .expectHeader()
+                .value(HttpHeaders.WWW_AUTHENTICATE, value -> assertThat(value).contains("insufficient_scope"))
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(Objects.requireNonNull(body)).containsEntry("errorCode", "PLT-SEC-0002");
+        assertThat(body.keySet()).containsExactlyInAnyOrderElementsOf(FIELDS);
+    }
+
+    @Test
+    void invalidTokenIsUnauthorizedWithBearerHeader() {
+        client.get()
+                .uri("/api/v1/me")
+                .headers(headers -> headers.setBearerAuth("not-a-jwt"))
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectHeader()
+                .value(HttpHeaders.WWW_AUTHENTICATE, value -> assertThat(value).contains("invalid_token"))
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("PLT-SEC-0001");
+    }
+
+    /** Güvenlik zincirinin elle yazdığı gövde ile MVC'nin yazdığı gövde aynı alanlara sahip. */
+    @Test
+    void securityAndMvcWriteTheSameFields() {
+        Map<String, Object> fromSecurity = client.get()
+                .uri("/api/v1/me")
+                .exchange()
+                .expectStatus()
+                .isUnauthorized()
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .returnResult()
+                .getResponseBody();
+        Map<String, Object> fromMvc = problem(HttpMethod.GET, "/api/v1/nowhere", "orhan", 404);
+
+        assertThat(Objects.requireNonNull(fromSecurity).keySet()).containsExactlyInAnyOrderElementsOf(FIELDS);
+        assertThat(fromMvc.keySet()).containsExactlyInAnyOrderElementsOf(FIELDS);
+        assertThat((String) fromMvc.get("traceId")).matches("[0-9a-f]{32}");
+    }
+
+    private Map<String, Object> problem(HttpMethod method, String uri, String username, int status) {
+        Map<String, Object> body = client.method(method)
+                .uri(uri)
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken(username)))
+                .exchange()
+                .expectStatus()
+                .isEqualTo(status)
+                .expectHeader()
+                .contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON)
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .returnResult()
+                .getResponseBody();
+        return Objects.requireNonNull(body);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> fields(Map<String, Object> body) {
+        return ((List<Map<String, Object>>) Objects.requireNonNull(body.get("errors")))
+                .stream()
+                        .map(error -> Objects.requireNonNull(error.get("field")))
+                        .toList();
+    }
+}

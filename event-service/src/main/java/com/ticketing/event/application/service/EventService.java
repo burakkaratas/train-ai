@@ -6,11 +6,11 @@ import com.ticketing.event.application.port.out.EventRepository;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.platform.error.BusinessException;
+import com.ticketing.platform.error.BusinessException.Reason;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -61,8 +61,10 @@ class EventService implements EventCommands, EventQueries {
     }
 
     @Override
-    public Optional<Event> find(EventId id, Requester requester) {
-        return events.findById(id).filter(event -> event.isVisibleTo(requester));
+    public Event get(EventId id, Requester requester) {
+        return events.findById(id)
+                .filter(event -> event.isVisibleTo(requester))
+                .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", id.value()));
     }
 
     @Override
@@ -81,7 +83,6 @@ class EventService implements EventCommands, EventQueries {
      * etkinlikte domain komutu reddeder (403).
      */
     private Event update(EventId id, Requester requester, UnaryOperator<Event> change) {
-        Event current = find(id, requester).orElseThrow(() -> new NoSuchElementException("Etkinlik bulunamadı: " + id));
-        return events.save(change.apply(current));
+        return events.save(change.apply(get(id, requester)));
     }
 }

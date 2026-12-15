@@ -1,5 +1,7 @@
 package com.ticketing.platform.security;
 
+import com.ticketing.platform.error.PlatformErrorCodes;
+import com.ticketing.platform.error.SystemException;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -27,7 +29,7 @@ public record AuthenticatedUser(UUID id, String username, Set<String> roles) {
     public static AuthenticatedUser from(Jwt jwt) {
         String subject = jwt.getSubject();
         if (subject == null) {
-            throw new IllegalArgumentException("Token'da sub claim'i yok");
+            throw new SystemException(PlatformErrorCodes.IDENTITY_UNREADABLE, null, "token has no sub claim");
         }
         String username = jwt.getClaimAsString("preferred_username");
         return new AuthenticatedUser(

@@ -120,6 +120,9 @@ event-service'in uç noktaları:
   geçilecek.
 * Kötü, çünkü sahiplik ihlali şimdilik JDK'nın `SecurityException`'ıyla bildiriliyor. step-01.17'deki dört tipten
   hangisine gireceği (ve 403 eşlemesi) ADR-0016'da kararlaştırılacak; mevcut öneri tabloda 403 yok.
+  (Not, step-01.17: üç yanıt da artık ProblemDetail ve hata kodu taşıyor: `PLT-SEC-0002`, `EVT-BUS-0004`,
+  `EVT-BUS-0001`. Sahiplik `BusinessException(Reason.ACCESS_DENIED)`, görünmeyen taslak
+  `BusinessException(Reason.NOT_FOUND)`; 403/404 ayrımı korundu. Bkz. ADR-0016.)
 * Kötü, çünkü görünürlük kuralı iki yerde yaşayacak: domain'de (`isVisibleTo`) ve step-02'de SQL'de
   (`WHERE status <> 'DRAFT' OR organizer_id = :me`). İkisinin aynı kalması bir testle denetlenmeli.
 * Kötü, çünkü rol değişikliği anında yansımaz: Keycloak'ta rolü alınan kullanıcının elindeki token `exp`'e kadar eski

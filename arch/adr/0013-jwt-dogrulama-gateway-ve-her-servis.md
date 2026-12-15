@@ -89,7 +89,8 @@ istemci ──Bearer JWT──▶ api-gateway ──(aynı) Bearer JWT──▶ 
 
 `platform-starter`, roadmap'te step-01.23 için planlanmıştı (hata modeli). Güvenlik, beş servise aynı anda
 gelen ilk *kod* olduğu için kütüphane bu adımda açıldı. `architecture-rules` ile aynı modeldir: bağımsız bir Gradle
-build'i, servislere composite build ile kaynak koddan bağlanır, sürüm numarası yoktur.
+build'i, servislere composite build ile kaynak koddan bağlanır, sürüm numarası yoktur. (Not, step-01.17: hata modeli
+de doğrudan buraya yazıldı; step-01.23 roadmap'ten kalktı. Bkz. ADR-0016.)
 
 | Dosya | Görevi |
 |---|---|
@@ -231,7 +232,7 @@ token'sız 401; bozuk imza `Invalid signature`; master realm token'ı `no matchi
 * İyi, çünkü kod tek yerde, değişiklik bir sonraki build'de beş servise birden gelir. `architecture-rules` ile aynı model.
 * İyi, çünkü Spring Boot auto-configuration ile servisin kodunda tek satır gerekmez.
 * Kötü, çünkü kütüphane sürümlenmez: servisler her zaman aynı (güncel) kodu kullanır. Bağımsız dağıtımda servis başına
-  farklı sürüm gerekirse yayınlama modeline geçilir (step-01.23'te değerlendirilecek).
+  farklı sürüm gerekirse yayınlama modeline geçilir (bağımsız dağıtım gerektiğinde değerlendirilecek).
 
 ### Ortak kütüphane, Maven deposuna yayınlayarak
 

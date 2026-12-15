@@ -48,7 +48,7 @@ Servislerin ortak parçaları:
 |---|---|
 | `build-logic/` | Ortak build ayarları, convention plugin'ler ([ADR-0007](arch/adr/0007-ortak-build-mantigi-build-logic-convention-plugin.md)) |
 | `architecture-rules/` | Ortak ArchUnit kuralları, sadece testlerde ([ADR-0010](arch/adr/0010-hexagonal-paket-yapisi-ve-archunit.md)) |
-| `platform-starter/` | Ortak auto-configuration: JWT doğrulama, roller ve `AuthenticatedUser` ([ADR-0014](arch/adr/0014-yetkilendirme-rol-ve-sahiplik.md)); OpenAPI belgesi ([ADR-0015](arch/adr/0015-api-belgesi-openapi-springdoc.md)); testler için Keycloak ve ortak güvenlik testi ([ADR-0013](arch/adr/0013-jwt-dogrulama-gateway-ve-her-servis.md)) |
+| `platform-starter/` | Ortak auto-configuration: JWT doğrulama, roller ve `AuthenticatedUser` ([ADR-0014](arch/adr/0014-yetkilendirme-rol-ve-sahiplik.md)); OpenAPI belgesi ([ADR-0015](arch/adr/0015-api-belgesi-openapi-springdoc.md)); hata modeli, ProblemDetail ve traceId ([ADR-0016](arch/adr/0016-hata-modeli-problemdetail.md)); testler için Keycloak ve ortak güvenlik testi ([ADR-0013](arch/adr/0013-jwt-dogrulama-gateway-ve-her-servis.md)) |
 | `keycloak/` | Keycloak realm dosyası: roller, client'lar, test kullanıcıları |
 
 ## Bir adımı incelemek

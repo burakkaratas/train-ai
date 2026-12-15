@@ -10,6 +10,9 @@ pluginManagement {
 
 rootProject.name = "platform-starter"
 
+// ADR-0016: mimari kurallarının bir kısmı (exception tipleri, @NullMarked) bu kütüphanenin kendi koduna da uygulanır.
+includeBuild("../architecture-rules")
+
 dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
     repositories {

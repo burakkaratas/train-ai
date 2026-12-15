@@ -12,6 +12,58 @@ security:
 - bearer: []
 paths: {}
 components:
+  schemas:
+    ProblemDetail:
+      type: object
+      description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\
+        \ türünü HTTP durumu ve `errorCode` söyler. İstemci `detail` metnini değil\
+        \ `errorCode` değerini karşılaştırır."
+      properties:
+        detail:
+          type: string
+          description: "Kullanıcıya gösterilecek mesaj, hata kataloğundan"
+          example: Bu işlem için yetkiniz yok.
+        errorCode:
+          type: string
+          description: "Hata kodu: SERVİS-TİP-NUMARA. Yayınlandıktan sonra anlamı\
+            \ değişmez"
+          example: PLT-SEC-0002
+          pattern: "^[A-Z]{3}-(BUS|VAL|API|SYS|SEC)-[0-9]{4}$"
+        errors:
+          type: array
+          description: "Yalnızca PLT-VAL-0001'de: geçersiz alanların listesi"
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+                description: Alan ya da parametre adı
+              message:
+                type: string
+                description: Alanın neden geçersiz olduğu
+            required:
+            - field
+            - message
+        status:
+          type: integer
+          format: int32
+          description: HTTP durum kodu
+          example: 403
+        title:
+          type: string
+          description: HTTP durumunun Türkçe ifadesi; aynı durumda değişmez
+          example: Erişim reddedildi
+        traceId:
+          type: string
+          description: İsteğin izi (W3C Trace Context). Destek ekibi logdaki kaydı
+            bununla bulur
+          example: 4bf92f3577b34da6a3ce929d0e0e4736
+          pattern: "^[0-9a-f]{32}$"
+      required:
+      - detail
+      - errorCode
+      - status
+      - title
   securitySchemes:
     bearer:
       bearerFormat: JWT

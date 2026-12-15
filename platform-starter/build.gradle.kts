@@ -12,6 +12,9 @@ dependencies {
     api(libs.spring.boot.starter.security.oauth2.resource.server)
     // ADR-0015: OpenAPI belgesi (/v3/api-docs) ve Swagger UI. api: servis ayrıca eklemez, belge ayarları da buradan gelir.
     api(libs.springdoc.openapi.starter.webmvc.ui)
+    // ADR-0016: hata yanıtındaki traceId. api: servisler ayrıca eklemez; loglara da aynı traceId girer.
+    api(libs.spring.boot.micrometer.tracing.opentelemetry)
+    api(libs.micrometer.tracing.bridge.otel)
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
     compileOnly(libs.jakarta.servlet.api)
     compileOnly(libs.spring.webmvc)
@@ -22,6 +25,9 @@ dependencies {
     testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)
     // RecordContractModelConverterTest: @NotBlank kısıtlı örnek record.
     testImplementation(libs.spring.boot.starter.validation)
+    // ADR-0016: ErrorCatalogTest (testFixtures) ve ortak mimari kurallarının bir kısmı bu kütüphanede de çalışır.
+    testImplementation(testFixtures(project()))
+    testImplementation(libs.architecture.rules)
 
     // testFixtures: servisler integrationTestImplementation(testFixtures(libs.platform.starter)) ile kullanır.
     testFixturesImplementation(platform(libs.spring.boot.bom))
@@ -38,6 +44,8 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.spring.boot.starter.webmvc)
         // Ortak güvenlik testi sağlık uç noktasını da denetler; servislerde Actuator build-logic'ten gelir.
         implementation(libs.spring.boot.starter.actuator)
+        // ProblemDetailIT: Bean Validation hatalarının errors listesi.
+        implementation(libs.spring.boot.starter.validation)
     }
 }
 

@@ -56,6 +56,22 @@ class OpenApiDocumentationIT {
         docs().jsonPath("$.paths['/api/v1/me'].get.parameters").doesNotExist();
     }
 
+    /** ADR-0016: hata yanıtlarının gövdesi ProblemDetail; şema errorCode ve traceId alanlarını bilir. */
+    @Test
+    void errorResponsesShowTheProblemDetailSchema() {
+        docs().jsonPath("$.paths['/api/v1/customer-area'].get.responses.401.content['application/problem+json'].schema"
+                        + ".$ref")
+                .isEqualTo("#/components/schemas/ProblemDetail")
+                .jsonPath("$.paths['/api/v1/errors/validation'].get.responses.403.content['application/problem+json']")
+                .exists()
+                .jsonPath("$.components.schemas.ProblemDetail.required")
+                .isEqualTo(java.util.List.of("detail", "errorCode", "status", "title"))
+                .jsonPath("$.components.schemas.ProblemDetail.properties.traceId.type")
+                .isEqualTo("string")
+                .jsonPath("$.components.schemas.ProblemDetail.properties.errors.items.properties.field")
+                .exists();
+    }
+
     private RestTestClient.BodyContentSpec docs() {
         return client.get().uri("/v3/api-docs").exchange().expectStatus().isOk().expectBody();
     }

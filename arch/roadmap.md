@@ -49,13 +49,12 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.14` | 0013 JWT doğrulama: gateway ve her servis | `platform-starter` açıldı (güvenlik auto-config), `oauth2-resource-server`, `aud` denetimi, gateway'de ilk route ve token relay, Testcontainers Keycloak, her serviste `SecurityBaselineIT` |
 | `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | Keycloak rolleri ve hiyerarşi (platform-starter), `@PreAuthorize`, `AuthenticatedUser`, `Event.organizerId`, sahiplik ve taslak görünürlüğü domain'de, ArchUnit: her uç nokta yetkisini yazar |
 | `step-01.16` | 0015 OpenAPI / springdoc | Belge koddan (platform-starter), Swagger UI'dan Keycloak girişi (PKCE), roller ve `required` belgede, gateway'de toplu UI, sözleşme dosyası + `OpenApiContractIT` + `updateOpenApi`, ArchUnit: her uç nokta `@Operation(operationId, summary)` taşır, yol `/api/v{version}` |
-| `step-01.17` | 0016 Hata modeli: sealed exception hiyerarşisi ve RFC 9457 ProblemDetail | 4 exception tipi (tip ve HTTP durumu sınıftan), `EVT-BUS-0001` kodları, ProblemDetail + errorCode + traceId, ArchUnit: başka exception atılamaz |
+| `step-01.17` | 0016 Hata modeli: ProblemDetail | platform-starter'da, beş projede: sealed 4 exception tipi (`BusinessException` bir `Reason` ile 422/404/403/409), `SERVİS-TİP-NUMARA` kodları ve classpath kataloğu, RFC 9457 ProblemDetail + `errorCode` + `traceId` (Micrometer Tracing, exporter'sız), 401/403 de aynı biçimde, belgede `ProblemDetail` şeması; build'de katalog testi, ArchUnit: başka exception atılmaz, serviste `@ControllerAdvice` yok |
 | `step-01.18` | 0017 i18n ve hata mesajı çözümleme zinciri | Katalog zinciri, ilk katman classpath dosyası; TR (varsayılan) ve EN, `Accept-Language` |
 | `step-01.19` | 0018 Yapılandırılmış JSON loglama | ECS formatı, MDC |
 | `step-01.20` | 0019 JaCoCo | Kapsama raporu ve alt eşik |
 | `step-01.21` | 0020 CI: GitHub Actions | Servis başına build, test, statik analiz, wrapper doğrulama; OpenAPI sözleşmesinde kırıcı değişiklik denetimi (oasdiff) |
 | `step-01.22` | 0021 Bağımlılık güvenliği | Dependabot, OWASP dependency-check |
-| `step-01.23` | 0022 platform-starter: hata modeli | Exception hiyerarşisi, ProblemDetail handler ve hata kataloğunun platform-starter'a taşınması (starter step-01.14'te güvenlik için açıldı) |
 
 ## Sonraki adımlar
 
@@ -101,29 +100,35 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0012, ADR-001
 
 ## Hata yönetimi tasarımı
 
-Hedef tasarım (kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ilgili ADR'lerde yazılacak):
+Kararlar 2026-12-14'te alındı. HTTP eşlemesi, yeri ve traceId step-01.17'de kesinleşti; ayrıntılar ve alternatifler
+ADR-0016'da.
 
 * **Hata başına exception sınıfı yazılmaz.** `EventNotFoundException` gibi sınıflar yoktur. Sadece dört **tip** sınıfı vardır:
   `sealed` bir `TicketingException`, yalnızca `BusinessException`, `ValidationException`, `ApiCallException` ve
-  `SystemException` alt tiplerine izin verir (`permits`). Handler bunları pattern matching `switch` ile eksiksiz işler.
+  `SystemException` alt tiplerine izin verir (`permits`). Handler bunları `default`'suz bir `switch` ile eksiksiz işler.
 * **Tip, fırlatılan exception'dan gelir; katalog tip tutmaz.** Geliştirici dört sınıftan birini fırlatır, katalog sadece
   kodun mesajlarını sağlar:
 
   ```java
-  throw new BusinessException("EVT-BUS-0001", eventId);
-  throw new ValidationException("EVT-VAL-0001", date);
+  throw new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", eventId);
+  throw new ValidationException("EVT-VAL-0004", startsAt);
   ```
 
-* **HTTP durumu da tipten gelir.** Handler `switch` ile eşler; ilk öneri şöyle (ADR-0016'da kesinleşecek):
+* **HTTP durumu tipten ve iş kuralında sebepten gelir** (ADR-0016). Durumu domain değil, platform-starter'daki handler seçer:
 
   | Tip | HTTP |
   |---|---|
   | `ValidationException` | 400 |
-  | `BusinessException` | 422 |
-  | `ApiCallException` | 502 / 503 |
+  | `BusinessException(RULE_VIOLATION)` | 422 |
+  | `BusinessException(NOT_FOUND)` | 404 |
+  | `BusinessException(ACCESS_DENIED)` | 403 |
+  | `BusinessException(CONFLICT)` | 409 |
+  | `ApiCallException` | 502 (503, step-07) |
   | `SystemException` | 500 |
 
-* **Ortak dış katalog yalnızca kod ve mesajları tutar**, kodda tanım yoktur:
+* **Yanıt:** RFC 9457 `application/problem+json`. `title` HTTP durumunun Türkçe ifadesi, `detail` kodun mesajı, ek alanlar
+  `errorCode`, `traceId` ve Bean Validation'da `errors`. `type` (`about:blank`) ve `instance` yazılmaz.
+* **Katalog yalnızca kod ve mesajları tutar**, kodda tanım yoktur:
 
   ```
   code         | locale | message
@@ -132,40 +137,47 @@ Hedef tasarım (kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler i
   ```
 
   Kod biçimi `SERVİS-TİP-NUMARA`'dır. Koddaki tip parçası (`BUS`, `VAL`, `API`, `SYS`) destek ekibinin kodu okuyarak
-  tipi anlaması içindir ve fırlatılan sınıfla tutarlı olmalıdır.
+  tipi anlaması içindir ve fırlatılan sınıfla tutarlı olmalıdır. Beşinci tip `SEC` (401/403) yalnızca platform'undur.
+  Önekler: `PLT` (platform), `EVT`, `GTW`, `BKG`, `PAY`, `NTF`.
   Katalogda bulunmayan bir kod, mesaj yerine kodun kendisiyle döner ve uyarı olarak loglanır.
 * **Katalog zinciri:** `cache → DB → classpath dosyası`. Her katman kendi adımında eklenir:
 
   | Katman | Adım |
   |---|---|
-  | Classpath dosyası (TR/EN mesajlar; son çare, her zaman var) | step-01.18 |
+  | Classpath dosyası, yalnızca TR (`errors/messages.properties`, `errors/platform-messages.properties`) | step-01.17 |
+  | Dil seçimi ve EN | step-01.18 |
   | DB: `error_message` tablosu (deploy etmeden ekleme ve değiştirme) | step-02 |
   | L1 Caffeine (servis belleği) | step-02 |
   | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04 |
 
-* **Build sırasında doğrulama:** Kod string olduğu için yazım hatası derleyicide yakalanmaz. Bir test şunları denetleyecek:
-  kaynak koddaki her kod classpath kataloğunda TR ve EN olarak var mı, ve koddaki tip parçası fırlatılan sınıfla
-  uyumlu mu (`new BusinessException("EVT-VAL-...")` hatadır).
-* Başka exception atılmasını bir ArchUnit kuralı yasaklar (step-01.17).
-* İlk olarak event-service'te yazılır; step-01.23'te platform-starter'a taşınır ve beş servis onu kullanır.
+* **Build sırasında doğrulama** (`ErrorCatalogTest`, her projede): kaynak koddaki her kod katalogda var mı, koddaki tip
+  parçası fırlatılan sınıfla uyumlu mu (`new BusinessException(..., "EVT-VAL-...")` hatadır), her mesaj kullanılıyor mu,
+  mesajlar geçerli `MessageFormat` mı. step-01.18'de: TR ve EN aynı anahtarlara sahip mi.
+* Başka exception atılmasını ve serviste `@ControllerAdvice` yazılmasını ArchUnit yasaklar.
+* Model platform-starter'dadır ve beş projeye birden gelir (step-01.17).
+* **Bilinen sorunlar:**
+  * Tek yanıtta iki dil: `title`/`detail` Türkçe, Bean Validation'ın alan mesajları `Accept-Language`'a uyar (step-01.18).
+  * ArchUnit yalnızca `new ...Exception(...)`'ı görür. JDK'nın kendi attığı exception'lar (ör. argümansız
+    `Optional.orElseThrow()`'un `NoSuchElementException`'ı) yakalanmaz ve `PLT-SYS-0001` (500) olur.
+  * Kod bir sabitten geliyorsa (`PlatformErrorCodes`) katalog testi tipini denetleyemez.
 
 ## i18n tasarımı
 
 Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0017'de (step-01.18) yazılacak.
 
 * **Fırlatma:** Hata başına ek tanım yoktur. Exception kodu ve parametreleri taşır:
-  `throw new BusinessException("EVT-BUS-0002", eventName, 3);`
+  `throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0005", eventName, 3);`
 * **Parametre biçimi:** Java `MessageFormat`, sıralı parametreler (`{0}`, `{1}`). Spring'in varsayılanıdır, ek kütüphane gerekmez.
   Sayı ve tarih parametreleri locale'e göre biçimlenir (`{1,number}`, `{2,date,long}`).
 
   ```properties
   # messages_tr.properties
-  EVT-BUS-0002={0} için sadece {1} koltuk kaldı
+  EVT-BUS-0005={0} için sadece {1} koltuk kaldı
   # messages_en.properties
-  EVT-BUS-0002=Only {1} seat(s) left for {0}
+  EVT-BUS-0005=Only {1} seat(s) left for {0}
   ```
 
-* **Çevrilen alanlar:** ProblemDetail'de `title` (tipe göre kısa başlık, ör. "İş kuralı ihlali") ve `detail` (kodun mesajı).
+* **Çevrilen alanlar:** ProblemDetail'de `title` (HTTP durumunun ifadesi, ör. "Çakışma"; ADR-0016) ve `detail` (kodun mesajı).
   `errorCode` ve `traceId` hiçbir zaman çevrilmez. Yanıt `Content-Language` başlığı taşır. Validation hatalarında
   alan başına çevrilmiş bir `errors` listesi döner.
 * **Locale belirleme:** Öncelik sırası:

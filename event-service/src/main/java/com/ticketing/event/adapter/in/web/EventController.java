@@ -46,7 +46,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  *       ORGANIZER ister; hiyerarşi sayesinde ADMIN her ikisine de girer.
  *   <li>Belge (ADR-0015): {@code @Operation} her işlemin kalıcı adını ({@code operationId}; üretilen istemcide metot
  *       adı olur, Java metodunun adı değişse de değişmez) ve özetini verir. {@code @ApiResponse}, koddan
- *       çıkarılamayan yanıtları yazar: 201 ve iş kurallarından gelen 400/404/409. Rol, 401 ve 403 belgeye
+ *       çıkarılamayan yanıtları yazar: 201 ve iş kurallarından gelen 400/404/409, hata kodlarıyla. Hata gövdesi
+ *       her zaman ProblemDetail'dir (ADR-0016), burada yazılmaz. Rol, 401 ve 403 belgeye
  *       {@code @PreAuthorize}'dan kendiliğinden girer.
  * </ul>
  *
@@ -76,7 +77,9 @@ class EventController {
             responseCode = "201",
             description = "Oluşturuldu",
             headers = @Header(name = "Location", description = "Yeni etkinliğin adresi"))
-    @ApiResponse(responseCode = "400", description = "Gövde geçersiz ya da başlangıç zamanı geçmişte")
+    @ApiResponse(
+            responseCode = "400",
+            description = "Gövde geçersiz (`PLT-VAL-0001`) ya da başlangıç zamanı geçmişte (`EVT-VAL-0004`)")
     ResponseEntity<EventResponse> create(@Valid @RequestBody CreateEventRequest request, AuthenticatedUser user) {
         var event = commands.create(
                 new CreateEventCommand(request.name(), request.venue(), request.startsAt(), request.capacity()),
@@ -94,9 +97,10 @@ class EventController {
     @ApiResponse(responseCode = "200", description = "Etkinlik")
     @ApiResponse(
             responseCode = "404",
-            description = "Etkinlik yok ya da başkasının taslağı. İkisi ayırt edilmez: taslağın varlığı sızmaz.")
+            description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`). İkisi ayırt edilmez: taslağın"
+                    + " varlığı sızmaz.")
     ResponseEntity<EventResponse> get(@PathVariable UUID id, AuthenticatedUser user) {
-        return ResponseEntity.of(queries.find(new EventId(id), requester(user)).map(EventResponse::from));
+        return ResponseEntity.ok(EventResponse.from(queries.get(new EventId(id), requester(user))));
     }
 
     @GetMapping(version = "1")
@@ -107,7 +111,7 @@ class EventController {
             description = "Kullanıcının görebildiği etkinlikler: yayınlanmış ve iptal edilmiş olanlar ile kendi"
                     + " taslakları. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.")
     @ApiResponse(responseCode = "200", description = "Bir sayfa etkinlik")
-    @ApiResponse(responseCode = "400", description = "limit 1 ile 100 arasında değil")
+    @ApiResponse(responseCode = "400", description = "limit 1 ile 100 arasında değil (`PLT-VAL-0001`)")
     EventPageResponse list(
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
             @RequestParam(required = false) @Nullable UUID after,
@@ -120,8 +124,8 @@ class EventController {
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(operationId = "publishEvent", summary = "Taslağı yayınlar; etkinlik herkese görünür olur")
     @ApiResponse(responseCode = "200", description = "Yayınlandı")
-    @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı")
-    @ApiResponse(responseCode = "409", description = "Etkinlik taslak değil")
+    @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)")
+    @ApiResponse(responseCode = "409", description = "Etkinlik taslak değil (`EVT-BUS-0002`)")
     EventResponse publish(@PathVariable UUID id, AuthenticatedUser user) {
         return EventResponse.from(commands.publish(new EventId(id), requester(user)));
     }
@@ -130,9 +134,11 @@ class EventController {
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(operationId = "rescheduleEvent", summary = "Etkinliği yeni bir zamana erteler")
     @ApiResponse(responseCode = "200", description = "Ertelendi")
-    @ApiResponse(responseCode = "400", description = "Yeni zaman geçmişte ya da gövde geçersiz")
-    @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı")
-    @ApiResponse(responseCode = "409", description = "Etkinlik iptal edilmiş")
+    @ApiResponse(
+            responseCode = "400",
+            description = "Yeni zaman geçmişte (`EVT-VAL-0004`) ya da gövde geçersiz (`PLT-VAL-0001`)")
+    @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)")
+    @ApiResponse(responseCode = "409", description = "Etkinlik iptal edilmiş (`EVT-BUS-0003`)")
     EventResponse reschedule(
             @PathVariable UUID id, @Valid @RequestBody RescheduleEventRequest request, AuthenticatedUser user) {
         return EventResponse.from(commands.reschedule(new EventId(id), request.startsAt(), requester(user)));
@@ -142,8 +148,8 @@ class EventController {
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(operationId = "cancelEvent", summary = "Etkinliği iptal eder")
     @ApiResponse(responseCode = "200", description = "İptal edildi")
-    @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı")
-    @ApiResponse(responseCode = "409", description = "Etkinlik zaten iptal edilmiş")
+    @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)")
+    @ApiResponse(responseCode = "409", description = "Etkinlik zaten iptal edilmiş (`EVT-BUS-0003`)")
     EventResponse cancel(@PathVariable UUID id, AuthenticatedUser user) {
         return EventResponse.from(commands.cancel(new EventId(id), requester(user)));
     }

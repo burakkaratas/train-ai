@@ -21,6 +21,8 @@ dependencies {
     testImplementation(library("spring-boot-starter-security-oauth2-resource-server-test"))
     // ADR-0010: ortak mimari kuralları (ArchUnit + JUnit 6 motoru geçişli gelir).
     testImplementation(library("architecture-rules"))
+    // ADR-0016: ErrorCatalogTest. Hata kodlarını ve kataloğu build sırasında denetler.
+    testImplementation(testFixtures(library("platform-starter")))
 }
 
 // ADR-0015: servisin yayınlanmış API sözleşmesi. Koddan üretilen belgenin repodaki kopyasıdır; API değişikliği
@@ -32,7 +34,7 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
     dependencies {
         implementation.bundle(bundle("webmvc-test"))
         // ADR-0013: gerçek Keycloak (Testcontainers) ve her servisin miras aldığı AbstractSecurityBaselineIT.
-        // ADR-0015: AbstractOpenApiContractIT de buradan gelir.
+        // ADR-0015: AbstractOpenApiContractIT, ADR-0016: AbstractErrorModelIT de buradan gelir.
         implementation(testFixtures(library("platform-starter")))
     }
     targets.configureEach {

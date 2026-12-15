@@ -1,5 +1,8 @@
 package com.ticketing.event.domain;
 
+import com.ticketing.platform.error.BusinessException;
+import com.ticketing.platform.error.BusinessException.Reason;
+import com.ticketing.platform.error.ValidationException;
 import java.time.Instant;
 import java.util.Objects;
 
@@ -21,9 +24,9 @@ import java.util.Objects;
  * <p>Rol ("organizatör mü?") uç noktada denetlenir ({@code @PreAuthorize}). Sahiplik ("bu etkinlik onun mu?") veriye
  * bağlı bir iş kuralıdır, bu yüzden burada: hangi adapter'dan gelinirse gelinsin (REST, ileride Kafka) atlanamaz.
  *
- * <p>GEÇİCİ: Kural ihlalleri şimdilik JDK exception'larıyla bildiriliyor ({@code IllegalArgumentException},
- * {@code IllegalStateException}, sahiplikte {@code SecurityException}). step-01.17'de kodlu ve i18n destekli
- * exception tiplerine geçilecek.
+ * <p><b>Hatalar (ADR-0016):</b> Kural ihlali kodlu bir exception'dır; mesaj event-service'in kataloğundadır
+ * ({@code errors/messages.properties}). Değişmez bozulursa {@code ValidationException} (400). Durum uygun değilse
+ * {@code BusinessException(CONFLICT)} (409). Sahibi değilse {@code BusinessException(ACCESS_DENIED)} (403).
  */
 public record Event(
         EventId id,
@@ -40,13 +43,13 @@ public record Event(
         Objects.requireNonNull(startsAt, "startsAt");
         Objects.requireNonNull(status, "status");
         if (name.isBlank()) {
-            throw new IllegalArgumentException("name boş olamaz");
+            throw new ValidationException("EVT-VAL-0001");
         }
         if (venue.isBlank()) {
-            throw new IllegalArgumentException("venue boş olamaz");
+            throw new ValidationException("EVT-VAL-0002");
         }
         if (capacity <= 0) {
-            throw new IllegalArgumentException("capacity pozitif olmalı: " + capacity);
+            throw new ValidationException("EVT-VAL-0003", capacity);
         }
     }
 
@@ -79,7 +82,7 @@ public record Event(
     public Event publish(Requester requester) {
         requireManagedBy(requester);
         if (status != EventStatus.DRAFT) {
-            throw new IllegalStateException("Sadece taslak etkinlik yayınlanabilir, durum: " + status);
+            throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0002", status);
         }
         return withStatus(EventStatus.PUBLISHED);
     }
@@ -103,19 +106,19 @@ public record Event(
 
     private void requireManagedBy(Requester requester) {
         if (!isManagedBy(requester)) {
-            throw new SecurityException("Etkinliği sadece sahibi yönetebilir: " + id);
+            throw new BusinessException(Reason.ACCESS_DENIED, "EVT-BUS-0004", id.value());
         }
     }
 
     private void requireNotCancelled() {
         if (status == EventStatus.CANCELLED) {
-            throw new IllegalStateException("İptal edilmiş etkinlik değiştirilemez");
+            throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0003");
         }
     }
 
     private static void requireFuture(Instant startsAt, Instant now) {
         if (!startsAt.isAfter(now)) {
-            throw new IllegalArgumentException("Başlangıç zamanı gelecekte olmalı: " + startsAt);
+            throw new ValidationException("EVT-VAL-0004", startsAt);
         }
     }
 }

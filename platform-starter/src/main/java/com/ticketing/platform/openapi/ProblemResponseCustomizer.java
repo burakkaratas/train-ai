@@ -8,17 +8,14 @@ import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springframework.web.method.HandlerMethod;
 
 /**
- * Hata yanıtlarına yanlış gövde yazılmasını önler (ADR-0015).
+ * Her hata yanıtının gövdesi {@code application/problem+json} ve {@link ProblemSchema} (ADR-0016).
  *
  * <p>{@code @ApiResponse(responseCode = "404", description = "...")} yazıldığında springdoc, gövde belirtilmediği için
- * metodun dönüş tipini (ör. {@code EventResponse}) 404'ün gövdesi olarak da yazar. Bu yanlıştır: hata yanıtı bir
- * etkinlik döndürmez. Üretilen istemci 404 gövdesini {@code EventResponse} olarak okumaya çalışır.
- *
- * <p>Kural: bir 4xx/5xx yanıtının gövdesi başarılı yanıtınkiyle birebir aynıysa, springdoc onu kopyalamıştır ve
- * silinir. Hata gövdesinin ortak şeması (RFC 9457 ProblemDetail) hata modeliyle birlikte gelir (step-01.17,
- * ADR-0016); o zamana kadar belge hata gövdesi hakkında bir şey söylemez, yanlış bir şey de söylemez.
+ * metodun dönüş tipini (ör. {@code EventResponse}) 404'ün gövdesi olarak da yazar (ADR-0015'te bulundu). Bu yanlıştır:
+ * hata yanıtı bir etkinlik döndürmez. Kural: bir 4xx/5xx yanıtının gövdesi yoksa ya da başarılı yanıtınkiyle birebir
+ * aynıysa (springdoc kopyalamıştır), gövde ProblemDetail olur. Bilerek başka bir gövde yazılmışsa dokunulmaz.
  */
-final class ErrorResponseContentCustomizer implements GlobalOperationCustomizer {
+final class ProblemResponseCustomizer implements GlobalOperationCustomizer {
 
     @Override
     public Operation customize(Operation operation, HandlerMethod handlerMethod) {
@@ -26,12 +23,10 @@ final class ErrorResponseContentCustomizer implements GlobalOperationCustomizer 
             return operation;
         }
         Content success = successContent(operation);
-        if (success == null) {
-            return operation;
-        }
         operation.getResponses().forEach((code, response) -> {
-            if (isError(code) && success.equals(response.getContent())) {
-                response.setContent(null);
+            Content content = response.getContent();
+            if (isError(code) && (content == null || content.equals(success))) {
+                response.setContent(ProblemSchema.content());
             }
         });
         return operation;

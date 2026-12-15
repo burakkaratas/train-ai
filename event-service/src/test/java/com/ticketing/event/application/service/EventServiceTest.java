@@ -10,12 +10,14 @@ import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.EventStatus;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.platform.error.BusinessException;
+import com.ticketing.platform.error.BusinessException.Reason;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.NoSuchElementException;
 import java.util.UUID;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -30,6 +32,13 @@ class EventServiceTest {
     static final Requester ZEYNEP = Requester.user(UUID.fromString("22222222-2222-4222-8222-222222222222"));
     static final Requester AYSE = Requester.user(UUID.fromString("44444444-4444-4444-8444-444444444444"));
 
+    static void assertRejected(ThrowingCallable call, Reason reason, String code) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(BusinessException.class, rejected -> {
+            assertThat(rejected.reason()).isEqualTo(reason);
+            assertThat(rejected.code()).isEqualTo(code);
+        });
+    }
+
     final EventService service = new EventService(new InMemoryEventRepository(), Clock.fixed(NOW, ZoneOffset.UTC));
 
     Event create(String name, Requester organizer) {
@@ -40,7 +49,7 @@ class EventServiceTest {
     void createdEventIsStoredAsDraftOwnedByTheCreator() {
         Event created = create("Konser", ORHAN);
 
-        assertThat(service.find(created.id(), ORHAN)).hasValue(created);
+        assertThat(service.get(created.id(), ORHAN)).isEqualTo(created);
         assertThat(created.status()).isEqualTo(EventStatus.DRAFT);
         assertThat(created.organizerId()).isEqualTo(ORHAN.asOrganizer());
     }
@@ -53,12 +62,12 @@ class EventServiceTest {
         Event cancelled = service.cancel(id, ORHAN);
 
         assertThat(cancelled.status()).isEqualTo(EventStatus.CANCELLED);
-        assertThat(service.find(id, ORHAN)).hasValue(cancelled);
+        assertThat(service.get(id, ORHAN)).isEqualTo(cancelled);
     }
 
     @Test
     void unknownEventIsReported() {
-        assertThatThrownBy(() -> service.publish(EventId.newId(0), ORHAN)).isInstanceOf(NoSuchElementException.class);
+        assertRejected(() -> service.publish(EventId.newId(0), ORHAN), Reason.NOT_FOUND, "EVT-BUS-0001");
     }
 
     /** Başkasının taslağı yok gibidir (404); yayınlanmış ama başkasının etkinliği reddedilir (403). */
@@ -66,13 +75,13 @@ class EventServiceTest {
     void foreignDraftIsNotFoundButForeignPublishedEventIsForbidden() {
         EventId id = create("Konser", ORHAN).id();
 
-        assertThat(service.find(id, ZEYNEP)).isEmpty();
-        assertThatThrownBy(() -> service.publish(id, ZEYNEP)).isInstanceOf(NoSuchElementException.class);
+        assertRejected(() -> service.get(id, ZEYNEP), Reason.NOT_FOUND, "EVT-BUS-0001");
+        assertRejected(() -> service.publish(id, ZEYNEP), Reason.NOT_FOUND, "EVT-BUS-0001");
 
         service.publish(id, ORHAN);
 
-        assertThat(service.find(id, ZEYNEP)).isPresent();
-        assertThatThrownBy(() -> service.cancel(id, ZEYNEP)).isInstanceOf(SecurityException.class);
+        assertThat(service.get(id, ZEYNEP).status()).isEqualTo(EventStatus.PUBLISHED);
+        assertRejected(() -> service.cancel(id, ZEYNEP), Reason.ACCESS_DENIED, "EVT-BUS-0004");
     }
 
     @Test

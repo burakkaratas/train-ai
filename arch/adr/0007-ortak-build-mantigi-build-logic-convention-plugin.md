@@ -189,7 +189,7 @@ Kök build, alt projelerin hepsine ortak ayarları dışarıdan uygular.
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md), [ADR-0004](0004-surum-yonetimi-version-catalog-ve-bom.md)
   (eklenti kuralı bu ADR ile değişti), [ADR-0005](0005-mikroservisler-monorepo-bagimsiz-build.md),
   [ADR-0006](0006-test-stratejisi.md) (test suite'leri ve Mockito agent artık convention plugin'de).
-* platform-starter (step-01.23) bir kütüphane olacağı için yalnızca `ticketing.java-conventions`'ı uygulayacak ve
+* platform-starter (step-01.14 ile açıldı) bir kütüphane olacağı için yalnızca `ticketing.java-conventions`'ı uygulayacak ve
   gerekirse ayrı bir `ticketing.java-library` eklentisi eklenecek.
 * Yeniden değerlendirme: servisler ayrı depolara taşınırsa veya `build-logic`'in yapılandırma maliyeti
   (her değişiklikte tüm build'lerin geçersiz kalması) sorun olmaya başlarsa.

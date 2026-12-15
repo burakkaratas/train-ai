@@ -11,11 +11,10 @@ import java.time.Instant;
  * <p>Komutlar ve sorgular ayrı arayüzlerdedir (Command-Query Separation): bir adapter sadece okuyorsa
  * {@link EventQueries}'i tanır, değiştiremez.
  *
- * <p>GEÇİCİ: Bulunamayan kimlik için şimdilik {@code java.util.NoSuchElementException} atılır; step-01.17'de
- * {@code BusinessException}'a geçilecek.
+ * <p>Bulunamayan ya da kullanıcının göremediği kimlik: {@code BusinessException(NOT_FOUND, "EVT-BUS-0001")} (404).
  *
  * <p>Sahiplik (ADR-0014): Kullanıcının göremediği bir etkinlik (başkasının taslağı) bulunamamış gibi davranır (404).
- * Görebildiği ama yönetemediği bir etkinlikte domain {@code SecurityException} atar (403).
+ * Görebildiği ama yönetemediği bir etkinlikte domain {@code BusinessException(ACCESS_DENIED)} atar (403).
  */
 public interface EventCommands {
 

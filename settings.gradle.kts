@@ -16,5 +16,5 @@ includeBuild("payment-service")
 includeBuild("notification-service")
 // Ortak ArchUnit kuralları (ADR-0010): buildAll onun da testlerini ve denetimlerini çalıştırır.
 includeBuild("architecture-rules")
-// Ortak auto-configuration (ADR-0013): güvenlik; step-01.23 ile hata modeli de buraya taşınır.
+// Ortak auto-configuration: güvenlik (ADR-0013), API belgesi (ADR-0015), hata modeli ve traceId (ADR-0016).
 includeBuild("platform-starter")

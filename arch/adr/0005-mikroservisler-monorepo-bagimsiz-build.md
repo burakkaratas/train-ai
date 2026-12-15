@@ -173,4 +173,4 @@ ama composite build onların görevlerine bağımlılık tanımlayabilir.
 * Servis sınırları, sorumluluklar, context map ve port haritası: [arch/services.md](../services.md).
 * Kaynaklara göre monorepo bir **depolama** kararıdır, dağıtım kararı değildir. Monorepo'daki servisler yine bağımsız dağıtılabilir.
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md), [ADR-0004](0004-surum-yonetimi-version-catalog-ve-bom.md),
-  ADR-0023 (PostgreSQL ve servis başına veritabanı, step-02), ADR-0022 (platform-starter).
+  ADR-0022 (PostgreSQL ve servis başına veritabanı, step-02), [ADR-0013](0013-jwt-dogrulama-gateway-ve-her-servis.md) (platform-starter).

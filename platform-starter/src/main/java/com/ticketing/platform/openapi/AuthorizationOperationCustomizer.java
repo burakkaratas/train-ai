@@ -68,12 +68,16 @@ final class AuthorizationOperationCustomizer implements GlobalOperationCustomize
         responses.putIfAbsent(
                 "401",
                 new ApiResponse()
+                        .content(ProblemSchema.content())
                         .description(
-                                "Token yok, geçersiz ya da süresi dolmuş. Yanıt başlığı: WWW-Authenticate: Bearer"));
+                                "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer"));
         responses.putIfAbsent(
                 "403",
                 new ApiResponse()
-                        .description("Token geçerli ama izin yok: rol yetmiyor ya da kaynak bu kullanıcıya ait değil"));
+                        .content(ProblemSchema.content())
+                        .description(
+                                "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`) ya da kaynak bu kullanıcıya ait"
+                                        + " değil (servisin kendi kodu)"));
         operation.setResponses(responses);
         return operation;
     }

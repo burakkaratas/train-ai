@@ -9,6 +9,7 @@ API artık korumalı: her istek Keycloak'ın ürettiği geçerli bir JWT ister. 
 
 1. **`platform-starter` açıldı.** Tüm servislerin paylaştığı Spring Boot auto-configuration kütüphanesi. Roadmap'te
    step-01.23 için (hata modeli) planlanmıştı; güvenlik, beş servise aynı anda gelen ilk kod olduğu için şimdi açıldı.
+   (step-01.17'de hata modeli de doğrudan buraya yazıldı ve step-01.23 kalktı.)
    `architecture-rules` gibi bağımsız bir Gradle build'idir ve servislere composite build ile kaynak koddan bağlanır.
 
    | Dosya | Görevi |

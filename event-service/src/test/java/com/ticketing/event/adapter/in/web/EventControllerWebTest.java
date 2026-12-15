@@ -15,12 +15,12 @@ import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.EventStatus;
 import com.ticketing.event.domain.OrganizerId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.platform.error.BusinessException;
+import com.ticketing.platform.error.BusinessException.Reason;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -110,15 +110,23 @@ class EventControllerWebTest {
                         .content("""
                                 {"name":"","venue":"Ankara","startsAt":"2027-01-15T19:00:00Z","capacity":0}
                                 """))
-                .hasStatus(400);
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactlyInAnyOrder("name", "capacity");
         verifyNoInteractions(commands);
     }
 
     @Test
     void getReturns404ForUnknownEvent() {
-        given(queries.find(eq(ID), any())).willReturn(Optional.empty());
+        given(queries.get(eq(ID), any())).willThrow(new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", ID));
 
-        assertThat(mvc.get().with(customer()).uri("/api/v1/events/{id}", ID)).hasStatus(404);
+        assertThat(mvc.get().with(customer()).uri("/api/v1/events/{id}", ID))
+                .hasStatus(404)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("EVT-BUS-0001");
     }
 
     /**
@@ -144,22 +152,29 @@ class EventControllerWebTest {
     @ParameterizedTest
     @ValueSource(strings = {"/api/1/events/{id}", "/api/V1/events/{id}"})
     void versionWithoutLowercasePrefixIsNotAnAlias(String path) {
-        assertThat(mvc.get().with(customer()).uri(path, ID)).hasStatus(404);
+        assertThat(mvc.get().with(customer()).uri(path, ID))
+                .hasStatus(404)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("PLT-VAL-0005");
         verifyNoInteractions(queries);
     }
 
     @Test
     void businessRuleViolationIsConflict() {
         given(commands.publish(eq(ID), any()))
-                .willThrow(new IllegalStateException("Sadece taslak etkinlik yayınlanabilir"));
+                .willThrow(new BusinessException(Reason.CONFLICT, "EVT-BUS-0002", "PUBLISHED"));
 
         assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/publish", ID))
-                .hasStatus(409);
+                .hasStatus(409)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .isEqualTo("Sadece taslak etkinlik yayınlanabilir; etkinliğin durumu: PUBLISHED");
     }
 
     @Test
     void commandOnUnknownEventIs404() {
-        given(commands.cancel(eq(ID), any())).willThrow(new NoSuchElementException("yok"));
+        given(commands.cancel(eq(ID), any())).willThrow(new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", ID));
 
         assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/cancel", ID))
                 .hasStatus(404);
@@ -167,7 +182,11 @@ class EventControllerWebTest {
 
     @Test
     void limitIsValidated() {
-        assertThat(mvc.get().with(customer()).uri("/api/v1/events?limit=1000")).hasStatus(400);
+        assertThat(mvc.get().with(customer()).uri("/api/v1/events?limit=1000"))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("PLT-VAL-0001");
     }
 
     // --- Yetki (ADR-0014) ---
@@ -181,7 +200,10 @@ class EventControllerWebTest {
                         .content("""
                                 {"name":"Konser","venue":"Ankara Arena","startsAt":"2027-01-15T19:00:00Z","capacity":500}
                                 """))
-                .hasStatus(403);
+                .hasStatus(403)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("PLT-SEC-0002");
         verifyNoInteractions(commands);
     }
 
@@ -208,9 +230,14 @@ class EventControllerWebTest {
 
     @Test
     void foreignEventIsForbidden() {
-        given(commands.cancel(eq(ID), any())).willThrow(new SecurityException("Etkinliği sadece sahibi yönetebilir"));
+        given(commands.cancel(eq(ID), any()))
+                .willThrow(new BusinessException(Reason.ACCESS_DENIED, "EVT-BUS-0004", ID));
 
+        // Rol reddinden (PLT-SEC-0002) errorCode ile ayrılır.
         assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/cancel", ID))
-                .hasStatus(403);
+                .hasStatus(403)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("EVT-BUS-0004");
     }
 }

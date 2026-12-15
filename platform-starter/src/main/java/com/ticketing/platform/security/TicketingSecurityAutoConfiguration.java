@@ -1,5 +1,8 @@
 package com.ticketing.platform.security;
 
+import com.ticketing.platform.error.web.ProblemAccessDeniedHandler;
+import com.ticketing.platform.error.web.ProblemAuthenticationEntryPoint;
+import com.ticketing.platform.error.web.TicketingErrorAutoConfiguration;
 import jakarta.servlet.DispatcherType;
 import java.util.List;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -44,6 +47,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  * aynı kurallarla çalışır, test ile üretim arasında fark kalmaz.
  */
 @AutoConfiguration(
+        after = TicketingErrorAutoConfiguration.class,
         before = {ServletWebSecurityAutoConfiguration.class, OAuth2ResourceServerWebSecurityAutoConfiguration.class})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 // Method security (ADR-0014): @PreAuthorize("hasRole('ORGANIZER')") her serviste çalışır.
@@ -54,7 +58,10 @@ public final class TicketingSecurityAutoConfiguration {
     static final String[] PUBLIC_PATHS = {"/actuator/health", "/actuator/health/**", "/actuator/info"};
 
     @Bean
-    SecurityFilterChain ticketingSecurityFilterChain(HttpSecurity http) {
+    SecurityFilterChain ticketingSecurityFilterChain(
+            HttpSecurity http,
+            ProblemAuthenticationEntryPoint authenticationEntryPoint,
+            ProblemAccessDeniedHandler accessDeniedHandler) {
         var jwtConverter = new JwtAuthenticationConverter();
         jwtConverter.setJwtGrantedAuthoritiesConverter(new KeycloakRealmRoleConverter());
         return http.authorizeHttpRequests(requests -> requests.requestMatchers(PUBLIC_PATHS)
@@ -65,8 +72,15 @@ public final class TicketingSecurityAutoConfiguration {
                         .permitAll()
                         .anyRequest()
                         .authenticated())
-                .oauth2ResourceServer(
-                        resourceServer -> resourceServer.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter)))
+                // ADR-0016: 401 ve 403 de ProblemDetail gövdesi taşır. İki yerde: resource server, token'ı olan
+                // isteklerin retlerini; exceptionHandling, token'sız isteği ve @PreAuthorize reddini işler.
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
                 .build();

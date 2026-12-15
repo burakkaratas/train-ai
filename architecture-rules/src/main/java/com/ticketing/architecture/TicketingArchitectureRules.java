@@ -6,6 +6,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.onionArchitecture;
 
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchCondition;
@@ -47,6 +48,10 @@ import org.jspecify.annotations.NullMarked;
  * birbirini tanımaz.
  */
 public final class TicketingArchitectureRules {
+
+    private static final String TICKETING_EXCEPTION = "com.ticketing.platform.error.TicketingException";
+    private static final String CONTROLLER_ADVICE = "org.springframework.web.bind.annotation.ControllerAdvice";
+    private static final String EXCEPTION_HANDLER = "org.springframework.web.bind.annotation.ExceptionHandler";
 
     private TicketingArchitectureRules() {}
 
@@ -139,6 +144,41 @@ public final class TicketingArchitectureRules {
             .because(
                     "NullAway sadece @NullMarked kodu denetler; eksik package-info.java bir boşluk bırakır (ADR-0009)");
 
+    /**
+     * Fırlatılan her exception, hata modelinin dört tipinden biridir (ADR-0016): {@code BusinessException},
+     * {@code ValidationException}, {@code ApiCallException}, {@code SystemException}. {@code IllegalStateException}
+     * gibi bir JDK exception'ının hangi HTTP durumuna karşılık geldiği bir varsayım olurdu; kodu ve mesajı da olmazdı.
+     *
+     * <p>Kural, exception nesnesi <b>oluşturmayı</b> denetler ({@code new X(...)}). Çerçevenin attığı exception'lar
+     * (Spring, JDK) yasak değildir; onları platform-starter'ın handler'ı eşler. Exception sınıflarının kendi
+     * constructor zinciri ({@code super(...)}) kural dışıdır.
+     *
+     * <p>{@code MatchException} de kural dışıdır: onu biz değil derleyici yazar. {@code sealed} bir tip ya da enum
+     * üzerindeki {@code default}suz bir {@code switch}, hiçbir dala uymayan değer için gizli bir
+     * {@code throw new MatchException(...)} içerir (ör. ayrı derlenmiş bir jar yeni bir alt tip getirirse).
+     */
+    @ArchTest
+    public static final ArchRule ONLY_TICKETING_EXCEPTIONS_ARE_THROWN = classes()
+            .that()
+            .resideInAPackage("com.ticketing..")
+            .and()
+            .areNotAssignableTo(Throwable.class)
+            .should(createOnlyTicketingExceptions())
+            .allowEmptyShould(true)
+            .because("hata kodu ve HTTP durumu exception'ın tipinden gelir; başka exception atılmaz (ADR-0016)");
+
+    /**
+     * Hata yanıtını yalnızca platform-starter yazar (ADR-0016): servislerde {@code @ControllerAdvice} ya da
+     * {@code @ExceptionHandler} yok. Yoksa bir servis kendi hata biçimini üretir ve beş servis aynı biçimde konuşmaz.
+     */
+    @ArchTest
+    public static final ArchRule ERRORS_ARE_HANDLED_BY_THE_PLATFORM = classes()
+            .that()
+            .resideInAPackage("com.ticketing..")
+            .should(notHandleErrors())
+            .allowEmptyShould(true)
+            .because("hata biçimi tek yerde, platform-starter'da tanımlı (ADR-0016)");
+
     /** Bağımlılıklar constructor ile verilir: alan enjeksiyonu test edilemez ve final alanlara izin vermez. */
     @ArchTest
     // Alanı hiç olmayan bir serviste (ör. sadece Application sınıfı) kural "hiçbir şey denetlemedi" diye kırılmasın:
@@ -149,6 +189,42 @@ public final class TicketingArchitectureRules {
     /** Loglama SLF4J üzerinden (step-01.19): java.util.logging kullanılmaz. */
     @ArchTest
     public static final ArchRule NO_JAVA_UTIL_LOGGING = GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING;
+
+    private static ArchCondition<JavaClass> createOnlyTicketingExceptions() {
+        return new ArchCondition<>("create only TicketingException subtypes") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaConstructorCall call : javaClass.getConstructorCallsFromSelf()) {
+                    JavaClass created = call.getTargetOwner();
+                    if (created.isAssignableTo(Throwable.class)
+                            && !created.isAssignableTo(TICKETING_EXCEPTION)
+                            && !created.isEquivalentTo(MatchException.class)) {
+                        events.add(SimpleConditionEvent.violated(
+                                call,
+                                call.getDescription() + ": " + created.getSimpleName()
+                                        + " yerine BusinessException, ValidationException, ApiCallException ya da"
+                                        + " SystemException"));
+                    }
+                }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notHandleErrors() {
+        return new ArchCondition<>("not declare @ControllerAdvice or @ExceptionHandler") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (javaClass.isMetaAnnotatedWith(CONTROLLER_ADVICE)) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, javaClass.getName() + ": @ControllerAdvice yalnızca platform-starter'da"));
+                }
+                javaClass.getMethods().stream()
+                        .filter(method -> method.isAnnotatedWith(EXCEPTION_HANDLER))
+                        .forEach(method -> events.add(SimpleConditionEvent.violated(
+                                method, method.getFullName() + ": @ExceptionHandler yalnızca platform-starter'da")));
+            }
+        };
+    }
 
     private static ArchCondition<JavaMethod> declareOperationIdAndSummary() {
         return new ArchCondition<>("be annotated with @Operation(operationId = ..., summary = ...)") {

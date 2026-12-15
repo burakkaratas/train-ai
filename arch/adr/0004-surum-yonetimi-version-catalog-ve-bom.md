@@ -62,7 +62,7 @@ Gerekçe:
   `from(files("../gradle/libs.versions.toml"))` ile içe aktarılabilir. Gradle dokümantasyonu aynı depodaki
   build'ler için bu yolu tarif eder. Yayınlama altyapısı gerekmez.
 * `platform()`, Spring Boot dokümantasyonunun belirttiği iki yoldan biridir ve büyük olasılıkla daha hızlı build sağlar.
-  Ayrıca kütüphane projelerinde (platform-starter, step-01.23) de aynı şekilde çalışır. Spring Boot eklentisini
+  Ayrıca kütüphane projelerinde (platform-starter, step-01.14 ile açıldı) de aynı şekilde çalışır. Spring Boot eklentisini
   uygulamayan bir kütüphane de BOM'u kullanabilir.
 
 Uygulama kuralları:
