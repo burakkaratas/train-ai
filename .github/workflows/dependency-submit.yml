@@ -27,3 +27,6 @@ jobs:
         with:
           # Tetikleyen koşunun yedi grafik artifact'inin hepsi indirilir ve gönderilir.
           dependency-graph: download-and-submit
+          # Bu iş Gradle çalıştırmaz, önbelleğe ihtiyacı yok. Verilmezse varsayılan "enhanced" sağlayıcı (kapalı kaynak,
+          # ADR-0020) yüklenip boş bir önbellek kaydediyordu.
+          cache-provider: external

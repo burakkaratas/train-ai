@@ -42,7 +42,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           validate-wrappers: true
-          cache-provider: basic
+          # Gradle User Home aşağıdaki adımlarla (ADR-0020, değişiklik); ci.yml ile aynı desen.
+          cache-provider: external
+
+      # Yedi build'in hepsi bu işte çözülür: CI'ın proje başına önbelleklerinden ayrı, kendi anahtarı.
+      - name: Gradle önbelleği (geri yükle)
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-home-v1-${{ runner.os }}-dependency-check-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: gradle-home-v1-${{ runner.os }}-dependency-check-
 
       - name: NVD veritabanı (geri yükle)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -60,6 +72,15 @@ jobs:
         # Ayrı bir dependencyCheckUpdate adımı yok: 13.1.0'da o görev KEV adresi gibi analizör ayarlarını uygulamıyor.
         # --continue: bir projede açık bulununca diğerleri yine taranır; iş sonunda kırılır.
         run: ./gradlew --continue dependencyCheckAll
+
+      - name: Gradle önbelleği (kaydet)
+        if: ${{ !cancelled() && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       - name: NVD veritabanı (kaydet)
         # Açık bulunup tarama kırılsa da güncellenen veritabanı kaydedilir; iptal edilmişse yarım kalmış olabilir.

@@ -6,6 +6,9 @@ decision-makers: [proje ekibi]
 
 # CI: GitHub Actions'ta yedi build'in hepsi matrisle, action'lar SHA ile sabit; API sözleşmesinde kırıcı değişiklik PR'ı kırar
 
+> **Değişti (2026-12-15, step-02.2'den sonra):** Gradle önbelleği `basic` sağlayıcıdan proje başına `actions/cache`'e
+> geçti. Bkz. aşağıdaki "Değişiklik: proje başına Gradle önbelleği".
+
 ## Bağlam ve Problem
 
 Şu ana kadar bütün denetimler yalnızca geliştiricinin makinesinde çalışıyordu: derleme, Error Prone ve NullAway
@@ -249,7 +252,46 @@ Workflow GitHub'da koşmadı; şunlar yerelde yapıldı:
 * Kötü: kapalı kaynaklı bileşen, kullanım koşulları kabul edilerek; Gradle koşulların bu bileşene nasıl uygulandığının
   açık olmadığını kendisi kabul etti.
 
-## Ek Bilgiler
+## Değişiklik: proje başına Gradle önbelleği (2026-12-15)
+
+**Problem.** İlk push'lardan beri her push'ta birkaç iş Maven Central'dan `429 Too Many Requests` alıp kırılıyordu;
+işi yeniden çalıştırmak bazen bir, bazen iki denemede geçiyordu. Neden önbellekti, ağ değil:
+
+* `basic` sağlayıcının anahtarı `setup-java-<işletim sistemi>-<mimari>-gradle-<build dosyalarının hash'i>`. İş adı ve
+  matris değeri anahtarda yok: CI'ın yedi işi ve dependency-graph'ın yedi işi **aynı anahtarı** kullanıyordu. Anahtarı
+  bir iş ayırıp yalnızca kendi projesinin bağımlılıklarını kaydediyor, öbürleri "Unable to reserve cache ... another
+  job may be creating this cache" uyarısıyla hiçbir şey kaydedemiyordu.
+* `basic` yedek anahtar (restore-keys) kullanmıyor: build dosyalarından biri (ör. `libs.versions.toml`) değişince anahtar
+  tutmuyor, önbellek boş başlıyordu ("Basic caching did not find an entry to restore").
+* Sonuç: on dört iş aynı anda bütün bağımlılıkları Maven Central'dan indiriyordu. Depodaki önbelleklerde CI'ın hiçbir
+  proje önbelleği yoktu (`gh cache list`).
+
+**Karar.** `setup-gradle`'da `cache-provider: external`; Gradle kullanıcı klasörünü (`~/.gradle/caches`,
+`~/.gradle/wrapper`) doğrudan `actions/cache/restore` ve `actions/cache/save` saklar:
+
+* **Anahtar proje başına:** `gradle-home-v1-<işletim sistemi>-<proje>-<build dosyalarının hash'i>`. Yedek anahtar
+  `gradle-home-v1-<işletim sistemi>-<proje>-`: build dosyaları değişince aynı projenin en yeni önbelleği gelir, yalnızca
+  değişen bağımlılıklar iner.
+* **Yalnızca main yazar** (PR'lar okur, önbellek zehirlenmez). Build kırılsa da indirilenler kaydedilir. Tam anahtar
+  geri yüklendiyse kaydedilmez: anahtarlar değiştirilemez.
+* **dependency-graph** aynı anahtarı **yalnızca okur**. CI ile aynı anda başlar; o da kaydetseydi iki iş aynı anahtar
+  için yarışırdı.
+* **dependency-check** (tek iş, yedi build) kendi anahtarını tutar: `gradle-home-v1-<işletim sistemi>-dependency-check-`.
+* **dependency-submit** Gradle çalıştırmaz; `cache-provider` hiç verilmediği için varsayılan `enhanced` sağlayıcı
+  çalışıp boş önbellekler kaydediyordu (`gradle-home-v2|...|submit`, 0 MB). Ona da `external` verildi.
+
+**Değerlendirilip seçilmeyenler.**
+
+* **Yeniden deneme** (Gradle'ın iç ayarı `org.gradle.internal.repository.*`): belgelenmemiş iç ayar; Sonatype
+  429 için yeniden denemenin sorunu çoğu zaman büyüttüğünü, trafiği azaltmak gerektiğini söylüyor.
+* **Ayna** (Google'ın Maven Central aynası ya da bir depo yöneticisi): trafiği Maven Central'dan alır ama güvenilen
+  kaynağa bir taraf daha ekler. Önbellek düzeldikten sonra 429 sürerse yeniden değerlendirilir.
+* **dependency-graph'ı CI'dan sonra çalıştırmak** (`workflow_run`): tam anahtar tutardı ama PR'larda grafiği
+  geciktirir; yedek anahtarla önceki önbellek zaten geliyor.
+
+**Bedel.** Depo başına önbellek sınırı 10 GB; dolunca GitHub en az kullanılanı siler. Proje başına bir önbellek
+(yüzlerce MB) ve build dosyası değiştikçe yeni bir anahtar: eski anahtarlar kendiliğinden düşer. Değişiklikten sonraki
+ilk push'ta yeni anahtarların hiçbiri yok; o koşu bir kez daha soğuk başlar.
 
 * **İlgili kararlar:** ADR-0002 (wrapper, `distributionSha256Sum`), ADR-0005 (bağımsız build'ler), ADR-0011 (API
   sürümü), ADR-0015 (sözleşme dosyası), ADR-0019 (kapsam), step-01.22 (Dependabot: action'lar ve Gradle bağımlılıkları).
@@ -264,3 +306,7 @@ Workflow GitHub'da koşmadı; şunlar yerelde yapıldı:
   * [oasdiff](https://github.com/oasdiff/oasdiff), [oasdiff-action](https://github.com/oasdiff/oasdiff-action)
   * [OpenAPITools openapi-diff](https://github.com/OpenAPITools/openapi-diff)
   * [actionlint](https://github.com/rhysd/actionlint), [ShellCheck](https://www.shellcheck.net/)
+  * [Sonatype: 429 Too Many Requests ve Maven Central kullanım sınırları](https://central.sonatype.org/faq/429-error/)
+  * [Gradle blog: Maven Central trafiğini azaltmak](https://blog.gradle.org/maven-central-mirror)
+  * [GitHub Docs: Dependency caching (anahtarlar, restore-keys, 10 GB sınırı)](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
+  * [actions/cache](https://github.com/actions/cache)

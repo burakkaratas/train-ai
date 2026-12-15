@@ -59,15 +59,37 @@ jobs:
           # Depodaki sekiz gradle-wrapper.jar'ın SHA-256'sı Gradle'ın yayınladığı listeyle karşılaştırılır
           # (varsayılan açık; burada açıkça). Dağıtımın kendisini distributionSha256Sum doğrular (ADR-0002).
           validate-wrappers: true
-          # Açık kaynak önbellek (actions/cache). Varsayılan "enhanced" sağlayıcı, kullanım koşulları kabul
-          # edilerek yüklenen kapalı kaynaklı bir kütüphanedir.
-          cache-provider: basic
-          # Önbelleği yalnızca main yazar; PR'lar okur. Bir PR'ın önbelleği zehirlemesi önlenir.
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          # Gradle User Home'u bu action değil, aşağıdaki iki adım kaydeder ve geri yükler (ADR-0020, değişiklik).
+          # Varsayılan "enhanced" sağlayıcı kapalı kaynaklı bir kütüphane. "basic" ise yedi işe aynı anahtarı veriyor:
+          # anahtarı bir iş kaydediyor, öbür altısı boş başlıyor, Maven Central 429 dönüyordu.
+          cache-provider: external
+
+      # Önbellek proje başına: her proje kendi bağımlılıklarını saklar. Build dosyaları değişince tam anahtar tutmaz;
+      # aynı projenin en yeni önbelleği (restore-keys) geri yüklenir ve yalnızca değişen bağımlılıklar indirilir.
+      - name: Gradle önbelleği (geri yükle)
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'gradle/libs.versions.toml') }}
+          restore-keys: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-
 
       - name: Build
         working-directory: ${{ matrix.project }}
         run: ./gradlew build
+
+      # Önbelleği yalnızca main yazar; PR'lar okur. Bir PR'ın önbelleği zehirlemesi önlenir. Build kırılsa da
+      # indirilenler kaydedilir. Anahtarlar değiştirilemez: tam anahtar geri yüklendiyse kaydedecek yeni bir şey yok.
+      - name: Gradle önbelleği (kaydet)
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       - name: Kapsam özeti
         if: ${{ !cancelled() }}
