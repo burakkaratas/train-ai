@@ -50,7 +50,7 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | Keycloak rolleri ve hiyerarşi (platform-starter), `@PreAuthorize`, `AuthenticatedUser`, `Event.organizerId`, sahiplik ve taslak görünürlüğü domain'de, ArchUnit: her uç nokta yetkisini yazar |
 | `step-01.16` | 0015 OpenAPI / springdoc | Belge koddan (platform-starter), Swagger UI'dan Keycloak girişi (PKCE), roller ve `required` belgede, gateway'de toplu UI, sözleşme dosyası + `OpenApiContractIT` + `updateOpenApi`, ArchUnit: her uç nokta `@Operation(operationId, summary)` taşır, yol `/api/v{version}` |
 | `step-01.17` | 0016 Hata modeli: ProblemDetail | platform-starter'da, beş projede: sealed 4 exception tipi (`BusinessException` bir `Reason` ile 422/404/403/409), `SERVİS-TİP-NUMARA` kodları ve classpath kataloğu, RFC 9457 ProblemDetail + `errorCode` + `traceId` (Micrometer Tracing, exporter'sız), 401/403 de aynı biçimde, belgede `ProblemDetail` şeması; build'de katalog testi, ArchUnit: başka exception atılmaz, serviste `@ControllerAdvice` yok |
-| `step-01.18` | 0017 i18n ve hata mesajı çözümleme zinciri | Katalog zinciri, ilk katman classpath dosyası; TR (varsayılan) ve EN, `Accept-Language` |
+| `step-01.18` | 0017 i18n: hata mesajlarının dili | platform-starter'da, beş projede: dil profil (JWT `locale`) → `Accept-Language` (RFC 4647) → varsayılan `tr`; katalog `_tr`/`_en` dosyaları, açık yedek; `title`, `detail`, `errors[].message` çevrilir, `Content-Language`; Bean Validation mesajları katalogdan, kısıt başına kod (`errors[].code`); build'de dil eşliği testi; Error Prone `DefaultLocale` + ArchUnit: locale'siz büyük/küçük harf yok |
 | `step-01.19` | 0018 Yapılandırılmış JSON loglama | ECS formatı, MDC |
 | `step-01.20` | 0019 JaCoCo | Kapsama raporu ve alt eşik |
 | `step-01.21` | 0020 CI: GitHub Actions | Servis başına build, test, statik analiz, wrapper doğrulama; OpenAPI sözleşmesinde kırıcı değişiklik denetimi (oasdiff) |
@@ -144,26 +144,25 @@ ADR-0016'da.
 
   | Katman | Adım |
   |---|---|
-  | Classpath dosyası, yalnızca TR (`errors/messages.properties`, `errors/platform-messages.properties`) | step-01.17 |
-  | Dil seçimi ve EN | step-01.18 |
+  | Classpath dosyası, yalnızca TR | step-01.17 |
+  | Dil seçimi ve EN: `errors/messages_tr.properties`, `_en`, `errors/platform-messages_tr.properties`, `_en` | step-01.18 |
   | DB: `error_message` tablosu (deploy etmeden ekleme ve değiştirme) | step-02 |
   | L1 Caffeine (servis belleği) | step-02 |
   | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04 |
 
 * **Build sırasında doğrulama** (`ErrorCatalogTest`, her projede): kaynak koddaki her kod katalogda var mı, koddaki tip
   parçası fırlatılan sınıfla uyumlu mu (`new BusinessException(..., "EVT-VAL-...")` hatadır), her mesaj kullanılıyor mu,
-  mesajlar geçerli `MessageFormat` mı. step-01.18'de: TR ve EN aynı anahtarlara sahip mi.
+  mesajlar geçerli `MessageFormat` mı; TR ve EN aynı anahtarlara ve parametrelere sahip mi, dilsiz dosya var mı (step-01.18).
 * Başka exception atılmasını ve serviste `@ControllerAdvice` yazılmasını ArchUnit yasaklar.
 * Model platform-starter'dadır ve beş projeye birden gelir (step-01.17).
 * **Bilinen sorunlar:**
-  * Tek yanıtta iki dil: `title`/`detail` Türkçe, Bean Validation'ın alan mesajları `Accept-Language`'a uyar (step-01.18).
   * ArchUnit yalnızca `new ...Exception(...)`'ı görür. JDK'nın kendi attığı exception'lar (ör. argümansız
     `Optional.orElseThrow()`'un `NoSuchElementException`'ı) yakalanmaz ve `PLT-SYS-0001` (500) olur.
   * Kod bir sabitten geliyorsa (`PlatformErrorCodes`) katalog testi tipini denetleyemez.
 
 ## i18n tasarımı
 
-Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0017'de (step-01.18) yazılacak.
+Kararlar 2026-12-14'te alındı, step-01.18'de uygulandı; ayrıntılar ve alternatifler ADR-0017'de.
 
 * **Fırlatma:** Hata başına ek tanım yoktur. Exception kodu ve parametreleri taşır:
   `throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0005", eventName, 3);`
@@ -191,7 +190,10 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0017'de (step
   * Bir test, `messages_tr` ve `messages_en` dosyalarında aynı anahtarların ve aynı parametre numaralarının bulunduğunu denetler.
     Eksik çeviri build'i kırar.
   * Türkçe locale tuzağı: Türkçe locale'de `"title".toUpperCase()` `"TİTLE"` (noktalı İ) döner. Locale'siz
-    `toUpperCase()`, `toLowerCase()` ve `String.format(...)` çağrıları Checkstyle ile yasaklanır; `Locale.ROOT` zorunludur.
+    `toUpperCase()`, `toLowerCase()` ve `String.format(...)` çağrıları derlemede Error Prone (`StringCaseLocaleUsage`,
+    `DefaultLocale`), method reference'ları (`String::toLowerCase`) ArchUnit yasaklar; `Locale.ROOT` zorunludur (ADR-0017).
+    İlk plan Checkstyle'dı; tipi bilmediği için Error Prone seçildi.
   * Bean Validation mesajları (`@NotNull`, `@Size`) ayrı bir `ValidationMessages.properties` dosyasından değil, aynı katalogdan
-    ve aynı kod biçiminden okunur.
+    ve aynı kod biçiminden okunur: her standart kısıtın bir platform kodu var (`@NotBlank` → `PLT-VAL-0103`), servis
+    gerekirse kendi kodunu verir (`message = "{EVT-VAL-0005}"`). `errors` elemanı `field`, `code`, `message` taşır.
   * Eksik anahtarda güvenli düşüş: istenen dil → `tr` → kodun kendisi, uyarı logu ile. Kullanıcı asla boş mesaj veya stack trace görmez.

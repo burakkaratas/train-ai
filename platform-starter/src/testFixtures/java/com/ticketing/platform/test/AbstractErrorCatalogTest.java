@@ -2,9 +2,11 @@ package com.ticketing.platform.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ticketing.platform.i18n.I18nProperties;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.Reader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,6 +15,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
@@ -24,8 +27,8 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Hata kodları ve katalog, build sırasında (ADR-0016). Kod bir string olduğu için yazım hatasını derleyici yakalamaz;
- * bu test yakalar. Servis bu sınıfı boş bir alt sınıfla çalıştırır:
+ * Hata kodları ve katalog, build sırasında (ADR-0016, ADR-0017). Kod bir string olduğu için yazım hatasını derleyici
+ * yakalamaz; bu test yakalar. Servis bu sınıfı boş bir alt sınıfla çalıştırır:
  *
  * <pre>{@code
  * class ErrorCatalogTest extends AbstractErrorCatalogTest {}
@@ -36,17 +39,23 @@ import org.junit.jupiter.api.Test;
  * <ol>
  *   <li>Her kod {@code SERVİS-TİP-NUMARA} biçiminde.
  *   <li>Fırlatılan sınıf koddaki tiple uyuşuyor: {@code new BusinessException(..., "EVT-VAL-0001")} hatadır.
- *   <li>Kodda kullanılan her kodun katalogda mesajı var.
+ *   <li>Kodda kullanılan her kodun her dilde mesajı var.
  *   <li>Katalogdaki her kod kodda kullanılıyor: ölü mesaj birikmez.
  *   <li>Servisin bütün kodları tek bir önekle başlıyor ({@code EVT}); öneki başka servis kullanamaz.
  *   <li>Mesajlar MessageFormat olarak okunabiliyor ve kesme işareti iki kez yazılmış ({@code token''ı}).
  *   <li>Aynı anahtar dosyada iki kez yok: {@code Properties} ikincisini sessizce kullanırdı.
+ *   <li><b>Çeviri eşliği:</b> desteklenen her dilin dosyası var, hepsi aynı anahtarları ve aynı parametre
+ *       numaralarını ({@code {0}}, {@code {1}}) taşıyor. Eksik çeviri build'i kırar.
+ *   <li>Dilsiz dosya ({@code messages.properties}) yok: Java onu eksik çevirinin gizli yedeği yapardı.
  * </ol>
+ *
+ * <p>Kod, string olarak ({@code "EVT-BUS-0001"}) ya da Bean Validation mesajı olarak ({@code "{EVT-VAL-0005}"})
+ * yazılmış olabilir; ikisi de kullanım sayılır.
  */
 public abstract class AbstractErrorCatalogTest {
 
     private static final String CODE = "[A-Z]{3}-[A-Z]{3}-\\d{4}";
-    private static final Pattern CODE_LITERAL = Pattern.compile("\"(" + CODE + ")\"");
+    private static final Pattern CODE_LITERAL = Pattern.compile("\"\\{?(" + CODE + ")\\}?\"");
     private static final Pattern VALID_CODE = Pattern.compile("[A-Z]{3}-(BUS|VAL|API|SYS|SEC)-\\d{4}");
     // new BusinessException(Reason.CONFLICT, "EVT-BUS-0002", ...): aynı ifade içinde (; olmadan) ilk kod.
     private static final Pattern THROWN =
@@ -55,16 +64,23 @@ public abstract class AbstractErrorCatalogTest {
             Map.of("Business", "BUS", "Validation", "VAL", "ApiCall", "API", "System", "SYS");
     // Tek kesme işareti: önünde ve arkasında başka kesme işareti yok.
     private static final Pattern SINGLE_QUOTE = Pattern.compile("(?<!')'(?!')");
-    private static final String PLATFORM_CATALOG = "errors/platform-messages.properties";
+    // {0}, {1,number}: parametre numarası.
+    private static final Pattern PARAMETER = Pattern.compile("\\{(\\d+)");
+    private static final String PLATFORM_BASENAME = "platform-messages";
 
     /** Taranan kaynak klasörü. */
     protected Path sources() {
         return Path.of("src", "main", "java");
     }
 
-    /** Bu projenin kataloğu. */
-    protected Path catalog() {
-        return Path.of("src", "main", "resources", "errors", "messages.properties");
+    /** Bu projenin katalog klasörü. */
+    protected Path catalogDirectory() {
+        return Path.of("src", "main", "resources", "errors");
+    }
+
+    /** Dosya adının dilden önceki kısmı: {@code messages} → {@code messages_tr.properties}. */
+    protected String basename() {
+        return "messages";
     }
 
     /** Katalogda kod olmayan anahtarlar (platform'un yanıt başlıkları). */
@@ -98,59 +114,127 @@ public abstract class AbstractErrorCatalogTest {
     }
 
     @Test
-    void everyCodeHasAMessage() {
-        Set<String> known = new TreeSet<>(ownCatalog().keySet());
-        known.addAll(platformCatalog().keySet());
-        assertThat(usages())
-                .filteredOn(usage -> !known.contains(usage.code()))
-                .as("katalogda mesajı olmayan kodlar: %s", catalog())
-                .isEmpty();
+    void everyCodeHasAMessageInEveryLanguage() {
+        for (Locale locale : locales()) {
+            Set<String> known = new TreeSet<>(ownCatalog(locale).keySet());
+            known.addAll(platformCatalog(locale).keySet());
+            assertThat(usages())
+                    .filteredOn(usage -> !known.contains(usage.code()))
+                    .as("katalogda mesajı olmayan kodlar: %s", catalog(locale))
+                    .isEmpty();
+        }
     }
 
     @Test
     void everyMessageIsUsed() {
         Set<String> used = new TreeSet<>();
         usages().forEach(usage -> used.add(usage.code()));
-        assertThat(ownCatalog().keySet())
-                .filteredOn(this::isCode)
-                .filteredOn(key -> !used.contains(key))
-                .as("kodda kullanılmayan mesajlar: %s", catalog())
-                .isEmpty();
+        for (Locale locale : locales()) {
+            assertThat(ownCatalog(locale).keySet())
+                    .filteredOn(this::isCode)
+                    .filteredOn(key -> !used.contains(key))
+                    .as("kodda kullanılmayan mesajlar: %s", catalog(locale))
+                    .isEmpty();
+        }
     }
 
     @Test
     void codesShareOneServicePrefix() {
         Set<String> prefixes = new TreeSet<>();
-        ownCatalog().keySet().stream().filter(this::isCode).forEach(key -> prefixes.add(key.substring(0, 3)));
+        for (Locale locale : locales()) {
+            ownCatalog(locale).keySet().stream().filter(this::isCode).forEach(key -> prefixes.add(key.substring(0, 3)));
+        }
         assertThat(prefixes).as("bir servisin kodları tek bir önekle başlar").hasSizeLessThanOrEqualTo(1);
-        if (!catalog().endsWith("platform-messages.properties")) {
+        if (!basename().equals(PLATFORM_BASENAME)) {
             assertThat(prefixes).as("PLT öneki platform-starter'ındır").doesNotContain("PLT");
         }
     }
 
     @Test
     void messagesAreValidMessageFormat() {
-        Map<String, String> messages = new LinkedHashMap<>(ownCatalog());
-        messages.forEach((key, message) -> {
-            assertThat(SINGLE_QUOTE.matcher(message).find())
-                    .as("%s: kesme işareti iki kez yazılır (token''ı): %s", key, message)
-                    .isFalse();
-            assertThat(new MessageFormat(message).format(new Object[] {"x", "y", "z"}))
-                    .as(key)
-                    .isNotBlank();
-        });
+        for (Locale locale : locales()) {
+            ownCatalog(locale).forEach((key, message) -> {
+                assertThat(SINGLE_QUOTE.matcher(message).find())
+                        .as("%s (%s): kesme işareti iki kez yazılır (token''ı): %s", key, locale, message)
+                        .isFalse();
+                assertThat(new MessageFormat(message, locale).format(new Object[] {"x", "y", "z"}))
+                        .as("%s (%s)", key, locale)
+                        .isNotBlank();
+            });
+        }
     }
 
     @Test
     void keysAreNotDuplicated() throws IOException {
-        List<String> keys = new ArrayList<>();
-        for (String line : Files.readAllLines(catalog(), StandardCharsets.UTF_8)) {
-            String trimmed = line.strip();
-            if (!trimmed.isEmpty() && !trimmed.startsWith("#") && trimmed.contains("=")) {
-                keys.add(trimmed.substring(0, trimmed.indexOf('=')).strip());
+        for (Locale locale : locales()) {
+            List<String> keys = new ArrayList<>();
+            for (String line : Files.readAllLines(catalog(locale), StandardCharsets.UTF_8)) {
+                String trimmed = line.strip();
+                if (!trimmed.isEmpty() && !trimmed.startsWith("#") && trimmed.contains("=")) {
+                    keys.add(trimmed.substring(0, trimmed.indexOf('=')).strip());
+                }
             }
+            assertThat(keys).as("%s", catalog(locale)).doesNotHaveDuplicates();
         }
-        assertThat(keys).doesNotHaveDuplicates();
+    }
+
+    /** ADR-0017: bir dilde eksik ya da fazla anahtar build'i kırar. */
+    @Test
+    void everyLanguageHasTheSameKeys() {
+        Locale reference = defaultLocale();
+        Set<String> expected = new TreeSet<>(ownCatalog(reference).keySet());
+        for (Locale locale : locales()) {
+            assertThat(new TreeSet<>(ownCatalog(locale).keySet()))
+                    .as("%s, %s ile aynı anahtarları taşımalı", catalog(locale), catalog(reference))
+                    .isEqualTo(expected);
+        }
+    }
+
+    /** Çevirmen bir parametreyi unutursa ya da numarasını kaydırırsa ({1} yerine {2}) mesaj yanlış değeri gösterir. */
+    @Test
+    void everyLanguageUsesTheSameParameters() {
+        Map<String, String> reference = ownCatalog(defaultLocale());
+        for (Locale locale : locales()) {
+            Map<String, String> translated = ownCatalog(locale);
+            reference.forEach((key, message) -> {
+                String translation = translated.get(key);
+                if (translation != null) {
+                    assertThat(parameters(translation))
+                            .as("%s (%s) parametreleri: %s", key, locale, translation)
+                            .isEqualTo(parameters(message));
+                }
+            });
+        }
+    }
+
+    /**
+     * {@code messages.properties} (dilsiz) olsaydı {@code ResourceBundle} onu her dilin yedeği yapardı: İngilizce
+     * dosyada eksik bir mesaj sessizce Türkçe gelirdi. Yedek açıkça ve loglanarak yapılır ({@code ClasspathErrorCatalog}).
+     */
+    @Test
+    void thereIsNoCatalogWithoutALanguage() {
+        assertThat(catalogDirectory().resolve(basename() + ".properties")).doesNotExist();
+    }
+
+    private static Set<Integer> parameters(String message) {
+        Set<Integer> numbers = new TreeSet<>();
+        Matcher parameter = PARAMETER.matcher(message);
+        while (parameter.find()) {
+            numbers.add(Integer.parseInt(parameter.group(1)));
+        }
+        return numbers;
+    }
+
+    private static List<Locale> locales() {
+        return I18nProperties.defaults().supportedLocales();
+    }
+
+    private static Locale defaultLocale() {
+        return I18nProperties.defaults().defaultLocale();
+    }
+
+    private Path catalog(Locale locale) {
+        return catalogDirectory().resolve(basename() + "_" + locale.toLanguageTag() + ".properties");
     }
 
     private record Usage(String code, String where) {}
@@ -224,26 +308,29 @@ public abstract class AbstractErrorCatalogTest {
         return file + ":" + line;
     }
 
-    private Map<String, String> ownCatalog() {
-        assertThat(catalog()).as("her projenin bir kataloğu var (boş olabilir)").exists();
-        try (var reader = Files.newBufferedReader(catalog(), StandardCharsets.UTF_8)) {
+    private Map<String, String> ownCatalog(Locale locale) {
+        Path file = catalog(locale);
+        assertThat(file)
+                .as("her projenin her dil için bir kataloğu var (boş olabilir)")
+                .exists();
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             return toMap(reader);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static Map<String, String> platformCatalog() {
+    private static Map<String, String> platformCatalog(Locale locale) {
+        String resource = "errors/" + PLATFORM_BASENAME + "_" + locale.toLanguageTag() + ".properties";
         try (InputStream in = Objects.requireNonNull(
-                AbstractErrorCatalogTest.class.getClassLoader().getResourceAsStream(PLATFORM_CATALOG),
-                PLATFORM_CATALOG)) {
+                AbstractErrorCatalogTest.class.getClassLoader().getResourceAsStream(resource), resource)) {
             return toMap(new InputStreamReader(in, StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static Map<String, String> toMap(java.io.Reader reader) throws IOException {
+    private static Map<String, String> toMap(Reader reader) throws IOException {
         Properties properties = new Properties();
         properties.load(reader);
         Map<String, String> map = new LinkedHashMap<>();

@@ -29,6 +29,9 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule NO_JAVA_UTIL_LOGGING = TicketingArchitectureRules.NO_JAVA_UTIL_LOGGING;
 
+    @ArchTest
+    static final ArchRule CASE_CONVERSION_NAMES_A_LOCALE = TicketingArchitectureRules.CASE_CONVERSION_NAMES_A_LOCALE;
+
     /**
      * Test yardımcıları (testFixtures) üretim kodu değildir; DoNotIncludeTests onları tanımaz. Bu projenin kendi test
      * classpath'inde klasör olarak değil jar olarak gelirler: {@code build/libs/platform-starter-test-fixtures.jar}.

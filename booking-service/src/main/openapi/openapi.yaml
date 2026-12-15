@@ -21,12 +21,13 @@ components:
       properties:
         detail:
           type: string
-          description: "Kullanıcıya gösterilecek mesaj, hata kataloğundan"
+          description: "Kullanıcıya gösterilecek mesaj, hata kataloğundan, isteğin\
+            \ dilinde"
           example: Bu işlem için yetkiniz yok.
         errorCode:
           type: string
           description: "Hata kodu: SERVİS-TİP-NUMARA. Yayınlandıktan sonra anlamı\
-            \ değişmez"
+            \ değişmez; çevrilmez"
           example: PLT-SEC-0002
           pattern: "^[A-Z]{3}-(BUS|VAL|API|SYS|SEC)-[0-9]{4}$"
         errors:
@@ -35,13 +36,18 @@ components:
           items:
             type: object
             properties:
+              code:
+                type: string
+                description: Kısıtın hata kodu; çevrilmez
+                example: PLT-VAL-0110
               field:
                 type: string
                 description: Alan ya da parametre adı
               message:
                 type: string
-                description: Alanın neden geçersiz olduğu
+                description: "Alanın neden geçersiz olduğu, isteğin dilinde"
             required:
+            - code
             - field
             - message
         status:
@@ -51,7 +57,8 @@ components:
           example: 403
         title:
           type: string
-          description: HTTP durumunun Türkçe ifadesi; aynı durumda değişmez
+          description: "HTTP durumunun ifadesi, isteğin dilinde (Content-Language);\
+            \ aynı durumda değişmez"
           example: Erişim reddedildi
         traceId:
           type: string

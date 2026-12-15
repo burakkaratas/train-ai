@@ -7,6 +7,7 @@ import com.ticketing.platform.test.TicketingKeycloak;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -222,6 +223,97 @@ class ProblemDetailIT {
         assertThat(Objects.requireNonNull(fromSecurity).keySet()).containsExactlyInAnyOrderElementsOf(FIELDS);
         assertThat(fromMvc.keySet()).containsExactlyInAnyOrderElementsOf(FIELDS);
         assertThat((String) fromMvc.get("traceId")).matches("[0-9a-f]{32}");
+    }
+
+    // --- Dil (ADR-0017). john'un profil dili en, orhan'ınki ve ayse'ninki tr (keycloak/ticketing-realm.json). ---
+
+    /** Profildeki dil başlıktan önce gelir: john Türkçe istese de profili İngilizce. */
+    @ParameterizedTest(name = "{0} + Accept-Language {1} -> {2}")
+    @CsvSource({
+        "john,  tr, en, A test business rule rejected it: CONFLICT, Conflict",
+        "orhan, en, tr, Test iş kuralı reddetti: CONFLICT,          Çakışma",
+    })
+    void profileLanguageDecidesTheResponseLanguage(
+            String username, String acceptLanguage, String contentLanguage, String detail, String title) {
+        client.get()
+                .uri("/api/v1/errors/business/CONFLICT")
+                .headers(headers -> {
+                    headers.setBearerAuth(TicketingKeycloak.accessToken(username));
+                    headers.set(HttpHeaders.ACCEPT_LANGUAGE, acceptLanguage);
+                })
+                .exchange()
+                .expectStatus()
+                .isEqualTo(409)
+                .expectHeader()
+                .valueEquals(HttpHeaders.CONTENT_LANGUAGE, contentLanguage)
+                .expectBody()
+                .jsonPath("$.detail")
+                .isEqualTo(detail)
+                .jsonPath("$.title")
+                .isEqualTo(title)
+                // Makinenin okuduğu alanlar çevrilmez.
+                .jsonPath("$.errorCode")
+                .isEqualTo("TST-BUS-0001");
+    }
+
+    /**
+     * Alan mesajları da aynı dilde ve katalogdan: Hibernate Validator'ın kendi metni ("must not be blank") ya da
+     * başka bir dil ("darf nicht leer sein") gelmez. Her alan kısıtın kodunu taşır.
+     */
+    @Test
+    void fieldErrorsAreInTheResponseLanguageWithCodes() {
+        Map<String, Object> english = client.post()
+                .uri("/api/v1/errors/validated")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("john")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"name\":\"\",\"capacity\":0}")
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(errors(english))
+                .containsExactlyInAnyOrder(
+                        Map.of("field", "name", "code", "PLT-VAL-0103", "message", "Must not be blank."),
+                        Map.of("field", "capacity", "code", "PLT-VAL-0110", "message", "Must be greater than zero."));
+        assertThat(Objects.requireNonNull(english))
+                .containsEntry("detail", "Some fields of the request are invalid. See the errors list for details.");
+    }
+
+    @Test
+    void parameterErrorsCarryTheConstraintsValue() {
+        assertThat(errors(problem(HttpMethod.GET, "/api/v1/errors/limited?limit=500", "orhan", 400)))
+                .containsExactly(
+                        Map.of("field", "limit", "code", "PLT-VAL-0107", "message", "100 ya da daha küçük olmalı."));
+        assertThat(errors(problem(HttpMethod.GET, "/api/v1/errors/limited?limit=500", "john", 400)))
+                .containsExactly(Map.of(
+                        "field", "limit", "code", "PLT-VAL-0107", "message", "Must be less than or equal to 100."));
+    }
+
+    /** 403 güvenlik zincirinde, MVC'den önce yazılır; dil yine profilden gelir. */
+    @Test
+    void securityRejectionIsTranslatedToo() {
+        client.get()
+                .uri("/api/v1/organizer-area")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("john")))
+                .exchange()
+                .expectStatus()
+                .isForbidden()
+                .expectHeader()
+                .valueEquals(HttpHeaders.CONTENT_LANGUAGE, "en")
+                .expectBody()
+                .jsonPath("$.title")
+                .isEqualTo("Forbidden")
+                .jsonPath("$.detail")
+                .isEqualTo("You are not allowed to perform this operation.");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> errors(@Nullable Map<String, Object> body) {
+        return (List<Map<String, Object>>)
+                Objects.requireNonNull(Objects.requireNonNull(body).get("errors"));
     }
 
     private Map<String, Object> problem(HttpMethod method, String uri, String username, int status) {

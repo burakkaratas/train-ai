@@ -6,10 +6,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.web.servlet.LocaleResolver;
 
 /**
  * 401: token yok, geçersiz ya da süresi dolmuş.
@@ -23,18 +25,23 @@ public final class ProblemAuthenticationEntryPoint implements AuthenticationEntr
     private final AuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();
     private final ProblemFactory problems;
     private final ProblemResponseWriter writer;
+    private final LocaleResolver locales;
 
-    ProblemAuthenticationEntryPoint(ProblemFactory problems, ProblemResponseWriter writer) {
+    ProblemAuthenticationEntryPoint(ProblemFactory problems, ProblemResponseWriter writer, LocaleResolver locales) {
         this.problems = problems;
         this.writer = writer;
+        this.locales = locales;
     }
 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
             throws IOException, ServletException {
         bearer.commence(request, response, ex);
+        // MVC'den önce çalışır: dil çözücüsü doğrudan çağrılır (LocaleContextHolder burada henüz bizim değil).
+        Locale locale = locales.resolveLocale(request);
         writer.write(
                 response,
-                problems.create(HttpStatus.UNAUTHORIZED, PlatformErrorCodes.AUTHENTICATION_REQUIRED, List.of()));
+                problems.create(HttpStatus.UNAUTHORIZED, PlatformErrorCodes.AUTHENTICATION_REQUIRED, List.of(), locale),
+                locale);
     }
 }

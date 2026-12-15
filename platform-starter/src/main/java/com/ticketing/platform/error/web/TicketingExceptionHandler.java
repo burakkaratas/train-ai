@@ -6,12 +6,16 @@ import com.ticketing.platform.error.PlatformErrorCodes;
 import com.ticketing.platform.error.SystemException;
 import com.ticketing.platform.error.TicketingException;
 import com.ticketing.platform.error.ValidationException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolation;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -21,7 +25,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.Errors;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 import org.springframework.validation.method.ParameterErrors;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.HttpMediaTypeNotAcceptableException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -31,8 +37,10 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.servlet.LocaleResolver;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -50,6 +58,9 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  *   <li><b>Beklenmeyen her şey</b>: 500, genel bir mesaj ve traceId. Ayrıntı yalnızca loga gider.
  * </ul>
  *
+ * <p>Dil (ADR-0017): her yanıt {@link LocaleResolver}'ın seçtiği dilde yazılır ve {@code Content-Language} başlığını
+ * taşır. Loglar çevrilmez: log satırı kod ve İngilizce açıklamadır, kullanıcının dilinden bağımsızdır.
+ *
  * <p>Log kuralı: istemcinin hatası (4xx) DEBUG, sistemin hatası (5xx) stack trace ile ERROR. 4xx'i ERROR loglamak,
  * kötü niyetli bir istemcinin log dosyasını doldurmasına izin verir.
  */
@@ -59,9 +70,11 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(TicketingExceptionHandler.class);
 
     private final ProblemFactory problems;
+    private final LocaleResolver locales;
 
-    public TicketingExceptionHandler(ProblemFactory problems) {
+    public TicketingExceptionHandler(ProblemFactory problems, LocaleResolver locales) {
         this.problems = problems;
+        this.locales = locales;
     }
 
     /** Tip → HTTP durumu. {@code sealed} sayesinde {@code default} yok: yeni tip eklenirse burası derlenmez. */
@@ -81,10 +94,10 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     @ExceptionHandler(TicketingException.class)
-    ResponseEntity<ProblemDetail> handleTicketing(TicketingException ex) {
+    ResponseEntity<ProblemDetail> handleTicketing(TicketingException ex, HttpServletRequest request) {
         HttpStatus status = statusOf(ex);
         logByStatus(ex, status);
-        return ResponseEntity.status(status).body(problems.create(status, ex.code(), ex.args()));
+        return respond(status, ex.code(), ex.args(), request);
     }
 
     /**
@@ -99,17 +112,15 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
 
     /** Bağımlı servise bağlanılamadı (gateway'den servise ya da servisten servise HTTP çağrısı). */
     @ExceptionHandler(ResourceAccessException.class)
-    ResponseEntity<ProblemDetail> handleUnreachable(ResourceAccessException ex) {
+    ResponseEntity<ProblemDetail> handleUnreachable(ResourceAccessException ex, HttpServletRequest request) {
         LOG.error("Downstream call failed", ex);
-        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body(problems.create(HttpStatus.BAD_GATEWAY, PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, List.of()));
+        return respond(HttpStatus.BAD_GATEWAY, PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, List.of(), request);
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<ProblemDetail> handleUnexpected(Exception ex) {
+    ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
         LOG.error("Unexpected error", ex);
-        return ResponseEntity.internalServerError()
-                .body(problems.create(HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of()));
+        return respond(HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), request);
     }
 
     /**
@@ -119,16 +130,37 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected @Nullable ResponseEntity<Object> handleExceptionInternal(
             Exception ex, @Nullable Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        Locale locale = localeOf(request);
         List<@Nullable Object> args = ex instanceof HttpRequestMethodNotSupportedException unsupported
                 ? List.of(unsupported.getMethod())
                 : List.of();
-        ProblemDetail problem = problems.create(statusCode, codeOf(ex, statusCode), args);
-        List<FieldProblem> errors = fieldProblems(ex);
+        ProblemDetail problem = problems.create(statusCode, codeOf(ex, statusCode), args, locale);
+        List<FieldProblem> errors = fieldProblems(ex, locale);
         if (!errors.isEmpty()) {
             problem.setProperty(ProblemFactory.ERRORS, errors);
         }
         logByStatus(ex, statusCode);
-        return super.handleExceptionInternal(ex, problem, headers, statusCode, request);
+        // Spring'in verdiği başlıklar salt okunur olabilir (ör. 405'in Allow'u): kopyalanır.
+        HttpHeaders withLanguage = new HttpHeaders();
+        withLanguage.putAll(headers);
+        withLanguage.setContentLanguage(locale);
+        return super.handleExceptionInternal(ex, problem, withLanguage, statusCode, request);
+    }
+
+    private ResponseEntity<ProblemDetail> respond(
+            HttpStatusCode status, String code, List<@Nullable Object> args, HttpServletRequest request) {
+        Locale locale = locales.resolveLocale(request);
+        return ResponseEntity.status(status)
+                .header(HttpHeaders.CONTENT_LANGUAGE, locale.toLanguageTag())
+                .body(problems.create(status, code, args, locale));
+    }
+
+    private Locale localeOf(WebRequest request) {
+        HttpServletRequest servlet = request instanceof NativeWebRequest nativeRequest
+                ? nativeRequest.getNativeRequest(HttpServletRequest.class)
+                : null;
+        // Servlet uygulamasında hep vardır. Yoksa DispatcherServlet'in aynı çözücüyle doldurduğu değer.
+        return servlet == null ? LocaleContextHolder.getLocale() : locales.resolveLocale(servlet);
     }
 
     private static String codeOf(Exception ex, HttpStatusCode status) {
@@ -146,36 +178,58 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
         };
     }
 
-    /** Alan başına hata: {@code {"field":"capacity","message":"..."}}. Mesajın dili step-01.18'de katalogdan gelecek. */
-    private static List<FieldProblem> fieldProblems(Exception ex) {
-        List<FieldProblem> problems = new ArrayList<>();
+    /**
+     * Alan başına hata: {@code {"field":"capacity","code":"PLT-VAL-0110","message":"..."}}. Kod ve mesaj kısıttan,
+     * katalogdan ve isteğin dilinden gelir ({@link ConstraintCode}); Hibernate Validator'ın kendi metni kullanılmaz.
+     */
+    private List<FieldProblem> fieldProblems(Exception ex, Locale locale) {
+        List<FieldProblem> found = new ArrayList<>();
         if (ex instanceof MethodArgumentNotValidException invalid) {
-            addAll(problems, invalid.getBindingResult());
+            addAll(found, invalid.getBindingResult(), locale);
         } else if (ex instanceof HandlerMethodValidationException invalid) {
-            for (var result : invalid.getParameterValidationResults()) {
+            for (ParameterValidationResult result : invalid.getParameterValidationResults()) {
                 if (result instanceof ParameterErrors errors) {
-                    addAll(problems, errors);
+                    addAll(found, errors, locale);
                 } else {
                     String parameter =
                             String.valueOf(result.getMethodParameter().getParameterName());
-                    result.getResolvableErrors()
-                            .forEach(error -> problems.add(new FieldProblem(parameter, messageOf(error))));
+                    for (MessageSourceResolvable error : result.getResolvableErrors()) {
+                        found.add(fieldProblem(parameter, violationOf(result, error), locale));
+                    }
                 }
             }
         }
-        return problems;
+        return found;
     }
 
-    private static void addAll(List<FieldProblem> problems, Errors result) {
+    private void addAll(List<FieldProblem> found, Errors result, Locale locale) {
         for (FieldError error : result.getFieldErrors()) {
-            problems.add(new FieldProblem(error.getField(), messageOf(error)));
+            found.add(fieldProblem(error.getField(), violationOf(error), locale));
         }
-        result.getGlobalErrors()
-                .forEach(error -> problems.add(new FieldProblem(error.getObjectName(), messageOf(error))));
+        for (ObjectError error : result.getGlobalErrors()) {
+            found.add(fieldProblem(error.getObjectName(), violationOf(error), locale));
+        }
     }
 
-    private static String messageOf(MessageSourceResolvable error) {
-        return String.valueOf(error.getDefaultMessage());
+    private FieldProblem fieldProblem(String field, @Nullable ConstraintViolation<?> violation, Locale locale) {
+        // Kısıt ihlali değilse (ör. tip dönüşümü hatası) genel "değer geçersiz" kodu.
+        ConstraintCode.Resolved resolved = violation == null
+                ? new ConstraintCode.Resolved(ConstraintCode.INVALID.code(), List.of())
+                : ConstraintCode.resolve(violation);
+        return new FieldProblem(field, resolved.code(), problems.message(resolved.code(), resolved.args(), locale));
+    }
+
+    private static @Nullable ConstraintViolation<?> violationOf(ObjectError error) {
+        return error.contains(ConstraintViolation.class) ? error.unwrap(ConstraintViolation.class) : null;
+    }
+
+    private static @Nullable ConstraintViolation<?> violationOf(
+            ParameterValidationResult result, MessageSourceResolvable error) {
+        try {
+            return result.unwrap(error, ConstraintViolation.class);
+        } catch (IllegalArgumentException notAViolation) {
+            return null;
+        }
     }
 
     private static void logByStatus(Exception ex, HttpStatusCode status) {
@@ -186,6 +240,12 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
         }
     }
 
-    /** {@code errors} listesinin bir elemanı. Public: Jackson erişebilsin. */
-    public record FieldProblem(String field, String message) {}
+    /**
+     * {@code errors} listesinin bir elemanı. Public: Jackson erişebilsin.
+     *
+     * @param field JSON'daki alan ya da parametre adı; çevrilmez
+     * @param code kısıtın hata kodu; istemci bunu karşılaştırır, çevrilmez
+     * @param message isteğin dilinde mesaj
+     */
+    public record FieldProblem(String field, String code, String message) {}
 }

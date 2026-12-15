@@ -39,14 +39,17 @@ final class ProblemSchema implements GlobalOpenApiCustomizer {
     static Schema<Object> schema() {
         Schema<Object> fieldProblem = object();
         fieldProblem.addProperty("field", property("string", "Alan ya da parametre adı", null));
-        fieldProblem.addProperty("message", property("string", "Alanın neden geçersiz olduğu", null));
-        fieldProblem.setRequired(List.of("field", "message"));
+        fieldProblem.addProperty("code", property("string", "Kısıtın hata kodu; çevrilmez", "PLT-VAL-0110"));
+        fieldProblem.addProperty("message", property("string", "Alanın neden geçersiz olduğu, isteğin dilinde", null));
+        fieldProblem.setRequired(List.of("field", "code", "message"));
 
         Schema<Object> errors = property("array", "Yalnızca PLT-VAL-0001'de: geçersiz alanların listesi", null);
         errors.setItems(fieldProblem);
 
         Schema<Object> errorCode = property(
-                "string", "Hata kodu: SERVİS-TİP-NUMARA. Yayınlandıktan sonra anlamı değişmez", "PLT-SEC-0002");
+                "string",
+                "Hata kodu: SERVİS-TİP-NUMARA. Yayınlandıktan sonra anlamı değişmez; çevrilmez",
+                "PLT-SEC-0002");
         errorCode.setPattern("^[A-Z]{3}-(BUS|VAL|API|SYS|SEC)-[0-9]{4}$");
 
         Schema<Object> traceId = property(
@@ -63,11 +66,17 @@ final class ProblemSchema implements GlobalOpenApiCustomizer {
                 + " `errorCode` söyler. İstemci `detail` metnini değil `errorCode` değerini karşılaştırır.");
         problem.addProperty(
                 "title",
-                property("string", "HTTP durumunun Türkçe ifadesi; aynı durumda değişmez", "Erişim reddedildi"));
+                property(
+                        "string",
+                        "HTTP durumunun ifadesi, isteğin dilinde (Content-Language); aynı durumda değişmez",
+                        "Erişim reddedildi"));
         problem.addProperty("status", status);
         problem.addProperty(
                 "detail",
-                property("string", "Kullanıcıya gösterilecek mesaj, hata kataloğundan", "Bu işlem için yetkiniz yok."));
+                property(
+                        "string",
+                        "Kullanıcıya gösterilecek mesaj, hata kataloğundan, isteğin dilinde",
+                        "Bu işlem için yetkiniz yok."));
         problem.addProperty("errorCode", errorCode);
         problem.addProperty("traceId", traceId);
         problem.addProperty("errors", errors);

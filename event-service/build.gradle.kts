@@ -7,6 +7,5 @@ plugins {
 
 dependencies {
     implementation(libs.spring.boot.starter.webmvc)
-    // İstek DTO'larının biçim denetimi: @NotBlank, @Positive (ADR-0011).
-    implementation(libs.spring.boot.starter.validation)
+    // Bean Validation (@NotBlank, @Positive; ADR-0011) platform-starter'dan gelir: mesajları katalogdadır (ADR-0017).
 }

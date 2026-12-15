@@ -6,10 +6,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.servlet.LocaleResolver;
 
 /**
  * 403: token geçerli ama rol yetmiyor ({@code @PreAuthorize}).
@@ -25,16 +27,23 @@ public final class ProblemAccessDeniedHandler implements AccessDeniedHandler {
     private final AccessDeniedHandler bearer = new BearerTokenAccessDeniedHandler();
     private final ProblemFactory problems;
     private final ProblemResponseWriter writer;
+    private final LocaleResolver locales;
 
-    ProblemAccessDeniedHandler(ProblemFactory problems, ProblemResponseWriter writer) {
+    ProblemAccessDeniedHandler(ProblemFactory problems, ProblemResponseWriter writer, LocaleResolver locales) {
         this.problems = problems;
         this.writer = writer;
+        this.locales = locales;
     }
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
             throws IOException, ServletException {
         bearer.handle(request, response, ex);
-        writer.write(response, problems.create(HttpStatus.FORBIDDEN, PlatformErrorCodes.ACCESS_DENIED, List.of()));
+        // MVC'den önce çalışır: dil çözücüsü doğrudan çağrılır (LocaleContextHolder burada henüz bizim değil).
+        Locale locale = locales.resolveLocale(request);
+        writer.write(
+                response,
+                problems.create(HttpStatus.FORBIDDEN, PlatformErrorCodes.ACCESS_DENIED, List.of(), locale),
+                locale);
     }
 }

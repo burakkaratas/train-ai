@@ -34,6 +34,16 @@ tasks.withType<JavaCompile>().configureEach {
         option("NullAway:JSpecifyMode", "true")
         // Testlerde assertThat(x).isNotNull() sonrası x'in null olmadığını anlar (AssertJ, JUnit assert'leri).
         option("NullAway:HandleTestAssertionLibraries", "true")
+
+        // ADR-0017, Türkçe locale tuzağı: JVM'in dili Türkçeyse "title".toUpperCase() "TİTLE" döner (noktalı İ),
+        // "id".equals(x.toLowerCase()) beklenmedik yerde false olur. Locale açıkça verilir: Locale.ROOT (makine
+        // için metin) ya da kullanıcının dili (kullanıcıya gösterilen metin).
+        // StringCaseLocaleUsage: locale'siz toUpperCase()/toLowerCase(). Error Prone'da zaten açık (WARNING) ve
+        // -Werror ile build'i kırıyordu; burada açıkça yazılır ki kapatılmasın.
+        check("StringCaseLocaleUsage", CheckSeverity.ERROR)
+        // DefaultLocale: locale'siz String.format, MessageFormat, NumberFormat, DateTimeFormatter.ofPattern, Formatter...
+        // Error Prone'da varsayılan olarak KAPALI; açıyoruz.
+        check("DefaultLocale", CheckSeverity.ERROR)
     }
 }
 

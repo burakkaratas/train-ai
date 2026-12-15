@@ -4,6 +4,7 @@ import com.ticketing.platform.error.catalog.ErrorCatalog;
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.Tracer;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
@@ -17,11 +18,13 @@ import org.springframework.http.ProblemDetail;
  *
  * <ul>
  *   <li>{@code type} yazılmaz ({@code about:blank}): sorunun türü HTTP durumundan fazlasını anlatmaz.
- *   <li>{@code title}: durumun Türkçe ifadesi ({@code problem.title.409} → "Çakışma"). RFC 9457'ye göre aynı sorunda
- *       değişmez.
- *   <li>{@code detail}: koddan, katalogdaki mesaj. İstemcinin sorunu düzeltmesine yardım eder; iç ayrıntı içermez.
+ *   <li>{@code title}: durumun isteğin dilindeki ifadesi ({@code problem.title.409} → "Çakışma", "Conflict").
+ *       RFC 9457'ye göre aynı sorunda değişmez ama çevrilebilir (ADR-0017).
+ *   <li>{@code detail}: koddan, katalogdaki mesaj, isteğin dilinde. İstemcinin sorunu düzeltmesine yardım eder; iç
+ *       ayrıntı içermez.
  *   <li>{@code errorCode}: makinenin okuyacağı alan. İstemci {@code detail} metnini değil bunu karşılaştırır.
- *   <li>{@code traceId}: isteğin izi. Destek ekibi bununla logdaki kaydı bulur.
+ *       <b>Çevrilmez.</b>
+ *   <li>{@code traceId}: isteğin izi. Destek ekibi bununla logdaki kaydı bulur. Çevrilmez.
  * </ul>
  *
  * <p>{@code instance} yazılmaz: Spring 7.1 onu artık istek yoluyla doldurmuyor, hatanın o anki örneğini zaten
@@ -41,20 +44,32 @@ public final class ProblemFactory {
         this.tracer = tracer;
     }
 
-    public ProblemDetail create(HttpStatusCode status, String code, List<@Nullable Object> args) {
+    /**
+     * Bir hata yanıtının gövdesi.
+     *
+     * @param locale yanıtın dili ({@code TicketingLocaleResolver}); yanıtın {@code Content-Language} başlığı da bu
+     *     dil olmalı
+     */
+    public ProblemDetail create(HttpStatusCode status, String code, List<@Nullable Object> args, Locale locale) {
         ProblemDetail problem = ProblemDetail.forStatus(status);
-        problem.setTitle(title(status));
-        problem.setDetail(catalog.message(code, args));
+        problem.setTitle(title(status, locale));
+        problem.setDetail(catalog.message(code, args, locale));
         problem.setProperty(ERROR_CODE, code);
         traceId().ifPresent(traceId -> problem.setProperty(TRACE_ID, traceId));
         return problem;
     }
 
-    private String title(HttpStatusCode status) {
-        return catalog.find("problem.title." + status.value(), List.of()).orElseGet(() -> {
-            HttpStatus known = HttpStatus.resolve(status.value());
-            return known == null ? String.valueOf(status.value()) : known.getReasonPhrase();
-        });
+    /** Kodun mesajı; {@code errors} listesinin elemanları için. */
+    String message(String code, List<@Nullable Object> args, Locale locale) {
+        return catalog.message(code, args, locale);
+    }
+
+    private String title(HttpStatusCode status, Locale locale) {
+        return catalog.find("problem.title." + status.value(), List.of(), locale)
+                .orElseGet(() -> {
+                    HttpStatus known = HttpStatus.resolve(status.value());
+                    return known == null ? String.valueOf(status.value()) : known.getReasonPhrase();
+                });
     }
 
     private Optional<String> traceId() {

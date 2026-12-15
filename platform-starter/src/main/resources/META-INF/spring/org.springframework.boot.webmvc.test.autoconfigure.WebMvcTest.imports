@@ -1,2 +1,3 @@
+com.ticketing.platform.i18n.TicketingI18nAutoConfiguration
 com.ticketing.platform.error.web.TicketingErrorAutoConfiguration
 com.ticketing.platform.security.TicketingSecurityAutoConfiguration

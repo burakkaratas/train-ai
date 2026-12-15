@@ -30,6 +30,8 @@ public final class PlatformErrorCodes {
     public static final String UNEXPECTED = "PLT-SYS-0001";
     /** Güvenlik zinciri geçti ama kimlik okunamadı: yapılandırma hatası. */
     public static final String IDENTITY_UNREADABLE = "PLT-SYS-0002";
+    /** Uygulama yanlış yapılandırılmış ve açılamıyor (ör. varsayılan dil desteklenen diller arasında değil). */
+    public static final String CONFIGURATION_INVALID = "PLT-SYS-0003";
 
     private PlatformErrorCodes() {}
 }

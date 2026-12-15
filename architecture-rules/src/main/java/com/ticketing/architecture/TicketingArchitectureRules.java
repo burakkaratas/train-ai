@@ -15,6 +15,8 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
 
 /**
@@ -52,6 +54,7 @@ public final class TicketingArchitectureRules {
     private static final String TICKETING_EXCEPTION = "com.ticketing.platform.error.TicketingException";
     private static final String CONTROLLER_ADVICE = "org.springframework.web.bind.annotation.ControllerAdvice";
     private static final String EXCEPTION_HANDLER = "org.springframework.web.bind.annotation.ExceptionHandler";
+    private static final Set<String> CASE_CONVERSIONS = Set.of("toUpperCase", "toLowerCase");
 
     private TicketingArchitectureRules() {}
 
@@ -179,6 +182,19 @@ public final class TicketingArchitectureRules {
             .allowEmptyShould(true)
             .because("hata biçimi tek yerde, platform-starter'da tanımlı (ADR-0016)");
 
+    /**
+     * Türkçe locale tuzağı (ADR-0017): JVM'in dili Türkçeyse {@code "title".toUpperCase()} {@code "TİTLE"} döner.
+     * Locale'siz çağrıyı derlemede Error Prone ({@code StringCaseLocaleUsage}) zaten yakalar; ama method reference'ı
+     * ({@code map(String::toLowerCase)}) görmez. ArchUnit bytecode'a baktığı için ikisini de görür.
+     */
+    @ArchTest
+    public static final ArchRule CASE_CONVERSION_NAMES_A_LOCALE = classes()
+            .that()
+            .resideInAPackage("com.ticketing..")
+            .should(notConvertCaseWithTheDefaultLocale())
+            .allowEmptyShould(true)
+            .because("locale'siz toUpperCase()/toLowerCase() JVM'in diline göre değişir; Locale.ROOT verin (ADR-0017)");
+
     /** Bağımlılıklar constructor ile verilir: alan enjeksiyonu test edilemez ve final alanlara izin vermez. */
     @ArchTest
     // Alanı hiç olmayan bir serviste (ör. sadece Application sınıfı) kural "hiçbir şey denetlemedi" diye kırılmasın:
@@ -222,6 +238,22 @@ public final class TicketingArchitectureRules {
                         .filter(method -> method.isAnnotatedWith(EXCEPTION_HANDLER))
                         .forEach(method -> events.add(SimpleConditionEvent.violated(
                                 method, method.getFullName() + ": @ExceptionHandler yalnızca platform-starter'da")));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notConvertCaseWithTheDefaultLocale() {
+        return new ArchCondition<>("not call or reference String.toUpperCase()/toLowerCase() without a Locale") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                Stream.concat(
+                                javaClass.getMethodCallsFromSelf().stream(),
+                                javaClass.getMethodReferencesFromSelf().stream())
+                        .filter(access -> access.getTargetOwner().isEquivalentTo(String.class))
+                        .filter(access -> CASE_CONVERSIONS.contains(access.getName()))
+                        .filter(access -> access.getTarget().getParameterTypes().isEmpty())
+                        .forEach(access -> events.add(SimpleConditionEvent.violated(
+                                access, access.getDescription() + ": Locale.ROOT ile çağırın")));
             }
         };
     }

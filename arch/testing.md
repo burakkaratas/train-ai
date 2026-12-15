@@ -31,8 +31,8 @@ Domain mantığı (koltuk kuralları, saga durum geçişleri) yine unit testlerl
 | **Slice** | `src/test` | `test` | `*WebTest`, `*RepositoryTest` | `@WebMvcTest` + `MockMvcTester`, `@DataJpaTest` | Bir katmanın çatıyla entegrasyonu |
 | **Integration** | `src/integrationTest` | `integrationTest` | `*IT` | `@SpringBootTest`, `RestTestClient`, Testcontainers (step-02) | Uygulama gerçekten ayağa kalkar |
 | **OpenAPI sözleşmesi** | `src/integrationTest` | `integrationTest` | `OpenApiContractIT` | `AbstractOpenApiContractIT` (platform-starter testFixtures) | Üretilen belge `src/main/openapi/openapi.yaml` ile aynı mı? Bilerek değişiklik: `updateOpenApi` (step-01.16) |
-| **Hata kataloğu** | `src/test` | `test` | `ErrorCatalogTest` | `AbstractErrorCatalogTest` (platform-starter testFixtures) | Kaynaktaki her hata kodu katalogda mı, tipi fırlatılan sınıfla uyumlu mu, mesajlar geçerli `MessageFormat` mı (step-01.17) |
-| **Hata modeli** | `src/integrationTest` | `integrationTest` | `ErrorModelIT` | `AbstractErrorModelIT` (platform-starter testFixtures) | 401 ProblemDetail ve `WWW-Authenticate`, `traceparent` sürüyor, tek handler platform'unki (step-01.17) |
+| **Hata kataloğu** | `src/test` | `test` | `ErrorCatalogTest` | `AbstractErrorCatalogTest` (platform-starter testFixtures) | Kaynaktaki her hata kodu katalogda mı, tipi fırlatılan sınıfla uyumlu mu, mesajlar geçerli `MessageFormat` mı (step-01.17); TR ve EN aynı anahtar ve parametrelerde mi, dilsiz dosya yok mu (step-01.18) |
+| **Hata modeli** | `src/integrationTest` | `integrationTest` | `ErrorModelIT` | `AbstractErrorModelIT` (platform-starter testFixtures) | 401 ProblemDetail ve `WWW-Authenticate`, `traceparent` sürüyor, tek handler platform'unki (step-01.17); `Accept-Language` ve `Content-Language` (step-01.18) |
 | **Contract** | step-05 | | | Spring Cloud Contract | Servisler arası API ve mesaj sözleşmesi |
 | **Smoke** | step-05 | | | Java betiği (`java SmokeTest.java`) | Dağıtım sonrası "sistem ayakta mı?" |
 | **Yük** | step-04 | | | Gatling | Eşzamanlılık ve performans |

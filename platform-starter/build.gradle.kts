@@ -15,6 +15,8 @@ dependencies {
     // ADR-0016: hata yanıtındaki traceId. api: servisler ayrıca eklemez; loglara da aynı traceId girer.
     api(libs.spring.boot.micrometer.tracing.opentelemetry)
     api(libs.micrometer.tracing.bridge.otel)
+    // ADR-0017: Bean Validation beş projede de var ve alan mesajları aynı hata kataloğundan, isteğin dilinde gelir.
+    api(libs.spring.boot.starter.validation)
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
     compileOnly(libs.jakarta.servlet.api)
     compileOnly(libs.spring.webmvc)
@@ -23,8 +25,6 @@ dependencies {
     testImplementation(libs.spring.boot.starter.actuator)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)
-    // RecordContractModelConverterTest: @NotBlank kısıtlı örnek record.
-    testImplementation(libs.spring.boot.starter.validation)
     // ADR-0016: ErrorCatalogTest (testFixtures) ve ortak mimari kurallarının bir kısmı bu kütüphanede de çalışır.
     testImplementation(testFixtures(project()))
     testImplementation(libs.architecture.rules)
@@ -44,8 +44,6 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.spring.boot.starter.webmvc)
         // Ortak güvenlik testi sağlık uç noktasını da denetler; servislerde Actuator build-logic'ten gelir.
         implementation(libs.spring.boot.starter.actuator)
-        // ProblemDetailIT: Bean Validation hatalarının errors listesi.
-        implementation(libs.spring.boot.starter.validation)
     }
 }
 

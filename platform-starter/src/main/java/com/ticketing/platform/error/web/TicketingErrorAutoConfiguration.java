@@ -2,6 +2,8 @@ package com.ticketing.platform.error.web;
 
 import com.ticketing.platform.error.catalog.ClasspathErrorCatalog;
 import com.ticketing.platform.error.catalog.ErrorCatalog;
+import com.ticketing.platform.i18n.I18nProperties;
+import com.ticketing.platform.i18n.TicketingI18nAutoConfiguration;
 import io.micrometer.tracing.Tracer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -9,6 +11,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.web.servlet.LocaleResolver;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -19,14 +22,14 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>Spring Boot'un {@code spring.mvc.problemdetails.enabled} ayarına gerek yoktur: o ayar Boot'un kendi
  * {@code ResponseEntityExceptionHandler}'ını açar, burada zaten bizimki var.
  */
-@AutoConfiguration(after = JacksonAutoConfiguration.class)
+@AutoConfiguration(after = {JacksonAutoConfiguration.class, TicketingI18nAutoConfiguration.class})
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public final class TicketingErrorAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    ErrorCatalog ticketingErrorCatalog() {
-        return new ClasspathErrorCatalog();
+    ErrorCatalog ticketingErrorCatalog(I18nProperties i18n) {
+        return new ClasspathErrorCatalog(i18n.defaultLocale());
     }
 
     @Bean
@@ -35,17 +38,19 @@ public final class TicketingErrorAutoConfiguration {
     }
 
     @Bean
-    TicketingExceptionHandler ticketingExceptionHandler(ProblemFactory problems) {
-        return new TicketingExceptionHandler(problems);
+    TicketingExceptionHandler ticketingExceptionHandler(ProblemFactory problems, LocaleResolver localeResolver) {
+        return new TicketingExceptionHandler(problems, localeResolver);
     }
 
     @Bean
-    ProblemAuthenticationEntryPoint ticketingAuthenticationEntryPoint(ProblemFactory problems, JsonMapper json) {
-        return new ProblemAuthenticationEntryPoint(problems, new ProblemResponseWriter(json));
+    ProblemAuthenticationEntryPoint ticketingAuthenticationEntryPoint(
+            ProblemFactory problems, JsonMapper json, LocaleResolver localeResolver) {
+        return new ProblemAuthenticationEntryPoint(problems, new ProblemResponseWriter(json), localeResolver);
     }
 
     @Bean
-    ProblemAccessDeniedHandler ticketingAccessDeniedHandler(ProblemFactory problems, JsonMapper json) {
-        return new ProblemAccessDeniedHandler(problems, new ProblemResponseWriter(json));
+    ProblemAccessDeniedHandler ticketingAccessDeniedHandler(
+            ProblemFactory problems, JsonMapper json, LocaleResolver localeResolver) {
+        return new ProblemAccessDeniedHandler(problems, new ProblemResponseWriter(json), localeResolver);
     }
 }
