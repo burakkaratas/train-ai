@@ -7,6 +7,8 @@ plugins {
     id("ticketing.code-style")
     // ADR-0009: derleme zamanı hata analizi (Error Prone) ve null güvenliği (NullAway).
     id("ticketing.error-prone")
+    // ADR-0019: test kapsamı raporu ve alt eşik (JaCoCo).
+    id("ticketing.coverage")
 }
 
 group = "com.ticketing"

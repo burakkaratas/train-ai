@@ -28,6 +28,8 @@ archunit = "1.5.1"
 testcontainers-keycloak = "4.4.1"
 # API belgesi (ADR-0015). springdoc Spring Boot BOM'unda yok. 3.x hattı Spring Boot 4 içindir; 3.3.0, Boot 4.2.0 üzerine kurulu.
 springdoc = "3.3.0"
+# Test kapsamı (ADR-0019). Java 25 class dosyalarını 0.8.14'ten beri resmi olarak okur.
+jacoco = "0.8.16"
 
 [libraries]
 # --- BOM'lar ---
@@ -95,6 +97,11 @@ errorprone-core = { module = "com.google.errorprone:error_prone_core", version.r
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 # @NullMarked ve @Nullable anotasyonları. Sürüm Spring Boot BOM'undan.
 jspecify = { module = "org.jspecify:jspecify" }
+
+# --- Test kapsamı (ADR-0019) ---
+# Doğrudan bağımlılık olarak eklenmez: Gradle'ın jacoco eklentisi ajanı kendisi indirir, convention plugin sürümü
+# catalog.findVersion(...) ile okur. Burada olması Dependabot'un sürümü görmesi için.
+jacoco-agent = { module = "org.jacoco:org.jacoco.agent", version.ref = "jacoco" }
 
 [bundles]
 # Birlikte kullanılan bağımlılık grupları: build dosyasında tek satır.

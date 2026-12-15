@@ -58,6 +58,21 @@ class EventTest {
                 "EVT-VAL-0004");
     }
 
+    /**
+     * Web katmanındaki {@code @NotBlank} bu isteği önce durdurur, bu yüzden IT'ler bu satırlara hiç ulaşmaz. Domain
+     * kuralı kendi başına da geçerli olmalı: başka bir giriş noktası (Kafka, toplu yükleme) web doğrulamasından
+     * geçmez. Kapsam raporu bu iki dalı kırmızı gösterdi (step-01.20).
+     */
+    @Test
+    void nameAndVenueMustNotBeBlank() {
+        assertInvalid(
+                () -> Event.draft(EventId.newId(0), ORHAN.asOrganizer(), " ", "Ankara", NEXT_MONTH, 500, NOW),
+                "EVT-VAL-0001");
+        assertInvalid(
+                () -> Event.draft(EventId.newId(0), ORHAN.asOrganizer(), "Konser", "", NEXT_MONTH, 500, NOW),
+                "EVT-VAL-0002");
+    }
+
     @Test
     void capacityMustBePositive() {
         assertInvalid(

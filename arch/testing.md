@@ -16,6 +16,7 @@ Karar: [ADR-0006](adr/0006-test-stratejisi.md). Bu dosya yaşayan bir dokümand�
       │             Unit               │  domain mantığı: saf Java, milisaniyeler
       └────────────────────────────────┘
         + statik analiz: Spotless ve Checkstyle (step-01.9), Error Prone ve NullAway (step-01.10), ArchUnit (step-01.11)
+        + kapsam alt eşiği: JaCoCo, unit + IT birlikte (step-01.20)
         + yük ve mutasyon testleri: Gatling, PIT (step-03, step-04)
 ```
 
@@ -56,6 +57,10 @@ Domain mantığı (koltuk kuralları, saga durum geçişleri) yine unit testlerl
    (`InMemoryEventRepository`) ile test edilir; sonuç doğrulanır, çağrı sırası değil. Mock, slice testlerinde
    (`@WebMvcTest` + `@MockitoBean`) katmanı yalıtmak için kullanılır (step-01.12).
 9. **Zaman sabitlenir.** Kod `Instant.now()` çağırmaz, `Clock` bean'i kullanır; testler `Clock.fixed(...)` verir (step-01.12).
+10. **Kapsam alt eşiği** ([ADR-0019](adr/0019-test-kapsami-jacoco.md), step-01.20): her projede `test` ve
+    `integrationTest` birlikte ölçülür; satır en az %80, dal en az %70. Altında `./gradlew check` kırılır. Eşik bir
+    alt sınırdır, hedef değil: kapsam testin bir satırı **çalıştırdığını** gösterir, sonucu **doğruladığını**
+    göstermez (bunu step-03'te PIT ölçer). Rapor: `build/reports/jacoco/test/html/index.html`.
 
 ## event-service'te aynı bileşen, üç seviye
 

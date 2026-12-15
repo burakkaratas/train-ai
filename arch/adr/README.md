@@ -35,3 +35,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0016](0016-hata-modeli-problemdetail.md) | Hataları dört kodlu exception tipiyle fırlat, her yanıtı RFC 9457 ProblemDetail olarak platform-starter'dan yaz, traceId ekle | accepted | step-01.17 |
 | [0017](0017-i18n-hata-mesajlari.md) | Hata yanıtını kullanıcının dilinde yaz: profil, Accept-Language, varsayılan; alan mesajları da aynı katalogdan, kısıt başına kodla | accepted | step-01.18 |
 | [0018](0018-yapilandirilmis-json-loglama.md) | Logları ECS JSON yaz: Spring Boot'un yerleşik biçimi, yerelde okunur satır; satırda iz, hata kodu ve yalnızca kullanıcının UUID'si | accepted | step-01.19 |
+| [0019](0019-test-kapsami-jacoco.md) | Test kapsamını JaCoCo ile ölç: unit ve IT birlikte, her projede satır %80 ve dal %70 alt eşiği | accepted | step-01.20 |
