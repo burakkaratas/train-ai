@@ -1,0 +1,81 @@
+# Dependabot sürüm güncellemeleri (ADR-0021). Haftada bir; yamalar ve küçük sürümler toplu, büyük sürümler tek tek.
+#
+# Güvenlik güncellemeleri bu dosyaya bağlı değil: depo ayarlarında açılır (Dependabot alerts + security updates),
+# açık yayımlanınca beklemeden gelir. Gradle için GitHub'ın grafiği dependency-graph.yml'den beslenir.
+#
+# cooldown: yeni sürüm yayımlandıktan sonra birkaç gün beklenir. Ele geçirilmiş bir paket sürümü çoğu zaman ilk
+# günlerde fark edilip geri çekilir; bekleme, onu otomatik PR'la depoya almayı önler. Güvenlik güncellemeleri beklemez.
+version: 2
+
+updates:
+  # Gradle: kataloğu (gradle/libs.versions.toml, kökte) ve sekiz Gradle wrapper'ı. Projelerin build betiklerinde sürüm
+  # yok, hepsi katalogdan; dizinler wrapper'lar için listeli.
+  - package-ecosystem: gradle
+    directories:
+      - "/"
+      - "/architecture-rules"
+      - "/platform-starter"
+      - "/api-gateway"
+      - "/event-service"
+      - "/booking-service"
+      - "/payment-service"
+      - "/notification-service"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Istanbul
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    commit-message:
+      prefix: deps
+    groups:
+      # Sekiz wrapper tek PR'da: hepsi aynı Gradle sürümüne birlikte geçer (ADR-0002). Dependabot
+      # distributionSha256Sum'ı da Gradle'ın yayınladığı .sha256 dosyasından günceller.
+      gradle-wrapper:
+        patterns: ["gradle-wrapper"]
+        group-by: dependency-name
+      # Spring Boot ve Spring Cloud birlikte: uyumsuz ikili derlemede değil çalışma anında kırılır.
+      spring:
+        patterns: ["org.springframework*"]
+        update-types: [minor, patch]
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # GitHub Actions: SHA'lar ve yanlarındaki sürüm yorumu birlikte güncellenir (ADR-0020).
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Istanbul
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: deps
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Yerel geliştirme imajları (compose.yaml).
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Istanbul
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: deps
+    ignore:
+      # Keycloak'ın sürümü üç yerde birlikte değişir: compose.yaml, TicketingKeycloak.IMAGE (testler) ve
+      # testcontainers-keycloak (katalog). Dependabot yalnızca birincisini görür; elle yükseltilir.
+      - dependency-name: "*keycloak/keycloak"
+      # Keycloak 26.8 PostgreSQL 14-18'i destekler. Büyük sürüm Keycloak'la birlikte, elle.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

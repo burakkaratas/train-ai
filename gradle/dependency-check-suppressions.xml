@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OWASP dependency-check bastırma listesi (ADR-0021). Yedi build de bu dosyayı okur.
+
+  Her kayıt için:
+    * <notes>: neden bastırıldı (yanlış eşleşme mi, kullanılmayan kod yolu mu), kim karar verdi.
+    * until="YYYY-MM-DDZ": bitiş tarihi. Tarih geçince kayıt yok sayılır ve açık yeniden build'i kırar.
+      Kabul edilen bir açık böylece unutulmaz.
+
+  Örnek (rapordaki "suppress" düğmesi bu XML'i üretir):
+
+  <suppress until="2027-03-31Z">
+    <notes>CVE-0000-00000: yalnızca X özelliğini etkiler, bu projede kullanılmıyor. Yamalı sürüm çıkınca kaldırılacak.</notes>
+    <packageUrl regex="true">^pkg:maven/com\.example/library@.*$</packageUrl>
+    <cve>CVE-0000-00000</cve>
+  </suppress>
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+</suppressions>

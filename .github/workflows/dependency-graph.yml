@@ -1,0 +1,62 @@
+# Bağımlılık grafiği (ADR-0021), 1. yarı: her build'in çözülmüş bağımlılıkları (geçişliler dahil) GitHub'ın
+# bağımlılık grafiği biçiminde üretilir ve artifact olarak saklanır. Kod derlenmez, test çalışmaz.
+#
+# Gradle bağımlılıkları build betiğinden okunamaz (sürüm BOM'dan ve katalogdan gelir), Gradle'ın çözmesi gerekir.
+# GitHub grafiği bu yüzden build'den gönderilir. Grafik şunları besler:
+#   * Dependabot uyarıları: main'deki bir bağımlılıkta açık yayımlanınca.
+#   * dependency-review.yml: PR'a açıklı bir bağımlılık giriyorsa.
+#
+# Göndermek (yazma yetkisi) dependency-submit.yml'nin işi. Burada token yalnızca okur: fork'tan gelen bir PR'ın
+# kodu bu işte çalışsa da depoya yazamaz. Gradle'ın önerdiği "generate-and-upload / download-and-submit" deseni.
+name: dependency-graph
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-graph-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  graph:
+    name: graph (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Her matris satırı ayrı bir grafik: GitHub onları iş adı ve matris değeriyle ayırır, biri ötekini ezmez.
+        project:
+          - architecture-rules
+          - platform-starter
+          - api-gateway
+          - event-service
+          - booking-service
+          - payment-service
+          - notification-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        env:
+          # Yalnızca runtimeClasspath "runtime", gerisi (test, Error Prone, JaCoCo) "development" işaretlenir.
+          # Ayar olmazsa hiçbir bağımlılığa kapsam atanmaz ve dependency review (varsayılan: yalnızca runtime)
+          # hiçbir açıkta PR'ı kırmaz. dependency-check de aynı sınırı tarar.
+          DEPENDENCY_GRAPH_RUNTIME_INCLUDE_CONFIGURATIONS: ^runtimeClasspath$
+        with:
+          build-root-directory: ${{ matrix.project }}
+          dependency-graph: generate-and-upload
+          cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}

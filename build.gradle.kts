@@ -20,3 +20,12 @@ tasks.register("formatAll") {
     description = "Tüm bağımsız servislerde spotlessApply çalıştırır."
     dependsOn(gradle.includedBuilds.map { it.task(":spotlessApply") })
 }
+
+// Tüm servislerin bağımlılıklarını bilinen açıklara karşı tarar (OWASP dependency-check, ADR-0021).
+// Yedi build aynı NVD veritabanını (~/.gradle/dependency-check-data) kullanır; bir proje kırılsa da diğerleri
+// taransın diye --continue ile çalıştırın: ./gradlew --continue dependencyCheckAll
+tasks.register("dependencyCheckAll") {
+    group = "ticketing"
+    description = "Tüm bağımsız servislerde dependencyCheckAnalyze çalıştırır."
+    dependsOn(gradle.includedBuilds.map { it.task(":dependencyCheckAnalyze") })
+}

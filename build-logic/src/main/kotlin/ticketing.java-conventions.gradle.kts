@@ -9,6 +9,8 @@ plugins {
     id("ticketing.error-prone")
     // ADR-0019: test kapsamı raporu ve alt eşik (JaCoCo).
     id("ticketing.coverage")
+    // ADR-0021: bağımlılıklardaki bilinen açıklar (OWASP dependency-check). "check"e bağlı değil.
+    id("ticketing.dependency-check")
 }
 
 group = "com.ticketing"

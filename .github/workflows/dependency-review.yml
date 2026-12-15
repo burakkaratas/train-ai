@@ -1,0 +1,35 @@
+# PR'daki bağımlılık değişikliği (ADR-0021): PR'ın grafiği hedef dalın grafiğiyle karşılaştırılır. PR yüksek ya da
+# kritik açığı olan bir çalışma zamanı bağımlılığı ekliyor ya da ona yükseltiyorsa PR kırılır.
+#
+# Yalnızca değişen bağımlılıklara bakar; main'de zaten olan açıkları Dependabot uyarıları ve günlük dependency-check
+# gösterir. Veri: GitHub Advisory Database (dependency-check NVD'yi kullanır; iki kaynak birbirini tamamlar).
+#
+# PR'ın grafiği dependency-graph.yml + dependency-submit.yml ile gönderilir. Bu iş grafik gelene kadar bekler.
+name: dependency-review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: bağımlılık incelemesi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # dependency-check'le aynı eşik: yüksek (CVSS 7.0+) ve kritik.
+          fail-on-severity: high
+          # Varsayılan, açıkça: yalnızca "runtime" kapsamı (dependency-graph.yml'de runtimeClasspath).
+          fail-on-scopes: runtime
+          show-patched-versions: true
+          # Gradle grafiği build'den gelir: PR açılınca henüz gönderilmemiş olabilir. 10 sn arayla, en çok 10 dk bekler.
+          retry-on-snapshot-warnings: true
+          retry-on-snapshot-warnings-timeout: 600

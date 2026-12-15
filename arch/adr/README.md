@@ -37,3 +37,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0018](0018-yapilandirilmis-json-loglama.md) | Logları ECS JSON yaz: Spring Boot'un yerleşik biçimi, yerelde okunur satır; satırda iz, hata kodu ve yalnızca kullanıcının UUID'si | accepted | step-01.19 |
 | [0019](0019-test-kapsami-jacoco.md) | Test kapsamını JaCoCo ile ölç: unit ve IT birlikte, her projede satır %80 ve dal %70 alt eşiği | accepted | step-01.20 |
 | [0020](0020-ci-github-actions.md) | CI: GitHub Actions'ta yedi build'in hepsi matrisle, action'lar SHA ile sabit; API sözleşmesinde kırıcı değişiklik PR'ı kırar | accepted | step-01.21 |
+| [0021](0021-dependency-security.md) | Bağımlılık güvenliği: Dependabot haftalık ve gruplu; OWASP dependency-check her gün, GitHub bağımlılık grafiği ve PR incelemesi; CVSS 7+ kırar | accepted | step-01.22 |

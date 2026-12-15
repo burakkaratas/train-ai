@@ -24,6 +24,7 @@ başlattığı Keycloak container'ı için gerekir (Testcontainers, [ADR-0013](a
 ```bash
 ./gradlew buildAll                 # kökten: tüm servisler (test, format ve stil denetimi dahil)
 ./gradlew formatAll                # kökten: tüm servislerin kodunu formatla (Spotless)
+./gradlew --continue dependencyCheckAll  # kökten: bağımlılıklardaki bilinen açıklar (ilk çalıştırma NVD'yi indirir, uzun sürer)
 cd event-service && ./gradlew build  # tek bir servis, tamamen bağımsız
 cd event-service && ./gradlew updateOpenApi  # API bilerek değiştiyse sözleşme dosyasını (src/main/openapi) yeniden yaz
 ```
@@ -50,7 +51,7 @@ Servislerin ortak parçaları:
 | `architecture-rules/` | Ortak ArchUnit kuralları, sadece testlerde ([ADR-0010](arch/adr/0010-hexagonal-paket-yapisi-ve-archunit.md)) |
 | `platform-starter/` | Ortak auto-configuration: JWT doğrulama, roller ve `AuthenticatedUser` ([ADR-0014](arch/adr/0014-yetkilendirme-rol-ve-sahiplik.md)); OpenAPI belgesi ([ADR-0015](arch/adr/0015-api-belgesi-openapi-springdoc.md)); hata modeli, ProblemDetail ve traceId ([ADR-0016](arch/adr/0016-hata-modeli-problemdetail.md)); dil seçimi ve iki dilli hata kataloğu ([ADR-0017](arch/adr/0017-i18n-hata-mesajlari.md)); ECS JSON log biçimi, satırda `trace.id`, `user.id`, `errorCode` ([ADR-0018](arch/adr/0018-yapilandirilmis-json-loglama.md)); testler için Keycloak ve ortak güvenlik testi ([ADR-0013](arch/adr/0013-jwt-dogrulama-gateway-ve-her-servis.md)) |
 | `keycloak/` | Keycloak realm dosyası: roller, client'lar, test kullanıcıları |
-| `.github/` | CI: her push ve PR'da yedi build, PR'da API sözleşmesinde kırıcı değişiklik denetimi ([ADR-0020](arch/adr/0020-ci-github-actions.md)) |
+| `.github/` | CI: her push ve PR'da yedi build, PR'da API sözleşmesinde kırıcı değişiklik denetimi ([ADR-0020](arch/adr/0020-ci-github-actions.md)); bağımlılık güvenliği: Dependabot, günlük dependency-check, bağımlılık grafiği ve PR incelemesi ([ADR-0021](arch/adr/0021-dependency-security.md)) |
 
 ## Bir adımı incelemek
 

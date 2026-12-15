@@ -8,7 +8,7 @@
 # OpenAPI sözleşme testi (ADR-0015), kapsam alt eşiği (ADR-0019). CI'a özgü bir kural yok.
 #
 # Action'lar tam commit SHA'sıyla sabitlenir; yorumdaki sürüm insan için. Bir tag sonradan başka bir commit'e taşınabilir,
-# SHA taşınamaz (GitHub'ın güvenlik rehberi). Sürüm yükseltmeyi Dependabot önerecek (step-01.22).
+# SHA taşınamaz (GitHub'ın güvenlik rehberi). Sürüm yükseltmeyi Dependabot önerir (ADR-0021, .github/dependabot.yml).
 name: CI
 
 on:

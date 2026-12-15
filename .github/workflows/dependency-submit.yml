@@ -1,0 +1,29 @@
+# Bağımlılık grafiği (ADR-0021), 2. yarı: dependency-graph.yml'nin ürettiği grafikler GitHub'a gönderilir.
+#
+# workflow_run her zaman main'deki bu dosyayla çalışır, PR'ın koduyla değil. PR'dan gelen tek şey grafik dosyaları;
+# action onlardan yalnızca grafik alanlarını kopyalar. Yazma yetkisi bu yüzden burada, PR kodu çalıştırmayan işte.
+name: dependency-submit
+
+on:
+  workflow_run:
+    workflows: [dependency-graph]
+    types: [completed]
+
+permissions:
+  # Tetikleyen koşunun artifact'lerini okumak için.
+  actions: read
+  # Bağımlılık grafiğine (dependency submission API) yazmak için.
+  contents: write
+
+jobs:
+  submit:
+    name: grafiği gönder
+    # Grafik üretilemediyse gönderecek bir şey yok.
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Tetikleyen koşunun yedi grafik artifact'inin hepsi indirilir ve gönderilir.
+          dependency-graph: download-and-submit
