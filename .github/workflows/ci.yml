@@ -1,0 +1,84 @@
+# Sürekli entegrasyon (ADR-0020): her push'ta ve her PR'da yedi build'in hepsi derlenir ve test edilir.
+#
+# Bir iş = bir Gradle build'i (ADR-0005: build'ler bağımsız). Servisler build-logic'i ve platform-starter'ı kaynaktan
+# derler; ortak koddaki bir değişiklik bu yüzden hiçbir servisi atlamaz. Yol filtresi bilerek yok.
+#
+# "./gradlew build" yerelde ne çalıştırıyorsa burada da onu çalıştırır: derleme ve Error Prone/NullAway (ADR-0009),
+# Spotless ve Checkstyle (ADR-0008), unit ve IT testleri (ADR-0006, Keycloak Testcontainers'la), ArchUnit (ADR-0010),
+# OpenAPI sözleşme testi (ADR-0015), kapsam alt eşiği (ADR-0019). CI'a özgü bir kural yok.
+#
+# Action'lar tam commit SHA'sıyla sabitlenir; yorumdaki sürüm insan için. Bir tag sonradan başka bir commit'e taşınabilir,
+# SHA taşınamaz (GitHub'ın güvenlik rehberi). Sürüm yükseltmeyi Dependabot önerecek (step-01.22).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# En az yetki: kodu okumak yeter. Hiçbir iş depoya, PR'a ya da pakete yazmaz.
+permissions:
+  contents: read
+
+# Aynı PR'a yeni bir push gelince eskisinin koşusu iptal edilir; main'deki koşular sonuna kadar çalışır.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: build (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      # Bir proje kırılınca diğerleri durdurulmaz: hepsinin durumu tek koşuda görülür.
+      fail-fast: false
+      matrix:
+        project:
+          - architecture-rules
+          - platform-starter
+          - api-gateway
+          - event-service
+          - booking-service
+          - payment-service
+          - notification-service
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Token .git/config'e yazılmaz: sonraki adımlar (Gradle, testler) onu okuyamaz.
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          # Depodaki sekiz gradle-wrapper.jar'ın SHA-256'sı Gradle'ın yayınladığı listeyle karşılaştırılır
+          # (varsayılan açık; burada açıkça). Dağıtımın kendisini distributionSha256Sum doğrular (ADR-0002).
+          validate-wrappers: true
+          # Açık kaynak önbellek (actions/cache). Varsayılan "enhanced" sağlayıcı, kullanım koşulları kabul
+          # edilerek yüklenen kapalı kaynaklı bir kütüphanedir.
+          cache-provider: basic
+          # Önbelleği yalnızca main yazar; PR'lar okur. Bir PR'ın önbelleği zehirlemesi önlenir.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Build
+        working-directory: ${{ matrix.project }}
+        run: ./gradlew build
+
+      - name: Kapsam özeti
+        if: ${{ !cancelled() }}
+        run: .github/scripts/coverage-summary.sh "${{ matrix.project }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Raporlar
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-${{ matrix.project }}
+          # Test, kapsam (HTML ve XML), Checkstyle raporları.
+          path: ${{ matrix.project }}/build/reports/
+          if-no-files-found: ignore
+          retention-days: 7
