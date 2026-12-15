@@ -202,7 +202,7 @@ public final class TicketingArchitectureRules {
     public static final ArchRule NO_FIELD_INJECTION =
             GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true);
 
-    /** Loglama SLF4J üzerinden (step-01.19): java.util.logging kullanılmaz. */
+    /** Loglama SLF4J üzerinden (ADR-0018): java.util.logging kullanılmaz, JUL satırı MDC alanlarını taşımaz. */
     @ArchTest
     public static final ArchRule NO_JAVA_UTIL_LOGGING = GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING;
 

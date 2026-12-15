@@ -95,7 +95,7 @@ Gerekçe:
 | `CONTROLLERS_LIVE_IN_WEB_ADAPTER` | `@RestController` yalnızca `adapter.in.web` içinde |
 | `CODE_IS_NULL_MARKED` | her sınıf `@NullMarked` bir pakette (ADR-0009'daki boşluğu kapatır) |
 | `NO_FIELD_INJECTION` | `@Autowired` alanlar yok, constructor injection |
-| `NO_JAVA_UTIL_LOGGING` | `java.util.logging` yok (SLF4J, step-01.19) |
+| `NO_JAVA_UTIL_LOGGING` | `java.util.logging` yok (SLF4J, ADR-0018) |
 
 Uygulama kuralları:
 

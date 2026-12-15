@@ -3,6 +3,7 @@ package com.ticketing.platform.security;
 import com.ticketing.platform.error.web.ProblemAccessDeniedHandler;
 import com.ticketing.platform.error.web.ProblemAuthenticationEntryPoint;
 import com.ticketing.platform.error.web.TicketingErrorAutoConfiguration;
+import com.ticketing.platform.logging.UserLogContextFilter;
 import jakarta.servlet.DispatcherType;
 import java.util.List;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -19,6 +20,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -81,6 +83,8 @@ public final class TicketingSecurityAutoConfiguration {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler))
+                // ADR-0018: token doğrulandıktan sonraki her log satırı user.id (token'ın sub'ı) taşır.
+                .addFilterAfter(new UserLogContextFilter(), BearerTokenAuthenticationFilter.class)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
                 .build();

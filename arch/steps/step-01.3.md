@@ -31,7 +31,7 @@ Her özellik, projede gerçek bir ihtiyacı karşıladığı adımda devreye gir
 |---|---|---|
 | **Flexible Constructor Bodies** (JEP 513) | *(kullanılmadı)* | Plan: `BusinessException` alt sınıflarında `super(...)`'dan önce kod doğrulaması. step-01.17'de alt sınıf yazılmadı ve kod, çalışma zamanında değil build'de bir testle doğrulandı (ADR-0016) |
 | **sealed + pattern matching switch** (Java 21) | step-01.17, step-08 | Hata tiplerinin ve Kafka olay hiyerarşisinin kapalı tanımı. `switch`'te eksik durum derleme hatası verir |
-| **Scoped Values** (JEP 506) | step-01.19, step-09 | İstek bağlamını (traceId, kullanıcı, dil) ve saga bağlamını `ThreadLocal` yerine güvenli biçimde taşımak |
+| **Scoped Values** (JEP 506) | step-09 | Saga bağlamını `ThreadLocal` yerine güvenli biçimde taşımak. İstek bağlamı (traceId, kullanıcı) için step-01.19'da kullanılmadı: Logback onu MDC'den, yani `ThreadLocal`'dan okur (ADR-0018) |
 | **Compact Source Files ve Module Import** (JEP 512, 511) | step-05 | `java scripts/SmokeTest.java` ile derleme gerektirmeyen smoke test betiği (`import module java.net.http;`) |
 | **Sanal thread'lerin yük altında ölçümü** | step-04 | Gatling ile aynı koltuğa 500 eşzamanlı istek: platform ve sanal thread karşılaştırması, HikariCP havuz sınırı |
 

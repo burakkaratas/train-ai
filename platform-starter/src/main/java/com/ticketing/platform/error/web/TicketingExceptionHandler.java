@@ -69,6 +69,13 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(TicketingExceptionHandler.class);
 
+    /**
+     * Log satırındaki hata kodu alanı; yanıttaki ProblemDetail alanıyla aynı ad (ADR-0018). ECS'nin {@code error.code}
+     * alanı kullanılamaz: Spring Boot'un ECS biçimleyicisi stack trace'i {@code error} nesnesine yazar, aynı adı ikinci
+     * kez yazmaya kalkınca satırı hiç yazmaz.
+     */
+    static final String ERROR_CODE = "errorCode";
+
     private final ProblemFactory problems;
     private final LocaleResolver locales;
 
@@ -96,7 +103,7 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(TicketingException.class)
     ResponseEntity<ProblemDetail> handleTicketing(TicketingException ex, HttpServletRequest request) {
         HttpStatus status = statusOf(ex);
-        logByStatus(ex, status);
+        logByStatus(ex, status, ex.code());
         return respond(status, ex.code(), ex.args(), request);
     }
 
@@ -113,13 +120,13 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
     /** Bağımlı servise bağlanılamadı (gateway'den servise ya da servisten servise HTTP çağrısı). */
     @ExceptionHandler(ResourceAccessException.class)
     ResponseEntity<ProblemDetail> handleUnreachable(ResourceAccessException ex, HttpServletRequest request) {
-        LOG.error("Downstream call failed", ex);
+        logByStatus(ex, HttpStatus.BAD_GATEWAY, PlatformErrorCodes.DOWNSTREAM_UNREACHABLE);
         return respond(HttpStatus.BAD_GATEWAY, PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, List.of(), request);
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
-        LOG.error("Unexpected error", ex);
+        logByStatus(ex, HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), request);
     }
 
@@ -134,12 +141,13 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
         List<@Nullable Object> args = ex instanceof HttpRequestMethodNotSupportedException unsupported
                 ? List.of(unsupported.getMethod())
                 : List.of();
-        ProblemDetail problem = problems.create(statusCode, codeOf(ex, statusCode), args, locale);
+        String code = codeOf(ex, statusCode);
+        ProblemDetail problem = problems.create(statusCode, code, args, locale);
         List<FieldProblem> errors = fieldProblems(ex, locale);
         if (!errors.isEmpty()) {
             problem.setProperty(ProblemFactory.ERRORS, errors);
         }
-        logByStatus(ex, statusCode);
+        logByStatus(ex, statusCode, code);
         // Spring'in verdiği başlıklar salt okunur olabilir (ör. 405'in Allow'u): kopyalanır.
         HttpHeaders withLanguage = new HttpHeaders();
         withLanguage.putAll(headers);
@@ -232,11 +240,20 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
         }
     }
 
-    private static void logByStatus(Exception ex, HttpStatusCode status) {
+    /**
+     * Yanıttaki kod log satırında ayrı bir alan olarak durur ({@value #ERROR_CODE}, ADR-0018): log aracında
+     * {@code errorCode:"EVT-BUS-0002"} ile aranır, mesaj metni ayrıştırılmaz. Mesaj İngilizcedir ve çevrilmez.
+     */
+    private static void logByStatus(Exception ex, HttpStatusCode status, String code) {
         if (status.is5xxServerError()) {
-            LOG.error("Request failed: {}", ex.getMessage(), ex);
+            LOG.atError()
+                    .addKeyValue(ERROR_CODE, code)
+                    .setCause(ex)
+                    .log("Request failed with status {}: {}", status.value(), ex.getMessage());
         } else {
-            LOG.debug("Request rejected: {}", ex.getMessage());
+            LOG.atDebug()
+                    .addKeyValue(ERROR_CODE, code)
+                    .log("Request rejected with status {}: {}", status.value(), ex.getMessage());
         }
     }
 
