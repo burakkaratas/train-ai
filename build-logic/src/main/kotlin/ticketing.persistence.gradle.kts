@@ -21,6 +21,8 @@ dependencies {
     // Sürücü ve Flyway'in PostgreSQL desteği yalnızca çalışma anında: kod bunlara bağlanmaz.
     runtimeOnly(library("postgresql"))
     runtimeOnly(library("flyway-database-postgresql"))
+    // Hata kataloğu tablosunun servis belleğindeki kopyası (ADR-0027); kodu platform-starter.
+    implementation(library("caffeine"))
 }
 
 testing.suites.named<JvmTestSuite>("integrationTest") {

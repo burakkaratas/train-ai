@@ -24,11 +24,16 @@ dependencies {
     // Flyway'i veritabanı olan servis getirir (build-logic ticketing.persistence); gateway'e girmez.
     compileOnly(libs.spring.boot.starter.jdbc)
     compileOnly(libs.spring.boot.starter.flyway)
+    // ADR-0027: kataloğun önbelleği ve ölçümleri. Caffeine'i veritabanı olan servis getirir (ticketing.persistence),
+    // Micrometer'ı her serviste Actuator.
+    compileOnly(libs.caffeine)
+    compileOnly(libs.micrometer.core)
 
     testImplementation(libs.spring.boot.starter.webmvc)
     // Katalog birim testleri DataAccessException'ı tanımalı. Starter değil: Boot'un DataSource auto-configuration'ı
     // platform-starter'ın veritabanısız testlerine girmesin.
     testImplementation(libs.spring.jdbc)
+    testImplementation(libs.caffeine)
     testImplementation(libs.spring.boot.starter.actuator)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)
@@ -47,6 +52,8 @@ dependencies {
     // ADR-0025: SQL sayacı ve sorgu planı (SqlStatements, QueryPlan) Hibernate'e dayanır. Yine yalnızca derleme için:
     // JPA'yı servis kendi getirir (build-logic ticketing.persistence), gateway'in testlerine girmez.
     testFixturesCompileOnly(libs.spring.boot.starter.data.jpa.test)
+    // ADR-0027: önbelleğin ölçümleri. Micrometer'ı servisin Actuator'ı getirir.
+    testFixturesCompileOnly(libs.micrometer.core)
     testFixturesApi(libs.spring.boot.starter.webmvc.test)
     testFixturesApi(libs.spring.boot.resttestclient)
     testFixturesImplementation(libs.jspecify)

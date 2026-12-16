@@ -69,7 +69,7 @@ teknolojisine göre `@DataJpaTest` ya da eşdeğeri.
 | `step-02.3` | 0024 Kalıcılık: JPA (Hibernate 7) | build-logic `ticketing.persistence` dört serviste data-jpa starter'ı; platform-starter `ddl-auto=validate`, `open-in-view=false`, `@DataJpaTest` gerçek PostgreSQL'de; ArchUnit `PERSISTENCE_STAYS_IN_ITS_ADAPTER`; event-service `adapter/out/persistence`: domain'den ayrı entity, `Persistable` (tek `INSERT`), port `add` + `update`, güncelleme dirty checking ile (`MANDATORY`), işlem sınırı `EventService`; bellek içi depo test koduna (fake); `JpaEventRepositoryIT` |
 | `step-02.4` | 0025 Sorgular: plan ve sorgu sayısı | platform-starter testFixtures `SqlStatements` (Hibernate istatistiği + `StatementInspector` kaydı) ve `QueryPlan` (`EXPLAIN (GENERIC_PLAN)`, `preferQueryMode=simple`), dört serviste `SqlInspectionIT`; platform varsayılanı `fail_on_pagination_over_collection_fetch`; event-service `EventQueryPlanIT` (100 bin satır + `ANALYZE`, `event_pkey`, `Seq Scan`/`Sort` yok), `EventQueryCountIT` (HTTP isteği başına SQL, N+1), `UuidOrderIT` (UUID v7 sırası Java ile PostgreSQL'de aynı, v4'te farklı); taslak çoğunluğu riski kabul edildi |
 | `step-02.5` | 0026 Hata kataloğu: veritabanı katmanı | platform-starter: kendi migration'ı kendi geçmişiyle (`platform_schema_history`, `FlywayMigrationStrategy`, baseline 0), `error_message` tablosu yalnızca değişiklikler; zincir DB → dosya, dil başına (`DatabaseErrorCatalog`), bozuk ya da kapalı DB dosyaya düşer; ADMIN API `/api/v1/admin/error-messages` (anahtar, dil, MessageFormat, parametre sayısı denetlenir); dört serviste `ErrorMessageOverrideIT`; testlerde Hikari havuzu küçük |
-| `step-02.6` | 0027 Hata kataloğu: L1 Caffeine | Servis belleğinde önbellek, zincir: cache → DB → classpath |
+| `step-02.6` | 0027 Hata kataloğu: L1 önbellek | platform-starter `CachingErrorMessageStore`: Caffeine, tablonun tamamı tek kopyada (değişikliği olmayan kod da önbellekten); `refreshAfterWrite` 30 saniye (`ticketing.errors.cache.refresh`), arka planda, veritabanı kapalıysa eski kopya kalır; bu kopyadaki değişiklik kopyayı hemen atar; Micrometer `cache.gets{cache=error-messages}`; Caffeine build-logic `ticketing.persistence` ile dört serviste; `ErrorMessageOverrideIT` hata yanıtının önbellekten geldiğini ölçer |
 
 ## Sonraki adımlar
 
@@ -161,7 +161,7 @@ ADR-0016'da.
   | Classpath dosyası, yalnızca TR | step-01.17 |
   | Dil seçimi ve EN: `errors/messages_tr.properties`, `_en`, `errors/platform-messages_tr.properties`, `_en` | step-01.18 |
   | DB: `error_message` tablosu, yalnızca değişiklikler; ADMIN API ile deploy etmeden değiştirme | step-02.5 |
-  | L1 Caffeine (servis belleği) | step-02.6 |
+  | L1 Caffeine (servis belleği): tablonun tamamı, arka planda yenileme (30 saniye) | step-02.6 |
   | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04 |
 
 * **Build sırasında doğrulama** (`ErrorCatalogTest`, her projede): kaynak koddaki her kod katalogda var mı, koddaki tip

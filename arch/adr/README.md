@@ -43,3 +43,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0024](0024-kalicilik-jpa-hibernate.md) | Kalıcılık: JPA (Hibernate 7) ve Spring Data JPA; domain'den ayrı entity, işlem sınırı use case | accepted | step-02.3 |
 | [0025](0025-sorgular-plan-ve-sorgu-sayisi.md) | Sorgular: sorgu sayısı Hibernate istatistikleriyle, plan EXPLAIN (GENERIC_PLAN) ile testte sınanır | accepted | step-02.4 |
 | [0026](0026-hata-katalogu-veritabani-katmani.md) | Hata kataloğu: veritabanı katmanı; platformun kendi migration'ı, yalnızca değişiklikler, yönetici API'si | accepted | step-02.5 |
+| [0027](0027-hata-katalogu-onbellek.md) | Hata kataloğu: servis belleğinde önbellek; tablonun tamamı tek kopyada, arka planda yenileme, ölçümler | accepted | step-02.6 |

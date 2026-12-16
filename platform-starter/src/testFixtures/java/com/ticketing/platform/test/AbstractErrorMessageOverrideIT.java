@@ -2,6 +2,8 @@ package com.ticketing.platform.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ticketing.platform.error.catalog.CachingErrorMessageStore;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +27,8 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  * }</pre>
  *
  * <p>Değiştirilen mesaj her serviste olan bir platform kodu: token'sız istek ({@code PLT-SEC-0001}, 401). Değişiklik
- * hemen görünür, silinince dosyadaki mesaj geri gelir.
+ * hemen görünür, silinince dosyadaki mesaj geri gelir. Tablo servis belleğinde önbelleklidir (ADR-0027): hata yanıtı
+ * tabloyu okumaz.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
@@ -47,12 +50,19 @@ public abstract class AbstractErrorMessageOverrideIT {
     @Autowired
     protected JdbcTemplate jdbc;
 
+    @Autowired
+    protected CachingErrorMessageStore store;
+
+    @Autowired
+    protected MeterRegistry meters;
+
     /** Yönetici (ADMIN). */
     private final String ada = TicketingKeycloak.accessToken("ada");
 
     @AfterEach
     void removeOverrides() {
         jdbc.update("delete from error_message");
+        store.invalidate();
     }
 
     /** Platformun migration'ı servisinkilerden ayrı geçmişte: başlangıç satırı (0) ve tablonun migration'ı (1). */
@@ -97,6 +107,33 @@ public abstract class AbstractErrorMessageOverrideIT {
         assertUnauthenticatedDetail("tr", FILE_MESSAGE_TR);
     }
 
+    /**
+     * Tabloya API'yi atlayarak yazılan satır (başka bir servis kopyası, elle SQL): önbellekteki kopya yenilenene kadar
+     * görünmez. Hata yanıtları önbellekten: isabet artar, kaçırma artmaz. Yenileme süresi beklenmez, kopya atılır
+     * (step-04'te başka kopyalardan gelen temizleme mesajı da bunu yapar).
+     */
+    @Test
+    void errorResponsesReadTheCacheNotTheTable() {
+        // Taze kopya: bağlam önceki testlerden kalmış olabilir, yenileme süresi test sırasında dolmasın.
+        store.invalidate();
+        assertUnauthenticatedDetail("tr", FILE_MESSAGE_TR);
+        double hits = gets("hit");
+        double misses = gets("miss");
+
+        jdbc.update(
+                "insert into error_message (code, locale, message, updated_by) values (?, ?, ?, gen_random_uuid())",
+                AUTHENTICATION_REQUIRED,
+                "tr",
+                "Başka bir kopyadan değişiklik.");
+        assertUnauthenticatedDetail("tr", FILE_MESSAGE_TR);
+        assertUnauthenticatedDetail("tr", FILE_MESSAGE_TR);
+        assertThat(gets("hit")).isGreaterThanOrEqualTo(hits + 2);
+        assertThat(gets("miss")).isEqualTo(misses);
+
+        store.invalidate();
+        assertUnauthenticatedDetail("tr", "Başka bir kopyadan değişiklik.");
+    }
+
     @Test
     void onlyAdminsChangeMessages() {
         client.put()
@@ -136,6 +173,14 @@ public abstract class AbstractErrorMessageOverrideIT {
                 .body(Map.of("message", message))
                 .headers(headers -> headers.setBearerAuth(ada))
                 .exchange();
+    }
+
+    private double gets(String result) {
+        return meters.get("cache.gets")
+                .tag("cache", CachingErrorMessageStore.CACHE_NAME)
+                .tag("result", result)
+                .functionCounter()
+                .count();
     }
 
     private void assertUnauthenticatedDetail(String language, String detail) {

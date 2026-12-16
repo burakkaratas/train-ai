@@ -18,8 +18,9 @@ import org.springframework.dao.DataAccessException;
  *
  * <p><b>Hata yanıtı hiçbir zaman başarısız olmaz.</b> Veritabanına ulaşılamazsa ya da satırdaki mesaj geçerli bir
  * {@code MessageFormat} değilse dosyadaki mesaj kullanılır ve uyarı loglanır. Tuzak: ulaşılamayan bir veritabanı
- * bağlantı havuzunun bekleme süresi kadar (Hikari'de varsayılan 30 saniye) hata yanıtını geciktirir. Önbellek
- * (step-02.6) her hatada veritabanına gitmeyi de kaldırır.
+ * bağlantı havuzunun bekleme süresi kadar (Hikari'de varsayılan 30 saniye) hata yanıtını geciktirir. Serviste
+ * {@code store} önbelleklidir ({@link CachingErrorMessageStore}, ADR-0027): veritabanı yalnızca ilk yüklemede beklenir,
+ * sonraki yenilemeler arka plandadır.
  */
 public final class DatabaseErrorCatalog extends AbstractErrorCatalog {
 
