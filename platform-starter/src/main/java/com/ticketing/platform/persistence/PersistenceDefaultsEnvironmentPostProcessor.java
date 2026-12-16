@@ -11,7 +11,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
 /**
- * Veritabanı bağlantısının, Flyway'in ve JPA'nın varsayılanları (ADR-0022, ADR-0023, ADR-0024): tek veritabanı ({@code ticketing}),
+ * Veritabanı bağlantısının, Flyway'in ve JPA'nın varsayılanları (ADR-0022 - ADR-0025): tek veritabanı ({@code ticketing}),
  * servis başına bir şema ve iki rol. Servis yalnızca şemasının adını verir:
  *
  * <pre>{@code
@@ -28,7 +28,8 @@ import org.springframework.core.env.MapPropertySource;
  *       Migration'lar {@code classpath:db/migration}'dan okunur.
  *   <li>Adres ({@code localhost:5432/ticketing}, docker compose) ikisi için aynıdır.
  *   <li><b>JPA</b> (ADR-0024): Hibernate şemayı değiştirmez, yalnızca entity'lerin tabloya uyduğunu denetler
- *       ({@code ddl-auto=validate}); open-in-view kapalıdır.
+ *       ({@code ddl-auto=validate}); open-in-view kapalıdır. Koleksiyon fetch join'i ile sayfalama bellekte yapılmaz,
+ *       hata verir (ADR-0025).
  * </ul>
  *
  * <p>Rolleri ve şemayı {@code postgres/init/10-service-schemas.sh} açar.
@@ -105,6 +106,9 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
         // Açık bırakılırsa (Boot'un varsayılanı) bağlantı ve persistence context HTTP yanıtı yazılana kadar tutulur;
         // controller'da tembel (lazy) yükleme sessizce sorgu atar. Kapalı: veri işlem içinde, use case'te okunur.
         defaults.put("spring.jpa.open-in-view", false);
+        // Koleksiyon fetch join'i ile sayfalama (ADR-0025): SQL'de LIMIT yazılamaz, Hibernate tüm satırları
+        // okuyup sayfayı bellekte keser, yalnızca uyarı loglar. Açık: böyle bir sorgu hata verir, sessizce yavaşlamaz.
+        defaults.put("spring.jpa.properties.hibernate.query.fail_on_pagination_over_collection_fetch", true);
 
         if (environment.matchesProfiles(LOCAL_PROFILE)) {
             defaults.put("spring.datasource.password", schema);

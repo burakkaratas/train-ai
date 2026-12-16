@@ -19,10 +19,10 @@ import org.jspecify.annotations.Nullable;
  * <p>{@link ConcurrentSkipListMap}: anahtara göre sıralı, yani {@code findAfter} bir "keyset" sorgusudur
  * ({@code WHERE id > :after ORDER BY id LIMIT :limit}).
  *
- * <p>Dikkat: {@link UUID#compareTo} bitleri işaretli (signed) {@code long} olarak karşılaştırır; PostgreSQL ise
- * UUID'leri bayt bayt, işaretsiz sıralar. UUID v7'nin zaman kısmı bugünkü tarihlerde işaret bitine ulaşmadığı için
- * milisaniyeler arası sıra aynıdır, ama aynı milisaniyedeki kimliklerin sırası farklı olabilir. Sıranın doğrusu
- * veritabanınınkidir; step-02.4 onu sınar.
+ * <p>Sıra PostgreSQL'inkiyle aynıdır, ama yalnızca UUID v7 için: {@link UUID#compareTo} iki yarıyı işaretli (signed)
+ * {@code long} olarak, PostgreSQL ise işaretsiz karşılaştırır. UUID v7'de iki yarının işaret biti de sabittir (zamanın
+ * en üst biti 0, variant biti 1), sonuç değişmez. Rastgele UUID v4'te (Keycloak'taki kullanıcı kimlikleri) sıralar
+ * ayrılır: bu sahte depo kullanıcı kimliğine göre sıralamamalı. Ölçüm: {@code UuidOrderIT} (ADR-0025).
  */
 class InMemoryEventRepository implements EventRepository {
 

@@ -128,6 +128,8 @@ Sürümler Spring Boot 4.2'nin BOM'undan gelir: Hibernate ORM 7.4.15.Final, Jaka
 * Kötü: Hibernate her servisin açılışını uzatır, entity'si olmayan üç serviste de.
 * Kötü: `InMemoryEventRepository` (fake) UUID'leri JDK'nın `compareTo`'suyla, PostgreSQL ise bayt bayt sıralar. Aynı
   milisaniyedeki kimliklerin sırası farklı olabilir. Doğru sıra veritabanınınkidir; step-02.4 onu sınar.
+  **Düzeltme (ADR-0025):** ölçüm bu uyarının yanlış olduğunu gösterdi. UUID v7'de iki yarının işaret biti sabit
+  olduğundan iki sıra aynı milisaniyede bile birebir aynıdır; fark yalnızca rastgele UUID v4'te çıkar.
 
 ### Doğrulama
 

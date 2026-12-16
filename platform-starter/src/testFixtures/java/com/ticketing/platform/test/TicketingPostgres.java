@@ -1,5 +1,9 @@
 package com.ticketing.platform.test;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
@@ -53,5 +57,19 @@ public final class TicketingPostgres {
     /** Şemanın sahibinin (Flyway) parolası: yerel varsayılan, sahip rolünün adı ({@code event_owner}). */
     public static String ownerPassword(String schema) {
         return schema + "_owner";
+    }
+
+    /**
+     * Tablonun istatistiklerini günceller ({@code ANALYZE}); sorgu planlayıcısı onlarla karar verir ({@link QueryPlan}).
+     * Şemanın sahibiyle ve ayrı bir bağlantıyla: uygulamanın rolünün buna yetkisi yok (ADR-0023). Sahip yalnızca
+     * işlenmiş (commit edilmiş) satırları görür; geri alınacak bir test işleminin satırları sayılmaz.
+     */
+    public static void analyze(String schema, String table) {
+        try (Connection connection = DriverManager.getConnection(jdbcUrl(), schema + "_owner", ownerPassword(schema));
+                Statement statement = connection.createStatement()) {
+            statement.execute("analyze " + schema + "." + table);
+        } catch (SQLException exception) {
+            throw new IllegalStateException("analyze " + schema + "." + table, exception);
+        }
     }
 }

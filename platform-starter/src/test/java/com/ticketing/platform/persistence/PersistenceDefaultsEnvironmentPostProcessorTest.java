@@ -68,6 +68,18 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty("spring.jpa.open-in-view")).isEqualTo("false");
     }
 
+    /** Sayfalama ile koleksiyon fetch join'i bellekte sayfalanmaz, hata verir (ADR-0025). */
+    @Test
+    void paginationIsNeverAppliedInMemory() {
+        var environment = withSchema("event");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty(
+                        "spring.jpa.properties.hibernate.query.fail_on_pagination_over_collection_fetch"))
+                .isEqualTo("true");
+    }
+
     /** Üretimde parolalar ortamdan gelmeli; varsayılan bir parola yok. */
     @Test
     void noPasswordOutsideTheLocalProfile() {

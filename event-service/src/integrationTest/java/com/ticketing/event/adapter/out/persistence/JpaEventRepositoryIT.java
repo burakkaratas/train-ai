@@ -8,11 +8,10 @@ import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.EventStatus;
 import com.ticketing.event.domain.OrganizerId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.platform.test.SqlStatements;
 import jakarta.persistence.EntityManagerFactory;
 import java.time.Instant;
 import java.util.UUID;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -31,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  * işlem biterken yazar; geri alınan bir testte hiç yazmayabilir. Bu yüzden testler {@code flush()} ile SQL'i şimdi
  * yazdırır, {@code clear()} ile Hibernate'in önbelleğini boşaltır: sonraki okuma gerçekten veritabanından gelir.
  */
-@DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@DataJpaTest
 @Import(JpaEventRepository.class)
 class JpaEventRepositoryIT {
 
@@ -64,15 +63,13 @@ class JpaEventRepositoryIT {
     /** {@code Persistable}: atanmış kimlikli yeni entity için önce SELECT yapılmaz, yalnızca INSERT (ADR-0024). */
     @Test
     void addingWritesASingleInsert() {
-        Statistics statistics =
-                entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
+        SqlStatements sql = SqlStatements.recording(entityManagerFactory);
 
         repository.add(event(ORHAN, EventStatus.DRAFT));
         entityManager.flush();
 
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
-        assertThat(statistics.getEntityInsertCount()).isEqualTo(1);
+        assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(1);
+        assertThat(sql.single()).startsWith("insert into event");
     }
 
     /** Okunan entity değişince Hibernate {@code UPDATE} yazar ("dirty checking"); {@code save} gerekmez. */
@@ -91,6 +88,25 @@ class JpaEventRepositoryIT {
                 .get()
                 .extracting(Event::status)
                 .isEqualTo(EventStatus.PUBLISHED);
+    }
+
+    /**
+     * Güncelleme okunmuş entity'yi değiştirir ({@code getReferenceById}, persistence context'ten): yeniden okumaz,
+     * tek bir {@code UPDATE} yazar (ADR-0024, ADR-0025).
+     */
+    @Test
+    void updateWritesASingleUpdateWithoutReadingAgain() {
+        Event draft = event(ORHAN, EventStatus.DRAFT);
+        repository.add(draft);
+        flushAndClear();
+        Event read = repository.findById(draft.id()).orElseThrow();
+        SqlStatements sql = SqlStatements.recording(entityManagerFactory);
+
+        repository.update(read.publish(Requester.user(ORHAN)));
+        entityManager.flush();
+
+        assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(1);
+        assertThat(sql.single()).startsWith("update event");
     }
 
     /** İşlem dışında güncelleme sessizce kaybolurdu; adapter bunu reddeder ({@code MANDATORY}). */

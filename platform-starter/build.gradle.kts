@@ -37,6 +37,9 @@ dependencies {
     // gateway'in testlerine JdbcTemplate ve DataSource auto-configuration'ı girmesin; servis kendi JDBC'sini getirir.
     testFixturesApi(libs.testcontainers.postgresql)
     testFixturesCompileOnly(libs.spring.jdbc)
+    // ADR-0025: SQL sayacı ve sorgu planı (SqlStatements, QueryPlan) Hibernate'e dayanır. Yine yalnızca derleme için:
+    // JPA'yı servis kendi getirir (build-logic ticketing.persistence), gateway'in testlerine girmez.
+    testFixturesCompileOnly(libs.spring.boot.starter.data.jpa.test)
     testFixturesApi(libs.spring.boot.starter.webmvc.test)
     testFixturesApi(libs.spring.boot.resttestclient)
     testFixturesImplementation(libs.jspecify)

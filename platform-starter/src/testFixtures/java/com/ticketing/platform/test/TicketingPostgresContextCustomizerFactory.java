@@ -22,6 +22,9 @@ import org.springframework.test.context.MergedContextConfiguration;
  * <p>Dilim testleri ({@code @DataJpaTest}) de aynı container'a bağlanır: Boot'un onu gömülü bir veritabanıyla
  * değiştirmesi kapatılır ({@code spring.test.database.replace=none}).
  *
+ * <p>Her testte Hibernate'in istatistikleri açıktır ve gönderdiği SQL kaydedilir: bir işlemin kaç SQL çalıştırdığı
+ * {@link SqlStatements} ile, planı {@link QueryPlan} ile sınanır (ADR-0025). Üretimde ikisi de kapalıdır.
+ *
  * <p>Ortam, Spring Boot testlerinde {@code application.yaml} okunduktan sonra, bean'ler oluşmadan önce bu noktaya
  * gelir: ayarın kendisine bakılabilir.
  */
@@ -56,7 +59,13 @@ public final class TicketingPostgresContextCustomizerFactory implements ContextC
                                     "spring.flyway.password", TicketingPostgres.ownerPassword(schema),
                                     // @DataJpaTest, DataSource'u gömülü bir veritabanıyla değiştirmesin:
                                     // aynı PostgreSQL, aynı roller, aynı migration'lar (ADR-0024).
-                                    "spring.test.database.replace", "none")));
+                                    "spring.test.database.replace", "none",
+                                    // SQL sayacı (SqlStatements, ADR-0025): Hibernate'in istatistikleri ve gönderdiği
+                                    // SQL'in kaydı. İstatistiklerin oturum başına log özeti kapalı: sayı testte okunur.
+                                    "spring.jpa.properties.hibernate.generate_statistics", "true",
+                                    "spring.jpa.properties.hibernate.session.events.log", "false",
+                                    "spring.jpa.properties.hibernate.session_factory.statement_inspector",
+                                            RecordingStatementInspector.class.getName())));
         }
 
         @Override
