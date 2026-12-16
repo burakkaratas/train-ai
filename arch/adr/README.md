@@ -42,3 +42,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0023](0023-sema-gocleri-flyway.md) | Şema göçleri: Flyway, uygulama açılırken, şemanın sahibi rolüyle; uygulamanın rolü yalnızca veri | accepted | step-02.2 |
 | [0024](0024-kalicilik-jpa-hibernate.md) | Kalıcılık: JPA (Hibernate 7) ve Spring Data JPA; domain'den ayrı entity, işlem sınırı use case | accepted | step-02.3 |
 | [0025](0025-sorgular-plan-ve-sorgu-sayisi.md) | Sorgular: sorgu sayısı Hibernate istatistikleriyle, plan EXPLAIN (GENERIC_PLAN) ile testte sınanır | accepted | step-02.4 |
+| [0026](0026-hata-katalogu-veritabani-katmani.md) | Hata kataloğu: veritabanı katmanı; platformun kendi migration'ı, yalnızca değişiklikler, yönetici API'si | accepted | step-02.5 |

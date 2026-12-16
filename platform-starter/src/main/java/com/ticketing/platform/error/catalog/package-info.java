@@ -1,8 +1,14 @@
 /**
- * Hata kataloğu (ADR-0016): hata kodunu kullanıcıya gösterilecek mesaja çevirir.
+ * Hata kataloğu (ADR-0016): hata kodunu kullanıcıya gösterilecek mesaja çevirir. Zincir, katman katman:
  *
- * <p>Bu adımda tek katman var: classpath'teki {@code errors/*.properties} dosyaları. Dil desteği (TR ve EN) ve
- * katalog zinciri step-01.18'de (ADR-0017), veritabanı ve önbellek katmanları step-02 ve step-04'te gelir.
+ * <ul>
+ *   <li>{@link com.ticketing.platform.error.catalog.ClasspathErrorCatalog}: classpath'teki {@code errors/*.properties}
+ *       dosyaları, her dil ayrı (ADR-0017). Asıl kaynak; build sırasında denetlenir.
+ *   <li>{@link com.ticketing.platform.error.catalog.DatabaseErrorCatalog}: veritabanı olan serviste, dosyanın önünde
+ *       {@code error_message} tablosundaki değişiklikler; deploy etmeden mesaj değiştirmek için (ADR-0026).
+ * </ul>
+ *
+ * <p>Önbellek katmanları step-02.6 ve step-04'te gelir.
  */
 @NullMarked
 package com.ticketing.platform.error.catalog;

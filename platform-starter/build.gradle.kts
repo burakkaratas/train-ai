@@ -20,8 +20,15 @@ dependencies {
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
     compileOnly(libs.jakarta.servlet.api)
     compileOnly(libs.spring.webmvc)
+    // ADR-0026: hata kataloğunun veritabanı katmanı ve platformun migration'ları. Yalnızca derleme için: JDBC'yi ve
+    // Flyway'i veritabanı olan servis getirir (build-logic ticketing.persistence); gateway'e girmez.
+    compileOnly(libs.spring.boot.starter.jdbc)
+    compileOnly(libs.spring.boot.starter.flyway)
 
     testImplementation(libs.spring.boot.starter.webmvc)
+    // Katalog birim testleri DataAccessException'ı tanımalı. Starter değil: Boot'un DataSource auto-configuration'ı
+    // platform-starter'ın veritabanısız testlerine girmesin.
+    testImplementation(libs.spring.jdbc)
     testImplementation(libs.spring.boot.starter.actuator)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)

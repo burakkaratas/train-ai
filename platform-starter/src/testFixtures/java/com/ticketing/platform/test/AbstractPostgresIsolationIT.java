@@ -37,8 +37,11 @@ public abstract class AbstractPostgresIsolationIT {
     /** Hazırlık betiğindeki servisler: postgres/init/10-service-schemas.sh. */
     private static final List<String> SCHEMAS = List.of("event", "booking", "payment", "notification");
 
-    /** Flyway'in geçmiş tablosu (varsayılan ad). */
-    private static final String HISTORY = "flyway_schema_history";
+    /** Flyway'in geçmiş tabloları: servisin (varsayılan ad) ve platformun kendi migration'larınınki (ADR-0026). */
+    private static final List<String> HISTORIES = List.of("flyway_schema_history", "platform_schema_history");
+
+    /** Servisin geçmiş tablosu: hiç migration'ı olmayan serviste de açılır. */
+    private static final String HISTORY = HISTORIES.getFirst();
 
     /** PostgreSQL'in "yetki yetersiz" hata kodu (SQLSTATE 42501). */
     private static final String INSUFFICIENT_PRIVILEGE = "42501";
@@ -61,15 +64,18 @@ public abstract class AbstractPostgresIsolationIT {
 
     @Test
     void migrationsRanAsTheSchemaOwner() {
-        // Geçmiş tablosu migration'ı olmayan serviste de açılır (boş kalır); onu da sahip açmış olmalı.
-        assertThat(jdbc.queryForObject(
-                        "select tableowner from pg_tables where schemaname = ? and tablename = ?",
-                        String.class,
-                        schema,
-                        HISTORY))
-                .isEqualTo(owner());
-        assertThat(jdbc.queryForList("select installed_by from " + HISTORY, String.class))
-                .allSatisfy(user -> assertThat(user).isEqualTo(owner()));
+        // Geçmiş tabloları migration'ı olmayan serviste de açılır; onları da sahip açmış olmalı.
+        for (String history : HISTORIES) {
+            assertThat(jdbc.queryForObject(
+                            "select tableowner from pg_tables where schemaname = ? and tablename = ?",
+                            String.class,
+                            schema,
+                            history))
+                    .as(history)
+                    .isEqualTo(owner());
+            assertThat(jdbc.queryForList("select installed_by from " + history, String.class))
+                    .allSatisfy(user -> assertThat(user).isEqualTo(owner()));
+        }
         assertThat(jdbc.queryForList(
                         "select tablename from pg_tables where schemaname = ? and tableowner <> ?",
                         String.class,
@@ -83,10 +89,10 @@ public abstract class AbstractPostgresIsolationIT {
     @Test
     void applicationReadsAndWritesEveryMigratedTable() {
         List<@Nullable String> tables = jdbc.queryForList(
-                "select tablename from pg_tables where schemaname = ? and tablename <> ?",
+                "select tablename from pg_tables where schemaname = ? and tablename <> all (?)",
                 String.class,
                 schema,
-                HISTORY);
+                HISTORIES.toArray(String[]::new));
         for (@Nullable String table : tables) {
             String qualified = schema + "." + table;
             assertThat(jdbc.queryForObject(
@@ -111,10 +117,12 @@ public abstract class AbstractPostgresIsolationIT {
     /** Platformun afterMigrate.sql callback'i: geçmiş silinirse Flyway migration'ları yeniden çalıştırmaya kalkar. */
     @Test
     void applicationCannotRewriteTheMigrationHistory() {
-        assertThat(jdbc.queryForObject("select count(*) from " + HISTORY, Integer.class))
-                .isNotNull();
-        assertDenied("delete from " + HISTORY);
-        assertDenied("update " + HISTORY + " set checksum = 0");
+        for (String history : HISTORIES) {
+            assertThat(jdbc.queryForObject("select count(*) from " + history, Integer.class))
+                    .isNotNull();
+            assertDenied("delete from " + history);
+            assertDenied("update " + history + " set checksum = 0");
+        }
     }
 
     @Test

@@ -19,6 +19,16 @@ public final class PlatformErrorCodes {
     public static final String METHOD_NOT_ALLOWED = "PLT-VAL-0006";
     public static final String MEDIA_TYPE_UNSUPPORTED = "PLT-VAL-0007";
 
+    /** Hata mesajı değişikliği (ADR-0026): dil desteklenmiyor ya da bölgeli ({@code en-GB}). */
+    public static final String LANGUAGE_UNSUPPORTED = "PLT-VAL-0008";
+    /** Hata mesajı değişikliği: mesaj geçerli bir {@code MessageFormat} değil. */
+    public static final String MESSAGE_FORMAT_INVALID = "PLT-VAL-0009";
+    /** Hata mesajı değişikliği: parametre sayısı dosyadaki mesajınkinden farklı. */
+    public static final String MESSAGE_ARGUMENTS_MISMATCH = "PLT-VAL-0010";
+
+    /** Hata kataloğunda böyle bir anahtar yok (404). */
+    public static final String CATALOG_KEY_UNKNOWN = "PLT-BUS-0001";
+
     /** Token yok, geçersiz ya da süresi dolmuş (401). */
     public static final String AUTHENTICATION_REQUIRED = "PLT-SEC-0001";
     /** Token geçerli ama rol yetmiyor (403). Sahiplik reddi servisin kendi kodudur. */

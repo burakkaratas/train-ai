@@ -60,6 +60,11 @@ public final class TicketingPostgresContextCustomizerFactory implements ContextC
                                     // @DataJpaTest, DataSource'u gömülü bir veritabanıyla değiştirmesin:
                                     // aynı PostgreSQL, aynı roller, aynı migration'lar (ADR-0024).
                                     "spring.test.database.replace", "none",
+                                    // Spring her test bağlamını önbellekte açık tutar; Hikari'nin varsayılan havuzu
+                                    // (10 bağlantı, hepsi boşta bekler) bağlam sayısıyla çarpılınca PostgreSQL'in
+                                    // 100 bağlantı sınırını aşıyordu ("remaining connection slots are reserved").
+                                    "spring.datasource.hikari.maximum-pool-size", "4",
+                                    "spring.datasource.hikari.minimum-idle", "1",
                                     // SQL sayacı (SqlStatements, ADR-0025): Hibernate'in istatistikleri ve gönderdiği
                                     // SQL'in kaydı. İstatistiklerin oturum başına log özeti kapalı: sayı testte okunur.
                                     "spring.jpa.properties.hibernate.generate_statistics", "true",

@@ -11,11 +11,157 @@ security:
   - openid
 - bearer: []
 tags:
+- description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
+  name: error-messages
 - description: Teşhis uç noktaları; yalnızca yönetici
   name: internal
 - description: "Etkinlikler: oluşturma, yayınlama, erteleme, iptal ve listeleme"
   name: events
 paths:
+  /api/v1/admin/error-messages:
+    get:
+      description: |-
+        Yalnızca değişiklikler: listede olmayan her kod dosyadaki mesajı kullanır.
+
+        **Yetki:** ADMIN
+      operationId: listErrorMessageOverrides
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ErrorMessageResponse"
+          description: "Değişiklikler, koda ve dile göre sıralı"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: Veritabanındaki mesaj değişikliklerini listeler
+      tags:
+      - error-messages
+      x-required-roles:
+      - ADMIN
+  /api/v1/admin/error-messages/{code}/{locale}:
+    delete:
+      description: |-
+        Değişiklik yoksa da 204 döner.
+
+        **Yetki:** ADMIN
+      operationId: deleteErrorMessageOverride
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: locale
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Silindi
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Dil desteklenmiyor (`PLT-VAL-0008`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: Değişikliği siler; dosyadaki mesaj geri gelir
+      tags:
+      - error-messages
+      x-required-roles:
+      - ADMIN
+    put:
+      description: |-
+        Değişiklik hemen geçerli olur, deploy gerekmez. Mesaj Java MessageFormat biçimindedir ve dosyadaki mesajla aynı sayıda parametre almalıdır.
+
+        **Yetki:** ADMIN
+      operationId: putErrorMessageOverride
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: locale
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ErrorMessageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessageResponse"
+          description: Kaydedildi
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Dil desteklenmiyor (`PLT-VAL-0008`), mesaj geçerli bir MessageFormat\
+            \ değil (`PLT-VAL-0009`), parametre sayısı farklı (`PLT-VAL-0010`) ya\
+            \ da gövde geçersiz (`PLT-VAL-0001`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Katalogda böyle bir anahtar yok (`PLT-BUS-0001`)
+      summary: Bir kodun bir dildeki mesajını değiştirir
+      tags:
+      - error-messages
+      x-required-roles:
+      - ADMIN
   /api/v1/events:
     get:
       description: |-
@@ -388,6 +534,36 @@ components:
       - name
       - startsAt
       - venue
+    ErrorMessageRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 1000
+          minLength: 1
+      required:
+      - message
+    ErrorMessageResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        locale:
+          type: string
+        message:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          format: uuid
+      required:
+      - code
+      - locale
+      - message
+      - updatedAt
+      - updatedBy
     EventPageResponse:
       type: object
       properties:
