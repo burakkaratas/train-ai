@@ -65,6 +65,8 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.spring.boot.starter.webmvc)
         // Ortak güvenlik testi sağlık uç noktasını da denetler; servislerde Actuator build-logic'ten gelir.
         implementation(libs.spring.boot.starter.actuator)
+        // ADR-0028: eşzamanlı değişiklik hatası (spring-tx, ConcurrencyFailureException). Starter değil: DataSource yok.
+        implementation(libs.spring.jdbc)
     }
 }
 
@@ -83,4 +85,17 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
         include("init/*.sh")
         into("postgres")
     }
+}
+
+// ADR-0028: kütüphanenin domain'i yok; mutasyon testi buradaki saf mantığa bakar: sürüm karşılaştırması (If-Match) ve
+// hata kataloğu (mesaj seçimi, önbellek). JdbcErrorMessageStore veritabanı ister, IT'lerde sınanır; PIT IT koşmaz.
+pitest {
+    targetClasses = setOf("com.ticketing.platform.concurrency.*", "com.ticketing.platform.error.catalog.*")
+    excludedClasses = setOf("com.ticketing.platform.concurrency.web.*", "com.ticketing.platform.error.catalog.JdbcErrorMessageStore")
+    // error.admin: mesaj değiştirme kuralları katalogun parametre sayımını ve önbelleğin listesini kullanır.
+    targetTests = setOf(
+        "com.ticketing.platform.concurrency.*",
+        "com.ticketing.platform.error.catalog.*",
+        "com.ticketing.platform.error.admin.*",
+    )
 }

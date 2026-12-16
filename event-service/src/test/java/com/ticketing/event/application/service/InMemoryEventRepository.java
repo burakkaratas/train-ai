@@ -35,11 +35,37 @@ class InMemoryEventRepository implements EventRepository {
         }
     }
 
+    /** Gerçek depo gibi: alan değiştiyse sürüm bir artar, değişmediyse aynı kalır (ADR-0028). */
     @Override
-    public void update(Event event) {
-        if (events.replace(event.id().value(), event) == null) {
+    public Event update(Event event) {
+        Event stored = events.get(event.id().value());
+        if (stored == null) {
             throw new IllegalStateException("etkinlik yok: " + event.id());
         }
+        Event saved = withVersion(event, stored.version());
+        if (!saved.equals(stored)) {
+            saved = withVersion(event, stored.version() + 1);
+        }
+        events.put(event.id().value(), saved);
+        return saved;
+    }
+
+    /** Kilit yok: bu sahte depo tek thread'lidir. Gerçek kilit {@code EventConcurrencyIT}'de. */
+    @Override
+    public Optional<Event> findForUpdate(EventId id) {
+        return findById(id);
+    }
+
+    private static Event withVersion(Event event, long version) {
+        return new Event(
+                event.id(),
+                event.organizerId(),
+                event.name(),
+                event.venue(),
+                event.startsAt(),
+                event.capacity(),
+                event.status(),
+                version);
     }
 
     @Override

@@ -33,6 +33,11 @@ jacoco = "0.8.16"
 # Bağımlılıklardaki bilinen açıklar (ADR-0021). Eklenti, tarayıcı çekirdeğiyle aynı sürüm numarasını taşır.
 # 13.1.0, NVD API anahtarı olmadan kullanımı düzeltir (dependency-check#8716).
 dependency-check = "13.1.0"
+# Mutasyon testi (ADR-0028). pitest-junit5-plugin, PIT'in JUnit 5 testlerini çalıştırmasını sağlar.
+# Gradle eklentisi yalnızca Gradle Plugin Portal'da güncel (Maven Central'da 1.15.0'da kaldı).
+pitest = "1.31.0"
+pitest-junit5-plugin = "1.2.3"
+pitest-gradle-plugin = "1.19.0"
 
 [libraries]
 # --- BOM'lar ---
@@ -108,6 +113,7 @@ spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gra
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-gradle-plugin" }
 dependency-check-gradle-plugin = { module = "org.owasp:dependency-check-gradle", version.ref = "dependency-check" }
+pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest-gradle-plugin" }
 
 # --- Kod stili araçları (ADR-0008) ---
 # Doğrudan bağımlılık olarak eklenmezler; convention plugin sürümü catalog.findVersion(...) ile okur.
@@ -125,6 +131,12 @@ jspecify = { module = "org.jspecify:jspecify" }
 # Doğrudan bağımlılık olarak eklenmez: Gradle'ın jacoco eklentisi ajanı kendisi indirir, convention plugin sürümü
 # catalog.findVersion(...) ile okur. Burada olması Dependabot'un sürümü görmesi için.
 jacoco-agent = { module = "org.jacoco:org.jacoco.agent", version.ref = "jacoco" }
+
+# --- Mutasyon testi (ADR-0028) ---
+# Doğrudan bağımlılık olarak eklenmezler: Gradle eklentisi PIT'i kendisi indirir, convention plugin sürümü
+# catalog.findVersion(...) ile okur. Burada olmaları Dependabot'un sürümleri görmesi için.
+pitest = { module = "org.pitest:pitest", version.ref = "pitest" }
+pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref = "pitest-junit5-plugin" }
 
 [bundles]
 # Birlikte kullanılan bağımlılık grupları: build dosyasında tek satır.

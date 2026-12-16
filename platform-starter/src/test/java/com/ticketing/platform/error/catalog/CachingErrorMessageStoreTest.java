@@ -57,6 +57,16 @@ class CachingErrorMessageStoreTest {
         assertThat(store.find("PLT-SEC-0001", "tr")).isEmpty();
     }
 
+    /** Yönetici listesi önbellekten değil tablodan: kopya eskiyken de son satırları, kimin değiştirdiğiyle gösterir. */
+    @Test
+    void theAdministratorListReadsTheTable() {
+        assertThat(store.find("PLT-SEC-0001", "tr")).isEmpty();
+        database.rows.add(row("PLT-SEC-0001", "tr", "Giriş yapın."));
+
+        assertThat(store.findAll()).extracting(ErrorMessageOverride::message).containsExactly("Giriş yapın.");
+        assertThat(store.find("PLT-SEC-0001", "tr")).isEmpty();
+    }
+
     /** Başka bir servis kopyasının (ya da elle SQL'in) değişikliği: süre dolana kadar eski kopya, sonra yenisi. */
     @Test
     void aChangeElsewhereIsSeenAfterTheRefresh() {

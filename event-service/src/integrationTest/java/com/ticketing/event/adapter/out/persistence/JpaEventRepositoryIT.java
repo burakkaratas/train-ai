@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -79,34 +80,83 @@ class JpaEventRepositoryIT {
         repository.add(draft);
         flushAndClear();
 
-        Event read = repository.findById(draft.id()).orElseThrow();
-        Event published = read.publish(Requester.user(ORHAN));
-        repository.update(published);
+        Event read = repository.findForUpdate(draft.id()).orElseThrow();
+        Event stored = repository.update(read.publish(Requester.user(ORHAN)));
         flushAndClear();
 
+        assertThat(stored.version()).isEqualTo(1);
         assertThat(repository.findById(draft.id()))
                 .get()
-                .extracting(Event::status)
-                .isEqualTo(EventStatus.PUBLISHED);
+                .extracting(Event::status, Event::version)
+                .containsExactly(EventStatus.PUBLISHED, 1L);
     }
 
     /**
      * Güncelleme okunmuş entity'yi değiştirir ({@code getReferenceById}, persistence context'ten): yeniden okumaz,
-     * tek bir {@code UPDATE} yazar (ADR-0024, ADR-0025).
+     * tek bir {@code UPDATE} yazar (ADR-0024, ADR-0025). Sürüm {@code WHERE}'dedir ve artırılır (ADR-0028).
      */
     @Test
     void updateWritesASingleUpdateWithoutReadingAgain() {
         Event draft = event(ORHAN, EventStatus.DRAFT);
         repository.add(draft);
         flushAndClear();
-        Event read = repository.findById(draft.id()).orElseThrow();
+        Event read = repository.findForUpdate(draft.id()).orElseThrow();
         SqlStatements sql = SqlStatements.recording(entityManagerFactory);
 
         repository.update(read.publish(Requester.user(ORHAN)));
-        entityManager.flush();
 
         assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(1);
-        assertThat(sql.single()).startsWith("update event");
+        assertThat(sql.single())
+                .startsWith("update event")
+                .contains("version=?")
+                .endsWith("where id=? and version=?");
+    }
+
+    /** Komutun okuması satırı kilitler (ADR-0028): PostgreSQL'de {@code for no key update}. */
+    @Test
+    void findForUpdateLocksTheRow() {
+        Event draft = event(ORHAN, EventStatus.DRAFT);
+        repository.add(draft);
+        flushAndClear();
+        SqlStatements sql = SqlStatements.recording(entityManagerFactory);
+
+        assertThat(repository.findForUpdate(draft.id())).contains(draft);
+
+        assertThat(sql.single()).startsWith("select").contains(" for no key update");
+    }
+
+    /** Hiçbir alan değişmediyse {@code UPDATE} yazılmaz, sürüm artmaz: ETag aynı kalır. */
+    @Test
+    void unchangedEventKeepsItsVersion() {
+        Event draft = event(ORHAN, EventStatus.DRAFT);
+        repository.add(draft);
+        flushAndClear();
+        Event read = repository.findForUpdate(draft.id()).orElseThrow();
+        SqlStatements sql = SqlStatements.recording(entityManagerFactory);
+
+        assertThat(repository.update(read).version()).isZero();
+        assertThat(sql.count()).isZero();
+    }
+
+    /**
+     * İkinci savunma hattı (ADR-0028): kilit almadan okuyup yazan bir kod, satır bu arada değiştiyse eski hâli ezemez.
+     * {@code UPDATE ... WHERE version = 0} hiçbir satıra dokunmaz; Spring bunu {@code ConcurrencyFailureException}'a
+     * çevirir (yanıt 409). Burada satır, okunduktan sonra SQL ile değiştirilir.
+     */
+    @Test
+    void staleWriteIsRefusedByTheVersion() {
+        Event draft = event(ORHAN, EventStatus.DRAFT);
+        repository.add(draft);
+        flushAndClear();
+        Event read = repository.findById(draft.id()).orElseThrow();
+        entityManager
+                .getEntityManager()
+                .createNativeQuery("update event set version = version + 1 where id = ?1")
+                .setParameter(1, draft.id().value())
+                .executeUpdate();
+
+        assertThatThrownBy(() -> repository.update(read.publish(Requester.user(ORHAN))))
+                .isInstanceOf(ConcurrencyFailureException.class);
     }
 
     /** İşlem dışında güncelleme sessizce kaybolurdu; adapter bunu reddeder ({@code MANDATORY}). */
@@ -116,6 +166,8 @@ class JpaEventRepositoryIT {
         Event event = event(ORHAN, EventStatus.DRAFT);
 
         assertThatThrownBy(() -> repository.update(event)).isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> repository.findForUpdate(event.id()))
+                .isInstanceOf(IllegalTransactionStateException.class);
     }
 
     /** Taslak yalnızca sahibine ve yöneticiye görünür; sıra kimliğe göre, imleçten sonrası (ADR-0011, ADR-0014). */
@@ -147,7 +199,7 @@ class JpaEventRepositoryIT {
 
     private Event event(UUID organizer, EventStatus status) {
         return new Event(
-                EventId.newId(clock++), new OrganizerId(organizer), "Konser", "Harbiye", STARTS_AT, 100, status);
+                EventId.newId(clock++), new OrganizerId(organizer), "Konser", "Harbiye", STARTS_AT, 100, status, 0);
     }
 
     private void flushAndClear() {

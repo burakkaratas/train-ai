@@ -24,6 +24,16 @@ class ClasspathErrorCatalogTest {
                 .isEqualTo("You are not allowed to perform this operation.");
     }
 
+    /**
+     * Parametresiz mesaj da MessageFormat'tan geçer: dosyadaki "token''ı" kullanıcıya "token'ı" olarak gider. Spring
+     * varsayılanında parametresiz mesaj olduğu gibi döner ve kesme işareti iki kez görünürdü.
+     */
+    @Test
+    void apostropheIsUnescapedEvenWithoutArguments() {
+        assertThat(catalog.message("PLT-SEC-0001", List.of(), TURKISH))
+                .isEqualTo("Bu istek geçerli bir erişim token'ı gerektirir.");
+    }
+
     @Test
     void regionalVariantUsesTheLanguageFile() {
         assertThat(catalog.message("PLT-SEC-0002", List.of(), Locale.UK))

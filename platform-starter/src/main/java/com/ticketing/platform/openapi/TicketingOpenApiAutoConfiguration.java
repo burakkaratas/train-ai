@@ -1,5 +1,6 @@
 package com.ticketing.platform.openapi;
 
+import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.security.AuthenticatedUser;
 import com.ticketing.platform.security.TicketingSecurityAutoConfiguration;
 import io.swagger.v3.oas.models.Components;
@@ -42,6 +43,7 @@ import org.springframework.security.web.SecurityFilterChain;
  *   <li>Her işlemin istediği roller {@code @PreAuthorize}'dan okunur ({@link AuthorizationOperationCustomizer}).
  *   <li>Record'larda zorunlu alanlar ve {@code @NotBlank} ({@link RecordContractModelConverter}); hata yanıtlarının
  *       gövdesi RFC 9457 ProblemDetail ({@link ProblemResponseCustomizer}, {@link ProblemSchema}, ADR-0016).
+ *   <li>Koşullu istek alan işlemlerde {@code If-Match} ve 412 ({@link ConditionalRequestOperationCustomizer}, ADR-0028).
  * </ul>
  *
  * <p>Belge ve arayüz token istemez: Swagger UI giriş yapılmadan önce belgeyi okuyabilmeli. İş uç noktaları yine token
@@ -62,6 +64,9 @@ public final class TicketingOpenApiAutoConfiguration {
         // Controller parametresi ama istemcinin göndereceği bir şey değil: token'dan doldurulur (ADR-0014).
         // springdoc @AuthenticationPrincipal'ı kendisi gizler; bizim tipimizi bilmez.
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(AuthenticatedUser.class);
+        // Aynı nedenle: If-Match başlığından doldurulur (ADR-0028); başlığı ConditionalRequestOperationCustomizer
+        // yazar.
+        SpringDocUtils.getConfig().addRequestWrapperToIgnore(ExpectedVersion.class);
     }
 
     @Bean
@@ -127,6 +132,11 @@ public final class TicketingOpenApiAutoConfiguration {
     @Bean
     ProblemSchema ticketingProblemSchema() {
         return new ProblemSchema();
+    }
+
+    @Bean
+    ConditionalRequestOperationCustomizer ticketingConditionalRequestOperationCustomizer() {
+        return new ConditionalRequestOperationCustomizer();
     }
 
     @Bean

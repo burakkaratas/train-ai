@@ -48,6 +48,7 @@ class ProblemDetailIT {
         "NOT_FOUND,      404, Bulunamadı",
         "ACCESS_DENIED,  403, Erişim reddedildi",
         "CONFLICT,       409, Çakışma",
+        "PRECONDITION_FAILED, 412, Ön koşul sağlanmadı",
     })
     void businessReasonDecidesTheStatus(String reason, int status, String title) {
         Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/business/" + reason, "orhan", status);

@@ -1,5 +1,6 @@
 package com.ticketing.platform.security;
 
+import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.error.ApiCallException;
 import com.ticketing.platform.error.BusinessException;
 import com.ticketing.platform.error.SystemException;
@@ -9,6 +10,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import java.net.ConnectException;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -70,6 +73,19 @@ class ErrorScenarioController {
     @PostMapping("/validated")
     String validated(@Valid @RequestBody Sample sample) {
         return sample.name();
+    }
+
+    /** Eşzamanlı değişiklik (ADR-0028), ör. satır kilidi beklenen sürede alınamadı. Ayrıntı yanıta sızmamalı. */
+    @GetMapping("/concurrency")
+    String concurrency() {
+        throw new CannotAcquireLockException("could not obtain lock on row in relation \"event\"");
+    }
+
+    /** Koşullu istek (ADR-0028): kaynağın güncel sürümü 3, değişince 4 olur. */
+    @PostMapping("/conditional")
+    ResponseEntity<String> conditional(ExpectedVersion expected) {
+        expected.check(3);
+        return ResponseEntity.ok().eTag(ExpectedVersion.etag(4)).body("changed");
     }
 
     record Sample(@NotBlank String name, @Positive int capacity) {}

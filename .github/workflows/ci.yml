@@ -92,7 +92,7 @@ jobs:
             ~/.gradle/wrapper
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
-      - name: Kapsam özeti
+      - name: Kapsam ve mutasyon özeti
         if: ${{ !cancelled() }}
         run: .github/scripts/coverage-summary.sh "${{ matrix.project }}" >> "$GITHUB_STEP_SUMMARY"
 
@@ -101,7 +101,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports-${{ matrix.project }}
-          # Test, kapsam (HTML ve XML), Checkstyle raporları.
+          # Test, kapsam (HTML ve XML), Checkstyle ve mutasyon (PIT, ADR-0028) raporları.
           path: ${{ matrix.project }}/build/reports/
           if-no-files-found: ignore
           retention-days: 7

@@ -66,7 +66,7 @@ class EventQueryCountIT {
         }
     }
 
-    /** Oluşturma yalnızca yazar; komut bir kez okur, bir kez yazar; okuma tek sorgu. */
+    /** Oluşturma yalnızca yazar; komut bir kez kilitleyerek okur (ADR-0028), bir kez yazar; okuma tek sorgu. */
     @Test
     void eachRequestSendsOnlyWhatItNeeds() {
         SqlStatements sql = SqlStatements.recording(entityManagerFactory);
@@ -82,7 +82,7 @@ class EventQueryCountIT {
                 .isOk();
         assertThat(sql.statements())
                 .satisfiesExactly(
-                        select -> assertThat(select).startsWith("select"),
+                        select -> assertThat(select).startsWith("select").contains(" for no key update"),
                         update -> assertThat(update).startsWith("update event"));
 
         sql = SqlStatements.recording(entityManagerFactory);

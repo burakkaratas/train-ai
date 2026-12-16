@@ -80,6 +80,17 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("true");
     }
 
+    /** Satır kilidi sonsuza kadar beklenmez (ADR-0028). */
+    @Test
+    void rowLocksAreNotAwaitedForever() {
+        var environment = withSchema("event");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.jpa.properties.jakarta.persistence.lock.timeout"))
+                .isEqualTo("5000");
+    }
+
     /** Üretimde parolalar ortamdan gelmeli; varsayılan bir parola yok. */
     @Test
     void noPasswordOutsideTheLocalProfile() {

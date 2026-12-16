@@ -11,6 +11,8 @@ plugins {
     id("ticketing.coverage")
     // ADR-0021: bağımlılıklardaki bilinen açıklar (OWASP dependency-check). "check"e bağlı değil.
     id("ticketing.dependency-check")
+    // ADR-0028: mutasyon testi (PIT): testler kodun yalnızca çalıştığını değil, sonucunun doğru olduğunu da sınıyor mu.
+    id("ticketing.mutation-testing")
 }
 
 group = "com.ticketing"

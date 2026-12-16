@@ -30,20 +30,34 @@ class JpaEventRepository implements EventRepository {
 
     /**
      * {@code MANDATORY}: çağıranın işlemi olmalı, yoksa hata. Burada {@code save} yok; değişiklik, entity yönetilen
-     * durumdayken işlem biterken yazılır. İşlem dışında çağrılsaydı değişiklik sessizce kaybolurdu.
+     * durumdayken yazılır (dirty checking). İşlem dışında çağrılsaydı değişiklik sessizce kaybolurdu.
      *
-     * <p>{@code getReferenceById} veritabanına gitmez: aynı işlemde {@code findById} ile okunan entity'yi Hibernate'in
-     * birinci düzey önbelleğinden (persistence context) verir.
+     * <p>{@code getReferenceById} veritabanına gitmez: aynı işlemde {@code findForUpdate} ile okunan entity'yi
+     * Hibernate'in birinci düzey önbelleğinden (persistence context) verir.
+     *
+     * <p>{@code flush}: {@code UPDATE} işlem bitmeden, şimdi yazılır; Hibernate de entity'nin sürümünü şimdi artırır.
+     * Yanıttaki {@code ETag} böylece veritabanındaki sürümdür (ADR-0028). Satır kilitli olduğu için erken yazmanın bir
+     * bedeli yok; hiçbir alan değişmediyse {@code UPDATE} de yazılmaz, sürüm de artmaz.
      */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void update(Event event) {
-        entities.getReferenceById(event.id().value()).apply(event);
+    public Event update(Event event) {
+        EventEntity entity = entities.getReferenceById(event.id().value());
+        entity.apply(event);
+        entities.flush();
+        return entity.toDomain();
     }
 
     @Override
     public Optional<Event> findById(EventId id) {
         return entities.findById(id.value()).map(EventEntity::toDomain);
+    }
+
+    /** {@code MANDATORY}: kilit işlemle biter; işlemsiz bir kilit sorgunun sonunda bırakılır, hiçbir şeyi korumaz. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Event> findForUpdate(EventId id) {
+        return entities.findForUpdate(id.value()).map(EventEntity::toDomain);
     }
 
     @Override

@@ -13,6 +13,7 @@ import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
@@ -49,6 +50,14 @@ class EventEntity implements Persistable<UUID> {
     /** Sütunda adıyla ({@code 'DRAFT'}); varsayılan {@code ORDINAL} sıra numarası yazar, enum'a ekleme veriyi bozar. */
     @Enumerated(EnumType.STRING)
     private EventStatus status;
+
+    /**
+     * Satırın sürümü (ADR-0028). Hibernate onu kendisi yönetir: her {@code UPDATE}'te bir artırır ve eski değeri
+     * {@code WHERE}'e yazar ({@code where id = ? and version = ?}). Satır bu arada değiştiyse güncelleme 0 satıra
+     * dokunur ve {@code OptimisticLockException} olur. Kodda elle yazılmaz.
+     */
+    @Version
+    private long version;
 
     /** Tabloda yok. Yeni nesnede {@code true}; Hibernate satırı yazınca veya okuyunca {@code false}. */
     @Transient
@@ -88,7 +97,8 @@ class EventEntity implements Persistable<UUID> {
 
     /** Satırdan domain nesnesi. Record'un kurucusu kuralları yeniden denetler; tablo kısıtları da aynı kuralları tutar. */
     Event toDomain() {
-        return new Event(new EventId(id), new OrganizerId(organizerId), name, venue, startsAt, capacity, status);
+        return new Event(
+                new EventId(id), new OrganizerId(organizerId), name, venue, startsAt, capacity, status, version);
     }
 
     @Override

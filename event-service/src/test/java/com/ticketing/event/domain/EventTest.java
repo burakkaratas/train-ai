@@ -51,6 +51,19 @@ class EventTest {
                 .containsExactly(EventStatus.DRAFT, ORHAN.asOrganizer());
     }
 
+    /**
+     * Yeni etkinlik sürüm 0'dır; komutlar okudukları sürümü taşır, artırmaz. Yeni sürümü depo yazar (ADR-0028): domain
+     * sürümü artırsaydı, hiçbir alanı değiştirmeyen bir komut da yeni sürüm üretirdi.
+     */
+    @Test
+    void commandsCarryTheVersionTheyRead() {
+        Event draft = draft();
+
+        assertThat(draft.version()).isZero();
+        assertThat(draft.publish(ORHAN).version()).isZero();
+        assertThat(draft.publish(ORHAN).cancel(ORHAN).version()).isZero();
+    }
+
     @Test
     void eventMustStartInTheFuture() {
         assertInvalid(
@@ -117,6 +130,15 @@ class EventTest {
                 .extracting(Event::startsAt, Event::status)
                 .containsExactly(later, EventStatus.PUBLISHED);
         assertInvalid(() -> published.reschedule(NOW.minusSeconds(1), NOW, ORHAN), "EVT-VAL-0004");
+    }
+
+    /** Hata mesajı ve log kimliği {0} olarak yazar: kayıt (record) biçimi "EventId[value=...]" değil, çıplak UUID. */
+    @Test
+    void idsAreWrittenAsTheBareUuid() {
+        UUID value = UUID.fromString("0193f000-0000-7000-8000-000000000001");
+
+        assertThat(new EventId(value)).hasToString(value.toString());
+        assertThat(new OrganizerId(value)).hasToString(value.toString());
     }
 
     /** ADR-0014: etkinliği sahibi ve yönetici yönetir; taslağı sadece onlar görür. */

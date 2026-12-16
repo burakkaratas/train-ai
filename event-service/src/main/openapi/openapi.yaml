@@ -241,6 +241,10 @@ paths:
                 $ref: "#/components/schemas/EventResponse"
           description: Oluşturuldu
           headers:
+            ETag:
+              description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
+                \ başlığına yazılır."
+              style: simple
             Location:
               description: Yeni etkinliğin adresi
               style: simple
@@ -289,6 +293,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/EventResponse"
           description: Etkinlik
+          headers:
+            ETag:
+              description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
+                \ başlığına yazılır."
+              style: simple
         "401":
           content:
             application/problem+json:
@@ -328,6 +337,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - description: "Kaynağın okunduğu sürüm: GET yanıtındaki ETag, ör. `\"3\"`.\
+          \ Gönderilirse ve kaynak bu arada değiştiyse istek uygulanmaz (412). Gö\
+          nderilmezse istek güncel sürüme uygulanır."
+        in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+          example: '"3"'
       responses:
         "200":
           content:
@@ -335,6 +353,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/EventResponse"
           description: İptal edildi
+          headers:
+            ETag:
+              description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
+                \ başlığına yazılır."
+              style: simple
         "401":
           content:
             application/problem+json:
@@ -360,7 +383,16 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Etkinlik zaten iptal edilmiş (`EVT-BUS-0003`)
+          description: "Etkinlik zaten iptal edilmiş (`EVT-BUS-0003`); ya da kaynağ\
+            ı aynı anda başka bir istek değiştiriyor, biraz sonra yeniden deneyin\
+            \ (`PLT-BUS-0003`)"
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "If-Match güncel sürümle uyuşmuyor: kaynak okunduktan sonra\
+            \ değişti (`PLT-BUS-0002`). Güncel hâli alınıp yeniden denenir."
       summary: Etkinliği iptal eder
       tags:
       - events
@@ -378,6 +410,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - description: "Kaynağın okunduğu sürüm: GET yanıtındaki ETag, ör. `\"3\"`.\
+          \ Gönderilirse ve kaynak bu arada değiştiyse istek uygulanmaz (412). Gö\
+          nderilmezse istek güncel sürüme uygulanır."
+        in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+          example: '"3"'
       responses:
         "200":
           content:
@@ -385,6 +426,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/EventResponse"
           description: Yayınlandı
+          headers:
+            ETag:
+              description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
+                \ başlığına yazılır."
+              style: simple
         "401":
           content:
             application/problem+json:
@@ -410,7 +456,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Etkinlik taslak değil (`EVT-BUS-0002`)
+          description: "Etkinlik taslak değil (`EVT-BUS-0002`); ya da kaynağı aynı\
+            \ anda başka bir istek değiştiriyor, biraz sonra yeniden deneyin (`PLT-BUS-0003`)"
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "If-Match güncel sürümle uyuşmuyor: kaynak okunduktan sonra\
+            \ değişti (`PLT-BUS-0002`). Güncel hâli alınıp yeniden denenir."
       summary: Taslağı yayınlar; etkinlik herkese görünür olur
       tags:
       - events
@@ -428,6 +482,15 @@ paths:
         schema:
           type: string
           format: uuid
+      - description: "Kaynağın okunduğu sürüm: GET yanıtındaki ETag, ör. `\"3\"`.\
+          \ Gönderilirse ve kaynak bu arada değiştiyse istek uygulanmaz (412). Gö\
+          nderilmezse istek güncel sürüme uygulanır."
+        in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+          example: '"3"'
       requestBody:
         content:
           application/json:
@@ -441,6 +504,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/EventResponse"
           description: Ertelendi
+          headers:
+            ETag:
+              description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
+                \ başlığına yazılır."
+              style: simple
         "400":
           content:
             application/problem+json:
@@ -472,7 +540,15 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Etkinlik iptal edilmiş (`EVT-BUS-0003`)
+          description: "Etkinlik iptal edilmiş (`EVT-BUS-0003`); ya da kaynağı aynı\
+            \ anda başka bir istek değiştiriyor, biraz sonra yeniden deneyin (`PLT-BUS-0003`)"
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "If-Match güncel sürümle uyuşmuyor: kaynak okunduktan sonra\
+            \ değişti (`PLT-BUS-0002`). Güncel hâli alınıp yeniden denenir."
       summary: Etkinliği yeni bir zamana erteler
       tags:
       - events
@@ -603,6 +679,11 @@ components:
           - CANCELLED
         venue:
           type: string
+        version:
+          type: integer
+          format: int64
+          description: "Sürüm: her değişiklikte bir artar. If-Match'e tırnak içinde\
+            \ yazılır, ör. \"3\"."
       required:
       - capacity
       - id
@@ -611,6 +692,7 @@ components:
       - startsAt
       - status
       - venue
+      - version
     ProblemDetail:
       type: object
       description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\

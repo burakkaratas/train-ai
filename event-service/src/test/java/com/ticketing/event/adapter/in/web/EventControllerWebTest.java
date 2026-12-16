@@ -15,6 +15,7 @@ import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.EventStatus;
 import com.ticketing.event.domain.OrganizerId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.error.BusinessException;
 import com.ticketing.platform.error.BusinessException.Reason;
 import java.time.Instant;
@@ -25,8 +26,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
@@ -52,7 +55,8 @@ class EventControllerWebTest {
             "Ankara Arena",
             Instant.parse("2027-01-15T19:00:00Z"),
             500,
-            EventStatus.DRAFT);
+            EventStatus.DRAFT,
+            3);
 
     @Autowired
     MockMvcTester mvc;
@@ -162,7 +166,7 @@ class EventControllerWebTest {
 
     @Test
     void businessRuleViolationIsConflict() {
-        given(commands.publish(eq(ID), any()))
+        given(commands.publish(eq(ID), any(), any()))
                 .willThrow(new BusinessException(Reason.CONFLICT, "EVT-BUS-0002", "PUBLISHED"));
 
         assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/publish", ID))
@@ -172,9 +176,56 @@ class EventControllerWebTest {
                 .isEqualTo("Sadece taslak etkinlik yayınlanabilir; etkinliğin durumu: PUBLISHED");
     }
 
+    // --- Sürüm (ADR-0028) ---
+
+    @Test
+    void singleEventCarriesItsVersionAsEtag() {
+        given(queries.get(eq(ID), any())).willReturn(EVENT);
+
+        assertThat(mvc.get().with(customer()).uri("/api/v1/events/{id}", ID))
+                .hasStatusOk()
+                .hasHeader(HttpHeaders.ETAG, "\"3\"")
+                .bodyJson()
+                .extractingPath("$.version")
+                .isEqualTo(3);
+    }
+
+    /** If-Match başlığı komuta sürüm olarak ulaşır; karşılaştırmayı use case yapar. */
+    @Test
+    void ifMatchReachesTheCommand() {
+        given(commands.cancel(eq(ID), any(), any())).willReturn(EVENT);
+
+        assertThat(mvc.post()
+                        .with(organizer())
+                        .uri("/api/v1/events/{id}/cancel", ID)
+                        .header(HttpHeaders.IF_MATCH, "\"3\""))
+                .hasStatusOk();
+
+        ArgumentCaptor<ExpectedVersion> expected = ArgumentCaptor.forClass(ExpectedVersion.class);
+        then(commands).should().cancel(eq(ID), expected.capture(), any());
+        assertThat(expected.getValue().matches(3)).isTrue();
+        assertThat(expected.getValue().matches(2)).isFalse();
+    }
+
+    @Test
+    void staleVersionIsPreconditionFailed() {
+        given(commands.publish(eq(ID), any(), any()))
+                .willThrow(new BusinessException(Reason.PRECONDITION_FAILED, "PLT-BUS-0002", "\"2\"", "\"3\""));
+
+        assertThat(mvc.post()
+                        .with(organizer())
+                        .uri("/api/v1/events/{id}/publish", ID)
+                        .header(HttpHeaders.IF_MATCH, "\"2\""))
+                .hasStatus(412)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("PLT-BUS-0002");
+    }
+
     @Test
     void commandOnUnknownEventIs404() {
-        given(commands.cancel(eq(ID), any())).willThrow(new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", ID));
+        given(commands.cancel(eq(ID), any(), any()))
+                .willThrow(new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", ID));
 
         assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/cancel", ID))
                 .hasStatus(404);
@@ -210,7 +261,7 @@ class EventControllerWebTest {
     /** Rol hiyerarşisi: ADMIN, ORGANIZER isteyen uç noktaya da girer. */
     @Test
     void adminCanDoWhatOrganizerCan() {
-        given(commands.cancel(eq(ID), any())).willReturn(EVENT);
+        given(commands.cancel(eq(ID), any(), any())).willReturn(EVENT);
 
         assertThat(mvc.post()
                         .with(user(UUID.fromString("33333333-3333-4333-8333-333333333333"), "ADMIN"))
@@ -221,16 +272,16 @@ class EventControllerWebTest {
     /** Controller kimliği token'dan alır ve domain'in kavramına çevirir: sahiplik kararını domain verir. */
     @Test
     void requesterComesFromTheToken() {
-        given(commands.cancel(eq(ID), any())).willReturn(EVENT);
+        given(commands.cancel(eq(ID), any(), any())).willReturn(EVENT);
 
         assertThat(mvc.post().with(organizer()).uri("/api/v1/events/{id}/cancel", ID))
                 .hasStatusOk();
-        then(commands).should().cancel(ID, Requester.user(ORHAN_ID));
+        then(commands).should().cancel(ID, ExpectedVersion.any(), Requester.user(ORHAN_ID));
     }
 
     @Test
     void foreignEventIsForbidden() {
-        given(commands.cancel(eq(ID), any()))
+        given(commands.cancel(eq(ID), any(), any()))
                 .willThrow(new BusinessException(Reason.ACCESS_DENIED, "EVT-BUS-0004", ID));
 
         // Rol reddinden (PLT-SEC-0002) errorCode ile ayrılır.

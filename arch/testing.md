@@ -17,7 +17,8 @@ Karar: [ADR-0006](adr/0006-test-stratejisi.md). Bu dosya yaşayan bir dokümand�
       └────────────────────────────────┘
         + statik analiz: Spotless ve Checkstyle (step-01.9), Error Prone ve NullAway (step-01.10), ArchUnit (step-01.11)
         + kapsam alt eşiği: JaCoCo, unit + IT birlikte (step-01.20)
-        + yük ve mutasyon testleri: Gatling, PIT (step-03, step-04)
+        + mutasyon skoru alt eşiği: PIT, domain ve application (step-03)
+        + yük testi: Gatling (step-04)
 ```
 
 Klasik piramitten farkı: mikroservislerde hataların çoğu bileşenlerin **birleştiği** yerde çıkar
@@ -42,10 +43,12 @@ Domain mantığı (koltuk kuralları, saga durum geçişleri) yine unit testlerl
 | **Sorgu planı** | `src/integrationTest` | `integrationTest` | `EventQueryPlanIT` | `QueryPlan` (`EXPLAIN (GENERIC_PLAN)`), `TicketingPostgres.analyze` | Sayfa sorguları birincil anahtar indeksinden okunuyor; `Seq Scan` ve `Sort` yok. 100 bin satır ve `ANALYZE` ile: küçük tabloda plan farklıdır (step-02.4) |
 | **UUID sırası** | `src/integrationTest` | `integrationTest` | `UuidOrderIT` | `JdbcTemplate`, `unnest` | Sahte deponun (Java) ve PostgreSQL'in kimlik sırası aynı; UUID v4'te farklı (step-02.4) |
 | **Hata mesajı değişikliği** | `src/integrationTest` | `integrationTest` | `ErrorMessageOverrideIT` | `AbstractErrorMessageOverrideIT` (platform-starter testFixtures), Keycloak, PostgreSQL | ADMIN bir mesajı deploy etmeden değiştirir, yanıt hemen değişir, silince dosyadaki geri gelir; ADMIN olmayan değiştiremez; bozuk mesaj ve bilinmeyen kod reddedilir; platformun migration'ı kendi geçmişinde (step-02.5); hata yanıtı önbellekten, API'yi atlayan satır önbellek atılana kadar görünmez, `cache.gets` isabeti artar (step-02.6). Veritabanı olan dört serviste |
+| **Eşzamanlılık** | `src/integrationTest` | `integrationTest` | `EventConcurrencyIT` | Keycloak, PostgreSQL, `pg_stat_activity`, iki thread | Satırı tutan bir işlem varken aynı etkinliğe iki komut: ikisi de bekler, bırakılınca ikisi de uygulanır (kayıp güncelleme yok); kilit 5 saniyeden uzun tutulursa 409; eski ETag 412 (step-03) |
+| **Koşullu istek** | `src/integrationTest` | `integrationTest` | `ConditionalRequestIT` (platform-starter) | `RestTestClient`, deneme controller'ı | `If-Match` biçimleri (`*`, liste, zayıf, bozuk), 412 ve 409 ProblemDetail, OpenAPI'de `If-Match` ve 412 (step-03) |
 | **Contract** | step-05 | | | Spring Cloud Contract | Servisler arası API ve mesaj sözleşmesi |
 | **Smoke** | step-05 | | | Java betiği (`java SmokeTest.java`) | Dağıtım sonrası "sistem ayakta mı?" |
 | **Yük** | step-04 | | | Gatling | Eşzamanlılık ve performans |
-| **Mutasyon** | step-03 | | | PIT | Testler gerçekten hata yakalıyor mu? |
+| **Mutasyon** | `src/test` | `pitest` (`check` çalıştırır) | | PIT 1.31 (build-logic `ticketing.mutation-testing`) | Testler gerçekten hata yakalıyor mu? Kod küçük küçük bozulur, birim testleri her bozuk sürümde koşar; domain ve application paketleri, skor en az %90 (step-03) |
 | **E2E** | step-13 | | | | Kritik kullanıcı akışları |
 
 `./gradlew check` hem `test` hem `integrationTest` görevlerini çalıştırır. Önce hızlı testler çalışır.
@@ -67,7 +70,11 @@ Domain mantığı (koltuk kuralları, saga durum geçişleri) yine unit testlerl
 10. **Kapsam alt eşiği** ([ADR-0019](adr/0019-test-kapsami-jacoco.md), step-01.20): her projede `test` ve
     `integrationTest` birlikte ölçülür; satır en az %80, dal en az %70. Altında `./gradlew check` kırılır. Eşik bir
     alt sınırdır, hedef değil: kapsam testin bir satırı **çalıştırdığını** gösterir, sonucu **doğruladığını**
-    göstermez (bunu step-03'te PIT ölçer). Rapor: `build/reports/jacoco/test/html/index.html`.
+    göstermez (bunu PIT ölçer, kural 11). Rapor: `build/reports/jacoco/test/html/index.html`.
+11. **Mutasyon skoru alt eşiği** ([ADR-0028](adr/0028-eszamanlilik-satir-kilidi-ve-surum.md), step-03): PIT domain ve
+    application paketlerini bozar, birim testlerini koşar; testlerden biri kırılmazsa mutasyon "yaşar". Skor en az %90,
+    altında `./gradlew check` kırılır. Yaşayan mutasyon ya eksik bir testi ya da eşdeğer (hiçbir testin göremeyeceği) bir
+    değişikliği gösterir. Rapor: `build/reports/pitest/index.html`.
 
 ## event-service'te aynı bileşen, üç seviye
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bir projenin JaCoCo kapsamını Markdown olarak yazar (ADR-0019, ADR-0020).
+# Bir projenin JaCoCo kapsamını ve PIT mutasyon skorunu Markdown olarak yazar (ADR-0019, ADR-0020, ADR-0028).
 #
 #   .github/scripts/coverage-summary.sh event-service >> "$GITHUB_STEP_SUMMARY"
 #
@@ -7,7 +7,27 @@
 # (ölçülecek sınıf yok) toplam da yoktur. Ek araç gerekmez: Windows'taki Git Bash'te ve Ubuntu runner'da aynı çalışır.
 set -euo pipefail
 
+mutations() {
+  local report="$1/build/reports/pitest/mutations.xml"
+  echo
+  echo "### Mutasyon: $1"
+  echo
+  if [[ ! -f "$report" ]]; then
+    # Mutasyon yoksa PIT rapor yazmaz.
+    echo "Rapor yok: domain ve application paketlerinde mutasyon yok ya da build PIT'ten önce kırıldı."
+    return
+  fi
+  # Her <mutation> bir öğe; öldürülen (ya da zaman aşımına uğrayan) detected='true' taşır.
+  local total detected
+  total="$(grep -o "<mutation " "$report" | wc -l)"
+  detected="$(grep -o "detected='true'" "$report" | wc -l)"
+  awk -v d="$detected" -v t="$total" \
+    'BEGIN { printf "| Skor | Alt eşik |\n|---|---|\n| %%%.0f (%d/%d) | %%90 |\n", 100 * d / t, d, t }'
+}
+
 project="${1:?kullanım: coverage-summary.sh <proje>}"
+# Kapsam bölümü erken çıksa da (rapor yok) mutasyon bölümü yazılsın.
+trap 'mutations "$project"' EXIT
 report="$project/build/reports/jacoco/test/jacocoTestReport.xml"
 
 echo "### Kapsam: $project"

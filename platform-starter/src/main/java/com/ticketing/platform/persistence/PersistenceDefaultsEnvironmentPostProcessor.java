@@ -11,7 +11,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
 /**
- * Veritabanı bağlantısının, Flyway'in ve JPA'nın varsayılanları (ADR-0022 - ADR-0025): tek veritabanı ({@code ticketing}),
+ * Veritabanı bağlantısının, Flyway'in ve JPA'nın varsayılanları (ADR-0022 - ADR-0025, ADR-0028): tek veritabanı ({@code ticketing}),
  * servis başına bir şema ve iki rol. Servis yalnızca şemasının adını verir:
  *
  * <pre>{@code
@@ -30,6 +30,7 @@ import org.springframework.core.env.MapPropertySource;
  *   <li><b>JPA</b> (ADR-0024): Hibernate şemayı değiştirmez, yalnızca entity'lerin tabloya uyduğunu denetler
  *       ({@code ddl-auto=validate}); open-in-view kapalıdır. Koleksiyon fetch join'i ile sayfalama bellekte yapılmaz,
  *       hata verir (ADR-0025).
+ *   <li><b>Satır kilidi</b> en çok 5 saniye beklenir, sonra hata ve 409 (ADR-0028).
  * </ul>
  *
  * <p>Rolleri ve şemayı {@code postgres/init/10-service-schemas.sh} açar.
@@ -48,6 +49,9 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
     static final String LOCAL_PROFILE = "local";
     static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/ticketing";
     static final String OWNER_SUFFIX = "_owner";
+
+    /** Satır kilidini beklemenin üst sınırı, milisaniye (ADR-0028). */
+    static final int LOCK_TIMEOUT_MILLIS = 5000;
 
     /**
      * Platformun Flyway callback'leri ({@code afterMigrate.sql}). Servisin migration'larıyla aynı yerde olsaydı her
@@ -109,6 +113,9 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
         // Koleksiyon fetch join'i ile sayfalama (ADR-0025): SQL'de LIMIT yazılamaz, Hibernate tüm satırları
         // okuyup sayfayı bellekte keser, yalnızca uyarı loglar. Açık: böyle bir sorgu hata verir, sessizce yavaşlamaz.
         defaults.put("spring.jpa.properties.hibernate.query.fail_on_pagination_over_collection_fetch", true);
+        // Satır kilidi (ADR-0028): PostgreSQL'in varsayılanı sonsuz beklemektir (lock_timeout = 0). Kilidi tutan işlem
+        // takılırsa bekleyen istekler bağlantı havuzunu tüketir. 5 saniyede alınamayan kilit hata verir, yanıt 409.
+        defaults.put("spring.jpa.properties.jakarta.persistence.lock.timeout", LOCK_TIMEOUT_MILLIS);
 
         if (environment.matchesProfiles(LOCAL_PROFILE)) {
             defaults.put("spring.datasource.password", schema);

@@ -94,6 +94,7 @@ public class TicketingExceptionHandler extends ResponseEntityExceptionHandler {
                     case NOT_FOUND -> HttpStatus.NOT_FOUND;
                     case ACCESS_DENIED -> HttpStatus.FORBIDDEN;
                     case CONFLICT -> HttpStatus.CONFLICT;
+                    case PRECONDITION_FAILED -> HttpStatus.PRECONDITION_FAILED;
                 };
             case ApiCallException _ -> HttpStatus.BAD_GATEWAY;
             case SystemException _ -> HttpStatus.INTERNAL_SERVER_ERROR;

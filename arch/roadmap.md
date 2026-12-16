@@ -71,11 +71,19 @@ teknolojisine göre `@DataJpaTest` ya da eşdeğeri.
 | `step-02.5` | 0026 Hata kataloğu: veritabanı katmanı | platform-starter: kendi migration'ı kendi geçmişiyle (`platform_schema_history`, `FlywayMigrationStrategy`, baseline 0), `error_message` tablosu yalnızca değişiklikler; zincir DB → dosya, dil başına (`DatabaseErrorCatalog`), bozuk ya da kapalı DB dosyaya düşer; ADMIN API `/api/v1/admin/error-messages` (anahtar, dil, MessageFormat, parametre sayısı denetlenir); dört serviste `ErrorMessageOverrideIT`; testlerde Hikari havuzu küçük |
 | `step-02.6` | 0027 Hata kataloğu: L1 önbellek | platform-starter `CachingErrorMessageStore`: Caffeine, tablonun tamamı tek kopyada (değişikliği olmayan kod da önbellekten); `refreshAfterWrite` 30 saniye (`ticketing.errors.cache.refresh`), arka planda, veritabanı kapalıysa eski kopya kalır; bu kopyadaki değişiklik kopyayı hemen atar; Micrometer `cache.gets{cache=error-messages}`; Caffeine build-logic `ticketing.persistence` ile dört serviste; `ErrorMessageOverrideIT` hata yanıtının önbellekten geldiğini ölçer |
 
+## step-03: Eşzamanlılık
+
+Planda "optimistic locking" yazıyordu; karar satır kilidi oldu, sürüm (`@Version`) ETag ve ikinci savunma hattı olarak
+kaldı (ADR-0028).
+
+| Tag | ADR | İçerik |
+|---|---|---|
+| `step-03` | 0028 Eşzamanlılık: satır kilidi, sürüm, PIT | event-service: komut satırı `SELECT ... FOR NO KEY UPDATE` ile kilitler (`PESSIMISTIC_WRITE`), sıra kilit → görünürlük (404) → sürüm (412) → kural; `V2__add_event_version.sql`, `@Version`, yanıtta `ETag` ve `version`; platform-starter `ExpectedVersion` (`If-Match`: `*`, liste, zayıf etiket tutmaz), `PLT-BUS-0002` 412, `PLT-BUS-0003` 409 (`ConcurrencyFailureException`), kilit bekleme sınırı 5 saniye, OpenAPI'ye `If-Match` ve 412; yeniden deneme yok; `EventConcurrencyIT` (iki komut aynı anda, ikisi de uygulanır; kilit süresi aşılınca 409; eski ETag 412); build-logic `ticketing.mutation-testing`: PIT 1.31, domain ve application, `check`'e bağlı, eşik %90 (event-service %100, platform-starter %96) |
+
 ## Sonraki adımlar
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-03 | Optimistic locking (`@Version`) | Eşzamanlılık testi, PIT mutation testing |
 | step-04 | Redis cache ve koltuk hold (`SET NX PX`); hata kataloğu için Redis L2 cache ve pub/sub ile L1 temizleme | Gatling yük testi (aynı koltuğa 500 istek) |
 | step-05 | booking- ve payment-service iş mantığı, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
 | step-06 | Distributed tracing ve logging (OpenTelemetry, LGTM) | Trace doğrulama |

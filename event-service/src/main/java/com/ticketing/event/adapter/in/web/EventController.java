@@ -3,8 +3,10 @@ package com.ticketing.event.adapter.in.web;
 import com.ticketing.event.application.port.in.EventCommands;
 import com.ticketing.event.application.port.in.EventCommands.CreateEventCommand;
 import com.ticketing.event.application.port.in.EventQueries;
+import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -42,6 +44,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  *       {@code POST /events/{id}/publish}, {@code /reschedule}, {@code /cancel}.
  *   <li>Oluşturma {@code 201 Created} ve {@code Location} başlığı döner.
  *   <li>Liste cursor ile sayfalanır: {@code ?limit=20&after=<id>}.
+ *   <li>Tek etkinlik yanıtı sürümü {@code ETag} başlığında taşır; değiştiren komutlar {@code If-Match} alabilir
+ *       (ADR-0028). Başlık ve 412 belgeye platformdan kendiliğinden girer.
  *   <li>Yetki (ADR-0014): rol uç noktada ({@code @PreAuthorize}), sahiplik domain'de. Okuma CUSTOMER, değiştirme
  *       ORGANIZER ister; hiyerarşi sayesinde ADMIN her ikisine de girer.
  *   <li>Belge (ADR-0015): {@code @Operation} her işlemin kalıcı adını ({@code operationId}; üretilen istemcide metot
@@ -57,6 +61,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RestController
 @RequestMapping("/api/v{version}/events")
 class EventController {
+
+    private static final String ETAG = "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match başlığına yazılır.";
 
     private final EventCommands commands;
     private final EventQueries queries;
@@ -76,7 +82,10 @@ class EventController {
     @ApiResponse(
             responseCode = "201",
             description = "Oluşturuldu",
-            headers = @Header(name = "Location", description = "Yeni etkinliğin adresi"))
+            headers = {
+                @Header(name = "Location", description = "Yeni etkinliğin adresi"),
+                @Header(name = "ETag", description = ETAG)
+            })
     @ApiResponse(
             responseCode = "400",
             description = "Gövde geçersiz (`PLT-VAL-0001`) ya da başlangıç zamanı geçmişte (`EVT-VAL-0004`)")
@@ -88,19 +97,19 @@ class EventController {
                 .path("/{id}")
                 .buildAndExpand(event.id())
                 .toUri();
-        return ResponseEntity.created(location).body(EventResponse.from(event));
+        return ResponseEntity.created(location).eTag(etag(event)).body(EventResponse.from(event));
     }
 
     @GetMapping(path = "/{id}", version = "1")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(operationId = "getEvent", summary = "Tek etkinliği döner")
-    @ApiResponse(responseCode = "200", description = "Etkinlik")
+    @ApiResponse(responseCode = "200", description = "Etkinlik", headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(
             responseCode = "404",
             description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`). İkisi ayırt edilmez: taslağın"
                     + " varlığı sızmaz.")
     ResponseEntity<EventResponse> get(@PathVariable UUID id, AuthenticatedUser user) {
-        return ResponseEntity.ok(EventResponse.from(queries.get(new EventId(id), requester(user))));
+        return withVersion(queries.get(new EventId(id), requester(user)));
     }
 
     @GetMapping(version = "1")
@@ -123,35 +132,50 @@ class EventController {
     @PostMapping(path = "/{id}/publish", version = "1")
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(operationId = "publishEvent", summary = "Taslağı yayınlar; etkinlik herkese görünür olur")
-    @ApiResponse(responseCode = "200", description = "Yayınlandı")
+    @ApiResponse(responseCode = "200", description = "Yayınlandı", headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)")
     @ApiResponse(responseCode = "409", description = "Etkinlik taslak değil (`EVT-BUS-0002`)")
-    EventResponse publish(@PathVariable UUID id, AuthenticatedUser user) {
-        return EventResponse.from(commands.publish(new EventId(id), requester(user)));
+    ResponseEntity<EventResponse> publish(@PathVariable UUID id, ExpectedVersion expected, AuthenticatedUser user) {
+        return withVersion(commands.publish(new EventId(id), expected, requester(user)));
     }
 
     @PostMapping(path = "/{id}/reschedule", version = "1")
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(operationId = "rescheduleEvent", summary = "Etkinliği yeni bir zamana erteler")
-    @ApiResponse(responseCode = "200", description = "Ertelendi")
+    @ApiResponse(responseCode = "200", description = "Ertelendi", headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(
             responseCode = "400",
             description = "Yeni zaman geçmişte (`EVT-VAL-0004`) ya da gövde geçersiz (`PLT-VAL-0001`)")
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)")
     @ApiResponse(responseCode = "409", description = "Etkinlik iptal edilmiş (`EVT-BUS-0003`)")
-    EventResponse reschedule(
-            @PathVariable UUID id, @Valid @RequestBody RescheduleEventRequest request, AuthenticatedUser user) {
-        return EventResponse.from(commands.reschedule(new EventId(id), request.startsAt(), requester(user)));
+    ResponseEntity<EventResponse> reschedule(
+            @PathVariable UUID id,
+            @Valid @RequestBody RescheduleEventRequest request,
+            ExpectedVersion expected,
+            AuthenticatedUser user) {
+        return withVersion(commands.reschedule(new EventId(id), request.startsAt(), expected, requester(user)));
     }
 
     @PostMapping(path = "/{id}/cancel", version = "1")
     @PreAuthorize("hasRole('ORGANIZER')")
     @Operation(operationId = "cancelEvent", summary = "Etkinliği iptal eder")
-    @ApiResponse(responseCode = "200", description = "İptal edildi")
+    @ApiResponse(
+            responseCode = "200",
+            description = "İptal edildi",
+            headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)")
     @ApiResponse(responseCode = "409", description = "Etkinlik zaten iptal edilmiş (`EVT-BUS-0003`)")
-    EventResponse cancel(@PathVariable UUID id, AuthenticatedUser user) {
-        return EventResponse.from(commands.cancel(new EventId(id), requester(user)));
+    ResponseEntity<EventResponse> cancel(@PathVariable UUID id, ExpectedVersion expected, AuthenticatedUser user) {
+        return withVersion(commands.cancel(new EventId(id), expected, requester(user)));
+    }
+
+    /** Tek etkinlik yanıtı, sürümü {@code ETag} başlığında (ADR-0028). */
+    private static ResponseEntity<EventResponse> withVersion(Event event) {
+        return ResponseEntity.ok().eTag(etag(event)).body(EventResponse.from(event));
+    }
+
+    private static String etag(Event event) {
+        return ExpectedVersion.etag(event.version());
     }
 
     /** Token'daki kullanıcı -> domain'in kavramı. Domain Spring Security'yi bilmez (ADR-0010, ADR-0014). */

@@ -36,6 +36,10 @@ public final class BusinessException extends TicketingException {
         /** Kaynak görünüyor ama bu kullanıcı onu yönetemez (sahiplik, ADR-0014). HTTP 403. */
         ACCESS_DENIED,
         /** Kaynağın şu anki durumu buna izin vermiyor, ör. yayınlanmış etkinliği yeniden yayınlamak. HTTP 409. */
-        CONFLICT
+        CONFLICT,
+        /**
+         * İstemcinin koşulu tutmadı: okuduğu sürüm artık güncel değil ({@code If-Match}, ADR-0028). HTTP 412.
+         */
+        PRECONDITION_FAILED
     }
 }

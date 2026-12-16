@@ -6,11 +6,13 @@ import com.ticketing.event.application.port.out.EventRepository;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.error.BusinessException;
 import com.ticketing.platform.error.BusinessException.Reason;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -53,26 +55,24 @@ class EventService implements EventCommands, EventQueries {
     }
 
     @Override
-    public Event publish(EventId id, Requester requester) {
-        return update(id, requester, event -> event.publish(requester));
+    public Event publish(EventId id, ExpectedVersion expected, Requester requester) {
+        return update(id, expected, requester, event -> event.publish(requester));
     }
 
     @Override
-    public Event reschedule(EventId id, Instant newStartsAt, Requester requester) {
-        return update(id, requester, event -> event.reschedule(newStartsAt, clock.instant(), requester));
+    public Event reschedule(EventId id, Instant newStartsAt, ExpectedVersion expected, Requester requester) {
+        return update(id, expected, requester, event -> event.reschedule(newStartsAt, clock.instant(), requester));
     }
 
     @Override
-    public Event cancel(EventId id, Requester requester) {
-        return update(id, requester, event -> event.cancel(requester));
+    public Event cancel(EventId id, ExpectedVersion expected, Requester requester) {
+        return update(id, expected, requester, event -> event.cancel(requester));
     }
 
     @Override
     @Transactional(readOnly = true)
     public Event get(EventId id, Requester requester) {
-        return events.findById(id)
-                .filter(event -> event.isVisibleTo(requester))
-                .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", id.value()));
+        return visible(events.findById(id), id, requester);
     }
 
     @Override
@@ -88,15 +88,26 @@ class EventService implements EventCommands, EventQueries {
     }
 
     /**
-     * Göremediği etkinlik kullanıcı için yoktur (404); var olduğunu bile öğrenmez. Görebildiği ama yönetemediği
-     * etkinlikte domain komutu reddeder (403).
+     * Komutun iskeleti: kilitle ve oku, sürümü denetle, domain komutunu uygula, yaz (ADR-0028).
      *
-     * <p>{@code get} burada aynı nesneden çağrılır, Spring'in proxy'sinden geçmez: {@code readOnly} uygulanmaz,
-     * komutun yazan işlemi sürer. Okuma ve yazma böylece tek işlemdedir.
+     * <ul>
+     *   <li><b>Kilit:</b> {@code findForUpdate} satırı işlem bitene kadar kilitler. Aynı etkinliğe aynı anda gelen ikinci
+     *       komut burada bekler; ilki bitince güncel hâli okur ve kuralı ona uygular. Kilit olmasaydı ikisi de eski hâli
+     *       okur, ikincinin {@code UPDATE}'i ilkinin yazdığını ezerdi (kayıp güncelleme).
+     *   <li><b>Görünürlük:</b> göremediği etkinlik kullanıcı için yoktur (404); var olduğunu bile öğrenmez.
+     *   <li><b>Sürüm:</b> istemci {@code If-Match} gönderdiyse ve etkinlik o sürümden bu yana değiştiyse 412. Kilit
+     *       aynı anda gelen istekleri sıraya koyar; sürüm, dakikalar önce okunmuş eski bir hâle dayanan isteği yakalar.
+     *   <li><b>Domain:</b> görebildiği ama yönetemediği etkinlikte 403, durum uygun değilse 409.
+     * </ul>
      */
-    private Event update(EventId id, Requester requester, UnaryOperator<Event> change) {
-        Event changed = change.apply(get(id, requester));
-        events.update(changed);
-        return changed;
+    private Event update(EventId id, ExpectedVersion expected, Requester requester, UnaryOperator<Event> change) {
+        Event current = visible(events.findForUpdate(id), id, requester);
+        expected.check(current.version());
+        return events.update(change.apply(current));
+    }
+
+    private static Event visible(Optional<Event> found, EventId id, Requester requester) {
+        return found.filter(event -> event.isVisibleTo(requester))
+                .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", id.value()));
     }
 }

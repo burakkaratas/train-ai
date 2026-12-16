@@ -115,12 +115,16 @@ public abstract class AbstractErrorModelIT {
                 .isEqualTo(TRACE_ID);
     }
 
-    /** Hata yanıtını yalnızca platform-starter yazar; servis kendi {@code @ControllerAdvice}'ını eklememiş. */
+    /**
+     * Hata yanıtını yalnızca platform-starter yazar; servis kendi {@code @ControllerAdvice}'ını eklememiş. Platformun
+     * birden çok işleyicisi olabilir (ör. veritabanı olan serviste eşzamanlı değişiklik, ADR-0028); hepsi aynı pakette.
+     */
     @Test
     void onlyThePlatformHandlesErrors() {
         assertThat(context.getBeansWithAnnotation(ControllerAdvice.class).values())
                 .extracting(bean -> bean.getClass().getName())
                 .filteredOn(name -> name.startsWith("com.ticketing."))
-                .containsExactly("com.ticketing.platform.error.web.TicketingExceptionHandler");
+                .contains("com.ticketing.platform.error.web.TicketingExceptionHandler")
+                .allMatch(name -> name.startsWith("com.ticketing.platform.error.web."));
     }
 }

@@ -28,6 +28,10 @@ public final class PlatformErrorCodes {
 
     /** Hata kataloğunda böyle bir anahtar yok (404). */
     public static final String CATALOG_KEY_UNKNOWN = "PLT-BUS-0001";
+    /** Koşullu istek: {@code If-Match} kaynağın güncel sürümüyle uyuşmuyor (412, ADR-0028). */
+    public static final String VERSION_STALE = "PLT-BUS-0002";
+    /** Kaynak aynı anda başka bir istekle değiştiriliyor: kilit beklemesi zaman aşımı ya da sürüm çakışması (409). */
+    public static final String CONCURRENT_MODIFICATION = "PLT-BUS-0003";
 
     /** Token yok, geçersiz ya da süresi dolmuş (401). */
     public static final String AUTHENTICATION_REQUIRED = "PLT-SEC-0001";

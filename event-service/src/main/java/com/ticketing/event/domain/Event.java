@@ -27,6 +27,10 @@ import java.util.Objects;
  * <p><b>Hatalar (ADR-0016):</b> Kural ihlali kodlu bir exception'dır; mesaj event-service'in kataloğundadır
  * ({@code errors/messages.properties}). Değişmez bozulursa {@code ValidationException} (400). Durum uygun değilse
  * {@code BusinessException(CONFLICT)} (409). Sahibi değilse {@code BusinessException(ACCESS_DENIED)} (403).
+ *
+ * <p><b>Sürüm (ADR-0028):</b> {@code version}, saklanan hâlin kaç kez değiştiğidir. Domain onu artırmaz: komutlar
+ * okudukları sürümü taşır, yeni sürümü depo yazar. İstemci onu {@code ETag} olarak görür; {@code If-Match} ile
+ * gönderirse ve sürüm bu arada değiştiyse komut uygulanmaz (412).
  */
 public record Event(
         EventId id,
@@ -35,7 +39,8 @@ public record Event(
         String venue,
         Instant startsAt,
         int capacity,
-        EventStatus status) {
+        EventStatus status,
+        long version) {
 
     public Event {
         Objects.requireNonNull(id, "id");
@@ -63,7 +68,7 @@ public record Event(
             int capacity,
             Instant now) {
         requireFuture(startsAt, now);
-        return new Event(id, organizerId, name, venue, startsAt, capacity, EventStatus.DRAFT);
+        return new Event(id, organizerId, name, venue, startsAt, capacity, EventStatus.DRAFT, 0);
     }
 
     /** Bu kullanıcı etkinliği yönetebilir mi? Sahibi veya yönetici. */
@@ -91,7 +96,7 @@ public record Event(
         requireManagedBy(requester);
         requireNotCancelled();
         requireFuture(newStartsAt, now);
-        return new Event(id, organizerId, name, venue, newStartsAt, capacity, status);
+        return new Event(id, organizerId, name, venue, newStartsAt, capacity, status, version);
     }
 
     public Event cancel(Requester requester) {
@@ -101,7 +106,7 @@ public record Event(
     }
 
     private Event withStatus(EventStatus newStatus) {
-        return new Event(id, organizerId, name, venue, startsAt, capacity, newStatus);
+        return new Event(id, organizerId, name, venue, startsAt, capacity, newStatus, version);
     }
 
     private void requireManagedBy(Requester requester) {

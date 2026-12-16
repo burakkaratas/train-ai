@@ -21,12 +21,21 @@ public interface EventRepository {
     void add(Event event);
 
     /**
-     * Var olan bir etkinliğin yeni hâlini yazar. Etkinlik aynı işlem (transaction) içinde {@link #findById} ile
-     * okunmuş olmalıdır: oku, domain komutunu uygula, yaz.
+     * Var olan bir etkinliğin yeni hâlini yazar ve saklanan hâli, yeni sürümüyle döner (ADR-0028). Etkinlik aynı işlem
+     * (transaction) içinde {@link #findForUpdate} ile okunmuş olmalıdır: kilitle ve oku, domain komutunu uygula, yaz.
+     * Hiçbir alan değişmediyse yazılmaz, sürüm de artmaz.
      */
-    void update(Event event);
+    Event update(Event event);
 
+    /** Sorgular için: kilit yok. */
     Optional<Event> findById(EventId id);
+
+    /**
+     * Komutlar için: satırı işlem bitene kadar kilitler (ADR-0028, {@code SELECT ... FOR NO KEY UPDATE}). Aynı
+     * etkinliği değiştiren ikinci işlem burada bekler, ilki bitince güncel hâli okur. Kilit en çok 5 saniye beklenir,
+     * sonra {@code ConcurrencyFailureException} (409).
+     */
+    Optional<Event> findForUpdate(EventId id);
 
     /**
      * {@code after}'dan büyük kimlikli, {@code viewer}'ın görebildiği en fazla {@code limit} etkinlik, kimliğe göre artan
