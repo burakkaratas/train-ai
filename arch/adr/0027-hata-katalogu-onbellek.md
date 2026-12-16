@@ -6,6 +6,9 @@ decision-makers: [proje ekibi]
 
 # Hata kataloğu: servis belleğinde önbellek; tablonun tamamı tek kopyada, arka planda yenileme, ölçümler
 
+> **step-04.2 (ADR-0030):** değişiklik artık Redis pub/sub ile her kopyaya duyuruluyor; Redis'te paylaşılan bir kopya
+> (L2) var; yenileme süresinin varsayılanı 30 saniyeden 5 dakikaya çıktı. Aşağısı step-02.6'daki karar.
+
 ## Bağlam ve Problem
 
 ADR-0026'dan beri hata yanıtı `error_message` tablosunu okuyor: her hata yanıtı bir SQL sorgusu. Tablo neredeyse hep

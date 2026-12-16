@@ -46,3 +46,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0027](0027-hata-katalogu-onbellek.md) | Hata kataloğu: servis belleğinde önbellek; tablonun tamamı tek kopyada, arka planda yenileme, ölçümler | accepted | step-02.6 |
 | [0028](0028-eszamanlilik-satir-kilidi-ve-surum.md) | Eşzamanlılık: değişiklik satırı kilitleyerek (`SELECT ... FOR UPDATE`), sürüm `@Version` ile; isteğe bağlı `ETag`/`If-Match`, yeniden deneme yok; mutasyon testi PIT ile CI'da | accepted | step-03 |
 | [0029](0029-redis-servis-basina-acl.md) | Redis: tek sunucu (Redis 8.12), servis başına ACL kullanıcısı ve anahtar öneki; Lettuce; bellek dolunca anahtar atılmaz, kalıcılık yok | accepted | step-04.1 |
+| [0030](0030-hata-katalogu-redis-l2-ve-pubsub.md) | Hata kataloğu: Redis'te paylaşılan kopya (L2), değişiklik pub/sub ile duyurulur; koşullu yazma sayaçla, L1 yenilemesi 5 dakika | accepted | step-04.2 |

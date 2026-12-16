@@ -105,10 +105,15 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
 }
 
 // ADR-0028: kütüphanenin domain'i yok; mutasyon testi buradaki saf mantığa bakar: sürüm karşılaştırması (If-Match) ve
-// hata kataloğu (mesaj seçimi, önbellek). JdbcErrorMessageStore veritabanı ister, IT'lerde sınanır; PIT IT koşmaz.
+// hata kataloğu (mesaj seçimi, önbellek). JdbcErrorMessageStore veritabanı, Redis* sınıfları Redis ister (ADR-0030);
+// IT'lerde sınanırlar, PIT IT koşmaz.
 pitest {
     targetClasses = setOf("com.ticketing.platform.concurrency.*", "com.ticketing.platform.error.catalog.*")
-    excludedClasses = setOf("com.ticketing.platform.concurrency.web.*", "com.ticketing.platform.error.catalog.JdbcErrorMessageStore")
+    excludedClasses = setOf(
+        "com.ticketing.platform.concurrency.web.*",
+        "com.ticketing.platform.error.catalog.JdbcErrorMessageStore",
+        "com.ticketing.platform.error.catalog.Redis*",
+    )
     // error.admin: mesaj değiştirme kuralları katalogun parametre sayımını ve önbelleğin listesini kullanır.
     targetTests = setOf(
         "com.ticketing.platform.concurrency.*",

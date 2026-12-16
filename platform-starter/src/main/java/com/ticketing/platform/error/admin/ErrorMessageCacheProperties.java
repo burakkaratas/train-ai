@@ -5,11 +5,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Hata kataloğu önbelleğinin ayarı ({@code ticketing.errors.cache.*}, ADR-0027).
+ * Hata kataloğu önbelleğinin ayarı ({@code ticketing.errors.cache.*}, ADR-0027, ADR-0030).
  *
- * @param refresh kopya bu süreden eskiyse okunduğunda arka planda yenilenir. Başka bir servis kopyasında yapılan
- *     değişiklik en geç bu kadar sonra görünür (step-04'e kadar).
+ * @param refresh servis belleğindeki kopya (L1) bu süreden eskiyse okunduğunda arka planda yenilenir. Değişiklik
+ *     duyurusu (Redis pub/sub) kaçarsa ya da Redis yoksa, başka bir servis kopyasındaki değişiklik en geç bu kadar
+ *     sonra görünür.
+ * @param sharedTtl Redis'teki paylaşılan kopyanın (L2) süresi. Elle SQL ile yapılan, duyurulmamış değişiklik en geç
+ *     {@code sharedTtl + refresh} sonra görünür.
  */
 @ConfigurationProperties("ticketing.errors.cache")
 public record ErrorMessageCacheProperties(
-        @DefaultValue("30s") Duration refresh) {}
+        @DefaultValue("5m") Duration refresh,
+        @DefaultValue("5m") Duration sharedTtl) {}

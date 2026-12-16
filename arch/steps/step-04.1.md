@@ -66,13 +66,13 @@ cd event-service; ./gradlew bootRun
 Başka bir terminalde, deponun kökünde:
 
 ```powershell
-function R { docker compose exec -T redis redis-cli --no-auth-warning @args }
+function Rcli { docker compose exec -T redis redis-cli --no-auth-warning @args }
 ```
 
 **1. Servis kendi adıyla bağlı.**
 
 ```powershell
-R --user admin --pass admin client list
+Rcli --user admin --pass admin client list
 ```
 
 ```text
@@ -82,11 +82,11 @@ id=8 addr=172.18.0.1:52210 ... name=event ... user=event ...
 **2. Kendi öneki serbest, gerisi yasak.**
 
 ```powershell
-R --user event --pass event set event:demo merhaba EX 60
-R --user event --pass event get event:demo
-R --user event --pass event get booking:demo
-R --user event --pass event flushall
-R --user event --pass event keys '*'
+Rcli --user event --pass event set event:demo merhaba EX 60
+Rcli --user event --pass event get event:demo
+Rcli --user event --pass event get booking:demo
+Rcli --user event --pass event flushall
+Rcli --user event --pass event keys '*'
 ```
 
 ```text
@@ -118,7 +118,7 @@ Servis bir saniyede vazgeçti (yanıt kodu 503). Redis açılınca Lettuce kendi
 **4. Kalıcılık yok.**
 
 ```powershell
-R --user event --pass event get event:demo
+Rcli --user event --pass event get event:demo
 ```
 
 Boş: yeniden başlayan Redis boş açıldı. Koltuk tutmaları için bunun anlamı ADR-0029'da.

@@ -62,7 +62,7 @@ public abstract class AbstractErrorMessageOverrideIT {
     @AfterEach
     void removeOverrides() {
         jdbc.update("delete from error_message");
-        store.invalidate();
+        store.changed();
     }
 
     /** Platformun migration'ı servisinkilerden ayrı geçmişte: başlangıç satırı (0) ve tablonun migration'ı (1). */
@@ -109,13 +109,13 @@ public abstract class AbstractErrorMessageOverrideIT {
 
     /**
      * Tabloya API'yi atlayarak yazılan satır (başka bir servis kopyası, elle SQL): önbellekteki kopya yenilenene kadar
-     * görünmez. Hata yanıtları önbellekten: isabet artar, kaçırma artmaz. Yenileme süresi beklenmez, kopya atılır
-     * (step-04'te başka kopyalardan gelen temizleme mesajı da bunu yapar).
+     * görünmez. Hata yanıtları önbellekten: isabet artar, kaçırma artmaz. Yenileme süresi beklenmez: elle SQL'den sonra
+     * {@code changed()} çağrılır, kopyalar atılır (ADR-0030, {@code AbstractSharedErrorMessageCopyIT}).
      */
     @Test
     void errorResponsesReadTheCacheNotTheTable() {
         // Taze kopya: bağlam önceki testlerden kalmış olabilir, yenileme süresi test sırasında dolmasın.
-        store.invalidate();
+        store.changed();
         assertUnauthenticatedDetail("tr", FILE_MESSAGE_TR);
         double hits = gets("hit");
         double misses = gets("miss");
@@ -130,7 +130,7 @@ public abstract class AbstractErrorMessageOverrideIT {
         assertThat(gets("hit")).isGreaterThanOrEqualTo(hits + 2);
         assertThat(gets("miss")).isEqualTo(misses);
 
-        store.invalidate();
+        store.changed();
         assertUnauthenticatedDetail("tr", "Başka bir kopyadan değişiklik.");
     }
 

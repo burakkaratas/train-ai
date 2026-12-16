@@ -87,7 +87,7 @@ step-04 beş alt adıma bölündü (2026-12-16). ADR numaraları step-03'ün bit
 | Tag | ADR | İçerik |
 |---|---|---|
 | `step-04.1` | 0029 Redis: servis başına ACL | Redis 8.12.2 (compose ve Testcontainers), Lettuce; `redis/start.sh`: servis başına ACL kullanıcısı, anahtar ve kanal öneki (`~event:*`, `&event:*`), `-@dangerous +info -select`, `default` kapalı; `noeviction`, kalıcılık yok; platform-starter bağlantı varsayılanları (`ticketing.redis.namespace`, komut süresi 1 saniye), `RedisNamespace`; build-logic `ticketing.redis` dört serviste (gateway step-12'de); testFixtures `TicketingRedis` her Spring testine kendiliğinden, `AbstractRedisIsolationIT` her serviste; ArchUnit `REDIS_STAYS_IN_ITS_ADAPTER` |
-| `step-04.2` | | Hata kataloğu: Redis L2 önbellek ve pub/sub ile L1 temizleme |
+| `step-04.2` | 0030 Hata kataloğu: Redis L2 ve pub/sub | Tablonun tamamı Redis hash'inde (`event:errors:messages`, 5 dakika); değişiklik tek Lua betiğiyle: sayaç artar, hash silinir, `event:errors:changed`'e yayın; her kopya dinler, L1'i atar (abonelik yeniden kurulunca da); koşullu yazma sayaçla (cache-aside yarışı); Redis kapalıyken tablo; L1 yenilemesi 30 saniyeden 5 dakikaya; `AbstractSharedErrorMessageCopyIT` dört serviste |
 | `step-04.3` | | Koltuk modeli (event-service: salon ve koltuk) |
 | `step-04.4` | | Koltuk tutma (`SET NX PX`) |
 | `step-04.5` | | Gatling yük testi (aynı koltuğa 500 istek) |
@@ -181,7 +181,7 @@ ADR-0016'da.
   | Dil seçimi ve EN: `errors/messages_tr.properties`, `_en`, `errors/platform-messages_tr.properties`, `_en` | step-01.18 |
   | DB: `error_message` tablosu, yalnızca değişiklikler; ADMIN API ile deploy etmeden değiştirme | step-02.5 |
   | L1 Caffeine (servis belleği): tablonun tamamı, arka planda yenileme (30 saniye) | step-02.6 |
-  | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04.2 |
+  | L2 Redis (servis kopyaları arası, 5 dakika) ve pub/sub ile L1 temizleme; L1 yenilemesi 5 dakikaya | step-04.2 |
 
 * **Build sırasında doğrulama** (`ErrorCatalogTest`, her projede): kaynak koddaki her kod katalogda var mı, koddaki tip
   parçası fırlatılan sınıfla uyumlu mu (`new BusinessException(..., "EVT-VAL-...")` hatadır), her mesaj kullanılıyor mu,

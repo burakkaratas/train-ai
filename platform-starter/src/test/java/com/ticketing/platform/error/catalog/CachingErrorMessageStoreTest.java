@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -32,8 +33,8 @@ class CachingErrorMessageStoreTest {
 
     private final FakeDatabase database = new FakeDatabase();
     private final AtomicLong nanos = new AtomicLong();
-    private final CachingErrorMessageStore store =
-            new CachingErrorMessageStore(database, REFRESH, nanos::get, Runnable::run);
+    private final CachingErrorMessageStore store = new CachingErrorMessageStore(
+            database, ErrorMessageSnapshot.of(database), REFRESH, nanos::get, Runnable::run);
 
     @Test
     void theTableIsReadOnceForAllCodes() {
@@ -55,6 +56,38 @@ class CachingErrorMessageStoreTest {
 
         store.delete("PLT-SEC-0001", "tr");
         assertThat(store.find("PLT-SEC-0001", "tr")).isEmpty();
+    }
+
+    /**
+     * Değişiklik paylaşılan kopyaya duyurulur (ADR-0030); başka kopyanın duyurusu ({@code invalidate}) ise yalnızca bu
+     * belleği atar, duyuruyu geri yansıtmaz.
+     */
+    @Test
+    void aChangeIsAnnouncedButAnAnnouncementIsNotEchoed() {
+        AtomicLong announced = new AtomicLong();
+        ErrorMessageSnapshot shared = new ErrorMessageSnapshot() {
+            @Override
+            public Map<MessageKey, String> load() {
+                return ErrorMessageSnapshot.messagesOf(database);
+            }
+
+            @Override
+            public void changed() {
+                announced.incrementAndGet();
+            }
+        };
+        CachingErrorMessageStore announcing =
+                new CachingErrorMessageStore(database, shared, REFRESH, nanos::get, Runnable::run);
+
+        announcing.save("PLT-SEC-0001", "tr", "Giriş yapın.", ADA);
+        announcing.delete("PLT-SEC-0001", "tr");
+        assertThat(announced).hasValue(2);
+
+        assertThat(announcing.find("PLT-SEC-0001", "tr")).isEmpty();
+        database.rows.add(row("PLT-SEC-0001", "tr", "Giriş yapın."));
+        announcing.invalidate();
+        assertThat(announcing.find("PLT-SEC-0001", "tr")).contains("Giriş yapın.");
+        assertThat(announced).hasValue(2);
     }
 
     /** Yönetici listesi önbellekten değil tablodan: kopya eskiyken de son satırları, kimin değiştirdiğiyle gösterir. */
@@ -110,7 +143,8 @@ class CachingErrorMessageStoreTest {
     @Test
     void aRefreshStartedBeforeAChangeDoesNotBringBackTheOldCopy() throws InterruptedException {
         ExecutorService refresher = Executors.newSingleThreadExecutor();
-        CachingErrorMessageStore racing = new CachingErrorMessageStore(database, REFRESH, nanos::get, refresher);
+        CachingErrorMessageStore racing = new CachingErrorMessageStore(
+                database, ErrorMessageSnapshot.of(database), REFRESH, nanos::get, refresher);
         assertThat(racing.find("PLT-SEC-0001", "tr")).isEmpty();
 
         CountDownLatch read = new CountDownLatch(1);

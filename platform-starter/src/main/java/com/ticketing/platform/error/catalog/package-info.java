@@ -7,10 +7,11 @@
  *   <li>{@link com.ticketing.platform.error.catalog.DatabaseErrorCatalog}: veritabanı olan serviste, dosyanın önünde
  *       {@code error_message} tablosundaki değişiklikler; deploy etmeden mesaj değiştirmek için (ADR-0026).
  *   <li>{@link com.ticketing.platform.error.catalog.CachingErrorMessageStore}: tablonun servis belleğindeki kopyası
- *       (Caffeine); hata yanıtı tabloya gitmez, kopya arka planda yenilenir (ADR-0027).
+ *       (Caffeine, L1); hata yanıtı tabloya gitmez, kopya arka planda yenilenir (ADR-0027).
+ *   <li>{@link com.ticketing.platform.error.catalog.RedisErrorMessageSnapshot}: Redis'li serviste, kopyanın servis
+ *       kopyaları arasında paylaşılanı (L2); değişiklik pub/sub ile duyurulur, öbür kopyalar hemen görür
+ *       ({@link com.ticketing.platform.error.catalog.RedisErrorMessageListener}, ADR-0030).
  * </ul>
- *
- * <p>Servisler arası önbellek (Redis) ve başka kopyalardaki değişikliğin anında görünmesi step-04'te gelir.
  */
 @NullMarked
 package com.ticketing.platform.error.catalog;
