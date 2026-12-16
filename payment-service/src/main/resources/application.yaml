@@ -19,3 +19,7 @@ management:
 ticketing:
   persistence:
     schema: payment
+  # Redis (ADR-0029): kullanıcı ve anahtar öneki "payment". Bağlantı ayarları platform-starter'dan; üretimde
+  # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
+  redis:
+    namespace: payment

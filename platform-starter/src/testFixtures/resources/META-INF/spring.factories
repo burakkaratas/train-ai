@@ -1,2 +1,3 @@
 org.springframework.test.context.ContextCustomizerFactory=\
-  com.ticketing.platform.test.TicketingPostgresContextCustomizerFactory
+  com.ticketing.platform.test.TicketingPostgresContextCustomizerFactory,\
+  com.ticketing.platform.test.TicketingRedisContextCustomizerFactory

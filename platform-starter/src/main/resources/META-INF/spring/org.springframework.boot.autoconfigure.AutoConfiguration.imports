@@ -5,3 +5,4 @@ com.ticketing.platform.openapi.TicketingOpenApiAutoConfiguration
 com.ticketing.platform.persistence.TicketingPersistenceAutoConfiguration
 com.ticketing.platform.error.admin.TicketingErrorMessageAutoConfiguration
 com.ticketing.platform.concurrency.web.TicketingConcurrencyAutoConfiguration
+com.ticketing.platform.redis.TicketingRedisAutoConfiguration

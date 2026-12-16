@@ -5,6 +5,8 @@ plugins {
     id("ticketing.spring-boot-service")
     // ADR-0022: PostgreSQL, kendi rolü ve şeması (application.yaml: ticketing.persistence.schema).
     id("ticketing.persistence")
+    // ADR-0029: Redis, kendi kullanıcısı ve öneki (application.yaml: ticketing.redis.namespace).
+    id("ticketing.redis")
 }
 
 dependencies {

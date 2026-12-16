@@ -1,5 +1,8 @@
 package com.ticketing.architecture;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -54,6 +57,7 @@ public final class TicketingArchitectureRules {
     private static final String TICKETING_EXCEPTION = "com.ticketing.platform.error.TicketingException";
     private static final String CONTROLLER_ADVICE = "org.springframework.web.bind.annotation.ControllerAdvice";
     private static final String EXCEPTION_HANDLER = "org.springframework.web.bind.annotation.ExceptionHandler";
+    private static final String REDIS_PACKAGE = "org.springframework.data.redis..";
     private static final Set<String> CASE_CONVERSIONS = Set.of("toUpperCase", "toLowerCase");
 
     private TicketingArchitectureRules() {}
@@ -106,10 +110,25 @@ public final class TicketingArchitectureRules {
             .that()
             .resideOutsideOfPackage("..adapter.out.persistence..")
             .should()
-            .dependOnClassesThat()
-            .resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "org.springframework.data..")
+            .dependOnClassesThat(resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "org.springframework.data..")
+                    // Spring Data Redis da org.springframework.data altında; onun kuralı ayrı (REDIS_STAYS_IN_ITS_ADAPTER).
+                    .and(not(resideInAPackage(REDIS_PACKAGE))))
             .because("veritabanı ayrıntısı giden kalıcılık adapter'ına aittir; domain ve uygulama yalnızca portu bilir"
                     + " (ADR-0024)");
+
+    /**
+     * Redis (Spring Data Redis, Lettuce) yalnızca Redis adapter'ında ({@code adapter.out.redis}) kullanılır (ADR-0029).
+     * Anahtar adları, süreler ve Redis'in hataları adapter'da kalır; use case yalnızca portu bilir ("koltuğu tut").
+     */
+    @ArchTest
+    public static final ArchRule REDIS_STAYS_IN_ITS_ADAPTER = noClasses()
+            .that()
+            .resideOutsideOfPackage("..adapter.out.redis..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(REDIS_PACKAGE, "io.lettuce..")
+            .allowEmptyShould(true)
+            .because("Redis ayrıntısı giden Redis adapter'ına aittir; domain ve uygulama yalnızca portu bilir (ADR-0029)");
 
     /**
      * Her REST uç noktası kimin girebileceğini açıkça söyler (ADR-0014). Varsayılan "reddet"tir: yetkisi yazılmamış

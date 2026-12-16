@@ -80,11 +80,22 @@ kaldı (ADR-0028).
 |---|---|---|
 | `step-03` | 0028 Eşzamanlılık: satır kilidi, sürüm, PIT | event-service: komut satırı `SELECT ... FOR NO KEY UPDATE` ile kilitler (`PESSIMISTIC_WRITE`), sıra kilit → görünürlük (404) → sürüm (412) → kural; `V2__add_event_version.sql`, `@Version`, yanıtta `ETag` ve `version`; platform-starter `ExpectedVersion` (`If-Match`: `*`, liste, zayıf etiket tutmaz), `PLT-BUS-0002` 412, `PLT-BUS-0003` 409 (`ConcurrencyFailureException`), kilit bekleme sınırı 5 saniye, OpenAPI'ye `If-Match` ve 412; yeniden deneme yok; `EventConcurrencyIT` (iki komut aynı anda, ikisi de uygulanır; kilit süresi aşılınca 409; eski ETag 412); build-logic `ticketing.mutation-testing`: PIT 1.31, domain ve application, `check`'e bağlı, eşik %90 (event-service %100, platform-starter %96) |
 
+## step-04: Redis
+
+step-04 beş alt adıma bölündü (2026-12-16). ADR numaraları step-03'ün bittiği yerden sürer (`step-04.1` → ADR-0029).
+
+| Tag | ADR | İçerik |
+|---|---|---|
+| `step-04.1` | 0029 Redis: servis başına ACL | Redis 8.12.2 (compose ve Testcontainers), Lettuce; `redis/start.sh`: servis başına ACL kullanıcısı, anahtar ve kanal öneki (`~event:*`, `&event:*`), `-@dangerous +info -select`, `default` kapalı; `noeviction`, kalıcılık yok; platform-starter bağlantı varsayılanları (`ticketing.redis.namespace`, komut süresi 1 saniye), `RedisNamespace`; build-logic `ticketing.redis` dört serviste (gateway step-12'de); testFixtures `TicketingRedis` her Spring testine kendiliğinden, `AbstractRedisIsolationIT` her serviste; ArchUnit `REDIS_STAYS_IN_ITS_ADAPTER` |
+| `step-04.2` | | Hata kataloğu: Redis L2 önbellek ve pub/sub ile L1 temizleme |
+| `step-04.3` | | Koltuk modeli (event-service: salon ve koltuk) |
+| `step-04.4` | | Koltuk tutma (`SET NX PX`) |
+| `step-04.5` | | Gatling yük testi (aynı koltuğa 500 istek) |
+
 ## Sonraki adımlar
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-04 | Redis cache ve koltuk hold (`SET NX PX`); hata kataloğu için Redis L2 cache ve pub/sub ile L1 temizleme | Gatling yük testi (aynı koltuğa 500 istek) |
 | step-05 | booking- ve payment-service iş mantığı, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
 | step-06 | Distributed tracing ve logging (OpenTelemetry, LGTM) | Trace doğrulama |
 | step-07 | Resilience: Spring 7 `@Retryable` ve Resilience4j | WireMock ile hata enjeksiyonu, circuit breaker testleri |
@@ -170,7 +181,7 @@ ADR-0016'da.
   | Dil seçimi ve EN: `errors/messages_tr.properties`, `_en`, `errors/platform-messages_tr.properties`, `_en` | step-01.18 |
   | DB: `error_message` tablosu, yalnızca değişiklikler; ADMIN API ile deploy etmeden değiştirme | step-02.5 |
   | L1 Caffeine (servis belleği): tablonun tamamı, arka planda yenileme (30 saniye) | step-02.6 |
-  | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04 |
+  | L2 Redis (servisler arası) ve pub/sub ile L1 temizleme | step-04.2 |
 
 * **Build sırasında doğrulama** (`ErrorCatalogTest`, her projede): kaynak koddaki her kod katalogda var mı, koddaki tip
   parçası fırlatılan sınıfla uyumlu mu (`new BusinessException(..., "EVT-VAL-...")` hatadır), her mesaj kullanılıyor mu,

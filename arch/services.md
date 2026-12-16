@@ -70,7 +70,7 @@ flowchart LR
 | Keycloak (OIDC) | 8180 (yönetim portu 9000 host'a açık değil) | step-01.13 |
 | Keycloak'ın PostgreSQL'i | host'a açık değil | step-01.13 |
 | PostgreSQL | 5432 | step-02 |
-| Redis | 6379 | step-04 |
+| Redis | 6379 | step-04.1 (servis başına ACL kullanıcısı ve önek, ADR-0029) |
 | Kafka | 9092 | step-08 |
 | Kafka UI | 8090 | step-08 |
 | Grafana (otel-lgtm) | 3000 | step-06 |

@@ -28,12 +28,16 @@ dependencies {
     // Micrometer'ı her serviste Actuator.
     compileOnly(libs.caffeine)
     compileOnly(libs.micrometer.core)
+    // ADR-0029: Redis bağlantısının varsayılanları ve anahtar adları. Spring Data Redis'i Redis kullanan servis getirir
+    // (build-logic ticketing.redis); gateway'e girmez.
+    compileOnly(libs.spring.boot.starter.data.redis)
 
     testImplementation(libs.spring.boot.starter.webmvc)
     // Katalog birim testleri DataAccessException'ı tanımalı. Starter değil: Boot'un DataSource auto-configuration'ı
     // platform-starter'ın veritabanısız testlerine girmesin.
     testImplementation(libs.spring.jdbc)
     testImplementation(libs.caffeine)
+    testImplementation(libs.spring.boot.starter.data.redis)
     testImplementation(libs.spring.boot.starter.actuator)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)
@@ -54,6 +58,11 @@ dependencies {
     testFixturesCompileOnly(libs.spring.boot.starter.data.jpa.test)
     // ADR-0027: önbelleğin ölçümleri. Micrometer'ı servisin Actuator'ı getirir.
     testFixturesCompileOnly(libs.micrometer.core)
+    // ADR-0029: servislerin testlerindeki Redis (TicketingRedis, AbstractRedisIsolationIT). Yalnızca derleme için: Spring Data
+    // Redis'i servis kendi getirir (build-logic ticketing.redis), gateway'in testlerine girmez.
+    testFixturesCompileOnly(libs.spring.boot.starter.data.redis)
+    // Redis sağlık denetimi (DataRedisHealthIndicator) Actuator'ın sağlık API'sine dayanır; servislerde Actuator var.
+    testFixturesCompileOnly(libs.spring.boot.starter.actuator)
     testFixturesApi(libs.spring.boot.starter.webmvc.test)
     testFixturesApi(libs.spring.boot.resttestclient)
     testFixturesImplementation(libs.jspecify)
@@ -84,6 +93,14 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
     from(layout.projectDirectory.dir("../postgres")) {
         include("init/*.sh")
         into("postgres")
+    }
+}
+
+// Tek kaynak: Redis container'ı, docker compose'un başlatma betiğinin aynısıyla açılır (ADR-0029).
+tasks.named<ProcessResources>("processTestFixturesResources") {
+    from(layout.projectDirectory.dir("../redis")) {
+        include("start.sh")
+        into("redis")
     }
 }
 
