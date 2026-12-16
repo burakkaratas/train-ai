@@ -1,0 +1,141 @@
+package com.ticketing.event.adapter.out.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.ticketing.event.domain.Event;
+import com.ticketing.event.domain.EventId;
+import com.ticketing.event.domain.EventStatus;
+import com.ticketing.event.domain.OrganizerId;
+import com.ticketing.event.domain.Requester;
+import jakarta.persistence.EntityManagerFactory;
+import java.time.Instant;
+import java.util.UUID;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Kalıcılık adapter'ı, gerçek PostgreSQL'de (ADR-0024). {@code @DataJpaTest} yalnızca JPA katmanını açar: entity'ler,
+ * Spring Data depoları, Flyway; web ve güvenlik yok. Veritabanı platform-starter'ın container'ıdır (ADR-0022), gömülü
+ * bir H2 değil.
+ *
+ * <p>Her test bir işlemdir ve sonunda geri alınır (rollback): testler birbirinin verisini görmez. Tuzak: Hibernate SQL'i
+ * işlem biterken yazar; geri alınan bir testte hiç yazmayabilir. Bu yüzden testler {@code flush()} ile SQL'i şimdi
+ * yazdırır, {@code clear()} ile Hibernate'in önbelleğini boşaltır: sonraki okuma gerçekten veritabanından gelir.
+ */
+@DataJpaTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@Import(JpaEventRepository.class)
+class JpaEventRepositoryIT {
+
+    private static final Instant STARTS_AT = Instant.parse("2030-06-01T18:00:00Z");
+    private static final UUID ORHAN = UUID.fromString("11111111-1111-4111-8111-111111111111");
+    private static final UUID ZEYNEP = UUID.fromString("22222222-2222-4222-8222-222222222222");
+
+    @Autowired
+    private JpaEventRepository repository;
+
+    @Autowired
+    private TestEntityManager entityManager;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
+
+    /** Kimlikler zamana göre sıralı (UUID v7): her çağrı bir milisaniye sonrası. */
+    private long clock = Instant.parse("2026-12-16T10:00:00Z").toEpochMilli();
+
+    @Test
+    void storesAndReadsAnEvent() {
+        Event event = event(ORHAN, EventStatus.DRAFT);
+
+        repository.add(event);
+        flushAndClear();
+
+        assertThat(repository.findById(event.id())).contains(event);
+    }
+
+    /** {@code Persistable}: atanmış kimlikli yeni entity için önce SELECT yapılmaz, yalnızca INSERT (ADR-0024). */
+    @Test
+    void addingWritesASingleInsert() {
+        Statistics statistics =
+                entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+
+        repository.add(event(ORHAN, EventStatus.DRAFT));
+        entityManager.flush();
+
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+        assertThat(statistics.getEntityInsertCount()).isEqualTo(1);
+    }
+
+    /** Okunan entity değişince Hibernate {@code UPDATE} yazar ("dirty checking"); {@code save} gerekmez. */
+    @Test
+    void updateWritesTheNewState() {
+        Event draft = event(ORHAN, EventStatus.DRAFT);
+        repository.add(draft);
+        flushAndClear();
+
+        Event read = repository.findById(draft.id()).orElseThrow();
+        Event published = read.publish(Requester.user(ORHAN));
+        repository.update(published);
+        flushAndClear();
+
+        assertThat(repository.findById(draft.id()))
+                .get()
+                .extracting(Event::status)
+                .isEqualTo(EventStatus.PUBLISHED);
+    }
+
+    /** İşlem dışında güncelleme sessizce kaybolurdu; adapter bunu reddeder ({@code MANDATORY}). */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void updateRequiresATransaction() {
+        Event event = event(ORHAN, EventStatus.DRAFT);
+
+        assertThatThrownBy(() -> repository.update(event)).isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    /** Taslak yalnızca sahibine ve yöneticiye görünür; sıra kimliğe göre, imleçten sonrası (ADR-0011, ADR-0014). */
+    @Test
+    void listsWhatTheViewerMaySeeInIdOrder() {
+        // Başka testlerin (EventApiIT) kalıcı satırları listeye karışmasın. Silme de testin işlemindedir, sonunda geri
+        // alınır: başka testin verisi kaybolmaz.
+        entityManager.getEntityManager().createQuery("delete from EventEntity").executeUpdate();
+        Event orhanDraft = event(ORHAN, EventStatus.DRAFT);
+        Event zeynepDraft = event(ZEYNEP, EventStatus.DRAFT);
+        Event zeynepPublished = event(ZEYNEP, EventStatus.PUBLISHED);
+        Event orhanCancelled = event(ORHAN, EventStatus.CANCELLED);
+        for (Event event : new Event[] {orhanDraft, zeynepDraft, zeynepPublished, orhanCancelled}) {
+            repository.add(event);
+        }
+        flushAndClear();
+
+        assertThat(repository.findAfter(null, 10, Requester.user(ORHAN)))
+                .containsExactly(orhanDraft, zeynepPublished, orhanCancelled);
+        assertThat(repository.findAfter(null, 10, Requester.user(ZEYNEP)))
+                .containsExactly(zeynepDraft, zeynepPublished, orhanCancelled);
+        assertThat(repository.findAfter(null, 10, Requester.administrator(UUID.randomUUID())))
+                .containsExactly(orhanDraft, zeynepDraft, zeynepPublished, orhanCancelled);
+
+        assertThat(repository.findAfter(null, 2, Requester.user(ORHAN))).containsExactly(orhanDraft, zeynepPublished);
+        assertThat(repository.findAfter(zeynepPublished.id(), 2, Requester.user(ORHAN)))
+                .containsExactly(orhanCancelled);
+    }
+
+    private Event event(UUID organizer, EventStatus status) {
+        return new Event(
+                EventId.newId(clock++), new OrganizerId(organizer), "Konser", "Harbiye", STARTS_AT, 100, status);
+    }
+
+    private void flushAndClear() {
+        entityManager.flush();
+        entityManager.clear();
+    }
+}

@@ -53,7 +53,8 @@ spring-boot-micrometer-tracing-opentelemetry = { module = "org.springframework.b
 micrometer-tracing-bridge-otel = { module = "io.micrometer:micrometer-tracing-bridge-otel" }
 
 # --- Veritabanı (ADR-0022, sürüm BOM'dan gelir) ---
-# JDBC, HikariCP bağlantı havuzu, DataSource sağlık denetimi. Kalıcılık teknolojisi (JPA, Spring Data JDBC, jOOQ) step-02.3'te.
+# JDBC, HikariCP bağlantı havuzu, DataSource sağlık denetimi. Servislerde data-jpa starter'ı bunu da getirir; integrationTest
+# suite'inde JdbcTemplate için doğrudan.
 spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-starter-jdbc" }
 postgresql = { module = "org.postgresql:postgresql" }
 # JdbcTemplate. platform-starter testFixtures'ında compileOnly: veritabanı olmayan gateway'in testlerine JDBC girmesin.
@@ -61,6 +62,9 @@ spring-jdbc = { module = "org.springframework:spring-jdbc" }
 # Flyway (ADR-0023): Boot 4'te ayrı starter; PostgreSQL desteği ayrı modülde (Flyway 10'dan beri).
 spring-boot-starter-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
 flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+# Kalıcılık (ADR-0024): JPA, Hibernate 7 ve Spring Data JPA. Test starter'ı @DataJpaTest dilimini getirir.
+spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
+spring-boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-boot-starter-data-jpa-test" }
 
 # --- Ortak kütüphaneler (sürüm yok: composite build kaynak koddan derler, dependency substitution) ---
 # Tüm servislerin paylaştığı auto-configuration (ADR-0013: güvenlik).

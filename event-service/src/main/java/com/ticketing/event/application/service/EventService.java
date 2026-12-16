@@ -14,13 +14,19 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Etkinlik use case'leri. Giriş portlarını uygular, çıkış portunu ({@link EventRepository}) kullanır.
  *
  * <p>Saat bir {@link Clock} olarak enjekte edilir: testlerde {@code Clock.fixed(...)} ile zaman sabitlenir.
+ *
+ * <p><b>İşlem (transaction) sınırı use case'tir (ADR-0024).</b> Bir komut "oku, domain kuralını uygula, yaz"dır; bu üç
+ * adım tek bir işlemde olmalıdır. Sorgular {@code readOnly}: Hibernate değişiklik aramaz (flush yok), bağlantı salt
+ * okunur açılır. Sınıf düzeyindeki varsayılan yazar; sorgu metotları onu daraltır.
  */
 @Service
+@Transactional
 class EventService implements EventCommands, EventQueries {
 
     private final EventRepository events;
@@ -42,7 +48,8 @@ class EventService implements EventCommands, EventQueries {
                 command.startsAt(),
                 command.capacity(),
                 now);
-        return events.save(event);
+        events.add(event);
+        return event;
     }
 
     @Override
@@ -61,6 +68,7 @@ class EventService implements EventCommands, EventQueries {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Event get(EventId id, Requester requester) {
         return events.findById(id)
                 .filter(event -> event.isVisibleTo(requester))
@@ -68,6 +76,7 @@ class EventService implements EventCommands, EventQueries {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public EventPage list(@Nullable EventId after, int limit, Requester requester) {
         // Bir fazla oku: limit+1. eleman varsa sonraki sayfa da var demektir (ayrı bir COUNT sorgusu gerekmez).
         List<Event> found = events.findAfter(after, limit + 1, requester);
@@ -81,8 +90,13 @@ class EventService implements EventCommands, EventQueries {
     /**
      * Göremediği etkinlik kullanıcı için yoktur (404); var olduğunu bile öğrenmez. Görebildiği ama yönetemediği
      * etkinlikte domain komutu reddeder (403).
+     *
+     * <p>{@code get} burada aynı nesneden çağrılır, Spring'in proxy'sinden geçmez: {@code readOnly} uygulanmaz,
+     * komutun yazan işlemi sürer. Okuma ve yazma böylece tek işlemdedir.
      */
     private Event update(EventId id, Requester requester, UnaryOperator<Event> change) {
-        return events.save(change.apply(get(id, requester)));
+        Event changed = change.apply(get(id, requester));
+        events.update(changed);
+        return changed;
     }
 }

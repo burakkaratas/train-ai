@@ -3,7 +3,6 @@ package com.ticketing.event.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.ticketing.event.adapter.out.memory.InMemoryEventRepository;
 import com.ticketing.event.application.port.in.EventCommands.CreateEventCommand;
 import com.ticketing.event.application.port.in.EventQueries.EventPage;
 import com.ticketing.event.domain.Event;
@@ -21,7 +20,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 /**
- * Use case testi: gerçek servis + bellek içi depo (fake) + sabit saat. Mockito yok: davranışı test ediyoruz,
+ * Use case testi: gerçek servis + bellek içi depo ({@link InMemoryEventRepository}, fake) + sabit saat. Mockito yok: davranışı test ediyoruz,
  * hangi metodun çağrıldığını değil. Hexagonal yapının faydası: çıkış portu kolayca bir sahtesiyle değiştirilir.
  */
 class EventServiceTest {

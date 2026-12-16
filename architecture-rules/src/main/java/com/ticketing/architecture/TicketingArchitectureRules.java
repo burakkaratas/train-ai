@@ -75,7 +75,12 @@ public final class TicketingArchitectureRules {
             .resideInAPackage("..domain..")
             .should()
             .dependOnClassesThat()
-            .resideInAnyPackage("org.springframework..", "jakarta.persistence..", "tools.jackson..", "com.fasterxml..")
+            .resideInAnyPackage(
+                    "org.springframework..",
+                    "jakarta.persistence..",
+                    "org.hibernate..",
+                    "tools.jackson..",
+                    "com.fasterxml..")
             .allowEmptyShould(true)
             .because("domain sadece iş kurallarını içerir; çerçeve bağımlılıkları adapter'lara aittir (ADR-0010)");
 
@@ -88,6 +93,23 @@ public final class TicketingArchitectureRules {
             .resideInAPackage("..adapter.in.web..")
             .allowEmptyShould(true)
             .because("HTTP, dış dünyadan gelen bir adapter'dır (ADR-0010)");
+
+    /**
+     * JPA, Hibernate ve Spring Data yalnızca kalıcılık adapter'ında ({@code adapter.out.persistence}) kullanılır (ADR-0024).
+     * Entity bir controller'a ya da use case'e sızarsa tembel yükleme, değişiklik takibi ve işlem sınırı da onunla
+     * sızar: controller'da bir getter sorgu atar, use case'te bir setter sessizce {@code UPDATE} yazar.
+     *
+     * <p>{@code @Transactional} ({@code org.springframework.transaction}) bu kurala girmez: işlem sınırı use case'tir.
+     */
+    @ArchTest
+    public static final ArchRule PERSISTENCE_STAYS_IN_ITS_ADAPTER = noClasses()
+            .that()
+            .resideOutsideOfPackage("..adapter.out.persistence..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "org.springframework.data..")
+            .because("veritabanı ayrıntısı giden kalıcılık adapter'ına aittir; domain ve uygulama yalnızca portu bilir"
+                    + " (ADR-0024)");
 
     /**
      * Her REST uç noktası kimin girebileceğini açıkça söyler (ADR-0014). Varsayılan "reddet"tir: yetkisi yazılmamış

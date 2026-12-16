@@ -18,7 +18,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Uçtan uca API testi: gerçek sunucu, gerçek JSON, gerçek servis ve bellek içi depo. Bir etkinliğin tüm yaşam döngüsü
+ * Uçtan uca API testi: gerçek sunucu, gerçek JSON, gerçek servis ve PostgreSQL (ADR-0024). Bir etkinliğin tüm yaşam döngüsü
  * HTTP üzerinden: oluştur -> yayınla -> ertele -> iptal et.
  *
  * <p>Token gerçek Keycloak'tan (Testcontainers) gelir ve uygulama onu gerçekten doğrular: imza, issuer, audience

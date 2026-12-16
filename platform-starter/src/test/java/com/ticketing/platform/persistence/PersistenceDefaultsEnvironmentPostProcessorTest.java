@@ -57,6 +57,17 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("event");
     }
 
+    /** Şemayı Flyway yönetir; Hibernate yalnızca denetler, bağlantıyı istek boyunca tutmaz (ADR-0024). */
+    @Test
+    void hibernateOnlyValidatesTheSchema() {
+        var environment = withSchema("event");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
+        assertThat(environment.getProperty("spring.jpa.open-in-view")).isEqualTo("false");
+    }
+
     /** Üretimde parolalar ortamdan gelmeli; varsayılan bir parola yok. */
     @Test
     void noPasswordOutsideTheLocalProfile() {

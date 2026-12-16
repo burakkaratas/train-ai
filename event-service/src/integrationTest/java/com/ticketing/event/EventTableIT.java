@@ -18,7 +18,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * {@code V1__create_event.sql} (ADR-0023): tablo uygulamanın rolüyle yazılabilir ve kısıtları domain kurallarını tekrar
- * eder. Adapter (step-02.3) gelene kadar düz SQL ile.
+ * eder. Düz SQL ile, adapter'ı atlayarak: domain kurallarını geçmeyen bir yazımı (elle SQL, başka bir araç) da tablo
+ * reddeder. Adapter'ın kendisi: {@code adapter.out.persistence.JpaEventRepositoryIT}.
  */
 @SpringBootTest
 class EventTableIT {

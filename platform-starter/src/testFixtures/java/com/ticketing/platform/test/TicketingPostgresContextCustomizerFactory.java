@@ -19,6 +19,9 @@ import org.springframework.test.context.MergedContextConfiguration;
  * (uygulamanın ve Flyway'in rolleri, ADR-0023). Ayar yoksa (gateway, platform-starter'ın kendi testleri) hiçbir şey yapılmaz, container da
  * başlamaz.
  *
+ * <p>Dilim testleri ({@code @DataJpaTest}) de aynı container'a bağlanır: Boot'un onu gömülü bir veritabanıyla
+ * değiştirmesi kapatılır ({@code spring.test.database.replace=none}).
+ *
  * <p>Ortam, Spring Boot testlerinde {@code application.yaml} okunduktan sonra, bean'ler oluşmadan önce bu noktaya
  * gelir: ayarın kendisine bakılabilir.
  */
@@ -50,7 +53,10 @@ public final class TicketingPostgresContextCustomizerFactory implements ContextC
                             Map.of(
                                     "spring.datasource.url", TicketingPostgres.jdbcUrl(),
                                     "spring.datasource.password", TicketingPostgres.password(schema),
-                                    "spring.flyway.password", TicketingPostgres.ownerPassword(schema))));
+                                    "spring.flyway.password", TicketingPostgres.ownerPassword(schema),
+                                    // @DataJpaTest, DataSource'u gömülü bir veritabanıyla değiştirmesin:
+                                    // aynı PostgreSQL, aynı roller, aynı migration'lar (ADR-0024).
+                                    "spring.test.database.replace", "none")));
         }
 
         @Override

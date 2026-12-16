@@ -11,7 +11,7 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
 /**
- * Veritabanı bağlantısının ve Flyway'in varsayılanları (ADR-0022, ADR-0023): tek veritabanı ({@code ticketing}),
+ * Veritabanı bağlantısının, Flyway'in ve JPA'nın varsayılanları (ADR-0022, ADR-0023, ADR-0024): tek veritabanı ({@code ticketing}),
  * servis başına bir şema ve iki rol. Servis yalnızca şemasının adını verir:
  *
  * <pre>{@code
@@ -27,6 +27,8 @@ import org.springframework.core.env.MapPropertySource;
  *   <li><b>Flyway</b> {@code event_owner} rolüyle, kendi bağlantısıyla bağlanır: şemanın sahibidir, tabloları o açar.
  *       Migration'lar {@code classpath:db/migration}'dan okunur.
  *   <li>Adres ({@code localhost:5432/ticketing}, docker compose) ikisi için aynıdır.
+ *   <li><b>JPA</b> (ADR-0024): Hibernate şemayı değiştirmez, yalnızca entity'lerin tabloya uyduğunu denetler
+ *       ({@code ddl-auto=validate}); open-in-view kapalıdır.
  * </ul>
  *
  * <p>Rolleri ve şemayı {@code postgres/init/10-service-schemas.sh} açar.
@@ -95,6 +97,14 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
         // Migration'larda ${application_role}: uygulamanın rolü (ör. GRANT için). afterMigrate.sql de kullanır.
         // Köşeli parantez: Boot, Map anahtarındaki alt çizgiyi parantezsiz yazılınca siler.
         defaults.put("spring.flyway.placeholders[application_role]", schema);
+
+        // JPA (ADR-0024). Tabloları Flyway açar; Hibernate yalnızca entity'lerin tabloya uyduğunu denetler, uymazsa
+        // uygulama açılmaz. "update" ya da "create" şemayı Flyway'in bilmediği biçimde değiştirirdi; uygulama
+        // rolünün buna yetkisi de yok (ADR-0023).
+        defaults.put("spring.jpa.hibernate.ddl-auto", "validate");
+        // Açık bırakılırsa (Boot'un varsayılanı) bağlantı ve persistence context HTTP yanıtı yazılana kadar tutulur;
+        // controller'da tembel (lazy) yükleme sessizce sorgu atar. Kapalı: veri işlem içinde, use case'te okunur.
+        defaults.put("spring.jpa.open-in-view", false);
 
         if (environment.matchesProfiles(LOCAL_PROFILE)) {
             defaults.put("spring.datasource.password", schema);
