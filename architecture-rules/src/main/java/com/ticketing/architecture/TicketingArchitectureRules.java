@@ -110,9 +110,11 @@ public final class TicketingArchitectureRules {
             .that()
             .resideOutsideOfPackage("..adapter.out.persistence..")
             .should()
-            .dependOnClassesThat(resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "org.springframework.data..")
-                    // Spring Data Redis da org.springframework.data altında; onun kuralı ayrı (REDIS_STAYS_IN_ITS_ADAPTER).
-                    .and(not(resideInAPackage(REDIS_PACKAGE))))
+            .dependOnClassesThat(
+                    resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "org.springframework.data..")
+                            // Spring Data Redis da org.springframework.data altında; onun kuralı ayrı
+                            // (REDIS_STAYS_IN_ITS_ADAPTER).
+                            .and(not(resideInAPackage(REDIS_PACKAGE))))
             .because("veritabanı ayrıntısı giden kalıcılık adapter'ına aittir; domain ve uygulama yalnızca portu bilir"
                     + " (ADR-0024)");
 
@@ -128,7 +130,8 @@ public final class TicketingArchitectureRules {
             .dependOnClassesThat()
             .resideInAnyPackage(REDIS_PACKAGE, "io.lettuce..")
             .allowEmptyShould(true)
-            .because("Redis ayrıntısı giden Redis adapter'ına aittir; domain ve uygulama yalnızca portu bilir (ADR-0029)");
+            .because(
+                    "Redis ayrıntısı giden Redis adapter'ına aittir; domain ve uygulama yalnızca portu bilir (ADR-0029)");
 
     /**
      * Her REST uç noktası kimin girebileceğini açıkça söyler (ADR-0014). Varsayılan "reddet"tir: yetkisi yazılmamış
