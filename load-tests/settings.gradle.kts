@@ -4,7 +4,7 @@
 // bir yanıt biçimi değişirse bunu derleyici değil, simülasyonun kendi denetimleri yakalar.
 
 pluginManagement {
-    // Ortak build mantığı: ticketing.load-test buradan gelir (ADR-0007).
+    // Ortak build mantığı: reservation.load-test buradan gelir (ADR-0007).
     includeBuild("../build-logic")
 }
 

@@ -9,7 +9,7 @@ decision-makers: [proje ekibi]
 ## Bağlam ve Problem
 
 step-01.12'de açılan etkinlik API'si korumasız: herkes etkinlik oluşturabilir ve iptal edebilir. Sistemin üç tür
-kullanıcısı var: bilet alan **müşteri**, etkinlik düzenleyen **organizatör** ve **yönetici**. Ayrıca kullanıcının dil
+kullanıcısı var: bilet alan **müşteri**, etkinlik düzenleyen **sağlayıcı** ve **yönetici**. Ayrıca kullanıcının dil
 tercihi, hata mesajlarının dilini belirleyecek (i18n tasarımı, step-01.18).
 
 Kullanıcı kaydı, parola saklama, giriş ekranı, çok faktörlü doğrulama ve token üretimi, servislerin iş alanı değildir
@@ -65,7 +65,7 @@ geliştirme client'ı**, Keycloak verisi için **PostgreSQL 18**.
 
 ```
 compose.yaml                        kökte, tüm yerel altyapı (step-02 ile Postgres, step-04 ile Redis... eklenecek)
-keycloak/ticketing-realm.json       realm: roller, client'lar, test kullanıcıları
+keycloak/reservation-realm.json       realm: roller, client'lar, test kullanıcıları
 ```
 
 ```
@@ -74,11 +74,11 @@ localhost:8180  ───────▶    keycloak:8080  ───────
                             keycloak:9000  (yönetim: /health/ready, host'a açık değil)
 ```
 
-### Realm: `ticketing`
+### Realm: `reservation`
 
 | Öğe | Değer | Neden |
 |---|---|---|
-| Roller | `CUSTOMER`, `ORGANIZER`, `ADMIN` (realm rolleri) | Üç kullanıcı türü; token'da `realm_access.roles` |
+| Roller | `CUSTOMER`, `PROVIDER`, `ADMIN` (realm rolleri) | Üç kullanıcı türü; token'da `realm_access.roles` |
 | Dil | `internationalizationEnabled`, `supportedLocales: [tr, en]`, `defaultLocale: tr` | Giriş ekranı dili ve token'daki `locale` claim'i |
 | Kaba kuvvet koruması | açık | Yanlış parola denemelerinde hesap geçici kilitlenir |
 | Access token ömrü | 300 sn | Kısa ömür; çalınan token'ın değeri az |
@@ -90,18 +90,18 @@ Test kullanıcıları (parola hepsinde `test`, **sadece yerel**):
 |---|---|---|---|
 | `ayse` | CUSTOMER | tr | Türkçe müşteri |
 | `john` | CUSTOMER | en | İngilizce müşteri; i18n testleri |
-| `orhan` | ORGANIZER | tr | Etkinlik sahibi |
-| `zeynep` | ORGANIZER | tr | İkinci organizatör; "başkasının etkinliğini iptal edemez" testi (step-01.15) |
+| `orhan` | PROVIDER | tr | Etkinlik sahibi |
+| `zeynep` | PROVIDER | tr | İkinci sağlayıcı; "başkasının etkinliğini iptal edemez" testi (step-01.15) |
 | `ada` | ADMIN | tr | Yönetici |
 
 Client'lar:
 
 | Client | Tür | Akış | Not |
 |---|---|---|---|
-| `ticketing-web` | public | Authorization Code + PKCE (S256 zorunlu) | Gerçek istemci. Redirect URI'leri birebir listelenir: gateway (`localhost:8080`, step-12) ve alıştırmalar için `127.0.0.1:9999/callback` |
-| `ticketing-dev-cli` | public | Password grant (Resource Owner Password Credentials) | **Sadece yerel geliştirme ve testler.** Üretim realm'inde bu client olmaz |
+| `reservation-web` | public | Authorization Code + PKCE (S256 zorunlu) | Gerçek istemci. Redirect URI'leri birebir listelenir: gateway (`localhost:8080`, step-12) ve alıştırmalar için `127.0.0.1:9999/callback` |
+| `reservation-dev-cli` | public | Password grant (Resource Owner Password Credentials) | **Sadece yerel geliştirme ve testler.** Üretim realm'inde bu client olmaz |
 
-İki client da access token'a `aud: ticketing-api` ekler (audience mapper). step-01.14'te servisler, token'ın gerçekten
+İki client da access token'a `aud: reservation-api` ekler (audience mapper). step-01.14'te servisler, token'ın gerçekten
 bu API için verildiğini bu alanla denetleyecek.
 
 Gerekçe:
@@ -114,7 +114,7 @@ Gerekçe:
   olacak. Sağlayıcı değişirse yapılandırma değişir, kod değişmez.
 * **Password grant'i neden tutuyoruz?** OAuth 2.1 taslağı password grant'i kaldırır, OAuth güvenlik BCP'si (RFC 9700)
   kullanılmamasını söyler: uygulama kullanıcının parolasını görür, MFA ve giriş ekranı atlanır. Ama arayüz yokken her
-  `curl` denemesi için tarayıcıdan kod kopyalamak öğrenmeyi yavaşlatır. Uzlaşma: gerçek client (`ticketing-web`)
+  `curl` denemesi için tarayıcıdan kod kopyalamak öğrenmeyi yavaşlatır. Uzlaşma: gerçek client (`reservation-web`)
   doğru akışı kullanır, password grant ayrı ve adı açıkça "dev" olan bir client'ta durur. Böylece hangi client'ın
   silineceği bellidir. ([RFC 9700, Bölüm 2.4](https://www.rfc-editor.org/rfc/rfc9700.html#section-2.4),
   [OAuth 2.1 taslağı](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/))
@@ -136,7 +136,7 @@ Gerekçe:
 * İyi, çünkü roller, kullanıcılar ve client'lar repoda, gözden geçirilebilir bir dosyada. Herkes aynı realm ile çalışır.
 * İyi, çünkü token, step-01.14 ve step-01.15'in ihtiyacı olan her şeyi taşıyor: `iss`, `aud`, `sub` (sahiplik için
   kullanıcı kimliği), `realm_access.roles` ve `locale`.
-* İyi, çünkü `KC_HOSTNAME` sabit olduğu için issuer her zaman `http://localhost:8180/realms/ticketing`'dir. Keycloak'a
+* İyi, çünkü `KC_HOSTNAME` sabit olduğu için issuer her zaman `http://localhost:8180/realms/reservation`'dir. Keycloak'a
   hangi adresten gelinirse gelinsin token'daki `iss` aynıdır. Bu, gateway ve servisler container'a taşındığında
   (step-05) "issuer uyuşmuyor" hatasını önler.
 * Kötü, çünkü realm dosyası **sadece realm yokken** içe aktarılır (`IGNORE_EXISTING`). Dosya değişince
@@ -154,14 +154,14 @@ Bu adımda Java kodu değişmedi. Kurulum elle şöyle doğrulandı (alıştırm
 
 * `docker compose up -d --wait`: iki container da `healthy`. Keycloak'ın sağlık denetimi yönetim portundaki
   (9000) `/health/ready` uç noktasını çağırır.
-* `/.well-known/openid-configuration` issuer olarak `http://localhost:8180/realms/ticketing` döner.
-* Beş kullanıcının token'ında doğru rol ve `locale` var; `aud` `ticketing-api`.
-* `ticketing-web` ile password grant reddedilir: `unauthorized_client`.
+* `/.well-known/openid-configuration` issuer olarak `http://localhost:8180/realms/reservation` döner.
+* Beş kullanıcının token'ında doğru rol ve `locale` var; `aud` `reservation-api`.
+* `reservation-web` ile password grant reddedilir: `unauthorized_client`.
 * PKCE: `code_challenge` olmadan istek reddedilir; yanlış `code_verifier` ile `PKCE verification failed`; kayıtlı olmayan
   redirect URI ile `Geçersiz parametre: redirect_uri`.
-* Yeniden başlatmada `Realm 'ticketing' already exists. Import skipped` logu görülür.
+* Yeniden başlatmada `Realm 'reservation' already exists. Import skipped` logu görülür.
 
-Otomatik doğrulama step-01.14'te gelir: integration testleri Testcontainers ile aynı `ticketing-realm.json` dosyasını
+Otomatik doğrulama step-01.14'te gelir: integration testleri Testcontainers ile aynı `reservation-realm.json` dosyasını
 yükleyen bir Keycloak başlatacak. Realm dosyasındaki bir hata o testleri kıracak.
 
 ## Seçeneklerin Artı ve Eksileri
@@ -264,7 +264,7 @@ yükleyen bir Keycloak başlatacak. Realm dosyasındaki bir hata o testleri kır
   portuna (9000) düz bir HTTP isteği gönderir. Yönetim portu host'a açılmaz.
   ([Keycloak: Health checks](https://www.keycloak.org/observability/health))
 * **Kullanıcı kimliği:** Token'daki `sub`, Keycloak'ın kullanıcıya verdiği UUID'dir; kullanıcı adı değişse de değişmez.
-  step-01.15'te etkinliğin sahibi (`organizerId`) bu değer olacak.
+  step-01.15'te etkinliğin sahibi (`providerId`) bu değer olacak.
 * **İlgili kararlar:** step-01.14 (ADR-0013) token'ı gateway'de ve her serviste doğrular; step-01.15 (ADR-0014) rol ve
   sahiplik kurallarını ekler; step-01.18 (ADR-0017) `locale` claim'ini dil seçiminde kullanır.
 * Kaynaklar:

@@ -1,0 +1,348 @@
+package com.reservation.architecture;
+
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.Architectures.onionArchitecture;
+
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaConstructorCall;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import com.tngtech.archunit.library.GeneralCodingRules;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
+import org.jspecify.annotations.NullMarked;
+
+/**
+ * Tüm servislerin uyduğu mimari kurallar (ADR-0010).
+ *
+ * <p>Her servis bu kuralları kendi test kodunda tek satırla çalıştırır:
+ *
+ * <pre>{@code
+ * @AnalyzeClasses(packagesOf = InventoryServiceApplication.class, importOptions = ImportOption.DoNotIncludeTests.class)
+ * class ArchitectureTest {
+ *     @ArchTest
+ *     static final ArchTests RESERVATION = ArchTests.in(ReservationArchitectureRules.class);
+ * }
+ * }</pre>
+ *
+ * <p>Paket düzeni (hexagonal, "ports and adapters"):
+ *
+ * <pre>
+ * com.reservation.&lt;servis&gt;
+ * ├── domain/                 iş kuralları; Spring, JPA, Jackson yok
+ * ├── application/
+ * │   ├── port/in/            use case arayüzleri (dışarıdan içeriye)
+ * │   ├── port/out/           domain'in dış dünyadan istekleri (DB, başka servis)
+ * │   └── service/            use case'lerin gerçekleştirimi
+ * └── adapter/
+ *     ├── in/web/             REST controller'lar
+ *     └── out/...             port/out gerçekleştirimleri (persistence, http istemcisi)
+ * </pre>
+ *
+ * <p>Bağımlılık yalnızca içeriye doğrudur: {@code adapter -> application -> domain}. Gelen ve giden adapter'lar
+ * birbirini tanımaz.
+ */
+public final class ReservationArchitectureRules {
+
+    private static final String RESERVATION_EXCEPTION = "com.reservation.platform.error.ReservationException";
+    private static final String CONTROLLER_ADVICE = "org.springframework.web.bind.annotation.ControllerAdvice";
+    private static final String EXCEPTION_HANDLER = "org.springframework.web.bind.annotation.ExceptionHandler";
+    private static final String REDIS_PACKAGE = "org.springframework.data.redis..";
+    private static final Set<String> CASE_CONVERSIONS = Set.of("toUpperCase", "toLowerCase");
+
+    private ReservationArchitectureRules() {}
+
+    /** Hexagonal katmanlar. Henüz kodu olmayan katmanlar (ör. domain) boş olabilir. */
+    @ArchTest
+    public static final ArchRule HEXAGONAL_LAYERS = onionArchitecture()
+            .domainModels("..domain..")
+            .applicationServices("..application..")
+            .adapter("in", "..adapter.in..")
+            .adapter("out", "..adapter.out..")
+            .withOptionalLayers(true)
+            .because("bağımlılıklar yalnızca içeriye doğru olmalı: adapter -> application -> domain (ADR-0010)");
+
+    /** Domain, çerçevelerden bağımsızdır: test etmek için Spring context'i veya veritabanı gerekmez. */
+    @ArchTest
+    public static final ArchRule DOMAIN_IS_FRAMEWORK_FREE = noClasses()
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "org.springframework..",
+                    "jakarta.persistence..",
+                    "org.hibernate..",
+                    "tools.jackson..",
+                    "com.fasterxml..")
+            .allowEmptyShould(true)
+            .because("domain sadece iş kurallarını içerir; çerçeve bağımlılıkları adapter'lara aittir (ADR-0010)");
+
+    /** REST controller'lar sadece gelen web adapter'ında durur. */
+    @ArchTest
+    public static final ArchRule CONTROLLERS_LIVE_IN_WEB_ADAPTER = classes()
+            .that()
+            .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+            .should()
+            .resideInAPackage("..adapter.in.web..")
+            .allowEmptyShould(true)
+            .because("HTTP, dış dünyadan gelen bir adapter'dır (ADR-0010)");
+
+    /**
+     * JPA, Hibernate ve Spring Data yalnızca kalıcılık adapter'ında ({@code adapter.out.persistence}) kullanılır (ADR-0024).
+     * Entity bir controller'a ya da use case'e sızarsa tembel yükleme, değişiklik takibi ve işlem sınırı da onunla
+     * sızar: controller'da bir getter sorgu atar, use case'te bir setter sessizce {@code UPDATE} yazar.
+     *
+     * <p>{@code @Transactional} ({@code org.springframework.transaction}) bu kurala girmez: işlem sınırı use case'tir.
+     */
+    @ArchTest
+    public static final ArchRule PERSISTENCE_STAYS_IN_ITS_ADAPTER = noClasses()
+            .that()
+            .resideOutsideOfPackage("..adapter.out.persistence..")
+            .should()
+            .dependOnClassesThat(
+                    resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "org.springframework.data..")
+                            // Spring Data Redis da org.springframework.data altında; onun kuralı ayrı
+                            // (REDIS_STAYS_IN_ITS_ADAPTER).
+                            .and(not(resideInAPackage(REDIS_PACKAGE))))
+            .because("veritabanı ayrıntısı giden kalıcılık adapter'ına aittir; domain ve uygulama yalnızca portu bilir"
+                    + " (ADR-0024)");
+
+    /**
+     * Redis (Spring Data Redis, Lettuce) yalnızca Redis adapter'ında ({@code adapter.out.redis}) kullanılır (ADR-0029).
+     * Anahtar adları, süreler ve Redis'in hataları adapter'da kalır; use case yalnızca portu bilir ("koltuğu tut").
+     */
+    @ArchTest
+    public static final ArchRule REDIS_STAYS_IN_ITS_ADAPTER = noClasses()
+            .that()
+            .resideOutsideOfPackage("..adapter.out.redis..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(REDIS_PACKAGE, "io.lettuce..")
+            .allowEmptyShould(true)
+            .because(
+                    "Redis ayrıntısı giden Redis adapter'ına aittir; domain ve uygulama yalnızca portu bilir (ADR-0029)");
+
+    /**
+     * Her REST uç noktası kimin girebileceğini açıkça söyler (ADR-0014). Varsayılan "reddet"tir: yetkisi yazılmamış
+     * bir uç nokta derlenir ama build'i kırar. Herkese açık olması gereken bir uç nokta da bunu
+     * {@code @PreAuthorize("isAuthenticated()")} ile açıkça yazar.
+     *
+     * <p>Kural sınıf düzeyindeki anotasyonu kabul etmez: her metot kendi kuralını taşır, gözden geçirirken tek bakışta
+     * görülür ve sonradan eklenen bir metot sınıfın kuralını sessizce devralmaz.
+     */
+    @ArchTest
+    public static final ArchRule ENDPOINTS_DECLARE_AUTHORIZATION = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+            .and()
+            .areMetaAnnotatedWith("org.springframework.web.bind.annotation.RequestMapping")
+            .should()
+            .beAnnotatedWith("org.springframework.security.access.prepost.PreAuthorize")
+            .allowEmptyShould(true)
+            .because(
+                    "yetkisi unutulmuş bir uç nokta herkese açık kalır; kural her metotta açıkça yazılmalı (ADR-0014)");
+
+    /**
+     * Her REST uç noktası belgede kalıcı bir adla ve bir özetle görünür (ADR-0015).
+     *
+     * <ul>
+     *   <li>{@code operationId}: üretilen istemcide metot adı olur ({@code createEvent}). Yazılmazsa springdoc Java metot
+     *       adını kullanır ({@code create}); metodu yeniden adlandırmak istemcileri sessizce kırar, iki controller'daki
+     *       aynı adlar da {@code create_1} gibi tahmin edilemeyen adlara dönüşür.
+     *   <li>{@code summary}: Swagger UI'da işlemin tek satırlık açıklaması. Yoksa işlem yalnızca yolu ile görünür.
+     * </ul>
+     *
+     * <p>Rol, 401 ve 403 belgeye {@code @PreAuthorize}'dan kendiliğinden girer (platform-starter); burada yazılmaz.
+     */
+    @ArchTest
+    public static final ArchRule ENDPOINTS_ARE_DOCUMENTED = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+            .and()
+            .areMetaAnnotatedWith("org.springframework.web.bind.annotation.RequestMapping")
+            .should(declareOperationIdAndSummary())
+            .allowEmptyShould(true)
+            .because("API belgesi sözleşmedir: işlem adı Java metodunun adına bağlı kalmamalı (ADR-0015)");
+
+    /**
+     * Her sınıf @NullMarked bir pakette (veya kendisi @NullMarked) olmalı. NullAway sadece @NullMarked kodu denetler
+     * (ADR-0009, OnlyNullMarked): package-info.java dosyası unutulan bir paket sessizce denetim dışı kalırdı.
+     */
+    @ArchTest
+    public static final ArchRule CODE_IS_NULL_MARKED = classes()
+            .that()
+            .resideInAPackage("com.reservation..")
+            .and()
+            .doNotHaveSimpleName("package-info")
+            .should(beNullMarked())
+            .because(
+                    "NullAway sadece @NullMarked kodu denetler; eksik package-info.java bir boşluk bırakır (ADR-0009)");
+
+    /**
+     * Fırlatılan her exception, hata modelinin dört tipinden biridir (ADR-0016): {@code BusinessException},
+     * {@code ValidationException}, {@code ApiCallException}, {@code SystemException}. {@code IllegalStateException}
+     * gibi bir JDK exception'ının hangi HTTP durumuna karşılık geldiği bir varsayım olurdu; kodu ve mesajı da olmazdı.
+     *
+     * <p>Kural, exception nesnesi <b>oluşturmayı</b> denetler ({@code new X(...)}). Çerçevenin attığı exception'lar
+     * (Spring, JDK) yasak değildir; onları platform-starter'ın handler'ı eşler. Exception sınıflarının kendi
+     * constructor zinciri ({@code super(...)}) kural dışıdır.
+     *
+     * <p>{@code MatchException} de kural dışıdır: onu biz değil derleyici yazar. {@code sealed} bir tip ya da enum
+     * üzerindeki {@code default}suz bir {@code switch}, hiçbir dala uymayan değer için gizli bir
+     * {@code throw new MatchException(...)} içerir (ör. ayrı derlenmiş bir jar yeni bir alt tip getirirse).
+     */
+    @ArchTest
+    public static final ArchRule ONLY_RESERVATION_EXCEPTIONS_ARE_THROWN = classes()
+            .that()
+            .resideInAPackage("com.reservation..")
+            .and()
+            .areNotAssignableTo(Throwable.class)
+            .should(createOnlyReservationExceptions())
+            .allowEmptyShould(true)
+            .because("hata kodu ve HTTP durumu exception'ın tipinden gelir; başka exception atılmaz (ADR-0016)");
+
+    /**
+     * Hata yanıtını yalnızca platform-starter yazar (ADR-0016): servislerde {@code @ControllerAdvice} ya da
+     * {@code @ExceptionHandler} yok. Yoksa bir servis kendi hata biçimini üretir ve beş servis aynı biçimde konuşmaz.
+     */
+    @ArchTest
+    public static final ArchRule ERRORS_ARE_HANDLED_BY_THE_PLATFORM = classes()
+            .that()
+            .resideInAPackage("com.reservation..")
+            .should(notHandleErrors())
+            .allowEmptyShould(true)
+            .because("hata biçimi tek yerde, platform-starter'da tanımlı (ADR-0016)");
+
+    /**
+     * Türkçe locale tuzağı (ADR-0017): JVM'in dili Türkçeyse {@code "title".toUpperCase()} {@code "TİTLE"} döner.
+     * Locale'siz çağrıyı derlemede Error Prone ({@code StringCaseLocaleUsage}) zaten yakalar; ama method reference'ı
+     * ({@code map(String::toLowerCase)}) görmez. ArchUnit bytecode'a baktığı için ikisini de görür.
+     */
+    @ArchTest
+    public static final ArchRule CASE_CONVERSION_NAMES_A_LOCALE = classes()
+            .that()
+            .resideInAPackage("com.reservation..")
+            .should(notConvertCaseWithTheDefaultLocale())
+            .allowEmptyShould(true)
+            .because("locale'siz toUpperCase()/toLowerCase() JVM'in diline göre değişir; Locale.ROOT verin (ADR-0017)");
+
+    /** Bağımlılıklar constructor ile verilir: alan enjeksiyonu test edilemez ve final alanlara izin vermez. */
+    @ArchTest
+    // Alanı hiç olmayan bir serviste (ör. sadece Application sınıfı) kural "hiçbir şey denetlemedi" diye kırılmasın:
+    // ArchUnit, varsayılan olarak boş geçen kuralı hata sayar (yanlış yazılmış paket deseni sessizce geçmesin diye).
+    public static final ArchRule NO_FIELD_INJECTION =
+            GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true);
+
+    /** Loglama SLF4J üzerinden (ADR-0018): java.util.logging kullanılmaz, JUL satırı MDC alanlarını taşımaz. */
+    @ArchTest
+    public static final ArchRule NO_JAVA_UTIL_LOGGING = GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING;
+
+    private static ArchCondition<JavaClass> createOnlyReservationExceptions() {
+        return new ArchCondition<>("create only ReservationException subtypes") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                for (JavaConstructorCall call : javaClass.getConstructorCallsFromSelf()) {
+                    JavaClass created = call.getTargetOwner();
+                    if (created.isAssignableTo(Throwable.class)
+                            && !created.isAssignableTo(RESERVATION_EXCEPTION)
+                            && !created.isEquivalentTo(MatchException.class)) {
+                        events.add(SimpleConditionEvent.violated(
+                                call,
+                                call.getDescription() + ": " + created.getSimpleName()
+                                        + " yerine BusinessException, ValidationException, ApiCallException ya da"
+                                        + " SystemException"));
+                    }
+                }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notHandleErrors() {
+        return new ArchCondition<>("not declare @ControllerAdvice or @ExceptionHandler") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (javaClass.isMetaAnnotatedWith(CONTROLLER_ADVICE)) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, javaClass.getName() + ": @ControllerAdvice yalnızca platform-starter'da"));
+                }
+                javaClass.getMethods().stream()
+                        .filter(method -> method.isAnnotatedWith(EXCEPTION_HANDLER))
+                        .forEach(method -> events.add(SimpleConditionEvent.violated(
+                                method, method.getFullName() + ": @ExceptionHandler yalnızca platform-starter'da")));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> notConvertCaseWithTheDefaultLocale() {
+        return new ArchCondition<>("not call or reference String.toUpperCase()/toLowerCase() without a Locale") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                Stream.concat(
+                                javaClass.getMethodCallsFromSelf().stream(),
+                                javaClass.getMethodReferencesFromSelf().stream())
+                        .filter(access -> access.getTargetOwner().isEquivalentTo(String.class))
+                        .filter(access -> CASE_CONVERSIONS.contains(access.getName()))
+                        .filter(access -> access.getTarget().getParameterTypes().isEmpty())
+                        .forEach(access -> events.add(SimpleConditionEvent.violated(
+                                access, access.getDescription() + ": Locale.ROOT ile çağırın")));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaMethod> declareOperationIdAndSummary() {
+        return new ArchCondition<>("be annotated with @Operation(operationId = ..., summary = ...)") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                var operation = method.tryGetAnnotationOfType("io.swagger.v3.oas.annotations.Operation");
+                boolean documented = operation.isPresent()
+                        && isNotBlank(operation.get().get("operationId"))
+                        && isNotBlank(operation.get().get("summary"));
+                if (!documented) {
+                    events.add(SimpleConditionEvent.violated(
+                            method, method.getFullName() + ": @Operation(operationId, summary) eksik"));
+                }
+            }
+        };
+    }
+
+    private static boolean isNotBlank(Optional<Object> value) {
+        return value.map(Object::toString).filter(text -> !text.isBlank()).isPresent();
+    }
+
+    private static ArchCondition<JavaClass> beNullMarked() {
+        return new ArchCondition<>("be @NullMarked (package-info.java or class)") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                boolean marked = javaClass.getPackage().isAnnotatedWith(NullMarked.class)
+                        || topLevelClass(javaClass).isAnnotatedWith(NullMarked.class);
+                if (!marked) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass,
+                            javaClass.getName() + " @NullMarked değil: " + javaClass.getPackageName()
+                                    + " paketine @NullMarked bir package-info.java ekleyin"));
+                }
+            }
+        };
+    }
+
+    private static JavaClass topLevelClass(JavaClass javaClass) {
+        JavaClass current = javaClass;
+        while (current.getEnclosingClass().isPresent()) {
+            current = current.getEnclosingClass().get();
+        }
+        return current;
+    }
+}

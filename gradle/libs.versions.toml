@@ -1,6 +1,6 @@
 # Ortak version catalog (ADR-0004)
 #
-# Tüm bağımsız projeler (event-service, booking-service, ...) bu dosyayı kendi settings.gradle.kts'lerinden
+# Tüm bağımsız projeler (inventory-service, booking-service, ...) bu dosyayı kendi settings.gradle.kts'lerinden
 # içe aktarır. Böylece servisler ayrı ayrı build edilse de aynı sürümleri kullanır.
 #
 # Kural: Spring Boot BOM'unun yönettiği kütüphanelere burada SÜRÜM YAZILMAZ; sürümü BOM belirler.
@@ -73,17 +73,17 @@ flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql
 # Kalıcılık (ADR-0024): JPA, Hibernate 7 ve Spring Data JPA. Test starter'ı @DataJpaTest dilimini getirir.
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 spring-boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-boot-starter-data-jpa-test" }
-# Hata kataloğunun servis belleğindeki önbelleği (ADR-0027). Veritabanı olan serviste build-logic ticketing.persistence
+# Hata kataloğunun servis belleğindeki önbelleği (ADR-0027). Veritabanı olan serviste build-logic reservation.persistence
 # getirir; platform-starter yalnızca derler. Ölçümler Micrometer ile (servislerde Actuator getirir).
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
 micrometer-core = { module = "io.micrometer:micrometer-core" }
-# Redis (ADR-0029): Spring Data Redis ve Lettuce istemcisi. Veritabanı olan dört serviste build-logic ticketing.redis
+# Redis (ADR-0029): Spring Data Redis ve Lettuce istemcisi. Veritabanı olan dört serviste build-logic reservation.redis
 # getirir; platform-starter yalnızca derler. Gateway step-12'de (rate limit).
 spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
 
 # --- Ortak kütüphaneler (sürüm yok: composite build kaynak koddan derler, dependency substitution) ---
 # Tüm servislerin paylaştığı auto-configuration (ADR-0013: güvenlik).
-platform-starter = { module = "com.ticketing:platform-starter" }
+platform-starter = { module = "com.reservation:platform-starter" }
 # Servlet API (DispatcherType). platform-starter'da compileOnly: çalışma anında servisin Tomcat'i sağlar.
 jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
 # Spring MVC (HandlerMethodArgumentResolver). platform-starter'da compileOnly: servis webmvc starter'ını kendisi getirir.
@@ -103,7 +103,7 @@ mockito-core = { module = "org.mockito:mockito-core" }
 # ArchUnit, JUnit 6 motoruyla (@AnalyzeClasses, @ArchTest).
 archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref = "archunit" }
 # Ortak mimari kuralları (ADR-0010). Sürüm yok: composite build kaynak koddan derler (dependency substitution).
-architecture-rules = { module = "com.ticketing:architecture-rules" }
+architecture-rules = { module = "com.reservation:architecture-rules" }
 # MockMvc'de jwt() gibi yardımcılar (spring-security-test) ve güvenlik slice test desteği.
 spring-boot-starter-security-oauth2-resource-server-test = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test" }
 # Testcontainers 2.x (sürüm BOM'dan) ve Keycloak modülü (ADR-0013).

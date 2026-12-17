@@ -59,13 +59,13 @@ Seçilen seçenekler:
   `assertions` tutmazsa `gatlingRun` kırılır (ölçüldü).
 * **Yer ve hedef:** ayrı bir `load-tests` build'i, çalışan servise karşı. Servis sınıflarını görmez; HTTP üzerinden
   konuşur. İleride step-13'teki tam sistem testi de buraya gelir. Ortak ayarlar build-logic'teki
-  `ticketing.load-test`'te durur (kullanıcının kararı).
+  `reservation.load-test`'te durur (kullanıcının kararı).
 * **CI:** `.github/workflows/load-test.yml`, her gece ve elle. `ci.yml` simülasyonları yalnızca derler ve denetler.
 
 ### Ayrıntılar
 
 ```text
-build-logic/src/main/kotlin/ticketing.load-test.gradle.kts   Gatling eklentisi, Java 25, Spotless/Checkstyle/Error Prone,
+build-logic/src/main/kotlin/reservation.load-test.gradle.kts   Gatling eklentisi, Java 25, Spotless/Checkstyle/Error Prone,
                                                              -Ploadtest.* → sistem özelliği
 load-tests/src/gatling/java/.../SameSeatHoldSimulation.java  hazırlık → ısınma → yarış + seyirci
 .github/workflows/load-test.yml                              compose, bootRun, Redis açık ve kapalı iki koşu
@@ -73,12 +73,12 @@ load-tests/src/gatling/java/.../SameSeatHoldSimulation.java  hazırlık → ıs�
 
 **Simülasyon** (`SameSeatHoldSimulation`). Bölümler art arda çalışır:
 
-1. **Hazırlık** (1 kullanıcı): Keycloak'tan token'lar (`ticketing-dev-cli`), iki koltuklu bir salon, yayınlanmış bir
+1. **Hazırlık** (1 kullanıcı): Keycloak'tan token'lar (`reservation-dev-cli`), iki koltuklu bir salon, yayınlanmış bir
    etkinlik. Her koşu kendi etkinliğini kurar, önceki koşunun tutması sonucu bozmaz.
 2. **Isınma** (saniyede 50 istek, 10 saniye): aynı istek ikinci koltuğa. Yeni açılmış servisin JIT'i soğuktur. Yarış
    soğuk sunucuda ölçülünce p95 yaklaşık 500 ms daha kötü çıkıyordu (1405 ms yerine 720-917 ms). Üretimde satış
    açıldığında servis çoktan ısınmıştır.
-3. **Yarış** (500 kullanıcı, hepsi aynı anda): aynı koltuğu tutmaya çalışır. Yanıt ya 201 ya da `EVT-BUS-0011` ile
+3. **Yarış** (500 kullanıcı, hepsi aynı anda): aynı koltuğu tutmaya çalışır. Yanıt ya 201 ya da `INV-BUS-0011` ile
    409 olmalı. 201 alan, koltuğu bölüm listesinde `HELD` görür. Bu ayrı adlı bir istektir: tam bir kez çalışması,
    tek kazanan demektir.
 4. **Seyirci** (50 kullanıcı, yarışla birlikte, 300 ms sonra): etkinliği okur, Redis'e hiç gitmez. Yarış sürerken
@@ -138,7 +138,7 @@ koltuğu tutulmuş gördü ve 409 aldı.
   kesici) step-07'nin konusu.
 
 **3. Redis kapalıyken servis açılmıyordu.** Redis'i durdurup servisi yeniden başlatınca açılış kırıldı:
-`Failed to start bean 'ticketingErrorMessageListenerContainer'`. Hata kataloğunun duyuru aboneliği (ADR-0030)
+`Failed to start bean 'reservationErrorMessageListenerContainer'`. Hata kataloğunun duyuru aboneliği (ADR-0030)
 Spring Data Redis'in `RedisMessageListenerContainer`'ı ile kuruluyor. Container kopan aboneliği kendisi yeniden kurar;
 **ilk** abonelik için yeniden denemez (`InitialBackoffExecution`), `start()` hata fırlatır. Kodumuzdaki "Redis kapalıyken
 açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
@@ -153,12 +153,12 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
 
 | Ne | Nerede |
 |---|---|
-| Gatling eklentisi, `-Ploadtest.*` | build-logic `ticketing.load-test` |
-| Simülasyon | `load-tests/src/gatling/java/com/ticketing/loadtest/event/SameSeatHoldSimulation.java` |
+| Gatling eklentisi, `-Ploadtest.*` | build-logic `reservation.load-test` |
+| Simülasyon | `load-tests/src/gatling/java/com/reservation/loadtest/inventory/SameSeatHoldSimulation.java` |
 | Gecelik koşu | `.github/workflows/load-test.yml` |
 | Bağlantı kuyruğu | platform-starter `server/ServerDefaultsEnvironmentPostProcessor` |
-| Redis'siz açılış | platform-starter `redis/RetryingSubscriptionStarter`, `TicketingErrorMessageAutoConfiguration` |
-| İşlemsiz tutma | event-service `SeatHoldService`, `EventService.seats`, `JpaEventSeatRepository` |
+| Redis'siz açılış | platform-starter `redis/RetryingSubscriptionStarter`, `ReservationErrorMessageAutoConfiguration` |
+| İşlemsiz tutma | inventory-service `SeatHoldService`, `EventService.seats`, `JpaEventSeatRepository` |
 
 ### Sonuçlar
 

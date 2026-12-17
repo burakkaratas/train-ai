@@ -66,7 +66,7 @@ Değiştirme:
   stratejisi önce servisin migration'larını çalıştırır, sonra platformunkileri.
 * Platformun Flyway'i servisinkinin ayarlarını kopyalar: aynı bağlantı (şemanın sahibi, ADR-0023), aynı şema, aynı
   placeholder'lar, aynı `afterMigrate.sql`. Farklı olan yalnızca geçmiş tablosu ve migration klasörü
-  (`classpath:com/ticketing/platform/persistence/migration`).
+  (`classpath:com/reservation/platform/persistence/migration`).
 * `afterMigrate.sql` geçmiş tablosunu `${flyway:table}` ile adlandırır; uygulamanın rolünün yazma yetkisi her iki
   geçmişten de alınır.
 * **Tuzak 1:** servisin şeması bu noktada boş değildir, en azından servisin geçmiş tablosu vardır. Flyway, geçmiş tablosu
@@ -97,7 +97,7 @@ Değiştirme:
 * Veritabanına ulaşılamazsa (`DataAccessException`) ya da satır geçerli bir `MessageFormat` değilse dosyadaki mesaj
   kullanılır ve uyarı loglanır. Elle SQL ile yazılmış bozuk bir satır hata yanıtını bozmaz.
 * Gateway'de ve platform-starter'ın kendi testlerinde veritabanı yok: katalog yalnızca dosyadır
-  (`ticketing.persistence.schema` yoksa auto-configuration devreye girmez).
+  (`reservation.persistence.schema` yoksa auto-configuration devreye girmez).
 
 **API (`ErrorMessageController`, `ErrorMessageAdministration`).** Kaydetmeden önce dosyanın build sırasında geçtiği
 denetimlerin en önemlileri:
@@ -110,7 +110,7 @@ denetimlerin en önemlileri:
 | Parametre sayısı dosyadakiyle aynı (en büyük `{n}` + 1) | 400 `PLT-VAL-0010` |
 | Mesaj boş değil, en çok 1000 karakter (Bean Validation) | 400 `PLT-VAL-0001` |
 
-* Yol sabittir (`/api/v1/...`) ve eşlemede sürüm özniteliği yoktur. API sürümlemesini (ADR-0011) yalnızca event-service
+* Yol sabittir (`/api/v1/...`) ve eşlemede sürüm özniteliği yoktur. API sürümlemesini (ADR-0011) yalnızca inventory-service
   açmış. `version = "1"` yazılsaydı booking, payment ve notification açılmazdı: "API version specified, but no
   ApiVersionStrategy configured" (ilk build'de üç serviste böyle kırıldı). Özniteliksiz eşleme iki türde de çalışır.
 * `PUT` ve `DELETE` idempotenttir: aynı istek iki kez gelse de sonuç aynı. Etkinlik API'sindeki "komut" kuralının
@@ -129,7 +129,7 @@ en az 1 bağlantı (testFixtures context customizer).
 
 | Yer | Ne |
 |---|---|
-| platform-starter `persistence/PlatformMigrations`, `TicketingPersistenceAutoConfiguration` | Platformun migration'ları, ayrı geçmiş |
+| platform-starter `persistence/PlatformMigrations`, `ReservationPersistenceAutoConfiguration` | Platformun migration'ları, ayrı geçmiş |
 | platform-starter `resources/.../persistence/migration/V1__create_error_message.sql` | Tablo |
 | platform-starter `error/catalog/AbstractErrorCatalog`, `DatabaseErrorCatalog`, `JdbcErrorMessageStore` | Zincir ve tablo erişimi |
 | platform-starter `error/admin/*` | API, kuralları, auto-configuration |
@@ -162,7 +162,7 @@ en az 1 bağlantı (testFixtures context customizer).
   * Platform geçmişinde başlangıç (0) ve `V1`.
   * ADMIN `PLT-SEC-0001`'in Türkçesini değiştirir; token'sız istek yeni mesajı alır, İngilizce istek dosyadakini.
     Silince dosyadaki geri gelir.
-  * ORGANIZER değiştiremez (403).
+  * PROVIDER değiştiremez (403).
   * Bozuk mesaj 400 `PLT-VAL-0009`, bilinmeyen kod 404 `PLT-BUS-0001`.
 * `PostgresIsolationIT` dört serviste: iki geçmiş tablosu da sahibin; uygulama ikisini de değiştiremez, `error_message`'a
   yazabilir.

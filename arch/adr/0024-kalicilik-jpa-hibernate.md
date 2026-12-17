@@ -8,12 +8,12 @@ decision-makers: [proje ekibi]
 
 ## Bağlam ve Problem
 
-step-02.2 (ADR-0023) `event` tablosunu açtı, ama event-service etkinlikleri hâlâ bellekte tutuyordu
+step-02.2 (ADR-0023) `event` tablosunu açtı, ama inventory-service etkinlikleri hâlâ bellekte tutuyordu
 (`InMemoryEventRepository`). Servis yeniden başlayınca her şey kayboluyordu. Çıkış portu `EventRepository` hazır;
 gerçekleştirimi PostgreSQL'e yazmalı.
 
 Soru, hangi teknolojiyle olduğu. Seçim dört servisin hepsini bağlar: booking, payment ve notification da kendi
-tablolarını aynı yoldan yazacak. Seçimi de build-logic (`ticketing.persistence`), platform-starter (varsayılan ayarlar)
+tablolarını aynı yoldan yazacak. Seçimi de build-logic (`reservation.persistence`), platform-starter (varsayılan ayarlar)
 ve architecture-rules (sınır kuralı) taşımalı.
 
 Bir kısıt da domain'den geliyor: `Event` değişmez bir Java record'u, her komut yeni bir `Event` döndürüyor
@@ -60,7 +60,7 @@ Sürümler Spring Boot 4.2'nin BOM'undan gelir: Hibernate ORM 7.4.15.Final, Jaka
 
 ### Ayrıntılar
 
-* **Bağımlılıklar** (build-logic `ticketing.persistence`, dört servis):
+* **Bağımlılıklar** (build-logic `reservation.persistence`, dört servis):
   * `spring-boot-starter-data-jpa` (JDBC starter'ını da getirir); `spring-boot-starter-jdbc` artık doğrudan değil.
   * integrationTest: `spring-boot-starter-data-jpa-test` (`@DataJpaTest`, `TestEntityManager`).
 * **Platform varsayılanları** (`PersistenceDefaultsEnvironmentPostProcessor`, şeması olan her servis):
@@ -70,24 +70,24 @@ Sürümler Spring Boot 4.2'nin BOM'undan gelir: Hibernate ORM 7.4.15.Final, Jaka
   * `spring.jpa.open-in-view=false`: Boot'un varsayılanı açıktır (`OpenEntityManagerInViewInterceptor`). Açıkken
     bağlantı ve persistence context, HTTP yanıtı yazılana kadar tutulur. Controller'daki bir getter sessizce sorgu
     atar. Kapalıyken veri işlem içinde, use case'te okunur.
-* **Test altyapısı** (platform-starter testFixtures): `TicketingPostgresContextCustomizerFactory`
+* **Test altyapısı** (platform-starter testFixtures): `ReservationPostgresContextCustomizerFactory`
   `spring.test.database.replace=none` ekler. `@DataJpaTest` DataSource'u gömülü bir veritabanıyla değiştirmez; dilim
   testleri de aynı PostgreSQL container'ına, aynı rollerle ve aynı göçlerle bağlanır.
 * **Sınır kuralı** (architecture-rules): `PERSISTENCE_STAYS_IN_ITS_ADAPTER`. `jakarta.persistence`, `org.hibernate`
   ve `org.springframework.data`, `..adapter.out.persistence..` dışında kullanılamaz. `DOMAIN_IS_FRAMEWORK_FREE`
   listesine `org.hibernate..` eklendi. `@Transactional` (`org.springframework.transaction`) kurala girmez: işlem
   sınırı use case'tir.
-* **event-service adapter'ı** (`adapter/out/persistence`):
+* **inventory-service adapter'ı** (`adapter/out/persistence`):
   * `EventEntity`: `@Entity`, alan erişimi, `protected` argümansız kurucu. Sütun adları Boot'un adlandırma
-    kuralından gelir (`organizerId` → `organizer_id`). Ek ayarlar:
-    * `organizerId` `updatable = false`;
+    kuralından gelir (`providerId` → `provider_id`). Ek ayarlar:
+    * `providerId` `updatable = false`;
     * `status` `@Enumerated(STRING)`: varsayılan `ORDINAL`, sıra numarası yazar ve enum'a ekleme veriyi bozar.
   * `Persistable<UUID>`: kimliği uygulama atar (UUID v7). Spring Data, kimliği dolu bir entity'yi var olan sayar ve
     `save` ile `merge` çağırır: önce `SELECT`, sonra `INSERT`. Geçici (`@Transient`) bir `isNew` alanı bunu söyler.
     Yeni nesnede `true`, `@PostPersist`/`@PostLoad` ile `false` olur. Sonuçta `persist` çağrılır ve tek bir `INSERT`
     gider.
   * `EventJpaRepository`: Spring Data arayüzü. İki JPQL sorgusu (`findVisible`, `findVisibleAfter`) görünürlük
-    koşulunu taşır: `status <> DRAFT or organizerId = :viewer or :admin = true`. Sıra `order by e.id`, sınır
+    koşulunu taşır: `status <> DRAFT or providerId = :viewer or :admin = true`. Sıra `order by e.id`, sınır
     Spring Data `Limit` (SQL'de `LIMIT ?`).
   * `JpaEventRepository`: portu gerçekleştirir, domain ↔ entity çevirir. `update` `Propagation.MANDATORY`: işlem
     yoksa hata verir. `save` çağrılmaz: `getReferenceById` aynı işlemde okunmuş entity'yi persistence context'ten
@@ -105,15 +105,15 @@ Sürümler Spring Boot 4.2'nin BOM'undan gelir: Hibernate ORM 7.4.15.Final, Jaka
 
 | Dosya | Ne yapar |
 |---|---|
-| `build-logic/.../ticketing.persistence.gradle.kts` | data-jpa starter'ı, IT'de data-jpa-test |
+| `build-logic/.../reservation.persistence.gradle.kts` | data-jpa starter'ı, IT'de data-jpa-test |
 | `platform-starter/.../persistence/PersistenceDefaultsEnvironmentPostProcessor` | `ddl-auto=validate`, `open-in-view=false` |
-| `platform-starter/src/testFixtures/.../TicketingPostgresContextCustomizerFactory` | `@DataJpaTest` gerçek PostgreSQL'de |
-| `architecture-rules/.../TicketingArchitectureRules` | `PERSISTENCE_STAYS_IN_ITS_ADAPTER` |
-| `event-service/.../application/port/out/EventRepository` | `add`, `update`, `findById`, `findAfter` |
-| `event-service/.../application/service/EventService` | İşlem sınırı |
-| `event-service/.../adapter/out/persistence/*` | Entity, Spring Data deposu, port gerçekleştirimi |
-| `event-service/src/test/.../application/service/InMemoryEventRepository` | Birim testlerinin fake'i |
-| `event-service/src/integrationTest/.../adapter/out/persistence/JpaEventRepositoryIT` | Adapter, `@DataJpaTest` ile |
+| `platform-starter/src/testFixtures/.../ReservationPostgresContextCustomizerFactory` | `@DataJpaTest` gerçek PostgreSQL'de |
+| `architecture-rules/.../ReservationArchitectureRules` | `PERSISTENCE_STAYS_IN_ITS_ADAPTER` |
+| `inventory-service/.../application/port/out/EventRepository` | `add`, `update`, `findById`, `findAfter` |
+| `inventory-service/.../application/service/EventService` | İşlem sınırı |
+| `inventory-service/.../adapter/out/persistence/*` | Entity, Spring Data deposu, port gerçekleştirimi |
+| `inventory-service/src/test/.../application/service/InMemoryEventRepository` | Birim testlerinin fake'i |
+| `inventory-service/src/integrationTest/.../adapter/out/persistence/JpaEventRepositoryIT` | Adapter, `@DataJpaTest` ile |
 
 ### Sonuçlar
 
@@ -166,7 +166,7 @@ Sürümler Spring Boot 4.2'nin BOM'undan gelir: Hibernate ORM 7.4.15.Final, Jaka
 * İyi: ORM değil. Tembel yükleme, önbellek, dirty tracking ve oturum yok: "kaydedersen kaydedilir, kaydetmezsen
   kaydedilmez". Değişmez nesneleri kurucuyla okur.
 * İyi: aggregate odaklı tasarım, DDD ile uyumlu.
-* Kötü: atanmış UUID için yine `Persistable` ya da `@Version` gerekir. `EventId` ve `OrganizerId` için converter
+* Kötü: atanmış UUID için yine `Persistable` ya da `@Version` gerekir. `EventId` ve `ProviderId` için converter
   yazılır.
 * Kötü: N+1 ve `@Version` derslerinin JPA'daki karşılığı yok; Java ekosisteminde daha az yaygın.
 

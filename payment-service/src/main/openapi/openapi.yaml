@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  description: "Ticketing platformu, payment-service API'si. Deneme için \"Authorize\"\
+  description: "Reservation platformu, payment-service API'si. Deneme için \"Authorize\"\
     \ ile Keycloak'a giriş yapın (kullanıcılar: README)."
   title: payment-service
   version: dev
@@ -258,9 +258,9 @@ components:
       description: "Keycloak ile giriş: Authorization Code + PKCE"
       flows:
         authorizationCode:
-          authorizationUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/auth
-          refreshUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/token
+          authorizationUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/auth
+          refreshUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/token
           scopes:
             openid: OpenID Connect girişi
-          tokenUrl: http://localhost:8180/realms/ticketing/protocol/openid-connect/token
+          tokenUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/token
       type: oauth2

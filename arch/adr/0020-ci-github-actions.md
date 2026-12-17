@@ -79,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false               # bir proje kırılınca diğerleri sürer
       matrix:
-        project: [architecture-rules, platform-starter, api-gateway, event-service,
+        project: [architecture-rules, platform-starter, api-gateway, inventory-service,
                   booking-service, payment-service, notification-service]
     steps:
       - actions/checkout (persist-credentials: false)
@@ -149,7 +149,7 @@ Workflow GitHub'da koşmadı; şunlar yerelde yapıldı:
   uyarısı düzeltildi).
 * Sözleşme betiği, CI'daki klasör düzeniyle (`.base/` + PR kodu), gerçek sözleşmelerle:
   * değişiklik yok → beş servis "kırıcı değişiklik yok", çıkış 0, özet boş;
-  * event-service yanıtından `venue` silindi → 6 hata (her uç nokta), çıkış 1;
+  * inventory-service yanıtından `venue` silindi → 6 hata (her uç nokta), çıkış 1;
   * `name`'in `maxLength`'i 200'den 100'e → `request-property-max-length-decreased`, çıkış 1;
   * aynı değişiklik ve `ALLOW_BREAKING=true` → liste yazıldı, çıkış 0;
   * yanıta isteğe bağlı alan → kırıcı değil, çıkış 0;

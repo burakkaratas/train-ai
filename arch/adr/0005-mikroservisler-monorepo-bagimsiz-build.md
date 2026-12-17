@@ -66,7 +66,7 @@ Uygulama kuralları [servis haritasında](../services.md#kurallar) tanımlıdır
 
 * İyi, çünkü servisler arası iletişim, hata ve tutarlılık konuları gerçek koşullarda öğrenilir.
 * İyi, çünkü her servis farklı hızda geliştirilebilir. Örneğin payment-service'i hata üretecek şekilde değiştirmek diğerlerini etkilemez.
-* İyi, çünkü composite build sayesinde hem `cd event-service && ./gradlew build` hem de kökten `./gradlew buildAll` çalışır.
+* İyi, çünkü composite build sayesinde hem `cd inventory-service && ./gradlew build` hem de kökten `./gradlew buildAll` çalışır.
 * Kötü, çünkü Fowler'ın "microservice premium" dediği ek maliyetleri öderiz: dağıtık hata ayıklama, eventual consistency,
   daha karmaşık test ve dağıtım. Gerçek bir projede bu boyutta bir sistem için önce modüler monolit önerilirdi.
   Bu maliyeti öğrenme hedefi nedeniyle bilerek kabul ediyoruz.
@@ -80,7 +80,7 @@ Uygulama kuralları [servis haritasında](../services.md#kurallar) tanımlıdır
 
 * Her servis klasörü kendi `settings.gradle.kts` ve `gradlew` dosyasına sahip olmalı ve tek başına build edilebilmeli.
   step-01.21'de CI her servisi ayrı bir job'da, kendi klasöründen build edecek.
-* Bir servisin `build.gradle.kts` dosyası başka bir servise bağımlılık (`com.ticketing:booking-service` vb.) içermemeli. Code review'da kontrol edilir.
+* Bir servisin `build.gradle.kts` dosyası başka bir servise bağımlılık (`com.reservation:booking-service` vb.) içermemeli. Code review'da kontrol edilir.
 * Bir servisin veritabanı kullanıcısı yalnızca kendi veritabanına yetkili olmalı (step-02).
 
 ## Seçeneklerin Artı ve Eksileri
@@ -146,7 +146,7 @@ Her servis ayrı bir git deposunda.
 
 ### Monorepo, tek Gradle multi-project build
 
-Kökte tek `settings.gradle.kts`, servisler `include("event-service")` ile alt proje.
+Kökte tek `settings.gradle.kts`, servisler `include("inventory-service")` ile alt proje.
 
 * İyi, çünkü ortak yapılandırma kolaydır ve tek wrapper vardır.
 * Kötü, çünkü bir servis başka bir servise `implementation(project(":booking-service"))` ile kolayca bağımlı olabilir.
@@ -175,5 +175,5 @@ ama composite build onların görevlerine bağımlılık tanımlayabilir.
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md), [ADR-0004](0004-surum-yonetimi-version-catalog-ve-bom.md),
   ADR-0022 (PostgreSQL ve servis başına veritabanı, step-02), [ADR-0013](0013-jwt-dogrulama-gateway-ve-her-servis.md) (platform-starter).
 * **Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** proje genel bir rezervasyon sistemine
-  dönüşüyor. event-service step-04.7'de **inventory-service** olur (kaynak, etkinlik, üç ayırma türünün tutması);
-  servis sayısı değişmez.
+  dönüştü. Eski event-service step-04.7'de **inventory-service** oldu (kaynak, etkinlik, üç ayırma türünün tutması;
+  ADR-0035); servis sayısı değişmedi.

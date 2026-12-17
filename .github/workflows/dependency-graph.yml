@@ -35,7 +35,7 @@ jobs:
           - architecture-rules
           - platform-starter
           - api-gateway
-          - event-service
+          - inventory-service
           - booking-service
           - payment-service
           - notification-service

@@ -1,11 +1,11 @@
 #!/bin/sh
 # Servislerin Redis'i (ADR-0029): tek Redis, servis başına bir ACL kullanıcısı ve anahtar öneki.
 #
-# compose.yaml ve testler (platform-starter testFixtures: TicketingRedis) Redis'i bu betikle başlatır: test ile yerel
+# compose.yaml ve testler (platform-starter testFixtures: ReservationRedis) Redis'i bu betikle başlatır: test ile yerel
 # ortam aynı kullanıcıları, yetkileri ve bellek ayarlarını kullanır.
 #
-# Yetki modeli (event için; diğer servisler aynı):
-#   * event: yalnızca "event:" ile başlayan anahtarlar (~event:*) ve kanallar (&event:*). Başka servisin anahtarını
+# Yetki modeli (inventory için; diğer servisler aynı):
+#   * inventory: yalnızca "inventory:" ile başlayan anahtarlar (~inventory:*) ve kanallar (&inventory:*). Başka servisin anahtarını
 #     okuyamaz, yazamaz, silemez ("NOPERM").
 #   * Tehlikeli komutlar (@dangerous: FLUSHALL, FLUSHDB, KEYS, CONFIG, DEBUG, SHUTDOWN, ...) yasak. Bir istisna: INFO.
 #     Spring Boot'un sağlık denetimi (/actuator/health) onu çağırır.
@@ -13,8 +13,8 @@
 #   * default kullanıcı kapalı: parolasız bağlantı hiçbir komut çalıştıramaz.
 #   * admin: yalnızca elle bakım ve testlerdeki denetimler için; her şeye erişir. Servisler kullanmaz.
 #
-# Parolalar ortamdan: EVENT_REDIS_PASSWORD, BOOKING_REDIS_PASSWORD, ..., REDIS_ADMIN_PASSWORD. Yoksa yerel varsayılan:
-# kullanıcının adı (event, admin). Parolada boşluk olamaz (ACL dosyasının biçimi).
+# Parolalar ortamdan: INVENTORY_REDIS_PASSWORD, BOOKING_REDIS_PASSWORD, ..., REDIS_ADMIN_PASSWORD. Yoksa yerel varsayılan:
+# kullanıcının adı (inventory, admin). Parolada boşluk olamaz (ACL dosyasının biçimi).
 #
 # Bellek (ADR-0029): Redis'te koltuk tutmaları (step-04.4) duracak; biri sessizce silinirse aynı koltuk iki kişiye
 # verilebilir. Bu yüzden:
@@ -23,7 +23,7 @@
 #     okunur; her anahtarın bir süresi (TTL) olmalı.
 set -eu
 
-services="event booking payment notification"
+services="inventory booking payment notification"
 acl=/tmp/users.acl
 
 {

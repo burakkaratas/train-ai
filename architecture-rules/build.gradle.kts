@@ -1,6 +1,6 @@
 // Ortak ArchUnit kuralları (ADR-0010). Bir uygulama değil, kütüphane: Spring Boot eklentisi yok.
 plugins {
-    id("ticketing.java-conventions")
+    id("reservation.java-conventions")
     `java-library`
 }
 

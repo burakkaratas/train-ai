@@ -1,16 +1,16 @@
 // Kök "composite build" (ADR-0005).
 //
 // Servisler BAĞIMSIZ Gradle build'leridir: her biri kendi klasöründe tek başına build edilir
-// (cd event-service && ./gradlew build). Bu dosya onları birleştirmez, sadece bir arada çalıştırır:
+// (cd inventory-service && ./gradlew build). Bu dosya onları birleştirmez, sadece bir arada çalıştırır:
 //   - IDE'de depo kökünü açınca tüm servisler tek pencerede görünür.
 //   - Kökten tek komutla hepsi build edilir: ./gradlew buildAll
 //
 // Multi-project build'den farkı: included build'ler birbirinin sınıflarını göremez,
 // ortak bir yapılandırma paylaşmaz. Her biri kendi settings, wrapper ve build dosyasına sahiptir.
-rootProject.name = "ticketing"
+rootProject.name = "reservation"
 
 includeBuild("api-gateway")
-includeBuild("event-service")
+includeBuild("inventory-service")
 includeBuild("booking-service")
 includeBuild("payment-service")
 includeBuild("notification-service")

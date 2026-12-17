@@ -20,7 +20,7 @@ görür. ADR-0027 bunu step-04'e bırakmıştı.
    Redis'e yazar, öbürleri oradan alır.
 
 Altyapı step-04.1'de kuruldu (ADR-0029): servisin kullanıcısı yalnızca kendi önekli anahtarlarına ve kanallarına
-(`event:*`) erişir.
+(`inventory:*`) erişir.
 
 ## Karar Etkenleri
 
@@ -51,9 +51,9 @@ L1 yenilemesi:
 
 ## Karar
 
-* **Duyuru: pub/sub.** Değişiklik `event:errors:changed` kanalına yayınlanır. Her kopya kanalı dinler, mesaj gelince L1'i
+* **Duyuru: pub/sub.** Değişiklik `inventory:errors:changed` kanalına yayınlanır. Her kopya kanalı dinler, mesaj gelince L1'i
   atar.
-* **Redis'te kopya: evet.** Tablonun tamamı `event:errors:messages` hash'inde, süresi 5 dakika. L1 yenilenirken önce
+* **Redis'te kopya: evet.** Tablonun tamamı `inventory:errors:messages` hash'inde, süresi 5 dakika. L1 yenilenirken önce
   buraya bakar; yoksa tabloyu okur ve buraya yazar. Dört kopya tabloyu süre başına bir kez okur.
 * **L1 yenilemesi: 5 dakika.** Değişiklik artık duyuruyla gelir; yenileme yalnızca kaçan duyurunun ve elle SQL'in
   yedeği.
@@ -71,9 +71,9 @@ DatabaseErrorCatalog → CachingErrorMessageStore (L1, Caffeine) → ErrorMessag
 **Redis'teki anahtarlar** (`RedisNamespace`, ADR-0029):
 
 ```text
-event:errors:messages     hash  "PLT-SEC-0001|tr" → mesaj; "#" → "1"   süre: 5 dakika
-event:errors:generation   sayaç, her değişiklikte bir artar             süre: 1 gün
-event:errors:changed      kanal
+inventory:errors:messages     hash  "PLT-SEC-0001|tr" → mesaj; "#" → "1"   süre: 5 dakika
+inventory:errors:generation   sayaç, her değişiklikte bir artar             süre: 1 gün
+inventory:errors:changed      kanal
 ```
 
 `#` alanı her zaman var: değişikliği olmayan tablo da bir kopyadır. Redis boş hash tutmaz; işaret olmasa boş tablo
@@ -100,15 +100,15 @@ denemez, `start()` hata fırlatır. Artık `RetryingSubscriptionStarter` başlat
 yeniden denenir, kurulunca L1 atılır. `StartsWithoutRedisIT` dört serviste.
 
 **Ayrı dinleyici bağlantısı.** Abone olan bağlantı başka komut çalıştıramaz; dinleyici kendi `RedisMessageListenerContainer`'ında
-(`ticketingErrorMessageListenerContainer`). Spring Boot 4.2'nin kendi `redisMessageListenerContainer`'ı `@RedisListener`
+(`reservationErrorMessageListenerContainer`). Spring Boot 4.2'nin kendi `redisMessageListenerContainer`'ı `@RedisListener`
 metotları içindir ve spring-messaging ister; ona bağlı kalınmadı.
 
 **Ayarlar.**
 
 | Ayar | Varsayılan | Ne |
 |---|---|---|
-| `ticketing.errors.cache.refresh` | `5m` (önce `30s`) | L1 bu süreden eskiyse arka planda yenilenir |
-| `ticketing.errors.cache.shared-ttl` | `5m` | L2'nin süresi |
+| `reservation.errors.cache.refresh` | `5m` (önce `30s`) | L1 bu süreden eskiyse arka planda yenilenir |
+| `reservation.errors.cache.shared-ttl` | `5m` | L2'nin süresi |
 
 Elle SQL ile yapılan ve `changed()` çağrılmayan değişiklik en geç `shared-ttl + refresh` (10 dakika) sonra görünür.
 
@@ -120,7 +120,7 @@ Elle SQL ile yapılan ve `changed()` çağrılmayan değişiklik en geç `shared
 | `RedisErrorMessageSnapshot` | L2, koşullu yazma, değişiklik betiği |
 | `RedisErrorMessageListener` | Duyuruyu ve aboneliği dinler, L1'i atar |
 | `CachingErrorMessageStore` | `changed()` (duyur ve at), `invalidate()` (yalnızca L1) |
-| `TicketingErrorMessageAutoConfiguration.SharedCopy` | Redis'li serviste L2 ve dinleyici |
+| `ReservationErrorMessageAutoConfiguration.SharedCopy` | Redis'li serviste L2 ve dinleyici |
 | testFixtures `AbstractSharedErrorMessageCopyIT` | Dört serviste `SharedErrorMessageCopyIT` |
 
 ### Sonuçlar
@@ -158,7 +158,7 @@ Elle SQL ile yapılan ve `changed()` çağrılmayan değişiklik en geç `shared
 ### Redis pub/sub (seçilen)
 
 * İyi: en basiti; ek anahtar yok, mesaj dinleyen her kopyaya anında gider.
-* İyi: ACL kanal kalıbı (`&event:*`) step-04.1'de hazır.
+* İyi: ACL kanal kalıbı (`&inventory:*`) step-04.1'de hazır.
 * Kötü: en fazla bir kez; bağlantı kopukken yapılan duyuru kaybolur. Burada zararsız: mesaj içerik taşımıyor,
   yalnızca "at" diyor; yedek yenileme var.
 

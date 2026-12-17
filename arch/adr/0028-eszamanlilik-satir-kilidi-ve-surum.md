@@ -8,7 +8,7 @@ decision-makers: [proje ekibi]
 
 ## Bağlam ve Problem
 
-event-service'te bir etkinliği değiştiren her komut (yayınla, ertele, iptal et) aynı yolu izliyor: satırı oku, domain
+inventory-service'te bir etkinliği değiştiren her komut (yayınla, ertele, iptal et) aynı yolu izliyor: satırı oku, domain
 kuralını uygula, yeni hâli yaz (ADR-0024). Aynı etkinliğe aynı anda iki komut gelirse ikisi de aynı eski hâli okur,
 ikisi de yazar; sonra yazan öncekini siler. Buna **kayıp güncelleme** (lost update) denir:
 
@@ -80,7 +80,7 @@ Mutasyon testi:
 
 ### Ayrıntılar
 
-**Akış (event-service, `EventService.update`).** Sıra önemli:
+**Akış (inventory-service, `EventService.update`).** Sıra önemli:
 
 ```text
 1. findForUpdate(id)       select ... for no key update      satır kilitlendi; başka komut burada bekler
@@ -137,19 +137,19 @@ Mutasyon testi:
 * `ConcurrencyExceptionHandler`: Spring'in `ConcurrencyFailureException`'ı (kilit ve iyimser kilit hatalarının ortak
   atası) 409'a çevrilir. Spring'in DAO sınıfı yoksa (gateway) bu işleyici yüklenmez.
 
-**Mutasyon testi (PIT 1.31, build-logic `ticketing.mutation-testing`).**
+**Mutasyon testi (PIT 1.31, build-logic `reservation.mutation-testing`).**
 
 * Hedef: domain ve application paketleri (iş kuralları); testler: aynı paketlerdeki birim testleri. Adaptörler ve
   IT'ler dışarıda: her mutasyon için Testcontainers'la uygulama açmak build'i saatlere çıkarır.
 * platform-starter'da domain yok: hedef `ExpectedVersion` ve hata kataloğu (`JdbcErrorMessageStore` hariç).
 * Henüz domain'i olmayan projeler (gateway, booking, payment, notification) mutasyon üretmez; hata sayılmaz
   (`failWhenNoMutations = false`). Domain geldiğinde eşik kendiliğinden devreye girer.
-* Eşik: mutasyon skoru en az %90. Ölçüldü: event-service %100 (39 mutasyon), platform-starter %96 (50 mutasyon).
+* Eşik: mutasyon skoru en az %90. Ölçüldü: inventory-service %100 (39 mutasyon), platform-starter %96 (50 mutasyon).
   platform-starter'da yaşayan iki mutasyon eşdeğer, yani hiçbir test göremez: `.properties` dosyalarının UTF-8 okunması
   (Java 9'dan beri zaten varsayılan) ve varsayılan dilde iki kez aranan mesaj (iki arama da aynı sonucu verir).
 * İlk ölçümde platform-starter %80'di. Yaşayan mutasyonlar gerçek boşlukları gösterdi ve testler eklendi: geçerli
   etiketten sonra gelen bozuk `If-Match` (`"3", x`), 18 haneli sürüm ve `0`, `9` rakamları; parametresiz mesajdaki
-  kesme işareti (`token''ı`); yönetici listesinin önbellekten değil tablodan gelmesi. event-service'te: tam bir
+  kesme işareti (`token''ı`); yönetici listesinin önbellekten değil tablodan gelmesi. inventory-service'te: tam bir
   sayfa kadar etkinlikte sonraki sayfanın olmaması.
 * Eşik %100 değil: eşdeğer mutasyon her zaman olabilir ve onu öldürmenin tek yolu kodu ya da testi zorlamaktır.
 * Sınama yalnızca birim testleriyle; adaptörlerin (JPA, web) doğruluğu IT'lerde ve bozma denemelerinde.
@@ -164,10 +164,10 @@ Mutasyon testi:
 | platform-starter `error/web/ConcurrencyExceptionHandler` | Kilit ve sürüm hatası → 409 |
 | platform-starter `openapi/ConditionalRequestOperationCustomizer` | Belgeye `If-Match`, 412, 409 |
 | platform-starter `persistence/PersistenceDefaultsEnvironmentPostProcessor` | Kilit bekleme sınırı 5 saniye |
-| event-service `V2__add_event_version.sql`, `EventEntity.version` | Sürüm sütunu, `@Version` |
-| event-service `EventJpaRepository.findForUpdate` | `PESSIMISTIC_WRITE` |
-| event-service `EventService.update` | Kilit → görünürlük → sürüm → kural → yaz |
-| build-logic `ticketing.mutation-testing` | PIT, eşik, `check`'e bağlı |
+| inventory-service `V2__add_event_version.sql`, `EventEntity.version` | Sürüm sütunu, `@Version` |
+| inventory-service `EventJpaRepository.findForUpdate` | `PESSIMISTIC_WRITE` |
+| inventory-service `EventService.update` | Kilit → görünürlük → sürüm → kural → yaz |
+| build-logic `reservation.mutation-testing` | PIT, eşik, `check`'e bağlı |
 
 ### Sonuçlar
 
@@ -179,7 +179,7 @@ Mutasyon testi:
   stoğu gibi sıcak satırlar için step-04 ve sonrasında ayrı karar gerekir.
 * Kötü: `If-Match` isteğe bağlı olduğu için istemci göndermezse ekrandaki eski hâl korunmaz. Zorunlu yapmak
   istemcileri kırar; ileride `428` ile zorunlu hâle getirilebilir.
-* Kötü: PIT build'i uzatır (ölçüldü: PIT, event-service'te ve platform-starter'da yaklaşık 20 saniye; Gradle'ın
+* Kötü: PIT build'i uzatır (ölçüldü: PIT, inventory-service'te ve platform-starter'da yaklaşık 20 saniye; Gradle'ın
   başlatması ve derleme dahil build başına yarım dakika kadar).
 
 ### Doğrulama

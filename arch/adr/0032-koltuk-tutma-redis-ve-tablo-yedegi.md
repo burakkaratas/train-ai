@@ -10,7 +10,7 @@ decision-makers: [proje ekibi]
 
 Kullanıcı koltuğu seçer, ödemeye geçer. Ödeme birkaç dakika sürer; o sırada başkası aynı koltuğu seçmemeli. Bu
 "tutma" (hold) geçicidir: kullanıcı vazgeçerse ya da tarayıcıyı kapatırsa koltuk kendiliğinden boşa çıkmalı. Satış
-step-05'te booking-service'ten gelecek; tutma event-service'te (`arch/services.md`).
+step-05'te booking-service'ten gelecek; tutma inventory-service'te (`arch/services.md`).
 
 Popüler bir etkinlikte satış açılınca yüzlerce kişi aynı koltuklara aynı anda basar (step-04.5: aynı koltuğa 500 istek).
 
@@ -61,15 +61,15 @@ Redis kapalıyken:
 * **Listede `HELD`.** Koltuklar tablodan okunur, boş görünenler için Redis'e tek `MGET`. Kimin tuttuğu yazılmaz.
 * **Redis kapalıyken tabloda.** Aynı kural, koşullu bir `UPDATE` ile. Süre okunurken denetlenir; temizleyen zamanlayıcı
   yok.
-* **Süre 10 dakika** (`event.seat-hold.ttl`). Uzatma yok.
+* **Süre 10 dakika** (`inventory.seat-hold.ttl`). Uzatma yok.
 
 ### Ayrıntılar
 
 **Redis'te.**
 
 ```text
-event:hold:{etkinlik}:seat:{koltuk}   string: tutmanın kimliği          PX = süre
-event:hold:{etkinlik}:{tutma}         hash: holder, expiresAt, seats    aynı süre
+inventory:hold:{etkinlik}:seat:{koltuk}   string: tutmanın kimliği          PX = süre
+inventory:hold:{etkinlik}:{tutma}         hash: holder, expiresAt, seats    aynı süre
 ```
 
 Tek koltuk için `SET key value NX PX 600000` yeterdi: "yoksa yaz, 10 dakika sonra sil", tek komut, atomik. Dört koltuk
@@ -117,7 +117,7 @@ ediyordu. Aynı koltuğa aynı anda iki `UPDATE` gelirse ikincisi satır kilidin
 satırın yeni hâline bakar (READ COMMITTED), koşul tutmaz, yazmaz.
 
 Liste Redis'e ulaşamazsa tutmaları göstermeden döner (uyarı logu); tutulmuş bir koltuğu seçen tutarken 409 alır.
-Bırakma Redis'e ulaşamaz ve tutma tabloda da yoksa 500 (`EVT-SYS-0001`): tutma Redis'te olabilir, "bırakıldı" demek
+Bırakma Redis'e ulaşamaz ve tutma tabloda da yoksa 500 (`INV-SYS-0001`): tutma Redis'te olabilir, "bırakıldı" demek
 yalan olurdu. Platformda 503 yok (dört tür, ADR-0016); 500 ve kod.
 
 **İki yerin bedeli.** Redis'teki tutmayı tablo görmez. Ağ bölünmesinde bir kopya Redis'e ulaşır, öbürü ulaşamazsa
@@ -139,24 +139,24 @@ göre kırıcıdır (`response-property-enum-value-added`): eski sözleşmeyle y
 büyüyecekse enum `x-extensible-enum` ile işaretlenir ve istemci bilinmeyen değere hazırlıklı yazılır ("tolerant
 reader").
 
-**Hata kodları.** `EVT-BUS-0009` (etkinlik yayında değil), `EVT-BUS-0010` (başladı), `EVT-BUS-0011` (koltuk tutulmuş ya
-da satılmış; hangileri), `EVT-BUS-0012` (tutma yok), `EVT-VAL-0021` (1-10), `EVT-VAL-0022` (tekrar), `EVT-VAL-0023`
-(etkinlikte böyle koltuk yok), `EVT-SYS-0001` (tutmalara ulaşılamıyor).
+**Hata kodları.** `INV-BUS-0009` (etkinlik yayında değil), `INV-BUS-0010` (başladı), `INV-BUS-0011` (koltuk tutulmuş ya
+da satılmış; hangileri), `INV-BUS-0012` (tutma yok), `INV-VAL-0021` (1-10), `INV-VAL-0022` (tekrar), `INV-VAL-0023`
+(etkinlikte böyle koltuk yok), `INV-SYS-0001` (tutmalara ulaşılamıyor).
 
 ### Ne nerede?
 
 | Yer | Ne |
 |---|---|
-| event-service `domain/` | `HoldId`, `SeatHold` (1-10, tekrarsız, kim bırakır), `Event.requireHoldable`, `SeatStatus.HELD` |
+| inventory-service `domain/` | `HoldId`, `SeatHold` (1-10, tekrarsız, kim bırakır), `Event.requireHoldable`, `SeatStatus.HELD` |
 | `application/` | `SeatHoldCommands`, `SeatHoldService` (sıra, tabloya düşme); `SeatHoldStore` portu; liste `HELD` |
 | `adapter/out/redis/` | `RedisSeatHoldStore`: iki Lua betiği, `HGETALL`, `MGET` |
 | `adapter/out/persistence/` | Koşullu `UPDATE`, süreye göre `HELD` |
 | `adapter/in/web/` | `SeatHoldController` |
 | `db/migration/V4__seat_hold.sql` | `hold_id`, `hold_owner`, `held_until`, kısıt, kısmi indeks |
-| build-logic `ticketing.redis` | Spring Data Redis `integrationTest`'te de: Redis adapter testleri (dört serviste) |
+| build-logic `reservation.redis` | Spring Data Redis `integrationTest`'te de: Redis adapter testleri (dört serviste) |
 
 Platformda değişiklik yok: Redis bağlantısı step-04.1'den. Booking, payment ve notification'da tutma yok; onlar step-05'te
-event-service'i HTTP ile çağıracak.
+inventory-service'i HTTP ile çağıracak.
 
 ### Sonuçlar
 

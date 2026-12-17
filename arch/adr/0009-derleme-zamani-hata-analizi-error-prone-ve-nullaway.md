@@ -41,7 +41,7 @@ string karşılaştırma, `hashCode` olmadan `equals`. Bunlar sözdizimi değil,
 
 NullAway'in kapsamı için:
 
-* `AnnotatedPackages=com.ticketing`
+* `AnnotatedPackages=com.reservation`
 * **`OnlyNullMarked=true`**
 
 ## Karar
@@ -65,7 +65,7 @@ Gerekçe:
 
 Uygulama kuralları:
 
-* `build-logic/src/main/kotlin/ticketing.error-prone.gradle.kts` convention plugin'inde tanımlıdır; `ticketing.java-conventions`
+* `build-logic/src/main/kotlin/reservation.error-prone.gradle.kts` convention plugin'inde tanımlıdır; `reservation.java-conventions`
   onu uygular. Böylece beş servis ve ileride platform-starter bunu alır.
 * `NullAway` hata seviyesindedir (varsayılanı uyarıdır).
 * `JSpecifyMode` açıktır: generic tiplerdeki (`List<@Nullable String>`) ve dizilerdeki nullability de denetlenir.
@@ -74,7 +74,7 @@ Uygulama kuralları:
   `maxWarnings = 0` ile aynı ilke.
 * Derleyicinin zaten yakaladığı kurallar Checkstyle'dan çıkarıldı: `EqualsHashCode` (javac `[overrides]`),
   `FallThrough` (javac `[fallthrough]`) ve `StringLiteralEquality` (Error Prone `[ReferenceEquality]`). Bu, ADR-0008'deki "aynı kuralı iki araç denetlemez" ilkesinin uygulanmasıdır.
-* JSpecify, `ticketing.java-conventions` içinde açıkça bağımlılık olarak eklendi (sürüm Spring Boot BOM'undan). Spring
+* JSpecify, `reservation.java-conventions` içinde açıkça bağımlılık olarak eklendi (sürüm Spring Boot BOM'undan). Spring
   geçişli olarak getiriyor, ama platform-starter gibi Spring'e bağlı olmayan projelerde de bulunması gerekiyor.
 
 ### Sonuçlar
@@ -82,11 +82,11 @@ Uygulama kuralları:
 * İyi, çünkü `@NullMarked` artık bir sözleşme: `return null;` ve `@Nullable` bir değerin kontrolsüz kullanımı derleme hatası.
 * İyi, çünkü Spring'in `@Nullable` API'leri de denetleniyor. Örneğin `env.getProperty("server.port").length()` derlenmez.
 * İyi, çünkü anlam hataları (`trim()` sonucunu kullanmamak, `==` ile string karşılaştırmak) da derleme anında yakalanıyor.
-* Kötü, çünkü derleme yavaşladı. event-service'in üç derleme görevi Error Prone olmadan ~1,5 sn, Error Prone ile
+* Kötü, çünkü derleme yavaşladı. inventory-service'in üç derleme görevi Error Prone olmadan ~1,5 sn, Error Prone ile
   ~4,4-4,9 sn sürdü. Fark, kod miktarından bağımsız ve her derleme görevinin başında ödenen sabit bir maliyet (Error Prone'un yüklenmesi).
   Kod büyüdükçe oranın düşmesini bekliyoruz; servislere iş mantığı eklendikçe yeniden ölçeceğiz.
 * Kötü, çünkü `OnlyNullMarked`'ta `package-info.java` dosyası unutulan bir paket **sessizce** denetim dışı kalır. Bunu
-  step-01.11'de bir ArchUnit kuralıyla kapatacağız: `com.ticketing` altındaki her paket `@NullMarked` olmalı.
+  step-01.11'de bir ArchUnit kuralıyla kapatacağız: `com.reservation` altındaki her paket `@NullMarked` olmalı.
 * Kötü, çünkü Error Prone javac'ın iç API'lerini kullanır ve her JDK sürümüyle uyumlu olmayabilir. Error Prone 2.43'ten beri
   en az JDK 21 gerekiyor; JDK yükseltmelerinde Error Prone sürümü de birlikte yükseltilmeli.
   ([gradle-errorprone-plugin README](https://github.com/tbroyer/gradle-errorprone-plugin))
@@ -157,7 +157,7 @@ JSpecify spesifikasyonunun referans uygulaması.
 
 ### NullAway kapsamı: `AnnotatedPackages` ile `OnlyNullMarked`
 
-* `AnnotatedPackages=com.ticketing`: `package-info.java` dosyası olmayan paketler de denetlenir. Ama bu bilgi sadece NullAway'in
+* `AnnotatedPackages=com.reservation`: `package-info.java` dosyası olmayan paketler de denetlenir. Ama bu bilgi sadece NullAway'in
   yapılandırmasında durur; IDE ve diğer araçlar onu göremez.
 * `OnlyNullMarked=true`: kapsam koddaki standart `@NullMarked` işaretinden gelir; IDE ile build aynı şeyi görür. Eksik
   `package-info.java` riskini ArchUnit kuralıyla kapatıyoruz. **Seçilen budur.**

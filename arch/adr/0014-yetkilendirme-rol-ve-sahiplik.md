@@ -9,7 +9,7 @@ decision-makers: [proje ekibi]
 ## Bağlam ve Problem
 
 step-01.14'ten beri her istek geçerli bir JWT taşıyor, ama token'ı olan herkes her şeyi yapabiliyor: müşteri `ayse`
-etkinlik oluşturabiliyor, organizatör `zeynep` başka bir organizatörün etkinliğini iptal edebiliyor. Bu, OWASP API
+etkinlik oluşturabiliyor, sağlayıcı `zeynep` başka bir sağlayıcının etkinliğini iptal edebiliyor. Bu, OWASP API
 Security Top 10'un birinci maddesidir: **Broken Object Level Authorization (BOLA)**. OWASP Top 10:2025'te de
 "Broken Access Control" birinci sırada.
 
@@ -53,7 +53,7 @@ Görmemesi gereken kaynak:
 
 Rol hiyerarşisi:
 
-* **`ADMIN > ORGANIZER > CUSTOMER`**
+* **`ADMIN > PROVIDER > CUSTOMER`**
 * Hiyerarşi yok
 
 Unutulmuş yetkiyi önleme:
@@ -69,7 +69,7 @@ Seçilen seçenekler:
 * **Rol denetimi:** Uç nokta metodunda `@PreAuthorize`.
 * **Sahiplik ve taslak görünürlüğü:** Domain'de.
 * **Erişilemeyen kaynak:** Kullanıcının göremediği kaynak 404, görüp yönetemediği kaynak 403 döner.
-* **Rol hiyerarşisi:** `ADMIN > ORGANIZER > CUSTOMER`.
+* **Rol hiyerarşisi:** `ADMIN > PROVIDER > CUSTOMER`.
 * **Unutulmuş yetkiyi önleme:** Ortak bir ArchUnit kuralı, her REST metodunda `@PreAuthorize` olmasını zorunlu kılar.
 
 ### Ne nerede?
@@ -87,27 +87,27 @@ istek ─▶ güvenlik zinciri (platform-starter)
 
 | Parça | Yer | Görevi |
 |---|---|---|
-| `KeycloakRealmRoleConverter` | platform-starter | `realm_access.roles` → `ROLE_CUSTOMER`, `ROLE_ORGANIZER`, `ROLE_ADMIN`; Keycloak'ın iç rolleri (`offline_access`, `default-roles-ticketing`) alınmaz |
-| `RoleHierarchy` bean'i | platform-starter | `ADMIN > ORGANIZER > CUSTOMER` |
+| `KeycloakRealmRoleConverter` | platform-starter | `realm_access.roles` → `ROLE_CUSTOMER`, `ROLE_PROVIDER`, `ROLE_ADMIN`; Keycloak'ın iç rolleri (`offline_access`, `default-roles-reservation`) alınmaz |
+| `RoleHierarchy` bean'i | platform-starter | `ADMIN > PROVIDER > CUSTOMER` |
 | `@EnableMethodSecurity` | platform-starter | `@PreAuthorize` her serviste çalışır |
 | `AuthenticatedUser` | platform-starter | Controller parametresi: `id` (`sub`), `username`, `roles`, `isAdmin()`. Servis `Jwt`'yi ve claim adlarını bilmez |
 | `ENDPOINTS_DECLARE_AUTHORIZATION` | architecture-rules | `@RestController` içindeki her `@*Mapping` metodu `@PreAuthorize` taşır |
-| `Requester`, `OrganizerId` | event-service domain | Domain'in kullanıcı kavramı: kim, ve yönetici mi? |
-| `Event.isManagedBy`, `isVisibleTo` | event-service domain | Sahiplik ve taslak görünürlüğü kuralları |
+| `Requester`, `ProviderId` | inventory-service domain | Domain'in kullanıcı kavramı: kim, ve yönetici mi? |
+| `Event.isManagedBy`, `isVisibleTo` | inventory-service domain | Sahiplik ve taslak görünürlüğü kuralları |
 
-event-service'in uç noktaları:
+inventory-service'in uç noktaları:
 
 | Uç nokta | Rol | Sahiplik |
 |---|---|---|
 | `GET /events`, `GET /events/{id}` | `CUSTOMER` (hiyerarşiyle herkes) | Taslağı sadece sahibi ve ADMIN görür |
-| `POST /events` | `ORGANIZER` | Sahibi oluşturan kullanıcı olur (`organizerId = sub`) |
-| `POST /events/{id}/publish`, `/reschedule`, `/cancel` | `ORGANIZER` | Sadece sahibi; ADMIN muaf |
+| `POST /events` | `PROVIDER` | Sahibi oluşturan kullanıcı olur (`providerId = sub`) |
+| `POST /events/{id}/publish`, `/reschedule`, `/cancel` | `PROVIDER` | Sadece sahibi; ADMIN muaf |
 | `GET /internal/thread-info` | `ADMIN` | — |
 
 ### Sonuçlar
 
 * İyi, çünkü yetkisi unutulmuş bir uç nokta hangi serviste olursa olsun build'i kırar. Kural ilk çalıştığında
-  event-service'teki 7 uç noktayı bulup listeledi.
+  inventory-service'teki 7 uç noktayı bulup listeledi.
 * İyi, çünkü sahiplik domain'de: ileride bir Kafka tüketicisi veya başka bir adapter aynı komutu çağırırsa kural yine
   çalışır. Domain testleri bunu Spring'siz, milisaniyede doğrular.
 * İyi, çünkü sahiplik, durum kurallarından önce denetlenir: sahibi olmayan biri "zaten iptal edilmiş" gibi bir hata
@@ -120,15 +120,15 @@ event-service'in uç noktaları:
   geçilecek.
 * Kötü, çünkü sahiplik ihlali şimdilik JDK'nın `SecurityException`'ıyla bildiriliyor. step-01.17'deki dört tipten
   hangisine gireceği (ve 403 eşlemesi) ADR-0016'da kararlaştırılacak; mevcut öneri tabloda 403 yok.
-  (Not, step-01.17: üç yanıt da artık ProblemDetail ve hata kodu taşıyor: `PLT-SEC-0002`, `EVT-BUS-0004`,
-  `EVT-BUS-0001`. Sahiplik `BusinessException(Reason.ACCESS_DENIED)`, görünmeyen taslak
+  (Not, step-01.17: üç yanıt da artık ProblemDetail ve hata kodu taşıyor: `PLT-SEC-0002`, `INV-BUS-0004`,
+  `INV-BUS-0001`. Sahiplik `BusinessException(Reason.ACCESS_DENIED)`, görünmeyen taslak
   `BusinessException(Reason.NOT_FOUND)`; 403/404 ayrımı korundu. Bkz. ADR-0016.)
 * Kötü, çünkü görünürlük kuralı iki yerde yaşayacak: domain'de (`isVisibleTo`) ve step-02'de SQL'de
-  (`WHERE status <> 'DRAFT' OR organizer_id = :me`). İkisinin aynı kalması bir testle denetlenmeli.
+  (`WHERE status <> 'DRAFT' OR provider_id = :me`). İkisinin aynı kalması bir testle denetlenmeli.
 * Kötü, çünkü rol değişikliği anında yansımaz: Keycloak'ta rolü alınan kullanıcının elindeki token `exp`'e kadar eski
   rolleri taşır (en fazla 5 dakika, ADR-0013).
-* Nötr, çünkü `@PreAuthorize` ifadeleri metindir (`"hasRole('ORGANIZER')"`); yazım hatası derlemede yakalanmaz, testte
-  yakalanır. Spring Security'nin meta-anotasyon şablonlarıyla (`@IsOrganizer`) ileride tipli hâle getirilebilir.
+* Nötr, çünkü `@PreAuthorize` ifadeleri metindir (`"hasRole('PROVIDER')"`); yazım hatası derlemede yakalanmaz, testte
+  yakalanır. Spring Security'nin meta-anotasyon şablonlarıyla (`@IsProvider`) ileride tipli hâle getirilebilir.
 
 ### Doğrulama
 
@@ -138,14 +138,14 @@ Otomatik:
 |---|---|
 | `RoleAuthorizationIT` (platform-starter) | Gerçek Keycloak: 3 kullanıcı × 3 alan, hiyerarşi dahil 9 senaryo; `AuthenticatedUser` token'dan dolar |
 | `KeycloakRealmRoleConverterTest` | Bilinen roller çevrilir, Keycloak'ın iç rolleri ve bozuk claim yok sayılır |
-| `SecurityBaselineIT` (her serviste) | `@EnableMethodSecurity` etkin, `ADMIN` hiyerarşide `ORGANIZER` ve `CUSTOMER`'a ulaşır |
+| `SecurityBaselineIT` (her serviste) | `@EnableMethodSecurity` etkin, `ADMIN` hiyerarşide `PROVIDER` ve `CUSTOMER`'a ulaşır |
 | `ArchitectureTest` (her serviste) | `ENDPOINTS_DECLARE_AUTHORIZATION` |
-| `EventTest.Ownership` | Başka organizatör yönetemez, ADMIN yönetir, sahiplik durumdan önce, taslak görünürlüğü |
+| `EventTest.Ownership` | Başka sağlayıcı yönetemez, ADMIN yönetir, sahiplik durumdan önce, taslak görünürlüğü |
 | `EventServiceTest` | Başkasının taslağı 404, yayınlanmış ama başkasının etkinliği 403; liste görünürlüğe göre ve sayfalar dolu |
-| `EventControllerWebTest` | Müşteri oluşturamaz (403); ADMIN, ORGANIZER uç noktasına girer; kimlik token'dan domain'e geçer |
+| `EventControllerWebTest` | Müşteri oluşturamaz (403); ADMIN, PROVIDER uç noktasına girer; kimlik token'dan domain'e geçer |
 | `OwnershipIT` | Gerçek kullanıcılarla: zeynep orhan'ın taslağını göremez (404), yayınlanmışını iptal edemez (403), ada edebilir |
 
-Canlı (gateway üzerinden, gerçek token'larla): ayse oluşturma 403; orhan 201 (`organizerId` = orhan'ın `sub`'ı); zeynep
+Canlı (gateway üzerinden, gerçek token'larla): ayse oluşturma 403; orhan 201 (`providerId` = orhan'ın `sub`'ı); zeynep
 taslağı görme 404, yayınlama 404; orhan yayınlama 200; zeynep iptal 403 (ProblemDetail); ayse iptal 403
 (`insufficient_scope`); ada iptal 200; thread-info orhan 403, ada 200.
 
@@ -167,7 +167,7 @@ taslağı görme 404, yayınlama 404; orhan yayınlama 200; zeynep iptal 403 (Pr
 
 * İyi, çünkü politika koddan ayrıdır, dil bağımsızdır, merkezi denetim ve test araçları vardır.
 * Kötü, çünkü her istekte bir ağ çağrısı veya yan servis gerekir; politika motoru sahiplik için kaynağın verisini
-  (organizatör kimliği) de bilmelidir. Üç rol ve tek sahiplik kuralı için fazla.
+  (sağlayıcı kimliği) de bilmelidir. Üç rol ve tek sahiplik kuralı için fazla.
 
 ### Keycloak Authorization Services (UMA)
 
@@ -177,7 +177,7 @@ taslağı görme 404, yayınlama 404; orhan yayınlama 200; zeynep iptal 403 (Pr
 
 ### Sahiplik domain'de (seçilen)
 
-* İyi, çünkü sahiplik bir iş kuralıdır ("organizatör kendi etkinliğini yönetir"); diğer iş kurallarıyla aynı yerde, aynı
+* İyi, çünkü sahiplik bir iş kuralıdır ("sağlayıcı kendi etkinliğini yönetir"); diğer iş kurallarıyla aynı yerde, aynı
   şekilde test edilir.
 * İyi, çünkü adapter'dan bağımsızdır, atlanamaz.
 * Kötü, çünkü domain metotları bir `Requester` parametresi daha alır.
@@ -216,15 +216,15 @@ taslağı görme 404, yayınlama 404; orhan yayınlama 200; zeynep iptal 403 (Pr
 * İyi, çünkü en az bilgi verir (GitHub özel depolar için böyle yapar).
 * Kötü, çünkü herkesin görebildiği bir etkinlik için "yok" demek hata ayıklamayı zorlaştırır.
 
-### `ADMIN > ORGANIZER > CUSTOMER` (seçilen)
+### `ADMIN > PROVIDER > CUSTOMER` (seçilen)
 
-* İyi, çünkü organizatör bilet de alabilir; yönetici her uç noktaya girer. `@PreAuthorize` ifadeleri kısa kalır.
+* İyi, çünkü sağlayıcı bilet de alabilir; yönetici her uç noktaya girer. `@PreAuthorize` ifadeleri kısa kalır.
 * Kötü, çünkü bir rolün gerçek gücü ifadeye bakarak değil, hiyerarşiye bakarak anlaşılır.
 
 ### Hiyerarşi yok
 
 * İyi, çünkü her ifade tam olarak yazdığını yapar.
-* Kötü, çünkü her uç noktada `hasAnyRole('ORGANIZER', 'ADMIN')` gibi tekrarlar oluşur; Keycloak'ta kullanıcılara
+* Kötü, çünkü her uç noktada `hasAnyRole('PROVIDER', 'ADMIN')` gibi tekrarlar oluşur; Keycloak'ta kullanıcılara
   birden çok rol atamak gerekir.
 
 ### ArchUnit kuralı, metot düzeyinde (seçilen)
@@ -243,11 +243,11 @@ taslağı görme 404, yayınlama 404; orhan yayınlama 200; zeynep iptal 403 (Pr
 
 * **Rol çevirisi neden gerekli:** Spring varsayılan olarak yetkileri `scope`/`scp` claim'inden okur ve `SCOPE_` öneki
   ekler. Keycloak realm rollerini standart olmayan `realm_access.roles` claim'inde taşır. Çevirici olmadan
-  `hasRole('ORGANIZER')` hiçbir kullanıcıda doğru olmazdı.
+  `hasRole('PROVIDER')` hiçbir kullanıcıda doğru olmazdı.
 * **Slice testlerinde `jwt()`:** MockMvc'nin `jwt()` yardımcısı uygulamanın çeviricisini kullanmaz. Token'a
   `realm_access.roles: [ADMIN]` koymak yetmez, istek 403 alır (denendi). Yetki `.authorities(...)` ile ayrıca verilir.
 * **`insufficient_scope`:** Spring, rolü yetmeyen isteğe RFC 6750 §3.1'deki bu hata kodunu ve 403'ü döner.
-* **Kimlik = `sub`:** `organizerId` olarak kullanıcı adı değil, Keycloak'ın değişmez kullanıcı kimliği saklanır.
+* **Kimlik = `sub`:** `providerId` olarak kullanıcı adı değil, Keycloak'ın değişmez kullanıcı kimliği saklanır.
 * **UUID v7 ve sabit saat:** Bir test, `Clock.fixed` altında üretilen kimliklerin sırasına güvendiği için kırıldı. Aynı
   milisaniyedeki UUID v7 kimliklerinin sırası rastgele bitlere bağlıdır (ADR-0011'deki not); test sıradan bağımsız
   yazıldı.
@@ -271,6 +271,6 @@ taslağı görme 404, yayınlama 404; orhan yayınlama 200; zeynep iptal 403 (Pr
   * [Keycloak: Authorization Services Guide](https://www.keycloak.org/docs/latest/authorization_services/index.html)
   * [ArchUnit User Guide](https://www.archunit.org/userguide/html/000_Index.html)
 
-**Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** `ORGANIZER` rolü step-04.7'de
-**`PROVIDER`** (sağlayıcı) olur: etkinlik düzenleyen de, otel odası ya da toplantı odası kiraya veren de kaynağın
-sahibidir. Sahiplik kuralı aynıdır (`OrganizerId` → `ProviderId`).
+**Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** rolün eski adı
+`ORGANIZER`'dı (organizatör); step-04.7'de **`PROVIDER`** (sağlayıcı) oldu (ADR-0035): etkinlik düzenleyen de, otel
+odası ya da toplantı odası kiraya veren de kaynağın sahibidir. Sahiplik kuralı aynı (`OrganizerId` → `ProviderId`).

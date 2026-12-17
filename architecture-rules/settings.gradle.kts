@@ -1,7 +1,7 @@
 // Bağımsız Gradle build'i: tüm servislerin paylaştığı ArchUnit kuralları (ADR-0010).
 //
 // Servisler bunu kendi settings.gradle.kts dosyalarında includeBuild("../architecture-rules") ile dahil eder ve
-// testImplementation("com.ticketing:architecture-rules") olarak kullanır. Gradle bu bağımlılığı bir Maven deposundan
+// testImplementation("com.reservation:architecture-rules") olarak kullanır. Gradle bu bağımlılığı bir Maven deposundan
 // değil, buradaki kaynak koddan derleyerek karşılar (composite build "dependency substitution").
 
 pluginManagement {

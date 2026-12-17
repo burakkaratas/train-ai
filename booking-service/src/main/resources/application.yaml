@@ -16,7 +16,7 @@ management:
 
 # Veritabanı (ADR-0022): rol ve şema "booking". Bağlantı ayarları platform-starter'dan; üretimde SPRING_DATASOURCE_URL,
 # SPRING_DATASOURCE_PASSWORD ortamdan.
-ticketing:
+reservation:
   persistence:
     schema: booking
   # Redis (ADR-0029): kullanıcı ve anahtar öneki "booking". Bağlantı ayarları platform-starter'dan; üretimde

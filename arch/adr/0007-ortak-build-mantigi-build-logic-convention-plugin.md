@@ -50,17 +50,17 @@ build-logic/
 ├── build.gradle.kts                     # `kotlin-dsl` + spring-boot-gradle-plugin bağımlılığı
 └── src/main/kotlin/
     ├── Catalog.kt                       # library("..."), bundle("...") yardımcıları
-    ├── ticketing.java-conventions.gradle.kts         # Java 25, BOM, test suite'leri, Mockito agent, javac
-    └── ticketing.spring-boot-service.gradle.kts      # java-conventions + Spring Boot, Actuator, bootRun
+    ├── reservation.java-conventions.gradle.kts         # Java 25, BOM, test suite'leri, Mockito agent, javac
+    └── reservation.spring-boot-service.gradle.kts      # java-conventions + Spring Boot, Actuator, bootRun
 ```
 
 Her servis `settings.gradle.kts` içinde `pluginManagement { includeBuild("../build-logic") }` satırını içerir ve
-build dosyasında yalnızca `plugins { id("ticketing.spring-boot-service") }` ile kendine özgü bağımlılıkları yazar.
+build dosyasında yalnızca `plugins { id("reservation.spring-boot-service") }` ile kendine özgü bağımlılıkları yazar.
 
 Uygulama kuralları:
 
-* Eklentiler katmanlıdır. `ticketing.java-conventions` her Java projesi içindir (servisler ve platform-starter).
-  `ticketing.spring-boot-service` ise onu uygular ve çalıştırılabilir servise özgü ayarları ekler.
+* Eklentiler katmanlıdır. `reservation.java-conventions` her Java projesi içindir (servisler ve platform-starter).
+  `reservation.spring-boot-service` ise onu uygular ve çalıştırılabilir servise özgü ayarları ekler.
 * Servise özgü olan her şey servisin dosyasında kalır, örneğin hangi web starter'ının kullanıldığı veya gateway'in Spring Cloud BOM'u.
   Convention plugin'e yalnızca **bütün** servislerde ortak olan şeyler girer.
 * Convention plugin'lerde catalog'a `library("alias")` ve `bundle("alias")` ile erişilir. `libs.xxx` erişimcileri
@@ -189,7 +189,7 @@ Kök build, alt projelerin hepsine ortak ayarları dışarıdan uygular.
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md), [ADR-0004](0004-surum-yonetimi-version-catalog-ve-bom.md)
   (eklenti kuralı bu ADR ile değişti), [ADR-0005](0005-mikroservisler-monorepo-bagimsiz-build.md),
   [ADR-0006](0006-test-stratejisi.md) (test suite'leri ve Mockito agent artık convention plugin'de).
-* platform-starter (step-01.14 ile açıldı) bir kütüphane olacağı için yalnızca `ticketing.java-conventions`'ı uygulayacak ve
-  gerekirse ayrı bir `ticketing.java-library` eklentisi eklenecek.
+* platform-starter (step-01.14 ile açıldı) bir kütüphane olacağı için yalnızca `reservation.java-conventions`'ı uygulayacak ve
+  gerekirse ayrı bir `reservation.java-library` eklentisi eklenecek.
 * Yeniden değerlendirme: servisler ayrı depolara taşınırsa veya `build-logic`'in yapılandırma maliyeti
   (her değişiklikte tüm build'lerin geçersiz kalması) sorun olmaya başlarsa.

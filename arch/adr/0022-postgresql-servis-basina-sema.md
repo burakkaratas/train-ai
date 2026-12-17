@@ -6,13 +6,13 @@ decision-makers: [proje ekibi]
 
 # PostgreSQL: tek veritabanı, servis başına rol ve şema; bağlantı ayarları platform-starter'da, testlerde kendiliğinden Testcontainers
 
-> **step-02.2 (ADR-0023) ile değişti:** servis başına tek rol yerine iki rol var. Şemanın sahibi `event_owner`
-> (Flyway), uygulamanın rolü `event` ise yalnızca veri okuyup yazabiliyor. Aşağıdaki "servisin rolü şemanın sahibidir"
+> **step-02.2 (ADR-0023) ile değişti:** servis başına tek rol yerine iki rol var. Şemanın sahibi `inventory_owner`
+> (Flyway), uygulamanın rolü `inventory` ise yalnızca veri okuyup yazabiliyor. Aşağıdaki "servisin rolü şemanın sahibidir"
 > ifadeleri step-02.1'in durumudur.
 
 ## Bağlam ve Problem
 
-event-service etkinlikleri bellekte tutuyor (`InMemoryEventRepository`, step-01.12): servis yeniden başlayınca her
+inventory-service etkinlikleri bellekte tutuyor (`InMemoryEventRepository`, step-01.12): servis yeniden başlayınca her
 şey kayboluyor. Booking, payment ve notification da yakında kalıcı veri tutacak. step-02 kalıcılığı getiriyor; ilk
 alt adım veritabanının kendisi: hangi sunucu, servislerin verisi nasıl ayrılır, servis nasıl bağlanır, testler hangi
 veritabanına karşı çalışır.
@@ -44,7 +44,7 @@ Veri ayrımı:
 Hangi projeler:
 
 * Dört servis şimdi, gateway yok
-* Yalnızca event-service, diğerleri kendi adımında
+* Yalnızca inventory-service, diğerleri kendi adımında
 * Beş proje, gateway dahil
 
 Yerel ortam:
@@ -66,39 +66,39 @@ Sürüm:
 
 ## Karar
 
-**PostgreSQL 18.7'de tek veritabanı (`ticketing`); her servisin kendi rolü ve o role ait, aynı adlı bir şeması
-(`event`, `booking`, `payment`, `notification`). Rol yalnızca kendi şemasına erişir. Servis şemasının adını verir,
+**PostgreSQL 18.7'de tek veritabanı (`reservation`); her servisin kendi rolü ve o role ait, aynı adlı bir şeması
+(`inventory`, `booking`, `payment`, `notification`). Rol yalnızca kendi şemasına erişir. Servis şemasının adını verir,
 bağlantı ayarları platform-starter'dan gelir; testlerde aynı hazırlık betiğiyle açılan bir Testcontainers PostgreSQL'i
 her Spring testine kendiliğinden bağlanır.**
 
 Bu, PostgreSQL belgesindeki "kullanıcıya özel şema" desenidir: her rol için aynı adlı bir şema açılır
-(`CREATE SCHEMA event AUTHORIZATION event`), kimse public şemasına yazamaz. Varsayılan `search_path` `$user` ile
+(`CREATE SCHEMA inventory AUTHORIZATION inventory`), kimse public şemasına yazamaz. Varsayılan `search_path` `$user` ile
 başladığı için rol kendi şemasında çalışır. microservices.io'nun sınıflamasında "schema-per-service".
 
 ### Ayrıntılar
 
 * **Hazırlık betiği** (`postgres/init/10-service-schemas.sh`): compose'da `/docker-entrypoint-initdb.d`'ye bağlanır,
   veri klasörü boşken bir kez çalışır. Her servis için:
-  * `CREATE ROLE <servis> LOGIN PASSWORD ...`, `GRANT CONNECT ON DATABASE ticketing`,
+  * `CREATE ROLE <servis> LOGIN PASSWORD ...`, `GRANT CONNECT ON DATABASE reservation`,
   * `CREATE SCHEMA <servis> AUTHORIZATION <servis>`, `ALTER ROLE <servis> SET search_path = <servis>`.
-  * Herkesten: public şemasındaki her yetki, `ticketing` veritabanında CONNECT ve TEMP, bakım veritabanı
+  * Herkesten: public şemasındaki her yetki, `reservation` veritabanında CONNECT ve TEMP, bakım veritabanı
     `postgres`'te CONNECT. Ölçüldü: bu satır yokken servis rolü `postgres` veritabanına bağlanabiliyordu.
-  * Parolalar ortamdan (`EVENT_DB_PASSWORD`, ...), yerel varsayılan servisin adı. psql değişkenleriyle tırnaklanır,
+  * Parolalar ortamdan (`INVENTORY_DB_PASSWORD`, ...), yerel varsayılan servisin adı. psql değişkenleriyle tırnaklanır,
     SQL'e elle eklenmez.
-* **platform-starter `PersistenceDefaultsEnvironmentPostProcessor`:** servis `ticketing.persistence.schema: event`
-  yazar; gerisi en düşük öncelikle eklenir: `spring.datasource.url` (`localhost:5432/ticketing`), kullanıcı (şemanın
+* **platform-starter `PersistenceDefaultsEnvironmentPostProcessor`:** servis `reservation.persistence.schema: inventory`
+  yazar; gerisi en düşük öncelikle eklenir: `spring.datasource.url` (`localhost:5432/reservation`), kullanıcı (şemanın
   adı), HikariCP `schema` ve havuz adı. Ortam değişkenleri (`SPRING_DATASOURCE_URL`, ...) her zaman üstün gelir.
   * **Parola yalnızca `local` profilinde** (bootRun, ADR-0018) varsayılanlı. Üretimde verilmezse bağlantı açılmaz.
   * Şema adı rol adı ve SQL tanımlayıcısıdır: küçük harf, rakam, alt çizgi. Başka bir ad uygulamayı açmaz
     (`PLT-SYS-0003`). Ayar yoksa (gateway) hiçbir şey eklenmez.
-* **build-logic `ticketing.persistence`:** `spring-boot-starter-jdbc` (HikariCP, `/actuator/health`'te `db` bileşeni)
+* **build-logic `reservation.persistence`:** `spring-boot-starter-jdbc` (HikariCP, `/actuator/health`'te `db` bileşeni)
   ve çalışma anında PostgreSQL sürücüsü. Dört servis uygular. Kalıcılık teknolojisi (JPA, Spring Data JDBC, jOOQ)
   step-02.3'te; şimdilik düz JDBC.
 * **Testler (platform-starter testFixtures):**
-  * `TicketingPostgres`: `postgres:18.7`, aynı hazırlık betiği container'ın ilk açılışında çalışır (betik kopyalanmaz,
+  * `ReservationPostgres`: `postgres:18.7`, aynı hazırlık betiği container'ın ilk açılışında çalışır (betik kopyalanmaz,
     build sırasında testFixtures jar'ına eklenir; Keycloak'ın realm dosyası gibi). JVM başına bir container.
-  * `TicketingPostgresContextCustomizerFactory` (`META-INF/spring.factories`): ortamda
-    `ticketing.persistence.schema` varsa container'ı başlatır ve yalnızca adresi ve parolayı çevirir. Kullanıcı ve
+  * `ReservationPostgresContextCustomizerFactory` (`META-INF/spring.factories`): ortamda
+    `reservation.persistence.schema` varsa container'ı başlatır ve yalnızca adresi ve parolayı çevirir. Kullanıcı ve
     şema uygulamanın kendi ayarlarından gelir: test servisin kendi rolüyle bağlanır. Servis testleri hiçbir şey
     yazmaz; gateway'de ayar olmadığı için container hiç başlamaz.
   * `AbstractPostgresIsolationIT`: servis kendi rolüyle ve kendi şemasına bağlanıyor, orada tablo açabiliyor;
@@ -130,10 +130,10 @@ sürüm PR'ı yerine elle (ADR-0021'de postgres'in büyük sürümü Dependabot'
 | `compose.yaml` (`postgres`)                                             | Yerelde PostgreSQL 18.7, `localhost:5432`          |
 | `postgres/init/10-service-schemas.sh`                                   | Roller, şemalar, yetkiler (compose ve testler)     |
 | `platform-starter/.../persistence/PersistenceDefaultsEnvironmentPostProcessor` | Bağlantı varsayılanları                     |
-| `build-logic/.../ticketing.persistence.gradle.kts`                      | JDBC ve sürücü; dört servis uygular                |
-| `platform-starter/src/testFixtures/.../TicketingPostgres`, `...ContextCustomizerFactory` | Testlerde PostgreSQL, kendiliğinden |
+| `build-logic/.../reservation.persistence.gradle.kts`                      | JDBC ve sürücü; dört servis uygular                |
+| `platform-starter/src/testFixtures/.../ReservationPostgres`, `...ContextCustomizerFactory` | Testlerde PostgreSQL, kendiliğinden |
 | `platform-starter/src/testFixtures/.../AbstractPostgresIsolationIT`     | Veritabanı sınırının testi                         |
-| `<servis>/src/main/resources/application.yaml`                          | `ticketing.persistence.schema`                     |
+| `<servis>/src/main/resources/application.yaml`                          | `reservation.persistence.schema`                     |
 
 ### Sonuçlar
 
@@ -152,7 +152,7 @@ sürüm PR'ı yerine elle (ADR-0021'de postgres'in büyük sürümü Dependabot'
 
 ### Doğrulama
 
-* Compose'da elle (`psql`, host'tan port üzerinden): `event` olarak `current_user`, `current_schema()` = `event`;
+* Compose'da elle (`psql`, host'tan port üzerinden): `inventory` olarak `current_user`, `current_schema()` = `inventory`;
   kendi şemasında `CREATE TABLE` çalışıyor; `public.t` ve `booking.t` için `permission denied for schema`;
   `booking`'in tablosunu okuma da reddediliyor; yanlış parola reddediliyor; `postgres` veritabanına bağlanma
   "User does not have CONNECT privilege".
@@ -194,7 +194,7 @@ sürüm PR'ı yerine elle (ADR-0021'de postgres'in büyük sürümü Dependabot'
 * İyi: ortak parçalar dört serviste birden denenir; booking ve payment iş mantığı gelince (step-05) hazırdır.
 * Kötü: üç serviste henüz tablo yok; bağlantı havuzu boşuna açılır (havuz tembel; sağlık denetimi bağlanır).
 
-### Yalnızca event-service
+### Yalnızca inventory-service
 
 * Kötü: ortak parçalar tek serviste denenmiş olur; "her özellik her projede" kuralına aykırı.
 

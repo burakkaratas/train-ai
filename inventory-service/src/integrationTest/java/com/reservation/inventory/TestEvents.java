@@ -1,0 +1,89 @@
+package com.reservation.inventory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.client.RestTestClient;
+
+/**
+ * IT'lerin ortak hazırlığı, HTTP üzerinden (ADR-0031): etkinlik bir salonda açılır, salonun her bölümüne fiyat verilir.
+ *
+ * <p>Test salonu: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 koltuk.
+ */
+final class TestEvents {
+
+    /** Yanıttan sadece kimlik. Ham {@code Map} yerine tip: -Werror altında unchecked uyarısı vermez. */
+    record Created(String id) {}
+
+    static final Map<String, Object> VENUE = Map.of(
+            "name",
+            "Ankara Arena",
+            "sections",
+            List.of(
+                    Map.of("code", "A", "rows", List.of(row("1", 10), row("2", 10))),
+                    Map.of("code", "B", "rows", List.of(row("1", 5)))));
+
+    private TestEvents() {}
+
+    private static Map<String, Object> row(String label, int seats) {
+        return Map.of("label", label, "seats", seats);
+    }
+
+    /** {@code token}'ın sahibi olduğu yeni bir test salonu. */
+    static UUID venue(RestTestClient client, String token) {
+        return UUID.fromString(post(client, token, "/api/v1/venues", VENUE));
+    }
+
+    /** {@code POST /api/v1/events} gövdesi: A 750 TRY, B 300 TRY. */
+    static Map<String, Object> body(String name, UUID venue, Instant startsAt) {
+        return Map.of(
+                "name",
+                name,
+                "venueId",
+                venue,
+                "startsAt",
+                startsAt,
+                "prices",
+                List.of(price("A", "750"), price("B", "300")));
+    }
+
+    private static Map<String, Object> price(String section, String amount) {
+        return Map.of("section", section, "amount", new BigDecimal(amount), "currency", "TRY");
+    }
+
+    /** Beş gün sonraki bir etkinlik, verilen salonda. */
+    static String create(RestTestClient client, String token, UUID venue) {
+        return post(
+                client,
+                token,
+                "/api/v1/events",
+                body("Konser", venue, Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS)));
+    }
+
+    /** Beş gün sonraki bir etkinlik, kendi yeni salonunda. */
+    static String create(RestTestClient client, String token) {
+        return create(client, token, venue(client, token));
+    }
+
+    private static String post(RestTestClient client, String token, String uri, Map<String, Object> body) {
+        Created created = client.post()
+                .uri(uri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isCreated()
+                .returnResult(Created.class)
+                .getResponseBody();
+        assertThat(created).isNotNull();
+        return created.id();
+    }
+}

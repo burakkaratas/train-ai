@@ -1,7 +1,7 @@
 // Ortak auto-configuration kütüphanesi (ADR-0013). Uygulama değil: Spring Boot eklentisi yok, çalıştırılabilir jar üretmez.
 // Servis bu jar'ı classpath'e alınca içindeki @AutoConfiguration sınıfları kendiliğinden devreye girer.
 plugins {
-    id("ticketing.java-conventions")
+    id("reservation.java-conventions")
     `java-library`
     // Servislerin testlerinde kullanılan ortak yardımcılar: src/testFixtures/java (Keycloak container'ı, güvenlik testi).
     `java-test-fixtures`
@@ -21,15 +21,15 @@ dependencies {
     compileOnly(libs.jakarta.servlet.api)
     compileOnly(libs.spring.webmvc)
     // ADR-0026: hata kataloğunun veritabanı katmanı ve platformun migration'ları. Yalnızca derleme için: JDBC'yi ve
-    // Flyway'i veritabanı olan servis getirir (build-logic ticketing.persistence); gateway'e girmez.
+    // Flyway'i veritabanı olan servis getirir (build-logic reservation.persistence); gateway'e girmez.
     compileOnly(libs.spring.boot.starter.jdbc)
     compileOnly(libs.spring.boot.starter.flyway)
-    // ADR-0027: kataloğun önbelleği ve ölçümleri. Caffeine'i veritabanı olan servis getirir (ticketing.persistence),
+    // ADR-0027: kataloğun önbelleği ve ölçümleri. Caffeine'i veritabanı olan servis getirir (reservation.persistence),
     // Micrometer'ı her serviste Actuator.
     compileOnly(libs.caffeine)
     compileOnly(libs.micrometer.core)
     // ADR-0029: Redis bağlantısının varsayılanları ve anahtar adları. Spring Data Redis'i Redis kullanan servis getirir
-    // (build-logic ticketing.redis); gateway'e girmez.
+    // (build-logic reservation.redis); gateway'e girmez.
     compileOnly(libs.spring.boot.starter.data.redis)
 
     testImplementation(libs.spring.boot.starter.webmvc)
@@ -49,17 +49,17 @@ dependencies {
     testFixturesImplementation(platform(libs.spring.boot.bom))
     testFixturesApi(libs.testcontainers.keycloak)
     testFixturesApi(libs.testcontainers.junit.jupiter)
-    // ADR-0022: servislerin testlerindeki PostgreSQL (TicketingPostgres). JDBC yalnızca derleme için: veritabanı olmayan
+    // ADR-0022: servislerin testlerindeki PostgreSQL (ReservationPostgres). JDBC yalnızca derleme için: veritabanı olmayan
     // gateway'in testlerine JdbcTemplate ve DataSource auto-configuration'ı girmesin; servis kendi JDBC'sini getirir.
     testFixturesApi(libs.testcontainers.postgresql)
     testFixturesCompileOnly(libs.spring.jdbc)
     // ADR-0025: SQL sayacı ve sorgu planı (SqlStatements, QueryPlan) Hibernate'e dayanır. Yine yalnızca derleme için:
-    // JPA'yı servis kendi getirir (build-logic ticketing.persistence), gateway'in testlerine girmez.
+    // JPA'yı servis kendi getirir (build-logic reservation.persistence), gateway'in testlerine girmez.
     testFixturesCompileOnly(libs.spring.boot.starter.data.jpa.test)
     // ADR-0027: önbelleğin ölçümleri. Micrometer'ı servisin Actuator'ı getirir.
     testFixturesCompileOnly(libs.micrometer.core)
-    // ADR-0029: servislerin testlerindeki Redis (TicketingRedis, AbstractRedisIsolationIT). Yalnızca derleme için: Spring Data
-    // Redis'i servis kendi getirir (build-logic ticketing.redis), gateway'in testlerine girmez.
+    // ADR-0029: servislerin testlerindeki Redis (ReservationRedis, AbstractRedisIsolationIT). Yalnızca derleme için: Spring Data
+    // Redis'i servis kendi getirir (build-logic reservation.redis), gateway'in testlerine girmez.
     testFixturesCompileOnly(libs.spring.boot.starter.data.redis)
     // Redis sağlık denetimi (DataRedisHealthIndicator) Actuator'ın sağlık API'sine dayanır; servislerde Actuator var.
     testFixturesCompileOnly(libs.spring.boot.starter.actuator)
@@ -83,7 +83,7 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
 // Dosya kopyalanmaz, build sırasında testFixtures jar'ına classpath kaynağı olarak eklenir.
 tasks.named<ProcessResources>("processTestFixturesResources") {
     from(layout.projectDirectory.dir("../keycloak")) {
-        include("ticketing-realm.json")
+        include("reservation-realm.json")
         into("keycloak")
     }
 }
@@ -108,16 +108,16 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
 // hata kataloğu (mesaj seçimi, önbellek). JdbcErrorMessageStore veritabanı, Redis* sınıfları Redis ister (ADR-0030);
 // IT'lerde sınanırlar, PIT IT koşmaz.
 pitest {
-    targetClasses = setOf("com.ticketing.platform.concurrency.*", "com.ticketing.platform.error.catalog.*")
+    targetClasses = setOf("com.reservation.platform.concurrency.*", "com.reservation.platform.error.catalog.*")
     excludedClasses = setOf(
-        "com.ticketing.platform.concurrency.web.*",
-        "com.ticketing.platform.error.catalog.JdbcErrorMessageStore",
-        "com.ticketing.platform.error.catalog.Redis*",
+        "com.reservation.platform.concurrency.web.*",
+        "com.reservation.platform.error.catalog.JdbcErrorMessageStore",
+        "com.reservation.platform.error.catalog.Redis*",
     )
     // error.admin: mesaj değiştirme kuralları katalogun parametre sayımını ve önbelleğin listesini kullanır.
     targetTests = setOf(
-        "com.ticketing.platform.concurrency.*",
-        "com.ticketing.platform.error.catalog.*",
-        "com.ticketing.platform.error.admin.*",
+        "com.reservation.platform.concurrency.*",
+        "com.reservation.platform.error.catalog.*",
+        "com.reservation.platform.error.admin.*",
     )
 }

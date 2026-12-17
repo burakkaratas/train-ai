@@ -68,7 +68,7 @@ Dilin kaynağı:
 Bean Validation mesajları:
 
 * **Kısıt başına platform kodu (`@NotBlank` → `PLT-VAL-0103`), gerekirse anotasyonda servisin kendi kodu** (seçilen)
-* Her anotasyonda `message = "{EVT-VAL-00xx}"` zorunlu
+* Her anotasyonda `message = "{INV-VAL-00xx}"` zorunlu
 * `LocalValidatorFactoryBean.setValidationMessageSource(...)`: Hibernate'in mesaj çözümü Spring `MessageSource`'tan
 * Hibernate Validator'ın kendi çevirileri (`ValidationMessages_*.properties`), olduğu gibi
 
@@ -80,19 +80,19 @@ Türkçe locale tuzağı:
 
 ## Karar
 
-**Dil seçimi** (`com.ticketing.platform.i18n`, beş projeye birden):
+**Dil seçimi** (`com.reservation.platform.i18n`, beş projeye birden):
 
 | Sıra | Kaynak | Örnek |
 |---|---|---|
 | 1 | Token'daki `locale` claim'i: Keycloak'taki kullanıcı özniteliği, `profile` kapsamının hazır eşleyicisi yazar | john → `en` |
 | 2 | `Accept-Language`, RFC 4647 lookup, `q` sırasıyla | `en-GB` → `en`; `de, en;q=0.5` → `en`; `en;q=0.4, tr;q=0.9` → `tr` |
-| 3 | `ticketing.i18n.default-locale` | `tr` |
+| 3 | `reservation.i18n.default-locale` | `tr` |
 
 Desteklenmeyen dil ya da bozuk değer hata değildir, bir sonraki adıma geçilir. Desteklenen diller açıkça listelidir:
-`ticketing.i18n.supported-locales=tr,en`. Varsayılan dil desteklenenler arasında değilse uygulama açılmaz
+`reservation.i18n.supported-locales=tr,en`. Varsayılan dil desteklenenler arasında değilse uygulama açılmaz
 (`PLT-SYS-0003`).
 
-`TicketingLocaleResolver`, Spring MVC'nin aradığı `localeResolver` adıyla kaydolur; Boot'un kendi çözücüsü geri çekilir.
+`ReservationLocaleResolver`, Spring MVC'nin aradığı `localeResolver` adıyla kaydolur; Boot'un kendi çözücüsü geri çekilir.
 Güvenlik zincirinin 401/403 yanıtları MVC'den önce yazıldığı için aynı çözücüyü doğrudan çağırır.
 
 **Ne çevrilir?**
@@ -124,7 +124,7 @@ Yanıt, aynı istek İngilizce profilden gelince:
 | Dosya | İçerik |
 |---|---|
 | `errors/platform-messages_tr.properties`, `_en` | `PLT-...` kodları, `problem.title.*`, kısıt mesajları (`PLT-VAL-0100`–`0122`) |
-| `errors/messages_tr.properties`, `_en` (her serviste) | Servisin kodları (`EVT-...`) |
+| `errors/messages_tr.properties`, `_en` (her serviste) | Servisin kodları (`INV-...`) |
 
 Dilsiz `messages.properties` olsaydı Java'nın `ResourceBundle`'ı onu her dilin gizli yedeği yapardı: İngilizce dosyada
 eksik bir mesaj sessizce Türkçe gelirdi. Yedek açık ve loglanır (`ClasspathErrorCatalog`): istenen dil → varsayılan dil
@@ -134,13 +134,13 @@ eksik bir mesaj sessizce Türkçe gelirdi. Yedek açık ve loglanır (`Classpath
 
 ```java
 @Positive int capacity                                    // PLT-VAL-0110: "Sıfırdan büyük olmalı."
-@Size(max = 200, message = "{EVT-VAL-0005}") String name  // servisin kendi kodu: "Etkinlik adı en fazla 200 karakter olabilir."
+@Size(max = 200, message = "{INV-VAL-0005}") String name  // servisin kendi kodu: "Etkinlik adı en fazla 200 karakter olabilir."
 ```
 
 Jakarta'nın 22 standart kısıtının her birinin kodu var; standart olmayan kısıt (Hibernate'in `@Length`) genel
 `PLT-VAL-0100` "Değer geçersiz." alır. Parametreler kısıtın özniteliklerinden, `ConstraintCode`'da yazılan sırayla gelir
 (`@Size`: `{0}` = min, `{1}` = max); Spring'in alfabetik sırası kullanılmaz. `@Pattern`'in düzenli ifadesi mesaja girmez.
-Bean Validation artık platform-starter'dan gelir (`api`); event-service kendi bağımlılığını sildi.
+Bean Validation artık platform-starter'dan gelir (`api`); inventory-service kendi bağımlılığını sildi.
 
 **Türkçe locale tuzağı:**
 
@@ -151,21 +151,21 @@ Bean Validation artık platform-starter'dan gelir (`api`); event-service kendi b
 | ArchUnit `CASE_CONVERSION_NAMES_A_LOCALE` | `String::toLowerCase` method reference'ı (Error Prone görmez) | architecture-rules |
 
 **Build'de denetim** (`ErrorCatalogTest`, her projede, ADR-0016'nın denetimlerine ek): desteklenen her dilin dosyası
-var; diller aynı anahtarları ve aynı parametre numaralarını taşıyor; dilsiz dosya yok; `"{EVT-VAL-0005}"` biçimindeki
+var; diller aynı anahtarları ve aynı parametre numaralarını taşıyor; dilsiz dosya yok; `"{INV-VAL-0005}"` biçimindeki
 kod da kullanım sayılıyor. `ConstraintCodeTest`: Jakarta'ya yeni bir standart kısıt gelirse kodu olmadığı için kırılır.
 
 ### Ne nerede?
 
 | Parça | Yer |
 |---|---|
-| `I18nProperties`, `TicketingLocaleResolver`, `TicketingI18nAutoConfiguration` | platform-starter `com.ticketing.platform.i18n` |
+| `I18nProperties`, `ReservationLocaleResolver`, `ReservationI18nAutoConfiguration` | platform-starter `com.reservation.platform.i18n` |
 | `ErrorCatalog` (dil parametreli), `ClasspathErrorCatalog` (açık yedek) | platform-starter `error.catalog` |
 | `ConstraintCode`, `Content-Language`, dil çözümü | platform-starter `error.web` |
 | `errors[].code` şemada | platform-starter `openapi.ProblemSchema`; beş projenin `openapi.yaml`'ı yenilendi |
 | Katalog ve dil eşliği testi | platform-starter testFixtures `AbstractErrorCatalogTest` |
 | Dil senaryoları her projede | testFixtures `AbstractErrorModelIT.rejectionFollowsTheRequestedLanguage` |
-| Error Prone kontrolleri | build-logic `ticketing.error-prone.gradle.kts` |
-| ArchUnit kuralı | architecture-rules `TicketingArchitectureRules` |
+| Error Prone kontrolleri | build-logic `reservation.error-prone.gradle.kts` |
+| ArchUnit kuralı | architecture-rules `ReservationArchitectureRules` |
 
 ### Sonuçlar
 
@@ -185,14 +185,14 @@ kod da kullanım sayılıyor. `ConstraintCodeTest`: Jakarta'ya yeni bir standart
 
 | Ne? | Nasıl? |
 |---|---|
-| Dil seçimi | `TicketingLocaleResolverTest` (17 durum): başlık yok, `en-GB`, `de`, `q` sırası, `*`, `en;q=0`, profil başlıktan önce, desteklenmeyen ve bozuk claim, yanlış yapılandırma |
+| Dil seçimi | `ReservationLocaleResolverTest` (17 durum): başlık yok, `en-GB`, `de`, `q` sırası, `*`, `en;q=0`, profil başlıktan önce, desteklenmeyen ve bozuk claim, yanlış yapılandırma |
 | Katalog ve yedek | `ClasspathErrorCatalogTest`: iki dil, bölge (`en-GB`), sayı biçimi (1.500 / 1,500), eksik çeviri → Türkçe, eksik kod → kod |
 | Kısıt kodları | `ConstraintCodeTest`: 22 standart kısıtın hepsi, `@Size` parametre sırası, `@Pattern` ifadesi sızmıyor, servisin kendi kodu, `@Length` → genel kod |
 | Gerçek token'larla | `ProblemDetailIT`: john (en) Türkçe istese de İngilizce; orhan (tr) İngilizce istese de Türkçe; alan hataları kodlu ve tek dilde; 403 de çevriliyor |
 | Her projede | `AbstractErrorModelIT` ×6: `en-GB` ve `de, en;q=0.5` → İngilizce; `de` ve `tr` → Türkçe; `Content-Language` doğru |
 | Eksik çeviri | `messages_en`'den bir satır silindi, bir parametre `{1}` → `{2}` yapıldı, `messages.properties` eklendi: üçü de `ErrorCatalogTest`'i kırdı |
-| Türkçe tuzağı | event-service'e `s.toUpperCase()`, `String.format("%,d", n)`, `"%d".formatted(n)` yazıldı: derleme kırıldı. `map(String::toLowerCase)` derlemeyi geçti, ArchUnit kırdı |
-| Canlı | gateway (8080) ve event-service (8081), step-01.18 belgesinde |
+| Türkçe tuzağı | inventory-service'e `s.toUpperCase()`, `String.format("%,d", n)`, `"%d".formatted(n)` yazıldı: derleme kırıldı. `map(String::toLowerCase)` derlemeyi geçti, ArchUnit kırdı |
+| Canlı | gateway (8080) ve inventory-service (8081), step-01.18 belgesinde |
 
 ## Seçeneklerin Artı ve Eksileri
 
@@ -242,7 +242,7 @@ kod da kullanım sayılıyor. `ConstraintCodeTest`: Jakarta'ya yeni bir standart
 
 * İyi, çünkü servis hiçbir şey yazmadan beş projede çalışır; 22 standart kısıtın mesajı iki dilde bir kez yazılır.
 * İyi, çünkü `errors[].code` istemciye makinenin okuyacağı bir alan verir (form alanının yanında kendi metnini gösterebilir).
-* İyi, çünkü özel mesaj tek satır: `message = "{EVT-VAL-0005}"`; katalog testi bu kodu da denetler.
+* İyi, çünkü özel mesaj tek satır: `message = "{INV-VAL-0005}"`; katalog testi bu kodu da denetler.
 * Kötü, çünkü genel mesaj alan adını bilmez (bkz. Sonuçlar).
 
 ### Her anotasyonda kendi kodu zorunlu
@@ -295,7 +295,7 @@ kod da kullanım sayılıyor. `ConstraintCodeTest`: Jakarta'ya yeni bir standart
     `RequestContextFilter`'ı `LocaleContextHolder`'ı container'ın `request.getLocale()` değeriyle doldurur, bizim
     çözücüyle değil. Güvenlik zincirinin yanıtları bu yüzden çözücüyü doğrudan çağırır.
   * **Mimari kuralımız kendi kodumuzu yakaladı.** İlk sürüm `IllegalArgumentException`, `IllegalStateException` ve
-    `UnsupportedOperationException` atıyordu; `ONLY_TICKETING_EXCEPTIONS_ARE_THROWN` üçünü de kırdı. Yanlış
+    `UnsupportedOperationException` atıyordu; `ONLY_RESERVATION_EXCEPTIONS_ARE_THROWN` üçünü de kırdı. Yanlış
     yapılandırma artık `SystemException("PLT-SYS-0003", ...)`.
   * **Error Prone'un `ImmutableEnumChecker`'ı** `ConstraintCode` enum'undaki `List` alanını reddetti; değer `List.of(...)`
     ile değiştirilemez, gerekçesiyle bastırıldı.

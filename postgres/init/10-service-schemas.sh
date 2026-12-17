@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Servislerin veritabanı hazırlığı (ADR-0022, ADR-0023): tek veritabanı (ticketing), servis başına bir şema ve iki rol.
+# Servislerin veritabanı hazırlığı (ADR-0022, ADR-0023): tek veritabanı (reservation), servis başına bir şema ve iki rol.
 #
 # PostgreSQL resmi imajı bu klasördeki betikleri yalnızca veri klasörü BOŞKEN, ilk açılışta bir kez çalıştırır
 # (/docker-entrypoint-initdb.d). Değiştirdikten sonra yeniden çalışması için: docker compose down -v
 #
-# Aynı betik testlerde de çalışır (platform-starter testFixtures: TicketingPostgres): test ile yerel ortam aynı rolleri,
+# Aynı betik testlerde de çalışır (platform-starter testFixtures: ReservationPostgres): test ile yerel ortam aynı rolleri,
 # şemaları ve yetkileri kullanır.
 #
-# Yetki modeli (event için; diğer servisler aynı):
-#   * event_owner: şemanın sahibi. Yalnızca Flyway bununla bağlanır; tabloları o açar, değiştirir (DDL).
-#   * event: uygulamanın rolü. Tablolarda yalnızca SELECT, INSERT, UPDATE, DELETE; tablo açamaz, silemez, değiştiremez.
+# Yetki modeli (inventory için; diğer servisler aynı):
+#   * inventory_owner: şemanın sahibi. Yalnızca Flyway bununla bağlanır; tabloları o açar, değiştirir (DDL).
+#   * inventory: uygulamanın rolü. Tablolarda yalnızca SELECT, INSERT, UPDATE, DELETE; tablo açamaz, silemez, değiştiremez.
 #     Uygulamada bir SQL injection olsa bile şema bozulamaz.
 #   * Başka bir servisin şemasına iki rolün de erişimi yoktur ("permission denied for schema"). Servisler birbirinin
 #     tablolarını okuyamaz; veri API ya da olay (step-08) ile paylaşılır.
 #   * public şeması ve veritabanının kendisi kimseye varsayılan olarak açık değildir.
 set -euo pipefail
 
-services=(event booking payment notification)
+services=(inventory booking payment notification)
 
 psql_admin() {
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" "$@"
@@ -32,8 +32,8 @@ REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
 SQL
 
 for service in "${services[@]}"; do
-  # Parolalar ortamdan: EVENT_DB_PASSWORD (uygulama), EVENT_OWNER_DB_PASSWORD (Flyway), ... Yoksa yerel varsayılan:
-  # rolün adı (event, event_owner).
+  # Parolalar ortamdan: INVENTORY_DB_PASSWORD (uygulama), INVENTORY_OWNER_DB_PASSWORD (Flyway), ... Yoksa yerel varsayılan:
+  # rolün adı (inventory, inventory_owner).
   app_variable="${service^^}_DB_PASSWORD"
   owner_variable="${service^^}_OWNER_DB_PASSWORD"
   # psql değişkenleri (:"ad" tanımlayıcı, :'değer' metin olarak) güvenli tırnaklanır; parola SQL'e elle eklenmez.

@@ -8,7 +8,7 @@ decision-makers: [proje ekibi]
 
 ## Bağlam ve Problem
 
-event-service ilk iş API'sini açıyor: etkinlik oluşturma, okuma, listeleme ve etkinliğin yaşam döngüsü (yayınla, ertele,
+inventory-service ilk iş API'sini açıyor: etkinlik oluşturma, okuma, listeleme ve etkinliğin yaşam döngüsü (yayınla, ertele,
 iptal et). Gateway (step-12), booking-service (step-05) ve ileride bir web arayüzü bu API'yi kullanacak. Beş servis aynı
 kuralları izlemeli; ilk API'de verilen kararlar diğerlerine kopyalanır.
 

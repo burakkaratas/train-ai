@@ -35,7 +35,9 @@ Proje bir bilet sistemi olarak başladı; step-04.6'dan beri hedef **genel bir r
 | Adet | Havuzdan N tane | Toplam ≤ kapasite | Yoga dersinde yer, ayakta alan |
 | Zaman aralığı | Kaynağı `[başlangıç, bitiş)` için | Aynı kaynakta aralıklar kesişmez | Otel odası, toplantı odası; salonda film seansları |
 
-event-service step-04.7'de inventory-service olur; o adımda bu belgedeki ve ADR'lerdeki adlar da değişir.
+Adlar step-04.7'de genelleşti (ADR-0035): `ticketing` → `reservation`, event-service → inventory-service,
+`ORGANIZER` → `PROVIDER`, `EVT-` → `INV-`. Bu belge ve ADR'ler yeni adlarla yazılıdır; adım rehberleri (`arch/steps/`)
+kendi tag'lerindeki adlarla.
 
 ## step-01: Temeller
 
@@ -45,8 +47,8 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | Tag | ADR | İçerik |
 |---|---|---|
 | `step-01.1` | 0001 Mimari kararları MADR ile kaydet | `git init`, `arch/` yapısı, ADR şablonu ve indeksi |
-| `step-01.2` | 0002 Build aracı: Gradle Kotlin DSL | event-service için boş Gradle projesi, wrapper (SHA-256 doğrulamalı), build cache |
-| `step-01.3` | 0003 Java 25 ve Spring Boot 4.2 | Toolchain, event-service iskeleti, Actuator, virtual threads |
+| `step-01.2` | 0002 Build aracı: Gradle Kotlin DSL | inventory-service için boş Gradle projesi, wrapper (SHA-256 doğrulamalı), build cache |
+| `step-01.3` | 0003 Java 25 ve Spring Boot 4.2 | Toolchain, inventory-service iskeleti, Actuator, virtual threads |
 | `step-01.4` | 0004 Sürüm yönetimi: version catalog ve BOM | `libs.versions.toml`, Spring Boot BOM |
 | `step-01.5` | 0005 Mikroservisler ve bağımsız projeler | Klasör yapısı, port haritası |
 | `step-01.6` | 0006 Test stratejisi | Test suite'leri (unit/slice, integration), JUnit 6, AssertJ, Mockito agent |
@@ -56,16 +58,16 @@ Bu yüzden ondan sonraki adımlarda adım numarası ADR numarasından bir fazlad
 | `step-01.10` | 0009 Derleme zamanı hata analizi: Error Prone ve NullAway | JSpecify `@NullMarked` kurallarının derleyicide denetlenmesi |
 | `step-01.11` | 0010 Hexagonal paket yapısı ve ArchUnit | Ports & adapters, ortak `architecture-rules` kütüphanesi, her paket `@NullMarked` olmalı |
 | `step-01.12` | 0011 REST API kuralları | `/api/v1/events` komut uç noktaları (bellekte), UUID v7, cursor sayfalama, Spring 7 API versiyonlama, `@WebMvcTest`, `@MockitoBean` |
-| `step-01.13` | 0012 Kimlik sağlayıcı: Keycloak (OIDC) | Kökte `compose.yaml`: Keycloak 26.8 ve onun PostgreSQL 18 veritabanı; realm dosyası, roller (CUSTOMER, ORGANIZER, ADMIN), test kullanıcıları, `locale` claim |
+| `step-01.13` | 0012 Kimlik sağlayıcı: Keycloak (OIDC) | Kökte `compose.yaml`: Keycloak 26.8 ve onun PostgreSQL 18 veritabanı; realm dosyası, roller (CUSTOMER, PROVIDER, ADMIN), test kullanıcıları, `locale` claim |
 | `step-01.14` | 0013 JWT doğrulama: gateway ve her servis | `platform-starter` açıldı (güvenlik auto-config), `oauth2-resource-server`, `aud` denetimi, gateway'de ilk route ve token relay, Testcontainers Keycloak, her serviste `SecurityBaselineIT` |
-| `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | Keycloak rolleri ve hiyerarşi (platform-starter), `@PreAuthorize`, `AuthenticatedUser`, `Event.organizerId`, sahiplik ve taslak görünürlüğü domain'de, ArchUnit: her uç nokta yetkisini yazar |
+| `step-01.15` | 0014 Yetkilendirme: rol ve sahiplik | Keycloak rolleri ve hiyerarşi (platform-starter), `@PreAuthorize`, `AuthenticatedUser`, `Event.providerId`, sahiplik ve taslak görünürlüğü domain'de, ArchUnit: her uç nokta yetkisini yazar |
 | `step-01.16` | 0015 OpenAPI / springdoc | Belge koddan (platform-starter), Swagger UI'dan Keycloak girişi (PKCE), roller ve `required` belgede, gateway'de toplu UI, sözleşme dosyası + `OpenApiContractIT` + `updateOpenApi`, ArchUnit: her uç nokta `@Operation(operationId, summary)` taşır, yol `/api/v{version}` |
 | `step-01.17` | 0016 Hata modeli: ProblemDetail | platform-starter'da, beş projede: sealed 4 exception tipi (`BusinessException` bir `Reason` ile 422/404/403/409), `SERVİS-TİP-NUMARA` kodları ve classpath kataloğu, RFC 9457 ProblemDetail + `errorCode` + `traceId` (Micrometer Tracing, exporter'sız), 401/403 de aynı biçimde, belgede `ProblemDetail` şeması; build'de katalog testi, ArchUnit: başka exception atılmaz, serviste `@ControllerAdvice` yok |
 | `step-01.18` | 0017 i18n: hata mesajlarının dili | platform-starter'da, beş projede: dil profil (JWT `locale`) → `Accept-Language` (RFC 4647) → varsayılan `tr`; katalog `_tr`/`_en` dosyaları, açık yedek; `title`, `detail`, `errors[].message` çevrilir, `Content-Language`; Bean Validation mesajları katalogdan, kısıt başına kod (`errors[].code`); build'de dil eşliği testi; Error Prone `DefaultLocale` + ArchUnit: locale'siz büyük/küçük harf yok |
 | `step-01.19` | 0018 Yapılandırılmış JSON loglama | platform-starter'da, beş projede: Spring Boot'un yerleşik ECS JSON'u varsayılan, `bootRun` = `local` profili okunur satır; `trace.id`/`span.id` (Micrometer MDC, yeniden adlandırılmış), `user.id` yalnızca token'ın `sub`'ı (kullanıcı adı ve e-posta yok), `errorCode` ayrı alan (ECS `error.code` Boot'un `error` nesnesiyle çakışıp satırı düşürüyor); yığın izi kök nedenden, 8 KB; her projede `StructuredLoggingIT` |
-| `step-01.20` | 0019 JaCoCo | build-logic `ticketing.coverage`, beş projede ve platform-starter'da: JaCoCo 0.8.16, `test` + `integrationTest` birlikte (yalnız unit: platform-starter %46, birlikte %95), satır ≥ %80 ve dal ≥ %70 proje bütününde, `check` kırılır; kök paketteki `*Application` (main) ölçülmez; `updateOpenApi`'nin ajanı kapalı; HTML + XML rapor |
+| `step-01.20` | 0019 JaCoCo | build-logic `reservation.coverage`, beş projede ve platform-starter'da: JaCoCo 0.8.16, `test` + `integrationTest` birlikte (yalnız unit: platform-starter %46, birlikte %95), satır ≥ %80 ve dal ≥ %70 proje bütününde, `check` kırılır; kök paketteki `*Application` (main) ölçülmez; `updateOpenApi`'nin ajanı kapalı; HTML + XML rapor |
 | `step-01.21` | 0020 CI: GitHub Actions | `.github/workflows/ci.yml`: yedi build matriste, her seferde hepsi (`./gradlew build`: derleme, statik analiz, testler, kapsam eşiği); action'lar tam SHA ile, `contents: read`, wrapper doğrulama, açık kaynak `basic` Gradle önbelleği (2026-12-15: proje başına `actions/cache`, ADR-0020 değişikliği); kapsam iş özetinde, raporlar artifact; `openapi.yml`: PR'da oasdiff (digest'i sabit imaj), kırıcı değişiklik PR'ı kırar, `breaking-change` etiketiyle geçer; `platform-starter/gradlew` çalıştırılabilir yapıldı |
-| `step-01.22` | 0021 Bağımlılık güvenliği | build-logic `ticketing.dependency-check` (OWASP dependency-check 13.1.0, yedi projede, `runtimeClasspath`, CVSS ≥ 7 kırar, `check`'e bağlı değil, NVD anahtarı `NVD_API_KEY`'den; kökte `dependencyCheckAll`); `dependency-check.yml` her gün + elle, NVD önbelleği; GitHub bağımlılık grafiği (`dependency-graph.yml` yetkisiz üretir, `dependency-submit.yml` `workflow_run` ile gönderir) ve `dependency-review.yml` (PR'a yüksek/kritik açıklı bağımlılık girerse kırılır); `dependabot.yml`: Gradle kataloğu + sekiz wrapper, Actions, compose; haftalık, gruplu, cooldown |
+| `step-01.22` | 0021 Bağımlılık güvenliği | build-logic `reservation.dependency-check` (OWASP dependency-check 13.1.0, yedi projede, `runtimeClasspath`, CVSS ≥ 7 kırar, `check`'e bağlı değil, NVD anahtarı `NVD_API_KEY`'den; kökte `dependencyCheckAll`); `dependency-check.yml` her gün + elle, NVD önbelleği; GitHub bağımlılık grafiği (`dependency-graph.yml` yetkisiz üretir, `dependency-submit.yml` `workflow_run` ile gönderir) ve `dependency-review.yml` (PR'a yüksek/kritik açıklı bağımlılık girerse kırılır); `dependabot.yml`: Gradle kataloğu + sekiz wrapper, Actions, compose; haftalık, gruplu, cooldown |
 
 ## step-02: Veritabanı
 
@@ -75,12 +77,12 @@ teknolojisine göre `@DataJpaTest` ya da eşdeğeri.
 
 | Tag | ADR | İçerik |
 |---|---|---|
-| `step-02.1` | 0022 PostgreSQL: tek veritabanı, servis başına şema | PostgreSQL 18.7 (compose ve Testcontainers); `postgres/init/10-service-schemas.sh`: servis başına rol ve o role ait şema, başka şemaya ve public'e erişim yok; platform-starter bağlantı varsayılanları (`ticketing.persistence.schema`), parola yalnızca `local` profilde; build-logic `ticketing.persistence` dört serviste (gateway durumsuz); testFixtures `TicketingPostgres` her Spring testine kendiliğinden, `AbstractPostgresIsolationIT` her serviste |
-| `step-02.2` | 0023 Şema göçleri: Flyway | Flyway 12.11 uygulama açılırken; servis başına iki rol: `<servis>_owner` şemanın sahibi (Flyway), `<servis>` yalnızca veri (varsayılan yetkiler); ayarlar platform-starter'da, ad denetimi açık, `afterMigrate.sql` geçmişi salt okunur yapar; event-service `V1__create_event.sql`; CI'da uygulanmış göç değişmez (`migrations.yml`) |
-| `step-02.3` | 0024 Kalıcılık: JPA (Hibernate 7) | build-logic `ticketing.persistence` dört serviste data-jpa starter'ı; platform-starter `ddl-auto=validate`, `open-in-view=false`, `@DataJpaTest` gerçek PostgreSQL'de; ArchUnit `PERSISTENCE_STAYS_IN_ITS_ADAPTER`; event-service `adapter/out/persistence`: domain'den ayrı entity, `Persistable` (tek `INSERT`), port `add` + `update`, güncelleme dirty checking ile (`MANDATORY`), işlem sınırı `EventService`; bellek içi depo test koduna (fake); `JpaEventRepositoryIT` |
-| `step-02.4` | 0025 Sorgular: plan ve sorgu sayısı | platform-starter testFixtures `SqlStatements` (Hibernate istatistiği + `StatementInspector` kaydı) ve `QueryPlan` (`EXPLAIN (GENERIC_PLAN)`, `preferQueryMode=simple`), dört serviste `SqlInspectionIT`; platform varsayılanı `fail_on_pagination_over_collection_fetch`; event-service `EventQueryPlanIT` (100 bin satır + `ANALYZE`, `event_pkey`, `Seq Scan`/`Sort` yok), `EventQueryCountIT` (HTTP isteği başına SQL, N+1), `UuidOrderIT` (UUID v7 sırası Java ile PostgreSQL'de aynı, v4'te farklı); taslak çoğunluğu riski kabul edildi |
+| `step-02.1` | 0022 PostgreSQL: tek veritabanı, servis başına şema | PostgreSQL 18.7 (compose ve Testcontainers); `postgres/init/10-service-schemas.sh`: servis başına rol ve o role ait şema, başka şemaya ve public'e erişim yok; platform-starter bağlantı varsayılanları (`reservation.persistence.schema`), parola yalnızca `local` profilde; build-logic `reservation.persistence` dört serviste (gateway durumsuz); testFixtures `ReservationPostgres` her Spring testine kendiliğinden, `AbstractPostgresIsolationIT` her serviste |
+| `step-02.2` | 0023 Şema göçleri: Flyway | Flyway 12.11 uygulama açılırken; servis başına iki rol: `<servis>_owner` şemanın sahibi (Flyway), `<servis>` yalnızca veri (varsayılan yetkiler); ayarlar platform-starter'da, ad denetimi açık, `afterMigrate.sql` geçmişi salt okunur yapar; inventory-service `V1__create_event.sql`; CI'da uygulanmış göç değişmez (`migrations.yml`) |
+| `step-02.3` | 0024 Kalıcılık: JPA (Hibernate 7) | build-logic `reservation.persistence` dört serviste data-jpa starter'ı; platform-starter `ddl-auto=validate`, `open-in-view=false`, `@DataJpaTest` gerçek PostgreSQL'de; ArchUnit `PERSISTENCE_STAYS_IN_ITS_ADAPTER`; inventory-service `adapter/out/persistence`: domain'den ayrı entity, `Persistable` (tek `INSERT`), port `add` + `update`, güncelleme dirty checking ile (`MANDATORY`), işlem sınırı `EventService`; bellek içi depo test koduna (fake); `JpaEventRepositoryIT` |
+| `step-02.4` | 0025 Sorgular: plan ve sorgu sayısı | platform-starter testFixtures `SqlStatements` (Hibernate istatistiği + `StatementInspector` kaydı) ve `QueryPlan` (`EXPLAIN (GENERIC_PLAN)`, `preferQueryMode=simple`), dört serviste `SqlInspectionIT`; platform varsayılanı `fail_on_pagination_over_collection_fetch`; inventory-service `EventQueryPlanIT` (100 bin satır + `ANALYZE`, `event_pkey`, `Seq Scan`/`Sort` yok), `EventQueryCountIT` (HTTP isteği başına SQL, N+1), `UuidOrderIT` (UUID v7 sırası Java ile PostgreSQL'de aynı, v4'te farklı); taslak çoğunluğu riski kabul edildi |
 | `step-02.5` | 0026 Hata kataloğu: veritabanı katmanı | platform-starter: kendi migration'ı kendi geçmişiyle (`platform_schema_history`, `FlywayMigrationStrategy`, baseline 0), `error_message` tablosu yalnızca değişiklikler; zincir DB → dosya, dil başına (`DatabaseErrorCatalog`), bozuk ya da kapalı DB dosyaya düşer; ADMIN API `/api/v1/admin/error-messages` (anahtar, dil, MessageFormat, parametre sayısı denetlenir); dört serviste `ErrorMessageOverrideIT`; testlerde Hikari havuzu küçük |
-| `step-02.6` | 0027 Hata kataloğu: L1 önbellek | platform-starter `CachingErrorMessageStore`: Caffeine, tablonun tamamı tek kopyada (değişikliği olmayan kod da önbellekten); `refreshAfterWrite` 30 saniye (`ticketing.errors.cache.refresh`), arka planda, veritabanı kapalıysa eski kopya kalır; bu kopyadaki değişiklik kopyayı hemen atar; Micrometer `cache.gets{cache=error-messages}`; Caffeine build-logic `ticketing.persistence` ile dört serviste; `ErrorMessageOverrideIT` hata yanıtının önbellekten geldiğini ölçer |
+| `step-02.6` | 0027 Hata kataloğu: L1 önbellek | platform-starter `CachingErrorMessageStore`: Caffeine, tablonun tamamı tek kopyada (değişikliği olmayan kod da önbellekten); `refreshAfterWrite` 30 saniye (`reservation.errors.cache.refresh`), arka planda, veritabanı kapalıysa eski kopya kalır; bu kopyadaki değişiklik kopyayı hemen atar; Micrometer `cache.gets{cache=error-messages}`; Caffeine build-logic `reservation.persistence` ile dört serviste; `ErrorMessageOverrideIT` hata yanıtının önbellekten geldiğini ölçer |
 
 ## step-03: Eşzamanlılık
 
@@ -89,7 +91,7 @@ kaldı (ADR-0028).
 
 | Tag | ADR | İçerik |
 |---|---|---|
-| `step-03` | 0028 Eşzamanlılık: satır kilidi, sürüm, PIT | event-service: komut satırı `SELECT ... FOR NO KEY UPDATE` ile kilitler (`PESSIMISTIC_WRITE`), sıra kilit → görünürlük (404) → sürüm (412) → kural; `V2__add_event_version.sql`, `@Version`, yanıtta `ETag` ve `version`; platform-starter `ExpectedVersion` (`If-Match`: `*`, liste, zayıf etiket tutmaz), `PLT-BUS-0002` 412, `PLT-BUS-0003` 409 (`ConcurrencyFailureException`), kilit bekleme sınırı 5 saniye, OpenAPI'ye `If-Match` ve 412; yeniden deneme yok; `EventConcurrencyIT` (iki komut aynı anda, ikisi de uygulanır; kilit süresi aşılınca 409; eski ETag 412); build-logic `ticketing.mutation-testing`: PIT 1.31, domain ve application, `check`'e bağlı, eşik %90 (event-service %100, platform-starter %96) |
+| `step-03` | 0028 Eşzamanlılık: satır kilidi, sürüm, PIT | inventory-service: komut satırı `SELECT ... FOR NO KEY UPDATE` ile kilitler (`PESSIMISTIC_WRITE`), sıra kilit → görünürlük (404) → sürüm (412) → kural; `V2__add_event_version.sql`, `@Version`, yanıtta `ETag` ve `version`; platform-starter `ExpectedVersion` (`If-Match`: `*`, liste, zayıf etiket tutmaz), `PLT-BUS-0002` 412, `PLT-BUS-0003` 409 (`ConcurrencyFailureException`), kilit bekleme sınırı 5 saniye, OpenAPI'ye `If-Match` ve 412; yeniden deneme yok; `EventConcurrencyIT` (iki komut aynı anda, ikisi de uygulanır; kilit süresi aşılınca 409; eski ETag 412); build-logic `reservation.mutation-testing`: PIT 1.31, domain ve application, `check`'e bağlı, eşik %90 (inventory-service %100, platform-starter %96) |
 
 ## step-04: Redis
 
@@ -98,13 +100,13 @@ step-04 beş alt adıma bölündü (2026-12-16); genel rezervasyon modeli için 
 
 | Tag | ADR | İçerik |
 |---|---|---|
-| `step-04.1` | 0029 Redis: servis başına ACL | Redis 8.12.2 (compose ve Testcontainers), Lettuce; `redis/start.sh`: servis başına ACL kullanıcısı, anahtar ve kanal öneki (`~event:*`, `&event:*`), `-@dangerous +info -select`, `default` kapalı; `noeviction`, kalıcılık yok; platform-starter bağlantı varsayılanları (`ticketing.redis.namespace`, komut süresi 1 saniye), `RedisNamespace`; build-logic `ticketing.redis` dört serviste (gateway step-12'de); testFixtures `TicketingRedis` her Spring testine kendiliğinden, `AbstractRedisIsolationIT` her serviste; ArchUnit `REDIS_STAYS_IN_ITS_ADAPTER` |
-| `step-04.2` | 0030 Hata kataloğu: Redis L2 ve pub/sub | Tablonun tamamı Redis hash'inde (`event:errors:messages`, 5 dakika); değişiklik tek Lua betiğiyle: sayaç artar, hash silinir, `event:errors:changed`'e yayın; her kopya dinler, L1'i atar (abonelik yeniden kurulunca da); koşullu yazma sayaçla (cache-aside yarışı); Redis kapalıyken tablo; L1 yenilemesi 30 saniyeden 5 dakikaya; `AbstractSharedErrorMessageCopyIT` dört serviste |
-| `step-04.3` | 0031 Koltuk modeli: salon, koltuk satırı, bölüm fiyatı | Ayrı `Venue` aggregate'i (bölüm, sıra, koltuk sayısı; değişmez, sahibi organizatör); etkinlik `venueId` ve bölüm başına `Money` fiyat; `capacity` kalktı, koltuk sayısından; yayınlanınca `event_seat` satırları tek `INSERT ... SELECT generate_series` ile, kimlik `uuidv7()`; `GET /api/v1/events/{id}/sections/{section}/seats`, `POST/GET /api/v1/venues`; fiyatlar `@BatchSize` ile (N+1 yok); v1 bilerek kırıldı; `V3` eski etkinliklere tek bölümlü salon kurar, `VenueMigrationIT`; Flyway `integrationTest`'te (build-logic, dört DB servisi) |
-| `step-04.4` | 0032 Koltuk tutma: Redis Lua ve tablo yedeği | `POST /api/v1/events/{id}/holds` (1-10 koltuk, hepsi ya da hiçbiri), `DELETE .../holds/{holdId}` (tutan ya da ADMIN); tek Lua betiği: `SET NX PX`'in çok anahtarlı hâli, hash tag `{etkinlik}` (Cluster yuvası), koşullu bırakma; tutmanın kimliği UUID v7, süre 10 dakika (`event.seat-hold.ttl`); bölüm listesinde `HELD` (tek `MGET`); Redis kapalıyken `V4` sütunlarına koşullu `UPDATE`, süre okunurken denetlenir; `SeatHoldApiIT` ve `SeatHoldFallbackIT` aynı akış, aynı koltuğa 20 HTTP / 50 Redis isteği bir kazanan, `JpaSeatHoldIT` iki işlem yarışı |
-| `step-04.5` | 0033 Yük testi: Gatling | Ayrı `load-tests` build'i (build-logic `ticketing.load-test`: Gatling 3.16.1 Java DSL, Java 25, Spotless/Checkstyle/Error Prone, `-Ploadtest.*`); `SameSeatHoldSimulation`: hazırlık (Keycloak token'ı, iki koltuklu salon), ısınma (saniyede 50, 10 sn), aynı koltuğa aynı anda 500 tutma (tek kazanan, sıfır hata, p95 1,5 sn), yarışla birlikte Redis'e gitmeyen 50 okuma (seyirci); `load-test.yml` gece ve elle, Redis açık ve kapalı; `ci.yml` simülasyonu derler. İlk koşuların bulduğu üç kusur düzeltildi: platform-starter `server.tomcat.accept-count` 1000 (soğuk servise 500 bağlantıda 124-165 ret); tutma ve bölüm listesi işlemsiz, yedek yazma depoda kendi işleminde (Redis kapalıyken havuz park ediyordu, seyirci p95 1225 → 394 ms; `SeatHoldStoreWatch`); `RetryingSubscriptionStarter` (Redis kapalıyken servis açılmıyordu; `StartsWithoutRedisIT` dört serviste) |
+| `step-04.1` | 0029 Redis: servis başına ACL | Redis 8.12.2 (compose ve Testcontainers), Lettuce; `redis/start.sh`: servis başına ACL kullanıcısı, anahtar ve kanal öneki (`~inventory:*`, `&inventory:*`), `-@dangerous +info -select`, `default` kapalı; `noeviction`, kalıcılık yok; platform-starter bağlantı varsayılanları (`reservation.redis.namespace`, komut süresi 1 saniye), `RedisNamespace`; build-logic `reservation.redis` dört serviste (gateway step-12'de); testFixtures `ReservationRedis` her Spring testine kendiliğinden, `AbstractRedisIsolationIT` her serviste; ArchUnit `REDIS_STAYS_IN_ITS_ADAPTER` |
+| `step-04.2` | 0030 Hata kataloğu: Redis L2 ve pub/sub | Tablonun tamamı Redis hash'inde (`inventory:errors:messages`, 5 dakika); değişiklik tek Lua betiğiyle: sayaç artar, hash silinir, `inventory:errors:changed`'e yayın; her kopya dinler, L1'i atar (abonelik yeniden kurulunca da); koşullu yazma sayaçla (cache-aside yarışı); Redis kapalıyken tablo; L1 yenilemesi 30 saniyeden 5 dakikaya; `AbstractSharedErrorMessageCopyIT` dört serviste |
+| `step-04.3` | 0031 Koltuk modeli: salon, koltuk satırı, bölüm fiyatı | Ayrı `Venue` aggregate'i (bölüm, sıra, koltuk sayısı; değişmez, sahibi sağlayıcı); etkinlik `venueId` ve bölüm başına `Money` fiyat; `capacity` kalktı, koltuk sayısından; yayınlanınca `event_seat` satırları tek `INSERT ... SELECT generate_series` ile, kimlik `uuidv7()`; `GET /api/v1/events/{id}/sections/{section}/seats`, `POST/GET /api/v1/venues`; fiyatlar `@BatchSize` ile (N+1 yok); v1 bilerek kırıldı; `V3` eski etkinliklere tek bölümlü salon kurar, `VenueMigrationIT`; Flyway `integrationTest`'te (build-logic, dört DB servisi) |
+| `step-04.4` | 0032 Koltuk tutma: Redis Lua ve tablo yedeği | `POST /api/v1/events/{id}/holds` (1-10 koltuk, hepsi ya da hiçbiri), `DELETE .../holds/{holdId}` (tutan ya da ADMIN); tek Lua betiği: `SET NX PX`'in çok anahtarlı hâli, hash tag `{etkinlik}` (Cluster yuvası), koşullu bırakma; tutmanın kimliği UUID v7, süre 10 dakika (`inventory.seat-hold.ttl`); bölüm listesinde `HELD` (tek `MGET`); Redis kapalıyken `V4` sütunlarına koşullu `UPDATE`, süre okunurken denetlenir; `SeatHoldApiIT` ve `SeatHoldFallbackIT` aynı akış, aynı koltuğa 20 HTTP / 50 Redis isteği bir kazanan, `JpaSeatHoldIT` iki işlem yarışı |
+| `step-04.5` | 0033 Yük testi: Gatling | Ayrı `load-tests` build'i (build-logic `reservation.load-test`: Gatling 3.16.1 Java DSL, Java 25, Spotless/Checkstyle/Error Prone, `-Ploadtest.*`); `SameSeatHoldSimulation`: hazırlık (Keycloak token'ı, iki koltuklu salon), ısınma (saniyede 50, 10 sn), aynı koltuğa aynı anda 500 tutma (tek kazanan, sıfır hata, p95 1,5 sn), yarışla birlikte Redis'e gitmeyen 50 okuma (seyirci); `load-test.yml` gece ve elle, Redis açık ve kapalı; `ci.yml` simülasyonu derler. İlk koşuların bulduğu üç kusur düzeltildi: platform-starter `server.tomcat.accept-count` 1000 (soğuk servise 500 bağlantıda 124-165 ret); tutma ve bölüm listesi işlemsiz, yedek yazma depoda kendi işleminde (Redis kapalıyken havuz park ediyordu, seyirci p95 1225 → 394 ms; `SeatHoldStoreWatch`); `RetryingSubscriptionStarter` (Redis kapalıyken servis açılmıyordu; `StartsWithoutRedisIT` dört serviste) |
 | `step-04.6` | 0034 Genel rezervasyon modeli | Yalnızca tasarım, kod yok: üç ayırma türü (birim, adet, zaman aralığı) ve çakışma kuralları; kaynak (`Venue`'nun genellemesi), etkinlik kaynakta bir aralık, tutma türlü, rezervasyon tek tutmadan; tek envanter servisi (tür başına servis reddedildi); aralık PostgreSQL `EXCLUDE USING gist` ile, koşullu (iptal edilen girmez; `WITHOUT OVERLAPS` koşul almıyor), Redis yok; adlar genelleşir; ADR-0005, 0014, 0031, 0032, 0033'e güncelleme notu; PostgreSQL 18.7 denemeleri ADR'de |
-| `step-04.7` | 0035 Yeniden adlandırma | `com.ticketing` → `com.reservation`, `ticketing.*` → `reservation.*`, `event-service` → `inventory-service`, Keycloak realm ve istemciler, PostgreSQL şeması ve rolleri, Redis ACL kullanıcısı ve öneki, `EVT-` → `INV-`, `ORGANIZER` → `PROVIDER`; uygulanmış göçler değişmez; davranış değişmez; ADR'ler ve `arch/` belgeleri yeni adlarla (adım rehberleri kendi tag'lerinde kalır) |
+| `step-04.7` | 0035 Yeniden adlandırma | `com.ticketing` → `com.reservation`, `ticketing.*` eklenti ve ayarları → `reservation.*`, `Ticketing*` sınıfları → `Reservation*`, event-service → inventory-service (`com.reservation.inventory`), Keycloak realm ve istemciler, PostgreSQL veritabanı, şeması ve rolleri (`inventory`, `inventory_owner`), Redis ACL kullanıcısı ve öneki (`inventory:`), `EVT-` → `INV-`, `ORGANIZER` → `PROVIDER`; `V5` sütunu yeniden adlandırır (`provider_id`), uygulanmış göçler değişmez ve taşınan göçü CI tanır; yanıtta `providerId` (oasdiff 6 kırıcı değişiklik; taşınan servisin sözleşmesini CI "yeni servis" diye atlıyordu, düzeltildi); ADR'ler ve `arch/` belgeleri yeni adlarla (adım rehberleri kendi tag'lerinde kalır) |
 | `step-04.8` | 0036 Zaman aralığı ve çakışma | `Venue` → `Resource` (saat dilimi, doğrudan kiralama, ücret); etkinliğin bitişi, kaynakta etkinlikler kesişmez (film programı); kaynak programı uç noktası; aralık tutması; `EXCLUDE USING gist`, `btree_gist`; süresi geçen tutmaların temizliği; yük testi: aynı odaya kesişen 500 istek → bir kazanan |
 | `step-04.9` | 0037 Havuzdan adet | Ayakta bölüm (kapasite); adet tutması: Redis Lua (süresi geçenler düşülür, toplam ≤ kapasite), Redis kapalıyken koşullu `UPDATE`; yük testi: 20 kişilik yere 500 istek → tam 20 kazanan |
 
@@ -128,17 +130,17 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0012, ADR-001
 
 * **Kimlik sağlayıcı:** Keycloak (OIDC). Kullanıcı yönetimi, giriş ekranı ve token üretimi servislerin işi değildir.
   Yerelde Docker Compose ile çalışır; realm tanımı repoda dosya olarak durur ve açılışta içe aktarılır.
-* **Roller:** `CUSTOMER` (bilet alır), `ORGANIZER` (etkinlik oluşturur ve yönetir), `ADMIN` (her şey).
-  step-04.7'de `ORGANIZER` → `PROVIDER` (sağlayıcı: etkinlik düzenleyen de, oda kiraya veren de; ADR-0034).
+* **Roller:** `CUSTOMER` (rezervasyon yapar), `PROVIDER` (sağlayıcı: kaynak ve etkinlik tanımlar, yönetir), `ADMIN`
+  (her şey). `PROVIDER`'ın eski adı `ORGANIZER`'dı (step-04.7, ADR-0035).
 * **Doğrulama iki yerde:** Gateway token'ı doğrular ve servislere iletir (token relay). Her servis de token'ı
   kendisi doğrular (`oauth2-resource-server`). Gateway atlanırsa servis yine korunur (zero trust).
 * **Yetki: rol ve sahiplik.** Rol, uç noktaya kimin gelebileceğini belirler (`@PreAuthorize`). Sahiplik, kaynağın
-  kime ait olduğunu belirler: bir organizatör yalnızca kendi etkinliğini yayınlayabilir veya iptal edebilir. Bu bir
-  iş kuralıdır ve domain'de denetlenir (`Event.organizerId`).
+  kime ait olduğunu belirler: bir sağlayıcı yalnızca kendi etkinliğini yayınlayabilir veya iptal edebilir. Bu bir
+  iş kuralıdır ve domain'de denetlenir (`Event.providerId`).
 * step-01.12'deki REST API step-01.14'ten beri geçerli bir JWT ister (kimlik), step-01.15'ten beri rol ve sahiplik denetler.
 * Ret yanıtları: rol yetmezse 403, görünmeyen kaynak (başkasının taslağı) 404, görünen ama başkasına ait kaynak 403 (ADR-0014).
 * Her uç nokta metodu `@PreAuthorize` taşır; eksikse ArchUnit build'i kırar.
-* API belgesi (Swagger UI) Keycloak'a public istemci `ticketing-web` ve PKCE ile girer. Belge üretimde
+* API belgesi (Swagger UI) Keycloak'a public istemci `reservation-web` ve PKCE ile girer. Belge üretimde
   `SPRINGDOC_API_DOCS_ENABLED=false` ile kapatılır (ADR-0015).
 * **Bilinen sorunlar:**
   * `@Valid` doğrulaması `@PreAuthorize`'dan önce çalışır. Yetkisiz kullanıcı geçersiz gövdeyle 403 yerine 400 alır
@@ -154,14 +156,14 @@ Kararlar 2026-12-14'te alındı. HTTP eşlemesi, yeri ve traceId step-01.17'de k
 ADR-0016'da.
 
 * **Hata başına exception sınıfı yazılmaz.** `EventNotFoundException` gibi sınıflar yoktur. Sadece dört **tip** sınıfı vardır:
-  `sealed` bir `TicketingException`, yalnızca `BusinessException`, `ValidationException`, `ApiCallException` ve
+  `sealed` bir `ReservationException`, yalnızca `BusinessException`, `ValidationException`, `ApiCallException` ve
   `SystemException` alt tiplerine izin verir (`permits`). Handler bunları `default`'suz bir `switch` ile eksiksiz işler.
 * **Tip, fırlatılan exception'dan gelir; katalog tip tutmaz.** Geliştirici dört sınıftan birini fırlatır, katalog sadece
   kodun mesajlarını sağlar:
 
   ```java
-  throw new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", eventId);
-  throw new ValidationException("EVT-VAL-0004", startsAt);
+  throw new BusinessException(Reason.NOT_FOUND, "INV-BUS-0001", eventId);
+  throw new ValidationException("INV-VAL-0004", startsAt);
   ```
 
 * **HTTP durumu tipten ve iş kuralında sebepten gelir** (ADR-0016). Durumu domain değil, platform-starter'daki handler seçer:
@@ -182,13 +184,13 @@ ADR-0016'da.
 
   ```
   code         | locale | message
-  EVT-BUS-0001 | tr     | Etkinlik bulunamadı: {0}
-  EVT-BUS-0001 | en     | Event not found: {0}
+  INV-BUS-0001 | tr     | Etkinlik bulunamadı: {0}
+  INV-BUS-0001 | en     | Event not found: {0}
   ```
 
   Kod biçimi `SERVİS-TİP-NUMARA`'dır. Koddaki tip parçası (`BUS`, `VAL`, `API`, `SYS`) destek ekibinin kodu okuyarak
   tipi anlaması içindir ve fırlatılan sınıfla tutarlı olmalıdır. Beşinci tip `SEC` (401/403) yalnızca platform'undur.
-  Önekler: `PLT` (platform), `EVT`, `GTW`, `BKG`, `PAY`, `NTF`.
+  Önekler: `PLT` (platform), `INV`, `GTW`, `BKG`, `PAY`, `NTF`.
   Katalogda bulunmayan bir kod, mesaj yerine kodun kendisiyle döner ve uyarı olarak loglanır.
 * **Katalog zinciri:** `cache → DB → classpath dosyası`. Her katman kendi adımında eklenir:
 
@@ -201,7 +203,7 @@ ADR-0016'da.
   | L2 Redis (servis kopyaları arası, 5 dakika) ve pub/sub ile L1 temizleme; L1 yenilemesi 5 dakikaya | step-04.2 |
 
 * **Build sırasında doğrulama** (`ErrorCatalogTest`, her projede): kaynak koddaki her kod katalogda var mı, koddaki tip
-  parçası fırlatılan sınıfla uyumlu mu (`new BusinessException(..., "EVT-VAL-...")` hatadır), her mesaj kullanılıyor mu,
+  parçası fırlatılan sınıfla uyumlu mu (`new BusinessException(..., "INV-VAL-...")` hatadır), her mesaj kullanılıyor mu,
   mesajlar geçerli `MessageFormat` mı; TR ve EN aynı anahtarlara ve parametrelere sahip mi, dilsiz dosya var mı (step-01.18).
 * Başka exception atılmasını ve serviste `@ControllerAdvice` yazılmasını ArchUnit yasaklar.
 * Model platform-starter'dadır ve beş projeye birden gelir (step-01.17).
@@ -215,15 +217,15 @@ ADR-0016'da.
 Kararlar 2026-12-14'te alındı, step-01.18'de uygulandı; ayrıntılar ve alternatifler ADR-0017'de.
 
 * **Fırlatma:** Hata başına ek tanım yoktur. Exception kodu ve parametreleri taşır:
-  `throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0005", eventName, 3);`
+  `throw new BusinessException(Reason.CONFLICT, "INV-BUS-0005", eventName, 3);`
 * **Parametre biçimi:** Java `MessageFormat`, sıralı parametreler (`{0}`, `{1}`). Spring'in varsayılanıdır, ek kütüphane gerekmez.
   Sayı ve tarih parametreleri locale'e göre biçimlenir (`{1,number}`, `{2,date,long}`).
 
   ```properties
   # messages_tr.properties
-  EVT-BUS-0005={0} için sadece {1} koltuk kaldı
+  INV-BUS-0005={0} için sadece {1} koltuk kaldı
   # messages_en.properties
-  EVT-BUS-0005=Only {1} seat(s) left for {0}
+  INV-BUS-0005=Only {1} seat(s) left for {0}
   ```
 
 * **Çevrilen alanlar:** ProblemDetail'de `title` (HTTP durumunun ifadesi, ör. "Çakışma"; ADR-0016) ve `detail` (kodun mesajı).
@@ -245,5 +247,5 @@ Kararlar 2026-12-14'te alındı, step-01.18'de uygulandı; ayrıntılar ve alter
     İlk plan Checkstyle'dı; tipi bilmediği için Error Prone seçildi.
   * Bean Validation mesajları (`@NotNull`, `@Size`) ayrı bir `ValidationMessages.properties` dosyasından değil, aynı katalogdan
     ve aynı kod biçiminden okunur: her standart kısıtın bir platform kodu var (`@NotBlank` → `PLT-VAL-0103`), servis
-    gerekirse kendi kodunu verir (`message = "{EVT-VAL-0005}"`). `errors` elemanı `field`, `code`, `message` taşır.
+    gerekirse kendi kodunu verir (`message = "{INV-VAL-0005}"`). `errors` elemanı `field`, `code`, `message` taşır.
   * Eksik anahtarda güvenli düşüş: istenen dil → `tr` → kodun kendisi, uyarı logu ile. Kullanıcı asla boş mesaj veya stack trace görmez.

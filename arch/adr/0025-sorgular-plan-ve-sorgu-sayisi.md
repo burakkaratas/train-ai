@@ -8,7 +8,7 @@ decision-makers: [proje ekibi]
 
 ## Bağlam ve Problem
 
-step-02.3 (ADR-0024) event-service'i PostgreSQL'e bağladı. Görünürlük ve imleçli sayfa sorguları JPQL ile yazıldı. Testler
+step-02.3 (ADR-0024) inventory-service'i PostgreSQL'e bağladı. Görünürlük ve imleçli sayfa sorguları JPQL ile yazıldı. Testler
 sorguların doğru satırları döndürdüğünü gösteriyor, ama iki şeyi göstermiyor:
 
 * **Kaç SQL gittiği.** ORM'lerin en bilinen performans hatası N+1'dir: liste tek sorguyla okunur, sonra her satır için bir
@@ -91,7 +91,7 @@ assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(1);
 * Tuzak: PostgreSQL JDBC sürücüsü düz bir `Statement`'ı bile "extended" protokolle gönderir. O zaman sunucu `$1`'i
   değeri verilmemiş bir parametre sayar: "bind message supplies 0 parameters, but prepared statement requires 3".
   `QueryPlan` bu yüzden kendi bağlantısını `preferQueryMode=simple` ile açar.
-* İstatistikleri şemanın sahibi günceller (`TicketingPostgres.analyze`); uygulamanın rolünün `ANALYZE` yetkisi yok
+* İstatistikleri şemanın sahibi günceller (`ReservationPostgres.analyze`); uygulamanın rolünün `ANALYZE` yetkisi yok
   (ADR-0023). Sahip ayrı bir bağlantıdır, yalnızca commit edilmiş satırları görür. Plan testi bu yüzden işlem açmaz ve
   bitince tabloyu boşaltır.
 
@@ -100,12 +100,12 @@ assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(1);
 ```text
 Limit
   ->  Index Scan using event_pkey on event e
-        Filter: (((status)::text <> 'DRAFT'::text) OR (organizer_id = $1) OR $2)
+        Filter: (((status)::text <> 'DRAFT'::text) OR (provider_id = $1) OR $2)
 
 Limit
   ->  Index Scan using event_pkey on event e
         Index Cond: (id > $1)
-        Filter: (((status)::text <> 'DRAFT'::text) OR (organizer_id = $2) OR $3)
+        Filter: (((status)::text <> 'DRAFT'::text) OR (provider_id = $2) OR $3)
 ```
 
 * PostgreSQL birincil anahtarı sırayla okur, görünmeyen satırları süzer ve `LIMIT`'e ulaşınca durur. Ayrı bir sıralama
@@ -134,21 +134,21 @@ Limit
 |---|---|
 | platform-starter `PersistenceDefaultsEnvironmentPostProcessor` | `fail_on_pagination_over_collection_fetch=true` |
 | platform-starter testFixtures `SqlStatements`, `RecordingStatementInspector` | SQL sayısı ve kaydı |
-| platform-starter testFixtures `QueryPlan`, `TicketingPostgres.analyze` | Genel plan; istatistik güncelleme |
+| platform-starter testFixtures `QueryPlan`, `ReservationPostgres.analyze` | Genel plan; istatistik güncelleme |
 | platform-starter testFixtures context customizer | Testlerde istatistik ve kayıt açık |
 | platform-starter testFixtures `AbstractSqlInspectionIT` | Araçların ve varsayılanın her serviste çalıştığı |
 | 4 servis `SqlInspectionIT` | Tek satırlık alt sınıf |
-| event-service `EventQueryPlanIT` | Liste sorgularının planı |
-| event-service `EventQueryCountIT` | HTTP isteği başına SQL sayısı |
-| event-service `JpaEventRepositoryIT` | Ekleme ve güncelleme tek SQL |
-| event-service `UuidOrderIT` | Java ve PostgreSQL'in UUID sırası |
+| inventory-service `EventQueryPlanIT` | Liste sorgularının planı |
+| inventory-service `EventQueryCountIT` | HTTP isteği başına SQL sayısı |
+| inventory-service `JpaEventRepositoryIT` | Ekleme ve güncelleme tek SQL |
+| inventory-service `UuidOrderIT` | Java ve PostgreSQL'in UUID sırası |
 
 ### Sonuçlar
 
 * İyi: N+1 ve indeks kullanmayan sorgu CI'da kırılır. Mesaj hangi SQL'lerin gittiğini ve planın kendisini gösterir.
 * İyi: sınanan SQL Hibernate'in ürettiğidir. JPQL değişirse test de değişen SQL'i sınar.
 * İyi: yeni bağımlılık yok; araçlar dört serviste aynı.
-* Kötü: plan testi 100 bin satır yazar, event-service'in IT süresini birkaç saniye uzatır.
+* Kötü: plan testi 100 bin satır yazar, inventory-service'in IT süresini birkaç saniye uzatır.
 * Kötü: genel plan PostgreSQL'in istatistiklerine bağlıdır. Sürüm yükseltmesinde planlayıcı başka bir plan seçebilir;
   test kırılırsa sebep sorgu değil planlayıcı olabilir. O durumda plan yeniden okunur.
 * Kötü: sayaç yalnızca Hibernate'i görür. `JdbcClient` ile yazılan bir sorgu sayılmaz.
@@ -160,7 +160,7 @@ Limit
   alınıyor (tırnaktaki `?` dokunulmadan), bellekte sayfalama ayarı açık.
 * `QueryPlanTest`: `?` → `$n` çevirisi, tırnaklar.
 * `PersistenceDefaultsEnvironmentPostProcessorTest.paginationIsNeverAppliedInMemory`.
-* event-service:
+* inventory-service:
   * `EventQueryPlanIT` (2 test): ilk sayfa ve imleçli sayfa `event_pkey`'den okunur; `Seq Scan` ve `Sort` yok.
   * `EventQueryCountIT` (2 test): liste `limit=1` ve `limit=5` için tek SQL. Oluşturma tek `insert`, yayınlama bir
     `select` ve bir `update`, okuma tek SQL.
@@ -224,7 +224,7 @@ Limit
 
 * İyi: en kötü durumda da yalnızca görünen satırlar okunur.
 * Kötü: koşuldaki `OR` yüzünden sorgu `UNION ALL`'a bölünmeli: yayımlanmışlar kısmi indeksten, kendi taslakları
-  `organizer_id` indeksinden, ikisi de kimlik sırasıyla. Her yazma bir indeks daha günceller. Ölçülmemiş bir sorun için
+  `provider_id` indeksinden, ikisi de kimlik sırasıyla. Her yazma bir indeks daha günceller. Ölçülmemiş bir sorun için
   karmaşıklık.
 
 ## Ek Bilgiler

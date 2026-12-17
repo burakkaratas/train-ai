@@ -1,6 +1,6 @@
 // Ortak ayarların tamamı convention plugin'den gelir (ADR-0007). Burada sadece gateway'e özel olanlar durur.
 plugins {
-    id("ticketing.spring-boot-service")
+    id("reservation.spring-boot-service")
 }
 
 dependencies {

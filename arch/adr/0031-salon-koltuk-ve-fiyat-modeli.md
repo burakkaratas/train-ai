@@ -55,7 +55,7 @@ Fiyat:
 
 Salonu kim tanımlar:
 
-* **Organizatör; salonu sahibi yönetir**
+* **Sağlayıcı; salonu sahibi yönetir**
 * **Yalnızca yönetici**
 
 API:
@@ -76,7 +76,7 @@ Var olan veri:
   aggregate'inin parçası değil: ayrı bir port (`EventSeatRepository`).
 * **Kapasite koltuk sayısı.** `capacity` alanı kalktı.
 * **Fiyat etkinlikte, bölüm başına** (`event_price`). Salonun her bölümüne bir fiyat; hepsi aynı para biriminde.
-* **Salonu organizatör tanımlar.** Salonda yalnızca sahibi ve yönetici etkinlik açar; oturma planını herkes görür.
+* **Salonu sağlayıcı tanımlar.** Salonda yalnızca sahibi ve yönetici etkinlik açar; oturma planını herkes görür.
 * **v1 bilerek kırıldı.** Henüz istemci yok; booking-service step-05'te.
 * **Var olan veri taşındı, eski sütunlar aynı göçte silindi.** Henüz üretim yok.
 
@@ -86,7 +86,7 @@ Var olan veri:
 
 ```text
 Venue (aggregate)                     Event (aggregate)                  EventSeat (ayrı, çok sayıda)
-  id, ownerId, name                     id, organizerId, name             id (uuidv7, veritabanı üretir)
+  id, ownerId, name                     id, providerId, name             id (uuidv7, veritabanı üretir)
   sections: [Section]                   venueId ─────────► Venue          section, row, number
     code: SectionCode                   startsAt, status, version         status: AVAILABLE | SOLD
     rows: [SeatRow(label, seats)]       prices: {SectionCode → Money}
@@ -98,7 +98,7 @@ Venue (aggregate)                     Event (aggregate)                  EventSe
   Kod koltuğun adının parçası ve step-04.4'te Redis anahtarına girecek; `:` ve boşluk içermez.
 * Etkinlik açarken sıra: önce salonun sahipliği (403), sonra fiyatlar (400). Başkasının salonunu deneyen, fiyat
   hatasından salonun bölümlerini öğrenmez.
-* Taslağın koltuğu yok: koltuk listesi 409 (`EVT-BUS-0008`). Taslaklar hiç yayınlanmayabilir; 20.000 satır boşuna
+* Taslağın koltuğu yok: koltuk listesi 409 (`INV-BUS-0008`). Taslaklar hiç yayınlanmayabilir; 20.000 satır boşuna
   yazılmaz.
 
 **Tablolar (`V3__venue_and_seats.sql`).**
@@ -156,29 +156,29 @@ Henüz üretim yok, tek adım seçildi. ADR-0023 bunu "ilk kez gerektiğinde" di
 
 | Uç nokta | Rol | Ne |
 |---|---|---|
-| `POST /api/v1/venues` | ORGANIZER | Salon tanımlar, 201 |
+| `POST /api/v1/venues` | PROVIDER | Salon tanımlar, 201 |
 | `GET /api/v1/venues/{id}` | CUSTOMER | Oturma planı, toplam koltuk |
-| `POST /api/v1/events` | ORGANIZER | Gövde: `name`, `venueId`, `startsAt`, `prices: [{section, amount, currency}]` |
+| `POST /api/v1/events` | PROVIDER | Gövde: `name`, `venueId`, `startsAt`, `prices: [{section, amount, currency}]` |
 | `GET /api/v1/events/{id}/sections/{section}/seats` | CUSTOMER | Bölümün fiyatı ve koltukları |
 
 Etkinlik yanıtında `venue` ve `capacity` yerine `venueId` ve `prices`. oasdiff 14 kırıcı değişiklik buldu (yanıttan
 iki zorunlu alan kalktı, istekte iki zorunlu alan eklendi). PR açılsaydı `breaking-change` etiketi gerekirdi
 (ADR-0020).
 
-**Hata kodları.** Yeni: `EVT-BUS-0006` (salon yok, 404), `EVT-BUS-0007` (başkasının salonu, 403), `EVT-BUS-0008`
-(taslağın koltuğu yok, 409), `EVT-VAL-0006` ... `EVT-VAL-0020`. `EVT-VAL-0002` (mekân boş) ve `EVT-VAL-0003`
-(kapasite) kalktı; numaraları yeniden kullanılmaz. `EVT-BUS-0005` koltuk satışına ayrılmıştı (roadmap), atlandı.
+**Hata kodları.** Yeni: `INV-BUS-0006` (salon yok, 404), `INV-BUS-0007` (başkasının salonu, 403), `INV-BUS-0008`
+(taslağın koltuğu yok, 409), `INV-VAL-0006` ... `INV-VAL-0020`. `INV-VAL-0002` (mekân boş) ve `INV-VAL-0003`
+(kapasite) kalktı; numaraları yeniden kullanılmaz. `INV-BUS-0005` koltuk satışına ayrılmıştı (roadmap), atlandı.
 
 ### Ne nerede?
 
 | Yer | Ne |
 |---|---|
-| event-service `domain/` | `Venue`, `Section`, `SeatRow`, `SectionCode`, `Money`, `SectionPrice`, `EventSeat`, `SeatStatus` |
+| inventory-service `domain/` | `Venue`, `Section`, `SeatRow`, `SectionCode`, `Money`, `SectionPrice`, `EventSeat`, `SeatStatus` |
 | `application/` | `VenueCommands`, `VenueQueries`, `VenueService`; `EventSeatRepository` portu; yayınlarken koltuklar |
 | `adapter/out/persistence/` | `VenueEntity`, `EventSeatEntity`, `PriceEmbeddable`; `INSERT ... SELECT`; `@BatchSize` |
 | `adapter/in/web/` | `VenueController`, koltuk uç noktası |
 | `db/migration/V3__venue_and_seats.sql` | Tablolar, eski verinin taşınması |
-| build-logic `ticketing.persistence` | Göç testleri için Flyway `integrationTest`'te (dört DB servisi) |
+| build-logic `reservation.persistence` | Göç testleri için Flyway `integrationTest`'te (dört DB servisi) |
 
 ### Sonuçlar
 
@@ -189,7 +189,7 @@ iki zorunlu alan kalktı, istekte iki zorunlu alan eklendi). PR açılsaydı `br
 * Kötü: yayınlama artık 20.000 satır yazabilir; büyük salonda yayınlama süresi ölçülmeli (step-04.5 Gatling).
 * Kötü: salon değişmez; tek koltuk eklemek için yeni salon tanımlanır.
 * Kötü: v1 kırıldı. İstemci olsaydı v2 ve kullanımdan kaldırma başlıkları gerekirdi (RFC 9745).
-* Kötü: salon listesi uç noktası yok; organizatör salonun kimliğini tanımlarken alır. Gerekirse eklenir.
+* Kötü: salon listesi uç noktası yok; sağlayıcı salonun kimliğini tanımlarken alır. Gerekirse eklenir.
 
 ### Doğrulama
 
@@ -205,7 +205,7 @@ iki zorunlu alan kalktı, istekte iki zorunlu alan eklendi). PR açılsaydı `br
   * `VenueMigrationIT`: kendi PostgreSQL'inde V2'ye kadar göç, eski etkinlikler, V3: salon, sıralar (100, 100, 50),
     fiyat, yayınlanmışın 30 koltuğu, taslağın 0; 20.001 kapasiteli etkinlik göçü durdurur ve hiçbir tablo kalmaz.
   * `EventApiIT`, `OwnershipIT`: uçtan uca.
-* PIT: event-service %100 (ilk koşuda `SectionCode.compareTo` hayatta kaldı; sıralama testi eklendi).
+* PIT: inventory-service %100 (ilk koşuda `SectionCode.compareTo` hayatta kaldı; sıralama testi eklendi).
 * Bozma denemeleri: Doğrulama sonuçları adım belgesinde (`arch/steps/step-04.3.md`).
 
 ## Seçeneklerin Artı ve Eksileri
@@ -251,10 +251,10 @@ iki zorunlu alan kalktı, istekte iki zorunlu alan eklendi). PR açılsaydı `br
 * İyi: en esnek.
 * Kötü: 20.000 fiyat girmek pratik değil.
 
-### Organizatör tanımlar (seçilen)
+### Sağlayıcı tanımlar (seçilen)
 
-* İyi: organizatör beklemeden salonunu kurar; sahiplik kuralı etkinliktekinin aynısı (ADR-0014).
-* Kötü: aynı fiziksel salon iki organizatörde iki kez tanımlanır.
+* İyi: sağlayıcı beklemeden salonunu kurar; sahiplik kuralı etkinliktekinin aynısı (ADR-0014).
+* Kötü: aynı fiziksel salon iki sağlayıcıda iki kez tanımlanır.
 
 ### Yalnızca yönetici
 

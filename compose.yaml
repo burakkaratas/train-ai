@@ -9,7 +9,7 @@
 #                                   açılışta yeniden çalışır)
 #
 # Şifreler sadece yerel geliştirme içindir. Değiştirmek için kökte bir .env dosyası yazın (git'e girmez).
-name: ticketing
+name: reservation
 
 services:
   # Keycloak'ın kendi veritabanı (ADR-0012). Servislerinkinden ayrı: kimlik sağlayıcı ayrı bir sistemdir.
@@ -46,13 +46,13 @@ services:
       KC_HOSTNAME: http://localhost:8180
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
-      # master realm'indeki yönetici (http://localhost:8180/admin). Uygulama kullanıcıları ticketing realm'indedir.
+      # master realm'indeki yönetici (http://localhost:8180/admin). Uygulama kullanıcıları reservation realm'indedir.
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
     ports:
       - "8180:8080"
     volumes:
-      - ./keycloak/ticketing-realm.json:/opt/keycloak/data/import/ticketing-realm.json:ro
+      - ./keycloak/reservation-realm.json:/opt/keycloak/data/import/reservation-realm.json:ro
     depends_on:
       keycloak-db:
         condition: service_healthy
@@ -75,17 +75,17 @@ services:
   postgres:
     image: postgres:18.7
     environment:
-      POSTGRES_DB: ticketing
+      POSTGRES_DB: reservation
       # Yönetici: yalnızca hazırlık betiği ve elle bakım için. Servisler kendi rolleriyle bağlanır.
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       # Uygulamanın rolü (yalnızca veri): event, booking, ...
-      EVENT_DB_PASSWORD: ${EVENT_DB_PASSWORD:-event}
+      INVENTORY_DB_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory}
       BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:-booking}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification}
-      # Şemanın sahibi (Flyway, ADR-0023): event_owner, booking_owner, ...
-      EVENT_OWNER_DB_PASSWORD: ${EVENT_OWNER_DB_PASSWORD:-event_owner}
+      # Şemanın sahibi (Flyway, ADR-0023): inventory_owner, booking_owner, ...
+      INVENTORY_OWNER_DB_PASSWORD: ${INVENTORY_OWNER_DB_PASSWORD:-inventory_owner}
       BOOKING_OWNER_DB_PASSWORD: ${BOOKING_OWNER_DB_PASSWORD:-booking_owner}
       PAYMENT_OWNER_DB_PASSWORD: ${PAYMENT_OWNER_DB_PASSWORD:-payment_owner}
       NOTIFICATION_OWNER_DB_PASSWORD: ${NOTIFICATION_OWNER_DB_PASSWORD:-notification_owner}
@@ -97,7 +97,7 @@ services:
       - postgres-data:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d ticketing"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d reservation"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -109,7 +109,7 @@ services:
     entrypoint: ["sh", "/usr/local/etc/redis/start.sh"]
     environment:
       REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD:-admin}
-      EVENT_REDIS_PASSWORD: ${EVENT_REDIS_PASSWORD:-event}
+      INVENTORY_REDIS_PASSWORD: ${INVENTORY_REDIS_PASSWORD:-inventory}
       BOOKING_REDIS_PASSWORD: ${BOOKING_REDIS_PASSWORD:-booking}
       PAYMENT_REDIS_PASSWORD: ${PAYMENT_REDIS_PASSWORD:-payment}
       NOTIFICATION_REDIS_PASSWORD: ${NOTIFICATION_REDIS_PASSWORD:-notification}

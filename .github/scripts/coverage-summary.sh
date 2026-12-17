@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Bir projenin JaCoCo kapsamını ve PIT mutasyon skorunu Markdown olarak yazar (ADR-0019, ADR-0020, ADR-0028).
 #
-#   .github/scripts/coverage-summary.sh event-service >> "$GITHUB_STEP_SUMMARY"
+#   .github/scripts/coverage-summary.sh inventory-service >> "$GITHUB_STEP_SUMMARY"
 #
 # JaCoCo'nun XML raporu tek satırdır. Projenin toplamı, son </package>'dan sonraki <counter> öğeleridir; paket yoksa
 # (ölçülecek sınıf yok) toplam da yoktur. Ek araç gerekmez: Windows'taki Git Bash'te ve Ubuntu runner'da aynı çalışır.

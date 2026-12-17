@@ -33,7 +33,7 @@ jobs:
           path: .base
           persist-credentials: false
           sparse-checkout: |
-            */src/main/resources/db/migration/
+            */src/main/resources/**/migration/
           sparse-checkout-cone-mode: false
 
       - name: Karşılaştır

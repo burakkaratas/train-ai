@@ -9,7 +9,7 @@ decision-makers: [proje ekibi]
 ## Bağlam ve Problem
 
 Yazdığımız kod birkaç bin satır; çalışan kodun büyük kısmı ise bağımlılıklardan geliyor. Bir servisin
-`runtimeClasspath`'inde yaklaşık 100 jar var (ölçüldü: event-service 99, api-gateway 107), neredeyse hepsi geçişli,
+`runtimeClasspath`'inde yaklaşık 100 jar var (ölçüldü: inventory-service 99, api-gateway 107), neredeyse hepsi geçişli,
 sürümlerinin çoğu Spring Boot BOM'undan. Şimdiye kadar iki soru cevapsızdı:
 
 1. **Kullandığımız bir sürümde bilinen bir açık var mı?** Açıklar kod değişmeden yayımlanır. Dün güvenli olan
@@ -75,10 +75,10 @@ GitHub'ın gözden geçirdiği danışmalar. Biri ötekinin kaçırdığını ya
 
 ### Ayrıntılar
 
-* **build-logic `ticketing.dependency-check`** (dependency-check 13.1.0), `java-conventions` uygular; yedi projede
+* **build-logic `reservation.dependency-check`** (dependency-check 13.1.0), `java-conventions` uygular; yedi projede
   `dependencyCheckAnalyze`, kökte `dependencyCheckAll`.
   * **Yalnızca `runtimeClasspath`.** Test ve derleme araçları (Testcontainers, Checkstyle, Error Prone, JaCoCo)
-    uygulamayla gitmez. Ölçüldü: kısıt olmadan event-service'te 159 jar taranıyor ve Checkstyle'ın bağımlılıkları
+    uygulamayla gitmez. Ölçüldü: kısıt olmadan inventory-service'te 159 jar taranıyor ve Checkstyle'ın bağımlılıkları
     build'i kırıyor; kısıtla 99 jar. Araçları Dependabot güncel tutar.
   * **`skipTestGroups = false`.** Eklentinin varsayılan kuralı adında "test" geçen configuration'ları ve onlardan
     türeyenleri atlar. Spring Boot eklentisi servislerin `runtimeClasspath`'ini `testAndDevelopmentOnly`'den türetir.
@@ -116,7 +116,7 @@ GitHub'ın gözden geçirdiği danışmalar. Biri ötekinin kaçırdığını ya
     Dependabot `distributionSha256Sum`'ı da Gradle'ın `.sha256` dosyasından günceller (dependabot-core kaynağında
     görüldü). Spring Boot ve Spring Cloud aynı grupta: uyumsuz ikili çalışma anında kırılır.
   * GitHub Actions: SHA ve sürüm yorumu birlikte (ADR-0020).
-  * Docker Compose: Keycloak hariç (sürümü üç yerde birlikte değişir: `compose.yaml`, `TicketingKeycloak.IMAGE`,
+  * Docker Compose: Keycloak hariç (sürümü üç yerde birlikte değişir: `compose.yaml`, `ReservationKeycloak.IMAGE`,
     `testcontainers-keycloak`); PostgreSQL'in büyük sürümü hariç (Keycloak 26.8: PostgreSQL 14-18).
   * Haftalık, pazartesi 06:00 (İstanbul). Küçük sürüm ve yamalar tek PR, büyük sürüm ayrı.
   * **Cooldown:** yeni sürüm 3 gün (büyük sürüm 7 gün) bekletilir. Ele geçirilmiş bir paket sürümü çoğu zaman ilk
@@ -128,7 +128,7 @@ GitHub'ın gözden geçirdiği danışmalar. Biri ötekinin kaçırdığını ya
 
 | Dosya                                                     | Ne yapar                                                         |
 | --------------------------------------------------------- | ---------------------------------------------------------------- |
-| `build-logic/.../ticketing.dependency-check.gradle.kts`   | Tarama ayarları; yedi projeye `java-conventions` ile              |
+| `build-logic/.../reservation.dependency-check.gradle.kts`   | Tarama ayarları; yedi projeye `java-conventions` ile              |
 | `gradle/dependency-check-suppressions.xml`                | Bastırılan bulgular, gerekçe ve bitiş tarihiyle                  |
 | `build.gradle.kts` (kök)                                  | `dependencyCheckAll`                                             |
 | `.github/workflows/dependency-check.yml`                  | Günlük tarama, NVD önbelleği, iş özeti                           |

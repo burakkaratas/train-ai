@@ -16,7 +16,7 @@ updates:
       - "/architecture-rules"
       - "/platform-starter"
       - "/api-gateway"
-      - "/event-service"
+      - "/inventory-service"
       - "/booking-service"
       - "/payment-service"
       - "/notification-service"
@@ -73,7 +73,7 @@ updates:
     commit-message:
       prefix: deps
     ignore:
-      # Keycloak'ın sürümü üç yerde birlikte değişir: compose.yaml, TicketingKeycloak.IMAGE (testler) ve
+      # Keycloak'ın sürümü üç yerde birlikte değişir: compose.yaml, ReservationKeycloak.IMAGE (testler) ve
       # testcontainers-keycloak (katalog). Dependabot yalnızca birincisini görür; elle yükseltilir.
       - dependency-name: "*keycloak/keycloak"
       # Keycloak 26.8 PostgreSQL 14-18'i destekler. Büyük sürüm Keycloak'la birlikte, elle.

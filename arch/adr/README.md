@@ -9,6 +9,18 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 2. Alternatifleri araştır, her birini artı/eksi ve kaynak bağlantısıyla yaz.
 3. ADR'yi kararı uygulayan kodla aynı commit'e koy, aşağıdaki tabloya ekle.
 
+## Adlar
+
+Proje bir bilet sistemi olarak başladı (`ticketing`, `event-service`, `ORGANIZER`, `EVT-`). step-04.7'de genel bir
+rezervasyon sistemine göre yeniden adlandırıldı ([ADR-0035](0035-yeniden-adlandirma.md)). ADR'ler o adımda yeni adlarla
+düzeltildi: bugünkü kodu anlatırlar. Bir ADR'nin yazıldığı günkü metni, kendi adımının tag'indedir:
+
+```bash
+git show step-01.15:arch/adr/0014-yetkilendirme-rol-ve-sahiplik.md
+```
+
+Eski ve yeni adların tablosu: [ADR-0034](0034-genel-rezervasyon-modeli.md) ve ADR-0035.
+
 ## Durumlar
 
 `proposed` (önerildi) · `accepted` (kabul edildi) · `rejected` (reddedildi) · `deprecated` (geçerliliğini yitirdi) · `superseded` (yerini başka ADR aldı)
@@ -51,3 +63,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0032](0032-koltuk-tutma-redis-ve-tablo-yedegi.md) | Koltuk tutma: Redis'te tek Lua betiğiyle hepsi ya da hiçbiri, tutmanın kimliği, listede `HELD`; Redis kapalıyken tabloya koşullu `UPDATE` | accepted | step-04.4 |
 | [0033](0033-yuk-testi-gatling.md) | Yük testi: Gatling 3.16 (Java DSL) ayrı `load-tests` build'inde, çalışan servise karşı, gece ve elle; ilk koşular üç kusur buldu: bağlantı kuyruğu (`accept-count` 1000), Redis beklenirken tutulan veritabanı bağlantısı, Redis'siz açılmayan servis | accepted | step-04.5 |
 | [0034](0034-genel-rezervasyon-modeli.md) | Genel rezervasyon modeli: üç ayırma türü (birim, adet, zaman aralığı) tek envanter servisinde; aralık çakışması PostgreSQL `EXCLUDE USING gist` ile; adlar genelleşir (`reservation`, `inventory-service`, `PROVIDER`) | accepted | step-04.6 |
+| [0035](0035-yeniden-adlandirma.md) | Yeniden adlandırma: `reservation`, `inventory-service`, `PROVIDER`, `INV-`; tek mekanik değişiklik, davranış aynı; sütun `V5` ile, taşınan göçü CI tanır; ADR'ler yeni adlarla | accepted | step-04.7 |

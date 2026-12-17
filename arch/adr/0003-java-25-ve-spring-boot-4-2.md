@@ -86,8 +86,8 @@ Uygulama kuralları:
 
 ### Doğrulama
 
-* `EventServiceApplicationTest.runsOnJava25` testi çalışma zamanının Java 25 olduğunu doğrular.
-* `EventServiceApplicationTest.requestsAreHandledOnVirtualThreads` testi isteklerin sanal thread'de işlendiğini doğrular.
+* `InventoryServiceApplicationTest.runsOnJava25` testi çalışma zamanının Java 25 olduğunu doğrular.
+* `InventoryServiceApplicationTest.requestsAreHandledOnVirtualThreads` testi isteklerin sanal thread'de işlendiğini doğrular.
 * Spring Boot 4.2.x yamaları step-01.22'de kurulacak Dependabot ile takip edilir.
 
 ## Seçeneklerin Artı ve Eksileri

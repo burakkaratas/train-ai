@@ -12,9 +12,9 @@ step-01.17 ve 01.18'de her hata yanıtı bir `errorCode` ve bir `traceId` taşı
 ekibine ekran görüntüsünü gönderdiğinde bu iki değer elde. Ama loglar hâlâ Spring Boot'un varsayılan satırı:
 
 ```text
-2026-12-15T09:47:52.046+03:00 ERROR 48648 --- [event-service] [nio-8081-exec-1] [4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7] c.t.p.e.w.TicketingExceptionHandler : Request failed with status 500: ...
+2026-12-15T09:47:52.046+03:00 ERROR 48648 --- [inventory-service] [nio-8081-exec-1] [4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7] c.t.p.e.w.ReservationExceptionHandler : Request failed with status 500: ...
 java.lang.IllegalStateException: ...
-	at com.ticketing.event...
+	at com.reservation.inventory...
 	(120 satır daha)
 ```
 
@@ -94,7 +94,7 @@ satırı kalır. Diğerleri yine eklenir: geliştirici yerelde JSON'u açarsa (`
 üretimdekiyle aynı alan adlarını görür. İlk denemede bütün kaynak atlanıyordu ve yerel JSON'da `trace.id` yerine
 `traceId` çıkıyordu.
 
-**`bootRun` = `local`** (build-logic, `ticketing.spring-boot-service`): `spring.profiles.default=local`. Bu "default"
+**`bootRun` = `local`** (build-logic, `reservation.spring-boot-service`): `spring.profiles.default=local`. Bu "default"
 profil: `--spring.profiles.active=...` verilince devreden çıkar ve log JSON olur. Jar'ı (`java -jar`), container'ı ve
 testleri bu ayar etkilemez, onlar JSON yazar. Testler de üretimdeki biçimi görür.
 
@@ -103,9 +103,9 @@ testleri bu ayar etkilemez, onlar JSON yazar. Testler de üretimdeki biçimi gö
 ```json
 {
   "@timestamp": "2026-12-15T06:51:15.558231600Z",
-  "log": {"level": "ERROR", "logger": "com.ticketing.platform.error.web.TicketingExceptionHandler"},
+  "log": {"level": "ERROR", "logger": "com.reservation.platform.error.web.ReservationExceptionHandler"},
   "process": {"pid": 24612, "thread": {"name": "http-nio-auto-1-exec-1"}},
-  "service": {"name": "event-service"},
+  "service": {"name": "inventory-service"},
   "message": "Request failed with status 500: ...",
   "user": {"id": "47c20268-4b87-4149-a6e1-5bba9e4e524f"},
   "trace.id": "4bf92f3577b34da6a3ce929d0e0e4736",
@@ -123,7 +123,7 @@ Alanların kaynağı:
 | `service.name` | `spring.application.name` (Boot kendisi ekler) |
 | `trace.id`, `span.id` | Micrometer Tracing'in MDC'si (ADR-0016), yeniden adlandırılmış. Yanıttaki `traceId` ile aynı değer |
 | `user.id` | `UserLogContextFilter`: token'ın `sub`'ı, MDC'ye konur |
-| `errorCode` | `TicketingExceptionHandler`: SLF4J'nin `addKeyValue`'su. Yanıttaki alanla aynı ad |
+| `errorCode` | `ReservationExceptionHandler`: SLF4J'nin `addKeyValue`'su. Yanıttaki alanla aynı ad |
 | `error.*` | Exception'ın kendisi; yığın izi tek bir alan, satır tek kalır |
 
 **`user.id`** (`UserLogContextFilter`): güvenlik zincirinde `BearerTokenAuthenticationFilter`'dan hemen sonra.
@@ -147,9 +147,9 @@ de okur.
 | Ne | Nerede |
 |---|---|
 | Biçim varsayılanları | platform-starter `logging/LoggingDefaultsEnvironmentPostProcessor` |
-| Kullanıcı alanı | platform-starter `logging/UserLogContextFilter`, `security/TicketingSecurityAutoConfiguration` |
-| Hata kodu alanı | platform-starter `error/web/TicketingExceptionHandler` |
-| `bootRun` = `local` | build-logic `ticketing.spring-boot-service.gradle.kts` |
+| Kullanıcı alanı | platform-starter `logging/UserLogContextFilter`, `security/ReservationSecurityAutoConfiguration` |
+| Hata kodu alanı | platform-starter `error/web/ReservationExceptionHandler` |
+| `bootRun` = `local` | build-logic `reservation.spring-boot-service.gradle.kts` |
 | Her servisin testi | platform-starter testFixtures `AbstractStructuredLoggingIT`, her projede `StructuredLoggingIT` |
 | İstek satırının testi | platform-starter `integrationTest` `logging/StructuredLoggingIT` (gerçek Keycloak token'ı) |
 

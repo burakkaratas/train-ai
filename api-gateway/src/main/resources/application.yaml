@@ -12,16 +12,16 @@ spring:
             # İlk route (ADR-0013): token relay'i göstermek için. Routing, rate limit ve circuit breaker step-12'de.
             # Gateway token'ı kendisi doğrular (platform-starter), sonra Authorization başlığını servise aynen iletir;
             # servis de token'ı yeniden doğrular (zero trust).
-            - id: event-service
-              uri: ${services.event-service.url}
+            - id: inventory-service
+              uri: ${services.inventory-service.url}
               predicates:
                 - Path=/api/v1/events,/api/v1/events/**
-            # ADR-0015: event-service'in API belgesi, gateway'deki Swagger UI için. Belge token istemez (iki tarafta
+            # ADR-0015: inventory-service'in API belgesi, gateway'deki Swagger UI için. Belge token istemez (iki tarafta
             # da platform-starter'ın belge zinciri). İstek servise /v3/api-docs olarak gider.
-            - id: event-service-api-docs
-              uri: ${services.event-service.url}
+            - id: inventory-service-api-docs
+              uri: ${services.inventory-service.url}
               predicates:
-                - Path=/v3/api-docs/event-service
+                - Path=/v3/api-docs/inventory-service
               filters:
                 - SetPath=/v3/api-docs
 
@@ -30,13 +30,13 @@ spring:
 springdoc:
   swagger-ui:
     urls:
-      - name: event-service
-        url: /v3/api-docs/event-service
-    urls-primary-name: event-service
+      - name: inventory-service
+        url: /v3/api-docs/inventory-service
+    urls-primary-name: inventory-service
 
-# Servis adresleri. Ortam değişkeniyle değişir: SERVICES_EVENTSERVICE_URL=http://event-service:8081
+# Servis adresleri. Ortam değişkeniyle değişir: SERVICES_INVENTORYSERVICE_URL=http://inventory-service:8081
 services:
-  event-service:
+  inventory-service:
     url: http://localhost:8081
 
 server:

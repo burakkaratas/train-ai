@@ -5,13 +5,13 @@ Karar: [ADR-0005](adr/0005-mikroservisler-monorepo-bagimsiz-build.md)
 ## Bounded context'ler ve servisler
 
 Her servis bir DDD *bounded context*'tir: kendi dili (ubiquitous language), kendi verisi ve kendi sorumluluğu vardır.
-Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" event-service'te fiziksel bir yerdir
+Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" inventory-service'te fiziksel bir yerdir
 (salon, sıra, numara), booking-service'te ise sadece bir kimlik ve fiyattır.
 
 | Servis | Bounded context | Alt alan türü | Sorumluluk | Sahip olduğu veri | Port |
 |---|---|---|---|---|---|
 | **api-gateway** | Edge | - | Tek giriş noktası, routing, rate limit, traceId üretimi | - | 8080 |
-| **event-service** | Etkinlik kataloğu | Destekleyici | Etkinlik, salon ve koltuk bilgisi, koltuk durumu ve geçici tutma (hold) | `event_db`: etkinlik, salon, koltuk. Redis: hold kayıtları | 8081 |
+| **inventory-service** | Etkinlik kataloğu | Destekleyici | Etkinlik, salon ve koltuk bilgisi, koltuk durumu ve geçici tutma (hold) | `event_db`: etkinlik, salon, koltuk. Redis: hold kayıtları | 8081 |
 | **booking-service** | Rezervasyon | **Çekirdek** | Rezervasyon yaşam döngüsü, saga koordinasyonu | `booking_db`: rezervasyon, saga durumu, outbox | 8082 |
 | **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
@@ -21,12 +21,13 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" 
 
 | Servis | Hedefte |
 |---|---|
-| event-service → **inventory-service** (step-04.7) | Envanter: kaynak (salon, oda, stüdyo; `Venue`'nun genellemesi, step-04.8), etkinlik (kaynakta bir aralık), üç ayırma türünün tutması: birim (koltuk), adet (ayakta bölüm, ders; step-04.9), zaman aralığı (oda; step-04.8). Çakışma kuralları burada. |
+| **inventory-service** (eski event-service, step-04.7) | Envanter: kaynak (salon, oda, stüdyo; `Venue`'nun genellemesi, step-04.8), etkinlik (kaynakta bir aralık), üç ayırma türünün tutması: birim (koltuk), adet (ayakta bölüm, ders; step-04.9), zaman aralığı (oda; step-04.8). Çakışma kuralları burada. |
 | booking-service | Rezervasyon tek bir tutmadan oluşur, türü etiket olarak taşır; kuralı bilmez. |
 | notification-service | Şablon türe göre (step-08). |
 | api-gateway, payment-service | Değişmez. |
 
-Roller step-04.7'de `CUSTOMER`, `PROVIDER` (eski `ORGANIZER`), `ADMIN`; hata kodu öneki `EVT` → `INV`.
+Roller `CUSTOMER`, `PROVIDER` (eski `ORGANIZER`), `ADMIN`; hata kodu öneki `INV` (eski `EVT`). Adlar step-04.7'de
+değişti (ADR-0035).
 
 *Alt alan türü (DDD):* **Çekirdek** işi farklılaştıran alandır, en çok emek buraya harcanır.
 **Destekleyici** alan gereklidir ama farklılaştırıcı değildir. **Genel** alan hazır çözümle karşılanabilir
@@ -37,7 +38,7 @@ Roller step-04.7'de `CUSTOMER`, `PROVIDER` (eski `ORGANIZER`), `ADMIN`; hata kod
 ```mermaid
 flowchart LR
     client([İstemci]) --> gw[api-gateway]
-    gw --> ev[event-service<br/>Etkinlik kataloğu]
+    gw --> ev[inventory-service<br/>Etkinlik kataloğu]
     gw --> bk[booking-service<br/>Rezervasyon]
 
     bk -- "HTTP: koltuk tut / bırak / sat<br/>(customer-supplier)" --> ev
@@ -48,7 +49,7 @@ flowchart LR
 ```
 
 - Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08).
-- **Customer-supplier:** booking-service (müşteri) event-service'in (tedarikçi) API'sine bağımlıdır.
+- **Customer-supplier:** booking-service (müşteri) inventory-service'in (tedarikçi) API'sine bağımlıdır.
   Tedarikçi, müşteriyi kırmadan API'sini geliştirmekle yükümlüdür (contract test, step-05).
 - **Anti-corruption layer:** booking-service, ödeme sağlayıcısının modelini kendi modeline çeviren bir katmanla konuşur.
   Sağlayıcı değişirse rezervasyon modeli etkilenmez.
@@ -70,11 +71,11 @@ flowchart LR
 
 | Bileşen | Port | Paket | İskelet | İş mantığı |
 |---|---|---|---|---|
-| api-gateway | 8080 | `com.ticketing.gateway` | step-01.7 | step-12 |
-| event-service | 8081 | `com.ticketing.event` | step-01.3 | step-01.12, step-02 |
-| booking-service | 8082 | `com.ticketing.booking` | step-01.7 | step-05 |
-| payment-service | 8083 | `com.ticketing.payment` | step-01.7 | step-05 |
-| notification-service | 8084 | `com.ticketing.notification` | step-01.7 | step-08 |
+| api-gateway | 8080 | `com.reservation.gateway` | step-01.7 | step-12 |
+| inventory-service | 8081 | `com.reservation.inventory` | step-01.3 | step-01.12, step-02 |
+| booking-service | 8082 | `com.reservation.booking` | step-01.7 | step-05 |
+| payment-service | 8083 | `com.reservation.payment` | step-01.7 | step-05 |
+| notification-service | 8084 | `com.reservation.notification` | step-01.7 | step-08 |
 
 | Altyapı | Port | Adım |
 |---|---|---|

@@ -15,7 +15,7 @@ olduğu bilinmez.
 İkinci bir soru da ADR-0022'den kaldı: uygulama şemanın sahibiyle bağlanıyordu. Yani `DROP TABLE` de yapabiliyordu.
 Bir SQL injection açığı, veriyi okumakla kalmaz, şemayı da silebilirdi.
 
-Dört servisin (event, booking, payment, notification) hepsine aynı biçimde uygulanmalı. Bugün yalnızca event-service'in
+Dört servisin (inventory, booking, payment, notification) hepsine aynı biçimde uygulanmalı. Bugün yalnızca inventory-service'in
 domain'i var; öbür üçünün tabloları kendi adımlarında gelecek.
 
 ## Karar Etkenleri
@@ -55,8 +55,8 @@ Kimle çalışır:
 ## Karar
 
 **Flyway; Spring Boot onu uygulama açılırken, uygulama trafiğe açılmadan önce çalıştırır. Flyway şemanın sahibi
-rolüyle (`event_owner`), uygulama yalnızca veri okuyup yazabilen kendi rolüyle (`event`) bağlanır. Ayarların hepsi
-platform-starter'dan gelir; servis yalnızca göç dosyalarını yazar. event-service'in ilk göçü `event` tablosudur.**
+rolüyle (`inventory_owner`), uygulama yalnızca veri okuyup yazabilen kendi rolüyle (`inventory`) bağlanır. Ayarların hepsi
+platform-starter'dan gelir; servis yalnızca göç dosyalarını yazar. inventory-service'in ilk göçü `event` tablosudur.**
 
 Spring Boot 4.2'nin yönettiği Flyway 12.11.0 kullanılır. Flyway 13 çıktı (2026-11); BOM'un önüne geçilmez (ADR-0002),
 Spring Boot yükseltince gelir.
@@ -64,20 +64,20 @@ Spring Boot yükseltince gelir.
 ### Ayrıntılar
 
 * **Roller** (`postgres/init/10-service-schemas.sh`, her servis için iki rol):
-  * `event_owner` şemanın sahibidir; Flyway yalnızca bununla bağlanır.
-  * `event` şemada yalnızca `USAGE` yetkisine sahiptir (nesneleri bulabilir), `CREATE` yetkisi yoktur.
-    `ALTER DEFAULT PRIVILEGES FOR ROLE event_owner` ile sahibin ileride açacağı her tabloda
+  * `inventory_owner` şemanın sahibidir; Flyway yalnızca bununla bağlanır.
+  * `inventory` şemada yalnızca `USAGE` yetkisine sahiptir (nesneleri bulabilir), `CREATE` yetkisi yoktur.
+    `ALTER DEFAULT PRIVILEGES FOR ROLE inventory_owner` ile sahibin ileride açacağı her tabloda
     `SELECT, INSERT, UPDATE, DELETE` (`TRUNCATE` yok), her sequence'te `USAGE, SELECT` alır. Göçlerde `GRANT` yazmak
     gerekmez; unutulan bir `GRANT` üretimde uygulamayı kırmaz.
-  * Parolalar ortamdan (`EVENT_OWNER_DB_PASSWORD`); yerel varsayılan rolün adı.
+  * Parolalar ortamdan (`INVENTORY_OWNER_DB_PASSWORD`); yerel varsayılan rolün adı.
 * **Spring Boot ayarları** (`PersistenceDefaultsEnvironmentPostProcessor`, ADR-0022'deki sınıf genişledi):
-  * `spring.flyway.user=event_owner`: Boot, Flyway için ayrı bir bağlantı açar; adres verilmediği için
+  * `spring.flyway.user=inventory_owner`: Boot, Flyway için ayrı bir bağlantı açar; adres verilmediği için
     `spring.datasource.url` kullanılır. Parola yalnızca `local` profilinde varsayılanlı (`spring.flyway.password`).
-  * `spring.flyway.default-schema=event`, `create-schemas=false`: şemayı hazırlık betiği açar.
-  * `spring.flyway.locations=classpath:db/migration,classpath:com/ticketing/platform/persistence/flyway`.
+  * `spring.flyway.default-schema=inventory`, `create-schemas=false`: şemayı hazırlık betiği açar.
+  * `spring.flyway.locations=classpath:db/migration,classpath:com/reservation/platform/persistence/flyway`.
   * `spring.flyway.validate-migration-naming=true`: Flyway'in varsayılanı `false`, yani adı kurala uymayan dosya
     (`V1_create.sql`: tek alt çizgi) **sessizce atlanır**. Açıkken uygulama açılmaz.
-  * `spring.flyway.placeholders[application_role]=event`: göçlerde `${application_role}`. Köşeli parantez gerekli:
+  * `spring.flyway.placeholders[application_role]=inventory`: göçlerde `${application_role}`. Köşeli parantez gerekli:
     Spring Boot, Map anahtarındaki alt çizgiyi parantezsiz yazılınca siler.
   * `clean` Flyway 10'dan beri varsayılan olarak kapalı (`cleanDisabled=true`); dokunulmadı.
 * **Göç geçmişini uygulama değiştiremez:** varsayılan yetkiler Flyway'in kendi `flyway_schema_history` tablosuna da
@@ -92,9 +92,9 @@ Spring Boot yükseltince gelir.
   önce uygulamış bir veritabanında (checksum) yakalar. Testlerin veritabanı her seferinde boş açılır, orada değişmiş
   V1 sorunsuz çalışır. Etiketle geçme yolu yok; düzeltme her zaman yeni bir göçtür.
 * **Geri alma:** Flyway Community'de `undo` yok (Teams sürümünde). Geri almak da ileriye doğru yeni bir göçtür.
-* **event tablosu** (`event-service/src/main/resources/db/migration/V1__create_event.sql`):
+* **event tablosu** (`inventory-service/src/main/resources/db/migration/V1__create_event.sql`):
   * `uuid` birincil anahtar (UUID v7, zamana göre sıralı).
-  * `organizer_id uuid` + indeks; yabancı anahtar yok (kullanıcı Keycloak'ta).
+  * `provider_id uuid` + indeks; yabancı anahtar yok (kullanıcı Keycloak'ta).
   * `varchar(200)` (API'deki `@Size` ile aynı), `timestamptz`, `status` için metin + `check` (PostgreSQL `ENUM` değil:
     yeni değer `ALTER TYPE` istemez).
   * `check` kısıtları domain kurallarının kopyasıdır, ikinci savunma hattıdır. Kullanıcıya dönen hata kodu yine
@@ -108,11 +108,11 @@ Spring Boot yükseltince gelir.
 | ------------------------------------------------------------------------ | ------------------------------------------------------- |
 | `postgres/init/10-service-schemas.sh`                                    | İki rol, şema, varsayılan yetkiler                      |
 | `platform-starter/.../persistence/PersistenceDefaultsEnvironmentPostProcessor` | Flyway'in kullanıcısı, şeması, yerleri, ad denetimi |
-| `platform-starter/src/main/resources/com/ticketing/platform/persistence/flyway/afterMigrate.sql` | Geçmiş tablosu uygulamaya salt okunur |
-| `build-logic/.../ticketing.persistence.gradle.kts`                       | `spring-boot-starter-flyway`, `flyway-database-postgresql` |
+| `platform-starter/src/main/resources/com/reservation/platform/persistence/flyway/afterMigrate.sql` | Geçmiş tablosu uygulamaya salt okunur |
+| `build-logic/.../reservation.persistence.gradle.kts`                       | `spring-boot-starter-flyway`, `flyway-database-postgresql` |
 | `<servis>/src/main/resources/db/migration/V<n>__*.sql`                   | Servisin göçleri                                        |
 | `platform-starter/src/testFixtures/.../AbstractPostgresIsolationIT`      | Rol modelinin testi, dört serviste                      |
-| `event-service/src/integrationTest/.../EventTableIT`                     | `event` tablosunun kısıtları                            |
+| `inventory-service/src/integrationTest/.../EventTableIT`                     | `event` tablosunun kısıtları                            |
 | `.github/workflows/migrations.yml`, `.github/scripts/migrations-immutable.sh` | Uygulanmış göç değişmez                            |
 
 ### Sonuçlar
@@ -130,8 +130,8 @@ Spring Boot yükseltince gelir.
 
 ### Doğrulama
 
-* Elle (compose PostgreSQL, sıfırdan): `event_owner` tablo açtı; `event` satır ekledi ve okudu; `event`'in
-  `CREATE TABLE`'ı "permission denied for schema event", `DROP` ve `ALTER`'ı "must be owner of table" ile reddedildi;
+* Elle (compose PostgreSQL, sıfırdan): `inventory_owner` tablo açtı; `inventory` satır ekledi ve okudu; `inventory`'nin
+  `CREATE TABLE`'ı "permission denied for schema inventory", `DROP` ve `ALTER`'ı "must be owner of table" ile reddedildi;
   iki rol de `booking` şemasına erişemedi.
 * `AbstractPostgresIsolationIT` (7 test) dört serviste: uygulamanın rolü ve şeması; tabloların ve geçmiş tablosunun
   sahibi `<servis>_owner`; her göç edilmiş tabloda veri yetkileri var, `TRUNCATE` yok; `CREATE` yok; geçmiş tablosunda
@@ -204,7 +204,7 @@ Spring Boot yükseltince gelir.
 ## Ek Bilgiler
 
 * **İlgili kararlar:** ADR-0002 (sürümler BOM'dan), ADR-0016 (`PLT-SYS-0003`), ADR-0018 (`local` profili), ADR-0020
-  (CI), ADR-0022 (tek veritabanı, servis başına şema). Sonraki: step-02.3 (kalıcılık teknolojisi ve event-service
+  (CI), ADR-0022 (tek veritabanı, servis başına şema). Sonraki: step-02.3 (kalıcılık teknolojisi ve inventory-service
   adapter'ı), step-11 (sırlar, Kubernetes'te göç).
 * **Kaynaklar:**
   * [Spring Boot: Database Initialization (Flyway, ayrı kullanıcı)](https://docs.spring.io/spring-boot/how-to/data-initialization.html)

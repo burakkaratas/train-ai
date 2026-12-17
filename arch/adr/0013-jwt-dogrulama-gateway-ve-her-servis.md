@@ -80,7 +80,7 @@ Test:
 Bir isteğin yolu:
 
 ```
-istemci ──Bearer JWT──▶ api-gateway ──(aynı) Bearer JWT──▶ event-service
+istemci ──Bearer JWT──▶ api-gateway ──(aynı) Bearer JWT──▶ inventory-service
                          │ doğrular                          │ yeniden doğrular
                          └──── JWKS (önbellekte) ◀── Keycloak ──▶ JWKS (önbellekte)
 ```
@@ -94,14 +94,14 @@ de doğrudan buraya yazıldı; step-01.23 roadmap'ten kalktı. Bkz. ADR-0016.)
 
 | Dosya | Görevi |
 |---|---|
-| `TicketingSecurityAutoConfiguration` | `SecurityFilterChain`: her istek JWT ister; `/actuator/health/**`, `/actuator/info` ve `ERROR` dispatch açık; oturum yok (STATELESS); CSRF kapalı |
+| `ReservationSecurityAutoConfiguration` | `SecurityFilterChain`: her istek JWT ister; `/actuator/health/**`, `/actuator/info` ve `ERROR` dispatch açık; oturum yok (STATELESS); CSRF kapalı |
 | `SecurityDefaultsEnvironmentPostProcessor` | `issuer-uri` ve `audiences` için varsayılanlar, **en düşük öncelikte**. Servis yaml'ı veya ortam değişkeni her zaman üstün gelir |
 | `META-INF/spring/...AutoConfiguration.imports` | Auto-configuration kaydı: servis jar'ı classpath'e alınca kurallar devreye girer |
 | `META-INF/spring/...WebMvcTest.imports` | Aynı zincir `@WebMvcTest` slice'ına da eklenir: slice testleri üretimle aynı kurallarla çalışır |
-| `testFixtures`: `TicketingKeycloak` | Testcontainers Keycloak, `keycloak/ticketing-realm.json`'ı içe aktarır; `accessToken("ayse")` |
+| `testFixtures`: `ReservationKeycloak` | Testcontainers Keycloak, `keycloak/reservation-realm.json`'ı içe aktarır; `accessToken("ayse")` |
 | `testFixtures`: `AbstractSecurityBaselineIT` | Her servisin boş bir alt sınıfla çalıştırdığı ortak güvenlik testi |
 
-Servislere bağlantı `build-logic`'teki `ticketing.spring-boot-service` eklentisindedir. Servisin build dosyasında güvenlikle
+Servislere bağlantı `build-logic`'teki `reservation.spring-boot-service` eklentisindedir. Servisin build dosyasında güvenlikle
 ilgili tek satır yoktur:
 
 ```kotlin
@@ -115,13 +115,13 @@ Doğrulama ayarları Spring Boot'un kendi anahtarlarıdır; yeni anahtar icat ed
 
 ```yaml
 spring.security.oauth2.resourceserver.jwt:
-  issuer-uri: http://localhost:8180/realms/ticketing   # varsayılan; SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI ile değişir
-  audiences: ticketing-api
+  issuer-uri: http://localhost:8180/realms/reservation   # varsayılan; SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI ile değişir
+  audiences: reservation-api
 ```
 
 ### Gateway
 
-Gateway de bir resource server'dır (aynı starter). İlk route eklendi: `/api/v1/events/**` → `services.event-service.url`.
+Gateway de bir resource server'dır (aynı starter). İlk route eklendi: `/api/v1/events/**` → `services.inventory-service.url`.
 Spring Cloud Gateway (WebMVC), `Authorization` başlığını varsayılan olarak servise iletir; ayrıca bir filtre gerekmez.
 Routing, rate limit ve circuit breaker step-12'nin konusudur.
 
@@ -141,9 +141,9 @@ Routing, rate limit ve circuit breaker step-12'nin konusudur.
 * Kötü, çünkü Keycloak kapalıyken **yeni açılmış** bir servis, ilk token'lı istekte 500 döner
   (`JwtDecoderInitializationException`). Keycloak geri gelince kendiliğinden düzelir (canlı denendi). 500 yerine
   ProblemDetail biçimi step-01.17'de gelir.
-* Kötü, çünkü build artık Docker ister: platform-starter, event-service ve api-gateway'in integration testleri
+* Kötü, çünkü build artık Docker ister: platform-starter, inventory-service ve api-gateway'in integration testleri
   Keycloak container'ı başlatır (JVM başına bir kez, ilk açılışta imaj indirmesiyle birlikte).
-* Kötü, çünkü Keycloak imaj sürümü iki yerde yazılı: `compose.yaml` ve `TicketingKeycloak.IMAGE`. Birlikte
+* Kötü, çünkü Keycloak imaj sürümü iki yerde yazılı: `compose.yaml` ve `ReservationKeycloak.IMAGE`. Birlikte
   yükseltilmeli (step-01.22'de Dependabot ikisini de izleyecek).
 * Nötr, çünkü 401 yanıtının gövdesi boştur; bilgi `WWW-Authenticate` başlığındadır
   (`error="invalid_token", error_description="...Invalid signature"`). ProblemDetail gövdesi step-01.17'de gelir.
@@ -165,7 +165,7 @@ Otomatik (her `buildAll`'da):
 | `JwtValidationIT` (platform-starter) | Gerçek Keycloak token'ı kabul; payload'u değiştirilmiş token, başka audience bekleyen uygulama ve başka realm'in (master) token'ı 401 |
 | `SecurityBaselineIT` (6 projede: starter ve 5 servis) | health token'sız 200; token'sız istek 401 ve `WWW-Authenticate: Bearer`; Basic kimlik 401; `issuer-uri` ve `audiences` ayarlı |
 | `EventControllerWebTest` | Slice testinde de token'sız istek controller'a ulaşmadan 401 |
-| `EventApiIT`, `EventServiceApplicationIT` | Etkinlik yaşam döngüsü gerçek Keycloak token'ıyla |
+| `EventApiIT`, `InventoryServiceApplicationIT` | Etkinlik yaşam döngüsü gerçek Keycloak token'ıyla |
 | `TokenRelayIT` (gateway) | Geçerli token servise aynen ulaşır; token'sız ve imzasız (`alg: none`) istek servise hiç ulaşmaz |
 
 Canlı (compose'daki Keycloak ile, alıştırmalarda adım adım): gateway token'sız 401, token'lı 201; servis doğrudan
@@ -206,7 +206,7 @@ token'sız 401; bozuk imza `Invalid signature`; master realm token'ı `no matchi
 ### Token exchange (RFC 8693)
 
 * İyi, çünkü her servis yalnızca kendisi için üretilmiş, dar kapsamlı bir token alır (`aud` = o servis).
-* Kötü, çünkü her istekte Keycloak'a ek çağrı yapılır. Tek bir `ticketing-api` audience'ı olan bu sistem için fazla.
+* Kötü, çünkü her istekte Keycloak'a ek çağrı yapılır. Tek bir `reservation-api` audience'ı olan bu sistem için fazla.
   Servisler arası çağrılar (step-05) ve dış sistemler için yeniden değerlendirilebilir.
 
 ### Gateway'in ürettiği iç başlıklar (`X-User-Id`, `X-Roles`)

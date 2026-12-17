@@ -73,7 +73,7 @@ Kapsam:
   içeride kullanmak bunu etkilemez.
 * **İstemci: Lettuce** (Spring Boot 4.2'de 7.7). Ek bağımlılık yok; tek bağlantı thread'ler arasında paylaşılır;
   pub/sub ve Lua betikleri var.
-* **Ayrım: ACL.** Her servisin bir Redis kullanıcısı var (`event`, `booking`, ...). `event` yalnızca `event:` ile
+* **Ayrım: ACL.** Her servisin bir Redis kullanıcısı var (`inventory`, `booking`, ...). `inventory` yalnızca `inventory:` ile
   başlayan anahtarlara ve kanallara erişir. Tehlikeli komutlar yasak, `default` kullanıcı kapalı.
 * **Bellek: `noeviction`, kalıcılık yok.** Bellek dolunca Redis anahtar atmaz, yeni yazmayı hatayla reddeder. Yeniden
   başlayınca boş açılır. Her anahtarın süresi (TTL) olmalı.
@@ -88,11 +88,11 @@ başlatır. docker compose ve testler (Testcontainers) aynı betiği çalıştı
 ```text
 user default off
 user admin on >... ~* &* +@all
-user event on >... resetkeys ~event:* resetchannels &event:* +@all -@dangerous +info -select
+user inventory on >... resetkeys ~inventory:* resetchannels &inventory:* +@all -@dangerous +info -select
 ```
 
-* `~event:*`: anahtar kalıbı. `booking:x`'e her erişim `NOPERM`; `eventx:` başka bir önektir, o da reddedilir.
-* `&event:*`: pub/sub kanal kalıbı. Redis 7'den beri kanallar varsayılan olarak kapalıdır (`acl-pubsub-default
+* `~inventory:*`: anahtar kalıbı. `booking:x`'e her erişim `NOPERM`; `inventoryx:` başka bir önektir, o da reddedilir.
+* `&inventory:*`: pub/sub kanal kalıbı. Redis 7'den beri kanallar varsayılan olarak kapalıdır (`acl-pubsub-default
   resetchannels`); açıkça yazılmalı.
 * `-@dangerous`: `FLUSHALL`, `FLUSHDB`, `KEYS`, `CONFIG`, `DEBUG`, `SHUTDOWN`, `MONITOR`, `ACL` ve benzerleri yasak.
   Anahtar kalıbı `FLUSHALL`'ı durdurmaz (anahtar almaz); bu yüzden kategori de kapalı.
@@ -100,7 +100,7 @@ user event on >... resetkeys ~event:* resetchannels &event:* +@all -@dangerous +
   Kapalı kalsa servis hep `DOWN` görünürdü.
 * `-select`: herkes 0 numaralı veritabanında. Ayrım önekle; numara ayrımı Redis Cluster'da yoktur.
 * `admin` yalnızca elle bakım ve testlerdeki sunucu ayarı denetimi için; servisler kullanmaz.
-* Parolalar ortamdan (`EVENT_REDIS_PASSWORD`, ...); yoksa yerel varsayılan kullanıcının adı. ACL dosyası yalnızca
+* Parolalar ortamdan (`INVENTORY_REDIS_PASSWORD`, ...); yoksa yerel varsayılan kullanıcının adı. ACL dosyası yalnızca
   Redis'in kullanıcısına okunur (`600`), Redis root olmadan çalışır.
 
 **Bellek ve kalıcılık.**
@@ -116,15 +116,15 @@ user event on >... resetkeys ~event:* resetchannels &event:* +@all -@dangerous +
 **Bağlantı (platform-starter `RedisDefaultsEnvironmentPostProcessor`).** Servis yalnızca önekini verir:
 
 ```yaml
-ticketing:
+reservation:
   redis:
-    namespace: event
+    namespace: inventory
 ```
 
 | Ayar | Değer | Neden |
 |---|---|---|
 | `spring.data.redis.host`, `port` | `localhost:6379` | docker compose |
-| `spring.data.redis.username` | önek (`event`) | ACL kullanıcısı |
+| `spring.data.redis.username` | önek (`inventory`) | ACL kullanıcısı |
 | `spring.data.redis.client-name` | önek | Redis'te `CLIENT LIST`'te ve yavaş komut kaydında görünür |
 | `spring.data.redis.connect-timeout` | `2s` | |
 | `spring.data.redis.timeout` | `1s` | Lettuce'un varsayılanı 60 saniye; Redis takılınca istek bir dakika beklerdi |
@@ -132,15 +132,15 @@ ticketing:
 
 * Önek aynı zamanda ACL kullanıcısının adı: küçük harf, rakam ve alt çizgi. `:` ya da `*` içeren bir önek ACL kalıbını
   bozardı; uygulama açılmaz (`PLT-SYS-0003`).
-* Anahtar ve kanal adlarını `RedisNamespace` kurar: `namespace.key("hold", seatId)` → `event:hold:<id>`. Ad kodda elle
+* Anahtar ve kanal adlarını `RedisNamespace` kurar: `namespace.key("hold", seatId)` → `inventory:hold:<id>`. Ad kodda elle
   yazılmaz.
 
 **Mimari kural.** Spring Data Redis ve Lettuce yalnızca `adapter.out.redis` paketinde kullanılabilir
 (`REDIS_STAYS_IN_ITS_ADAPTER`). JPA kuralı (`PERSISTENCE_STAYS_IN_ITS_ADAPTER`) `org.springframework.data` paketini
 tümden yasaklıyordu; Spring Data Redis o paketin altında olduğu için JPA kuralından çıkarıldı.
 
-**Testler.** platform-starter testFixtures `TicketingRedis`: aynı imaj, aynı başlatma betiği; JVM başına bir
-container. `ticketing.redis.namespace` ayarlı her Spring testine kendiliğinden bağlanır (`ContextCustomizerFactory`,
+**Testler.** platform-starter testFixtures `ReservationRedis`: aynı imaj, aynı başlatma betiği; JVM başına bir
+container. `reservation.redis.namespace` ayarlı her Spring testine kendiliğinden bağlanır (`ContextCustomizerFactory`,
 ADR-0022'deki PostgreSQL gibi).
 
 ### Ne nerede?
@@ -149,9 +149,9 @@ ADR-0022'deki PostgreSQL gibi).
 |---|---|
 | `redis/start.sh` | Kullanıcılar, yetkiler, bellek ve kalıcılık ayarı; compose ve testler aynı betik |
 | `compose.yaml` `redis` | Redis 8.12.2, port 6379, sağlık denetimi |
-| build-logic `ticketing.redis` | Spring Data Redis ve Lettuce, dört serviste |
+| build-logic `reservation.redis` | Spring Data Redis ve Lettuce, dört serviste |
 | platform-starter `redis/` | Bağlantı varsayılanları, `RedisNamespace` |
-| platform-starter testFixtures `TicketingRedis`, `AbstractRedisIsolationIT` | Testlerde Redis, dört serviste yalıtım testi |
+| platform-starter testFixtures `ReservationRedis`, `AbstractRedisIsolationIT` | Testlerde Redis, dört serviste yalıtım testi |
 | architecture-rules `REDIS_STAYS_IN_ITS_ADAPTER` | Redis yalnızca `adapter.out.redis`'te |
 
 ### Sonuçlar
@@ -168,7 +168,7 @@ ADR-0022'deki PostgreSQL gibi).
 ### Doğrulama
 
 * `RedisDefaultsEnvironmentPostProcessorTest` (11): bağlantı ayarları, süreler, parola yalnızca `local`'de, servisin
-  ayarı üstün, öneksiz projeye bir şey eklenmez, geçersiz önek (`Event`, `event:*`, `event-service`) uygulamayı
+  ayarı üstün, öneksiz projeye bir şey eklenmez, geçersiz önek (`Event`, `inventory:*`, `inventory-service`) uygulamayı
   durdurur.
 * `RedisNamespaceTest` (2): anahtar ve kanal adları; bean yalnızca önek varsa.
 * `RedisIsolationIT` dört serviste (7, gerçek Redis):
@@ -181,7 +181,7 @@ ADR-0022'deki PostgreSQL gibi).
   * ACL gevşetildi (`~* &*`): başka servisin anahtarı ve kanalı testi kırıldı ("Expecting code to raise a throwable").
   * `+info` kaldırıldı: sağlık denetimi `DOWN`.
   * `maxmemory-policy volatile-lru`: sunucu ayarı testi kırıldı.
-  * event-service `application` paketinde `StringRedisTemplate` kullanan bir sınıf: `REDIS_STAYS_IN_ITS_ADAPTER` kırıldı.
+  * inventory-service `application` paketinde `StringRedisTemplate` kullanan bir sınıf: `REDIS_STAYS_IN_ITS_ADAPTER` kırıldı.
 
 ## Seçeneklerin Artı ve Eksileri
 

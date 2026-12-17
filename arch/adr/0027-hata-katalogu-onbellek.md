@@ -96,10 +96,10 @@ ClasspathErrorCatalog (dosyalar)
   (`invalidate`); bir sonraki hata yanıtı tabloyu yeniden okur.
 * **Yarış.** Bir yenileme tabloyu okumuş ama henüz bitmemişken yönetici bir değişiklik yaparsa, biten yenilemenin eski
   kopyası kullanılmaz; Caffeine 3 bunu ayırt eder. Bunu bir birim testi iki gerçek thread'le doğruluyor.
-* **Başka bir kopyadaki değişiklik en geç bir yenileme sonra görünür.** Örneğin iki event-service kopyası çalışırken
+* **Başka bir kopyadaki değişiklik en geç bir yenileme sonra görünür.** Örneğin iki inventory-service kopyası çalışırken
   birindeki değişiklik öbüründe 30 saniyeden kısa bir süre eski kalabilir. Elle SQL ile yapılan değişiklik de öyle.
   step-04'te Redis pub/sub ile her kopyaya temizleme mesajı gidecek; mesaj `invalidate()`'i çağıracak.
-* Süre ayarlanabilir: `ticketing.errors.cache.refresh` (varsayılan `30s`).
+* Süre ayarlanabilir: `reservation.errors.cache.refresh` (varsayılan `30s`).
 
 **Ölçümler.** Kopyanın istatistikleri açık (`recordStats`) ve Micrometer'a bağlı (`CaffeineCacheMetrics`):
 
@@ -119,7 +119,7 @@ ClasspathErrorCatalog (dosyalar)
 
 **Bağımlılıklar.** Caffeine Spring Boot BOM'unda (3.3.1), sürüm yazılmadı.
 
-* Caffeine'i veritabanı olan servis getirir: build-logic `ticketing.persistence`. platform-starter yalnızca derler
+* Caffeine'i veritabanı olan servis getirir: build-logic `reservation.persistence`. platform-starter yalnızca derler
   (`compileOnly`), JDBC ve Flyway gibi (ADR-0026). Gateway'e girmez.
 * Micrometer her serviste Actuator ile gelir; platform-starter yalnızca derler.
 * Auto-configuration'ın koşuluna Caffeine eklendi (`@ConditionalOnClass`).
@@ -129,9 +129,9 @@ ClasspathErrorCatalog (dosyalar)
 | Yer | Ne |
 |---|---|
 | platform-starter `error/catalog/CachingErrorMessageStore` | Önbellek, yenileme, `invalidate` |
-| platform-starter `error/admin/ErrorMessageCacheProperties` | `ticketing.errors.cache.refresh` |
-| platform-starter `error/admin/TicketingErrorMessageAutoConfiguration` | Önbellekli depo, ölçümlerin bağlanması |
-| build-logic `ticketing.persistence` | Caffeine, dört serviste |
+| platform-starter `error/admin/ErrorMessageCacheProperties` | `reservation.errors.cache.refresh` |
+| platform-starter `error/admin/ReservationErrorMessageAutoConfiguration` | Önbellekli depo, ölçümlerin bağlanması |
+| build-logic `reservation.persistence` | Caffeine, dört serviste |
 | platform-starter testFixtures `AbstractErrorMessageOverrideIT` | Hata yanıtı önbellekten, dört serviste |
 
 ### Sonuçlar

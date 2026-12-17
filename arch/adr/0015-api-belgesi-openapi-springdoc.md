@@ -8,7 +8,7 @@ decision-makers: [proje ekibi]
 
 ## Bağlam ve Problem
 
-event-service'in yedi uç noktası var. Ama istemci geliştiricinin bunlar hakkında bilgi alabileceği tek yer kaynak kod.
+inventory-service'in yedi uç noktası var. Ama istemci geliştiricinin bunlar hakkında bilgi alabileceği tek yer kaynak kod.
 Hangi alanın zorunlu olduğu, hangi rolün gerektiği, `POST /events`'in 201 döndüğü, başkasının taslağının 404 verdiği
 hiçbir yerde yazmıyor.
 
@@ -83,7 +83,7 @@ Seçilen seçenekler:
 
 * **Üretim:** Belge koddan üretilir: springdoc-openapi 3.3.0 (Spring Boot 4.2 hattı), OpenAPI 3.1.
 * **Arayüz:** Swagger UI.
-* **Giriş:** `keycloak` adında bir `oauth2` şeması: Authorization Code + PKCE (S256), public istemci `ticketing-web`,
+* **Giriş:** `keycloak` adında bir `oauth2` şeması: Authorization Code + PKCE (S256), public istemci `reservation-web`,
   kapsam `openid`. Yanında, başka yoldan alınmış token'ı yapıştırmak için bir `bearer` şeması var; ikisinden biri yeter.
 * **Erişim:** Belge ve arayüz varsayılan olarak açık ve token istemez. Üretimde `springdoc.api-docs.enabled=false` ile
   kapanır; o zaman belge yolları da token ister (401). Hangi ortamın bunu ayarlayacağı dağıtım adımında yazılır.
@@ -100,16 +100,16 @@ Seçilen seçenekler:
 | Parça | Yer | Görevi |
 |---|---|---|
 | `springdoc-openapi-starter-webmvc-ui` | platform-starter (`api`) | Belge ve Swagger UI beş projeye gelir |
-| `TicketingOpenApiAutoConfiguration` | platform-starter | Başlık (`spring.application.name`), göreli sunucu `/`, `keycloak` ve `bearer` şemaları; belge yolları için ayrı güvenlik zinciri; `AuthenticatedUser` parametresini belgeden gizler |
-| `OpenApiDefaultsEnvironmentPostProcessor` | platform-starter | `client-id=ticketing-web`, PKCE açık, `openid` seçili, alfabetik sıra, `application/json`, `@Nullable` → `"null"` tipi |
-| `AuthorizationOperationCustomizer` | platform-starter | `@PreAuthorize`'dan "Yetki: ORGANIZER, ADMIN" satırı ve `x-required-roles`; 401 ve 403 yanıtları. Roller hiyerarşiden hesaplanır |
+| `ReservationOpenApiAutoConfiguration` | platform-starter | Başlık (`spring.application.name`), göreli sunucu `/`, `keycloak` ve `bearer` şemaları; belge yolları için ayrı güvenlik zinciri; `AuthenticatedUser` parametresini belgeden gizler |
+| `OpenApiDefaultsEnvironmentPostProcessor` | platform-starter | `client-id=reservation-web`, PKCE açık, `openid` seçili, alfabetik sıra, `application/json`, `@Nullable` → `"null"` tipi |
+| `AuthorizationOperationCustomizer` | platform-starter | `@PreAuthorize`'dan "Yetki: PROVIDER, ADMIN" satırı ve `x-required-roles`; 401 ve 403 yanıtları. Roller hiyerarşiden hesaplanır |
 | `RecordContractModelConverter` | platform-starter | `@NullMarked` record'da `@Nullable` olmayan her alan `required`; `@NotBlank` → `minLength: 1` |
 | `ErrorResponseContentCustomizer` | platform-starter | springdoc'un hata yanıtlarına kopyaladığı başarılı yanıt gövdesini siler |
 | `AbstractOpenApiContractIT` | platform-starter testFixtures | Belge ve arayüz token'sız açılır; Swagger UI PKCE ile, gizli anahtarsız; belge = repodaki dosya |
 | `updateOpenApi` görevi, sözleşme dosyası yolu | build-logic | Her serviste aynı yol ve aynı görev |
 | `ENDPOINTS_ARE_DOCUMENTED` | architecture-rules | Her `@RestController` uç noktası `@Operation(operationId, summary)` taşır |
-| Belge route'u ve `springdoc.swagger-ui.urls` | api-gateway | `/v3/api-docs/event-service` → event-service'in `/v3/api-docs` |
-| Swagger UI redirect adresleri | `keycloak/ticketing-realm.json` | `http://localhost:808{1..4}/swagger-ui/oauth2-redirect.html` (birebir; 8080 zaten vardı) |
+| Belge route'u ve `springdoc.swagger-ui.urls` | api-gateway | `/v3/api-docs/inventory-service` → inventory-service'in `/v3/api-docs` |
+| Swagger UI redirect adresleri | `keycloak/reservation-realm.json` | `http://localhost:808{1..4}/swagger-ui/oauth2-redirect.html` (birebir; 8080 zaten vardı) |
 
 ### Giriş akışı
 
@@ -118,11 +118,11 @@ Swagger UI (tarayıcı, localhost:8081)          Keycloak (localhost:8180)
   "Authorize" → keycloak (OAuth2, PKCE)
   code_verifier üretir, S256 ile code_challenge
   ── yeni pencere ─────────────────────────────▶ /protocol/openid-connect/auth
-                                                  ?client_id=ticketing-web&code_challenge=...&code_challenge_method=S256
+                                                  ?client_id=reservation-web&code_challenge=...&code_challenge_method=S256
                                                   kullanıcı adı + şifre
   ◀── /swagger-ui/oauth2-redirect.html?code=... ─
   POST /token (code + code_verifier), CORS ────▶ webOrigins "+" → Origin redirect adreslerinden biriyse izin
-  ◀── access_token (aud: ticketing-api, azp: ticketing-web)
+  ◀── access_token (aud: reservation-api, azp: reservation-web)
   "Execute" → GET /api/v1/events
               Authorization: Bearer <token>   (servis token'ı kendisi doğrular, ADR-0013)
 ```
@@ -162,7 +162,7 @@ Otomatik:
 
 | Test | Ne kanıtlıyor |
 |---|---|
-| `OpenApiContractIT` (her projede) | Belge ve arayüz token'sız açılır (`.yaml` dahil); Swagger UI `ticketing-web` + PKCE, gizli anahtarsız; belge = repodaki dosya |
+| `OpenApiContractIT` (her projede) | Belge ve arayüz token'sız açılır (`.yaml` dahil); Swagger UI `reservation-web` + PKCE, gizli anahtarsız; belge = repodaki dosya |
 | `OpenApiDocumentationIT` (platform-starter) | OpenAPI 3.1, sunucu `/`, `keycloak` adresleri issuer'dan, iki şema; roller hiyerarşiden; `AuthenticatedUser` parametre değil |
 | `OpenApiDisabledIT` (platform-starter) | Belge kapalıyken `/v3/api-docs`, `.yaml`, `/swagger-ui/index.html`, `/swagger-ui.html` → 401 |
 | `AuthorizationOperationCustomizerTest` | Hiyerarşi, sınıf düzeyi kural, `isAuthenticated()`, karmaşık ifade, uç noktada yazılan yanıt korunur |
@@ -174,10 +174,10 @@ Otomatik:
 
 Canlı, gerçek Chrome'da (headless, DevTools protokolüyle sürüldü):
 
-* `localhost:8081/swagger-ui/index.html` adresinde "Authorize" penceresinde `client_id=ticketing-web` dolu, gizli anahtar
+* `localhost:8081/swagger-ui/index.html` adresinde "Authorize" penceresinde `client_id=reservation-web` dolu, gizli anahtar
   boş ve `openid` seçili geldi.
 * Giriş penceresinde Keycloak adresinde `code_challenge_method=S256` vardı. orhan ile giriş yapıldı. Token'da
-  `aud=ticketing-api`, `azp=ticketing-web` vardı.
+  `aud=reservation-api`, `azp=reservation-web` vardı.
 * "Try it out → Execute" isteği `http://localhost:8081/api/v1/events?limit=20` adresine gitti; curl satırında
   `Authorization: Bearer` vardı ve yanıt 200 döndü.
 * Aynısı gateway'de (`localhost:8080`) da denendi: istek `http://localhost:8080/api/v1/events` adresine gitti ve 200
@@ -260,7 +260,7 @@ Canlı, gerçek Chrome'da (headless, DevTools protokolüyle sürüldü):
 ### Implicit grant
 
 * Kötü, çünkü RFC 9700 §2.1.2'ye göre istemciler implicit grant'i KULLANMAMALI (SHOULD NOT); token adres çubuğunda döner.
-  `ticketing-web` istemcisinde zaten kapalı (`implicitFlowEnabled: false`).
+  `reservation-web` istemcisinde zaten kapalı (`implicitFlowEnabled: false`).
 
 ### Geliştirmede açık, üretimde kapalı (seçilen)
 
@@ -315,7 +315,7 @@ Canlı, gerçek Chrome'da (headless, DevTools protokolüyle sürüldü):
   `/v3/api-docs.yaml` yolu `/v3/api-docs/**` desenine girmez (uzantı yeni bir yol segmenti değildir); ilk denemede YAML
   belgesi 401 döndü, bu yüzden ayrıca yazıldı.
 * **Göreli sunucu adresi:** OpenAPI'de Server Object'in `url` alanı göreli olabilir ve belgenin sunulduğu yere göre
-  çözülür. Belge `localhost:8080/v3/api-docs/event-service` adresinden okununca sunucu `localhost:8080` olur.
+  çözülür. Belge `localhost:8080/v3/api-docs/inventory-service` adresinden okununca sunucu `localhost:8080` olur.
 * **`x-required-roles`:** OpenAPI'de rol için standart bir alan yoktur. `x-` ile başlayan alanlar spesifikasyonun izin
   verdiği uzantılardır (Specification Extensions).
 * **`operationId` neden zorunlu:** Üretilen istemcide metot adı olur. Java metodunun adına bırakılırsa (`create`)

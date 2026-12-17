@@ -69,8 +69,8 @@ Gerekçe:
 
 Uygulama kuralları:
 
-* İkisi `build-logic/src/main/kotlin/ticketing.code-style.gradle.kts` convention plugin'inde tanımlıdır.
-  `ticketing.java-conventions` bu eklentiyi uygular, dolayısıyla her Java projesi (servisler ve platform-starter) onu alır.
+* İkisi `build-logic/src/main/kotlin/reservation.code-style.gradle.kts` convention plugin'inde tanımlıdır.
+  `reservation.java-conventions` bu eklentiyi uygular, dolayısıyla her Java projesi (servisler ve platform-starter) onu alır.
 * Checkstyle kuralları `build-logic/src/main/resources/checkstyle/checkstyle.xml` dosyasındadır ve eklentiyle birlikte
   dağıtılır. Servislerde config dosyası ve göreli yol yoktur.
 * Checkstyle config'ine **biçim kuralı eklenmez** (`Indentation`, `LineLength`, `WhitespaceAround`, `ImportOrder` vb.).

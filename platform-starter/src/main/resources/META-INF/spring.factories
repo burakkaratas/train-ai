@@ -1,7 +1,7 @@
 org.springframework.boot.EnvironmentPostProcessor=\
-  com.ticketing.platform.security.SecurityDefaultsEnvironmentPostProcessor,\
-  com.ticketing.platform.openapi.OpenApiDefaultsEnvironmentPostProcessor,\
-  com.ticketing.platform.logging.LoggingDefaultsEnvironmentPostProcessor,\
-  com.ticketing.platform.persistence.PersistenceDefaultsEnvironmentPostProcessor,\
-  com.ticketing.platform.redis.RedisDefaultsEnvironmentPostProcessor,\
-  com.ticketing.platform.server.ServerDefaultsEnvironmentPostProcessor
+  com.reservation.platform.security.SecurityDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.openapi.OpenApiDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.logging.LoggingDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.persistence.PersistenceDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.redis.RedisDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.server.ServerDefaultsEnvironmentPostProcessor

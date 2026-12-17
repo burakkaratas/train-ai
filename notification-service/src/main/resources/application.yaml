@@ -16,7 +16,7 @@ management:
 
 # Veritabanı (ADR-0022): rol ve şema "notification". Bağlantı ayarları platform-starter'dan; üretimde SPRING_DATASOURCE_URL,
 # SPRING_DATASOURCE_PASSWORD ortamdan.
-ticketing:
+reservation:
   persistence:
     schema: notification
   # Redis (ADR-0029): kullanıcı ve anahtar öneki "notification". Bağlantı ayarları platform-starter'dan; üretimde

@@ -21,12 +21,12 @@ Ama kapsam yanıltıcı bir sayıdır. Fowler'ın uyarısı: "yüksek kapsam dü
 Doğrulama yapmayan bir test de satırı "kapsar". Bu yüzden sayı bir **hedef** olarak değil, bir **alt sınır** olarak
 kullanılacak.
 
-**Ölçüm** (JaCoCo 0.8.16, `Application.main` hariç; event-service bu adımda eklenen `EventTest` testiyle):
+**Ölçüm** (JaCoCo 0.8.16, `Application.main` hariç; inventory-service bu adımda eklenen `EventTest` testiyle):
 
 | Proje | Yalnızca unit | Yalnızca IT | Birlikte |
 |---|---|---|---|
 | platform-starter | satır %46.5, dal %49.7 | satır %92.4, dal %61.9 | **satır %95.5, dal %75.6** |
-| event-service | satır %90.1, dal %86.7 | satır %92.2, dal %70.0 | **satır %99.3, dal %93.3** |
+| inventory-service | satır %90.1, dal %86.7 | satır %92.2, dal %70.0 | **satır %99.3, dal %93.3** |
 | gateway, booking, payment, notification | - | - | ölçülecek sınıf yok |
 
 platform-starter'ın yarısından çoğu (auto-configuration, güvenlik zinciri, hata işleyici) ancak uygulama ayağa
@@ -67,14 +67,14 @@ kalkınca çalışıyor. Yalnızca `test` görevini ölçen bir kurulum (Gradle'
 **JaCoCo; `test` ve `integrationTest` birlikte; proje bütününde satır en az %80, dal en az %70. `./gradlew check`
 eşiğin altında kırılır.**
 
-Yeni convention plugin `ticketing.coverage` (build-logic), `ticketing.java-conventions` tarafından uygulanır. Böylece
+Yeni convention plugin `reservation.coverage` (build-logic), `reservation.java-conventions` tarafından uygulanır. Böylece
 platform-starter, architecture-rules ve beş servisin hepsinde geçerlidir:
 
 ```kotlin
 jacoco { toolVersion = versionOf("jacoco") }                  // gradle/libs.versions.toml: 0.8.16
 
 val coveredSuites = listOf("test", "integrationTest")         // updateOpenApi bilerek dışarıda
-val notMeasured = listOf("com/ticketing/*/*Application.class") // kök paketteki main() sınıfı
+val notMeasured = listOf("com/reservation/*/*Application.class") // kök paketteki main() sınıfı
 
 jacocoTestCoverageVerification {
     rule {                                                    // BUNDLE: projenin tamamı
@@ -95,7 +95,7 @@ Ayrıntılar:
   söylemez.
 * **`Application.main` ölçülmez.** Hiçbir test `main()`'i çağırmaz (testler `SpringApplication`'ı kendisi başlatır).
   İskelet servislerde ölçülecek tek sınıf buydu ve %33 gösteriyordu. Desen yalnızca kök paketi
-  (`com/ticketing/<servis>/`) kapsar: başka paketteki `...Application` sınıfı ölçülür.
+  (`com/reservation/<servis>/`) kapsar: başka paketteki `...Application` sınıfı ölçülür.
 * **Ölçülecek sınıf yoksa:** gateway, booking, payment ve notification'da şu an `main()` dışında kod yok. JaCoCo boş
   bir bütünde eşiği ihlal saymaz. İlk iş kodu geldiği anda eşik devreye girer. architecture-rules'un kendi testi
   yok (kuralları servislerin `ArchitectureTest`'i sınar). Exec dosyası olmayınca rapor ve denetim atlanır (`SKIPPED`).
@@ -108,15 +108,15 @@ Ayrıntılar:
 
 | Ne | Nerede |
 |---|---|
-| Kural, eşik, ölçülen görevler | build-logic `ticketing.coverage.gradle.kts` |
-| Uygulama (beş proje + platform-starter + architecture-rules) | build-logic `ticketing.java-conventions.gradle.kts` |
+| Kural, eşik, ölçülen görevler | build-logic `reservation.coverage.gradle.kts` |
+| Uygulama (beş proje + platform-starter + architecture-rules) | build-logic `reservation.java-conventions.gradle.kts` |
 | JaCoCo sürümü | `gradle/libs.versions.toml` (`jacoco`, Dependabot için `jacoco-agent`) |
 | Kural metni | `arch/testing.md` kural 10 |
 
 ### Sonuçlar
 
 * İyi: test edilmemiş satır ve dal raporda kırmızı. Kod incelemesinde "bu dalın testi nerede?" sorusu kanıta dayanır.
-* İyi: testsiz büyük bir ekleme build'de yakalanır (denendi: 40 dallı testsiz bir sınıf event-service'i satırda
+* İyi: testsiz büyük bir ekleme build'de yakalanır (denendi: 40 dallı testsiz bir sınıf inventory-service'i satırda
   %61, dalda %9'a düşürdü ve `check` kırıldı).
 * İyi: tek yerde. Eşik ya da sürüm değişikliği beş projeye birden yansır.
 * Kötü: proje bütününde ortalama. İyi test edilmiş büyük bir paket, testsiz küçük bir sınıfı gizleyebilir. Küçük
@@ -129,9 +129,9 @@ Ayrıntılar:
 
 * Yedi projede `./gradlew build` geçti. Eşik denetimi platform-starter'da ve beş serviste çalıştı,
   architecture-rules'da `SKIPPED` oldu.
-* XML raporu: platform-starter 528/553 satır, 149/197 dal; event-service 140/141 satır, 28/30 dal (yeni testten önce 138/141 ve 26/30). İskelet servislerde
+* XML raporu: platform-starter 528/553 satır, 149/197 dal; inventory-service 140/141 satır, 28/30 dal (yeni testten önce 138/141 ve 26/30). İskelet servislerde
   sınıf yok: `Application` hariç tutma çalışıyor.
-* Negatif deneme: event-service'e testsiz `Discount` sınıfı eklendi. Sonuç: `Rule violated for bundle event-service:
+* Negatif deneme: inventory-service'e testsiz `Discount` sınıfı eklendi. Sonuç: `Rule violated for bundle inventory-service:
   lines covered ratio is 0.61, but expected minimum is 0.80` ve `branches covered ratio is 0.09`, build kırıldı.
 * `updateOpenApi` çalıştırıldı: `build/jacoco`'da yalnızca `test.exec` ve `integrationTest.exec` var, sözleşme dosyası
   değişmedi.

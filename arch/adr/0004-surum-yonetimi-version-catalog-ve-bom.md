@@ -147,7 +147,7 @@ Her servisin kendi `gradle/libs.versions.toml` dosyası (Gradle'ın varsayılan 
 ### Yayınlanmış version catalog artifact'i
 
 `version-catalog` ve `maven-publish` eklentileri ile catalog bir Maven artifact'i olarak yayınlanır.
-Diğer build'ler onu `from("com.ticketing:catalog:1.0")` ile tüketir.
+Diğer build'ler onu `from("com.reservation:catalog:1.0")` ile tüketir.
 ([Gradle: Version Catalog Plugin](https://docs.gradle.org/current/userguide/version_catalog_plugin.html),
 [ProAndroidDev: ortak catalog](https://proandroiddev.com/scaling-dependency-management-the-shared-version-catalog-0ababee8f7d6))
 

@@ -60,7 +60,7 @@ Kuralların paylaşımı:
 Seçilen seçenekler: **hexagonal paket yapısı**, kurallar **ArchUnit** ile, ortak bir **`architecture-rules`** kütüphanesinde.
 
 ```
-com.ticketing.<servis>
+com.reservation.<servis>
 ├── domain/                 iş kuralları; Spring, JPA, Jackson yok
 ├── application/
 │   ├── port/in/            use case arayüzleri: dış dünya uygulamaya ne yaptırabilir?
@@ -82,11 +82,11 @@ Gerekçe:
   `onionArchitecture()` kuralı vardır.
   ([ArchUnit User Guide: Architectures](https://www.archunit.org/userguide/html/000_Index.html#_architectures))
 * Kurallar bir kez, `architecture-rules` adlı küçük bir kütüphanede yazılır. Her servis onu `includeBuild("../architecture-rules")`
-  ile dahil eder ve `testImplementation("com.ticketing:architecture-rules")` olarak kullanır. Gradle bu bağımlılığı bir Maven
+  ile dahil eder ve `testImplementation("com.reservation:architecture-rules")` olarak kullanır. Gradle bu bağımlılığı bir Maven
   deposundan değil, kaynak koddan derleyerek karşılar (*dependency substitution*). Yayınlama gerekmez ve servisler bağımsız kalır.
   ([Gradle: Composite builds](https://docs.gradle.org/current/userguide/composite_builds.html))
 
-İlk kural seti (`TicketingArchitectureRules`):
+İlk kural seti (`ReservationArchitectureRules`):
 
 | Kural | Denetlediği |
 |---|---|
@@ -99,7 +99,7 @@ Gerekçe:
 
 Uygulama kuralları:
 
-* Her serviste tek bir `ArchitectureTest` sınıfı vardır; kuralları `ArchTests.in(TicketingArchitectureRules.class)` ile çalıştırır.
+* Her serviste tek bir `ArchitectureTest` sınıfı vardır; kuralları `ArchTests.in(ReservationArchitectureRules.class)` ile çalıştırır.
   Test sınıfları taranmaz (`ImportOption.DoNotIncludeTests`).
 * Henüz kodu olmayan katmanlar boş olabilir (`withOptionalLayers(true)`). Sınıfı olmayan bir kuralın boş geçmesine sadece
   bilinçli olarak izin verilir (`allowEmptyShould(true)`). ArchUnit'in varsayılanı, hiçbir sınıfı denetlemeyen kuralı hata saymaktır;
@@ -120,7 +120,7 @@ Uygulama kuralları:
 * Kötü, çünkü ArchUnit test aşamasında çalışır, derleme anında değil. İhlal IDE'de hemen değil, test çalışınca görünür.
 * Kötü, çünkü her servise bir `includeBuild` satırı ve bir test sınıfı eklendi. Test sınıfı 5 satırdır ve sadece taranacak paketi söyler.
 * Nötr, çünkü `@NullMarked` alt paketlere miras kalmadığı için her paket kendi `package-info.java` dosyasını taşır.
-  event-service'te boş katmanlar için de oluşturuldu: her biri katmanın görevini anlatan bir belge.
+  inventory-service'te boş katmanlar için de oluşturuldu: her biri katmanın görevini anlatan bir belge.
 
 ### Doğrulama
 

@@ -1,5 +1,5 @@
 # Bağımlılıklardaki bilinen açıklar (ADR-0021): sekiz build'in çalışma zamanı bağımlılıkları her gün NVD'deki CVE'lerle
-# karşılaştırılır. CVSS 7.0 ve üstü işi kırar (ayar build-logic'te: ticketing.dependency-check).
+# karşılaştırılır. CVSS 7.0 ve üstü işi kırar (ayar build-logic'te: reservation.dependency-check).
 #
 # Neden her PR'da değil: tarama NVD veritabanına ve ağa bağlı. NVD yavaşlarsa ya da kapanırsa PR'lar takılmasın.
 # Yeni bir açık çoğu zaman kod değişmeden çıkar; onu ancak düzenli tarama yakalar. PR'a giren yeni bağımlılığı

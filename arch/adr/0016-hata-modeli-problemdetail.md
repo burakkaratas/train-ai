@@ -8,7 +8,7 @@ decision-makers: [proje ekibi]
 
 ## Bağlam ve Problem
 
-step-01.16 sonunda event-service'in hata yanıtları **dört farklı biçimde** dönüyordu. Aynı servis, aynı istemciye:
+step-01.16 sonunda inventory-service'in hata yanıtları **dört farklı biçimde** dönüyordu. Aynı servis, aynı istemciye:
 
 | Durum | Yanıt (step-01.16, canlı ölçüm) |
 |---|---|
@@ -29,7 +29,7 @@ step-01.16 sonunda event-service'in hata yanıtları **dört farklı biçimde** 
 Roadmap'te bir ön tasarım vardı (2026-12-14): dört exception tipi, kod biçimi `SERVİS-TİP-NUMARA`, mesajlar katalogda,
 ProblemDetail + `errorCode` + `traceId`. Ama iki noktası mevcut API ile çelişiyordu. Önerilen tabloda HTTP durumu
 yalnızca tipten geliyordu (Business 422). ADR-0014'te bilerek seçilen 404 (görünmeyen taslak), 403 (sahiplik) ve 409
-(durum) bu tabloda yoktu. Ayrıca model önce event-service'e yazılıp step-01.23'te platform-starter'a taşınacaktı. Oysa
+(durum) bu tabloda yoktu. Ayrıca model önce inventory-service'e yazılıp step-01.23'te platform-starter'a taşınacaktı. Oysa
 ADR-0013'ten beri kural, her özelliğin beş projeye birden gelmesi.
 
 Sorular:
@@ -77,7 +77,7 @@ Yanıt biçimi:
 Yer:
 
 * **Şimdi platform-starter, beş projeye birden** (seçilen)
-* Önce event-service, step-01.23'te platform-starter'a taşıma
+* Önce inventory-service, step-01.23'te platform-starter'a taşıma
 
 traceId:
 
@@ -88,14 +88,14 @@ traceId:
 
 ## Karar
 
-**Exception modeli** (`com.ticketing.platform.error`, Spring'siz; domain de kullanır):
+**Exception modeli** (`com.reservation.platform.error`, Spring'siz; domain de kullanır):
 
 ```java
-public abstract sealed class TicketingException extends RuntimeException
+public abstract sealed class ReservationException extends RuntimeException
         permits BusinessException, ValidationException, ApiCallException, SystemException { ... }
 
-throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0002", status);
-throw new ValidationException("EVT-VAL-0004", startsAt);
+throw new BusinessException(Reason.CONFLICT, "INV-BUS-0002", status);
+throw new ValidationException("INV-VAL-0004", startsAt);
 ```
 
 | Tip | Kod tipi | Ne zaman? | HTTP |
@@ -108,7 +108,7 @@ throw new ValidationException("EVT-VAL-0004", startsAt);
 | `ApiCallException` | `API` | Bağımlı servis yanıt vermedi | 502 |
 | `SystemException` | `SYS` | Sistemin kendi hatası | 500 |
 
-Eşleme, `default`'suz bir `switch` ile yapılır (`TicketingExceptionHandler.statusOf`). Yeni bir tip ya da sebep
+Eşleme, `default`'suz bir `switch` ile yapılır (`ReservationExceptionHandler.statusOf`). Yeni bir tip ya da sebep
 eklenirse handler derlenmez. `Reason` iş anlamı taşır (bulunamadı, sahibi değil), HTTP bilmez. Durum kodunu domain
 değil handler seçer.
 
@@ -116,7 +116,7 @@ değil handler seçer.
 
 ```json
 {"detail":"Sadece taslak etkinlik yayınlanabilir; etkinliğin durumu: PUBLISHED",
- "errorCode":"EVT-BUS-0002","status":409,"title":"Çakışma","traceId":"0a84f08d2d3b12d86e1a9d86922096eb"}
+ "errorCode":"INV-BUS-0002","status":409,"title":"Çakışma","traceId":"0a84f08d2d3b12d86e1a9d86922096eb"}
 ```
 
 * `type` yazılmaz (`about:blank`). Sebep ile durum birebir eşleşir; sorunun türünü HTTP durumu söyler, ayrıntıyı
@@ -131,7 +131,7 @@ değil handler seçer.
 | Dosya | Kimin? | Önek |
 |---|---|---|
 | `errors/platform-messages.properties` (platform-starter jar'ı) | Ortak kodlar ve yanıt başlıkları | `PLT` |
-| `errors/messages.properties` (her projenin `src/main/resources`'u) | Servisin kendi kodları | `EVT`, `GTW`, `BKG`, `PAY`, `NTF` |
+| `errors/messages.properties` (her projenin `src/main/resources`'u) | Servisin kendi kodları | `INV`, `GTW`, `BKG`, `PAY`, `NTF` |
 
 Biçim Java `MessageFormat`: `{0}`, `{1}`. Kesme işareti iki kez yazılır (`token''ı`); `alwaysUseMessageFormat` açık,
 kural her mesajda aynı. Dil bu adımda sabit (Türkçe). Katalogda olmayan kod, mesaj yerine kodun kendisiyle döner ve
@@ -154,7 +154,7 @@ Platform'un kodları:
 | `PLT-SYS-0002` | Güvenlik zinciri geçti ama kimlik okunamadı | 500 |
 
 `SEC` beşinci bir kod tipidir. Exception sınıfı yoktur; yalnızca güvenlik zinciri kullanır. Sahiplik reddi `SEC` değil,
-servisin kendi `BUS` kodudur (`EVT-BUS-0004`). İki 403'ü `errorCode` ayırır.
+servisin kendi `BUS` kodudur (`INV-BUS-0004`). İki 403'ü `errorCode` ayırır.
 
 **traceId:** `spring-boot-micrometer-tracing-opentelemetry` + `micrometer-tracing-bridge-otel` (platform-starter'da
 `api`). Exporter yok; veri dışarı gönderilmez. W3C `traceparent` gelirse iz sürer, gelmezse yeni iz başlar. Gateway'in
@@ -162,7 +162,7 @@ servisin kendi `BUS` kodudur (`EVT-BUS-0004`). İki 403'ü `errorCode` ayırır.
 
 **Kural build'de:**
 
-* `ONLY_TICKETING_EXCEPTIONS_ARE_THROWN` (ArchUnit): `com.ticketing..` içinde dört tipten başka exception oluşturulmaz.
+* `ONLY_RESERVATION_EXCEPTIONS_ARE_THROWN` (ArchUnit): `com.reservation..` içinde dört tipten başka exception oluşturulmaz.
 * `ERRORS_ARE_HANDLED_BY_THE_PLATFORM` (ArchUnit): servislerde `@ControllerAdvice` ve `@ExceptionHandler` yok.
 * `ErrorCatalogTest` (testFixtures, her projede): kod biçimi, tip ile sınıf uyumu, her kodun mesajı, her mesajın
   kullanımı, tek önek, MessageFormat ve kesme işareti, tekrarlanan anahtar.
@@ -173,10 +173,10 @@ servisin kendi `BUS` kodudur (`EVT-BUS-0004`). İki 403'ü `errorCode` ayırır.
 
 | Parça | Yer | Görevi |
 |---|---|---|
-| `TicketingException` ve dört alt tip, `PlatformErrorCodes` | platform-starter, `error` (Spring'siz) | Fırlatılan tipler, ortak kodlar |
+| `ReservationException` ve dört alt tip, `PlatformErrorCodes` | platform-starter, `error` (Spring'siz) | Fırlatılan tipler, ortak kodlar |
 | `ErrorCatalog`, `ClasspathErrorCatalog` | platform-starter, `error.catalog` | Kod → mesaj; step-01.18'de dil, step-02/04'te DB ve önbellek |
 | `ProblemFactory` | platform-starter, `error.web` | Bütün ProblemDetail'lerin tek kaynağı: başlık, mesaj, kod, traceId |
-| `TicketingExceptionHandler` | platform-starter, `error.web` | `@RestControllerAdvice`, `ResponseEntityExceptionHandler`'dan türer |
+| `ReservationExceptionHandler` | platform-starter, `error.web` | `@RestControllerAdvice`, `ResponseEntityExceptionHandler`'dan türer |
 | `ProblemAuthenticationEntryPoint`, `ProblemAccessDeniedHandler` | platform-starter, `error.web` | 401/403 gövdesi; başlığı Spring Security'nin `BearerToken...` sınıfları yazar |
 | `ProblemSchema`, `ProblemResponseCustomizer` | platform-starter, `openapi` | Belgede `ProblemDetail` şeması, her 4xx/5xx `application/problem+json` |
 | `AbstractErrorCatalogTest`, `AbstractErrorModelIT` | platform-starter testFixtures | Her projede boş alt sınıfla çalışır |
@@ -214,7 +214,7 @@ servisin kendi `BUS` kodudur (`EVT-BUS-0004`). İki 403'ü `errorCode` ayırır.
 | Her projede | `ErrorModelIT` ×6 (401 biçimi, `traceparent`, tek handler), `ErrorCatalogTest` ×6 |
 | Rol reddi 500'e dönmüyor | Handler'daki `leaveToSecurityChain` silindi: `ProblemDetailIT` "403 bekleniyordu, 500 geldi" ile kırıldı |
 | Yeni sebep unutulmaz | `Reason`'a `GONE` eklendi: handler derlenmedi ("the switch expression does not cover all possible input values") |
-| Katalog denetimi | Tek kesme işareti, yanlış tip (`BusinessException` + `EVT-VAL-...`), mesajsız kod: üçü de `ErrorCatalogTest`'i kırdı |
+| Katalog denetimi | Tek kesme işareti, yanlış tip (`BusinessException` + `INV-VAL-...`), mesajsız kod: üçü de `ErrorCatalogTest`'i kırdı |
 | ArchUnit | Domain'e `new IllegalStateException(...)` ve servise bir `@RestControllerAdvice` eklendi: iki kural da kırıldı |
 | Canlı (8081) | 17 durum ölçüldü, eski ve yeni yanıtlar step-01.17 belgesinde |
 | İz gateway'den servise | Gateway'in DEBUG logundaki iz (`a6e3babd...`) servisin yanıtındaki `traceId` ile aynı |
@@ -285,7 +285,7 @@ servisin kendi `BUS` kodudur (`EVT-BUS-0004`). İki 403'ü `errorCode` ayırır.
 * İyi, çünkü gateway'in kendi hataları (olmayan adres, bağımlı servis kapalı) da aynı biçimde.
 * Kötü, çünkü platform-starter büyüyor; ama iş mantığı içermiyor, yalnızca HTTP'ye çeviri.
 
-### Önce event-service, sonra taşıma
+### Önce inventory-service, sonra taşıma
 
 * Kötü, çünkü gateway ve diğer servisler bir süre eski biçimde kalırdı; taşıma da ayrı bir adım ve ayrı bir risk.
 
@@ -324,7 +324,7 @@ servisin kendi `BUS` kodudur (`EVT-BUS-0004`). İki 403'ü `errorCode` ayırır.
     dışlamadı: kendi test classpath'inde klasör değil `platform-starter-test-fixtures.jar`.
   * **Belge customizer'larının sırası tanımsız.** 401/403 yanıtlarını ekleyen customizer, ProblemDetail gövdesini
     yazandan sonra çalıştı; 401'in gövdesi boş kaldı. Gövdeyi 401/403'ü ekleyen customizer kendisi yazıyor.
-  * **Katalog testi kendi örneğini yakaladı.** Belgedeki şemada örnek olarak yazılan `"EVT-BUS-0002"`, platform'un
+  * **Katalog testi kendi örneğini yakaladı.** Belgedeki şemada örnek olarak yazılan `"INV-BUS-0002"`, platform'un
     kataloğunda olmayan bir kod olarak raporlandı. Örnek `PLT-SEC-0002` oldu; Javadoc'taki örnekler için test yorumları
     atlıyor.
   * **Spring 7.1:** "the ProblemDetail instance field is no longer set to the path" (Framework 7.1 belgesi).

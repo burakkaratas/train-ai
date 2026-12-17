@@ -2,7 +2,7 @@
 //
 // Bu bir "included build"dir. Her servis kendi settings.gradle.kts dosyasında
 //   pluginManagement { includeBuild("../build-logic") }
-// satırıyla bunu dahil eder ve buradaki eklentileri id("ticketing.xxx") ile uygular.
+// satırıyla bunu dahil eder ve buradaki eklentileri id("reservation.xxx") ile uygular.
 rootProject.name = "build-logic"
 
 dependencyResolutionManagement {

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # dependency-check JSON raporlarından iş özeti (ADR-0021): her projede bulunan açıklar, en ağırı üstte.
 # Kullanım (depo kökünde): .github/scripts/dependency-check-summary.sh >> "$GITHUB_STEP_SUMMARY"
-# Eşik build-logic'te (ticketing.dependency-check, failBuildOnCVSS); burada yalnızca gösterilir.
+# Eşik build-logic'te (reservation.dependency-check, failBuildOnCVSS); burada yalnızca gösterilir.
 set -euo pipefail
 
 threshold=7.0
-projects=(architecture-rules platform-starter api-gateway event-service booking-service payment-service notification-service)
+projects=(architecture-rules platform-starter api-gateway inventory-service booking-service payment-service notification-service)
 
 echo "### Bilinen açıklar"
 echo

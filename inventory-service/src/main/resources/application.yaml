@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: inventory-service
+  threads:
+    virtual:
+      # Sanal thread'ler (ADR-0003): Tomcat istekleri, @Async ve zamanlanmış görevler sanal thread'de çalışır.
+      # JDK 24+ ile 'synchronized' bloklarında pinning sorunu büyük ölçüde çözüldü (JEP 491).
+      enabled: true
+  mvc:
+    apiversion:
+      # Spring Framework 7: yerleşik API versiyonlama (ADR-0011). Sürüm yolun 1. segmentinde: /api/{version}/...
+      #   /api/v1/events -> segment 0 = "api", segment 1 = "v1"
+      use:
+        path-segment: 1
+      supported: 1
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Şimdilik sadece sağlık ve bilgi uç noktaları açık. Gözlemlenebilirlik step-06'da genişleyecek.
+        include: health,info
+  info:
+    java:
+      enabled: true
+    os:
+      enabled: true
+
+# Veritabanı (ADR-0022): rol ve şema "inventory". Bağlantı ayarları platform-starter'dan; üretimde SPRING_DATASOURCE_URL,
+# SPRING_DATASOURCE_PASSWORD ortamdan.
+reservation:
+  persistence:
+    schema: inventory
+  # Redis (ADR-0029): kullanıcı ve anahtar öneki "inventory". Bağlantı ayarları platform-starter'dan; üretimde
+  # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
+  redis:
+    namespace: inventory
+
+# Koltuk tutma (ADR-0032): bu süre içinde satın alınmayan koltuk kendiliğinden yeniden boşa çıkar.
+inventory:
+  seat-hold:
+    ttl: 10m

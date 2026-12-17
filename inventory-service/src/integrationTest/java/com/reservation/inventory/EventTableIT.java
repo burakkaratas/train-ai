@@ -1,0 +1,163 @@
+package com.reservation.inventory;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.math.BigDecimal;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Tablolar (ADR-0023, ADR-0031): uygulamanın rolüyle yazılabilir ve kısıtları domain kurallarını tekrar eder. Düz SQL
+ * ile, adapter'ı atlayarak: domain kurallarını geçmeyen bir yazımı (elle SQL, başka bir araç) da tablo reddeder.
+ * Adapter'ın kendisi: {@code adapter.out.persistence.JpaEventRepositoryIT}.
+ */
+@SpringBootTest
+class EventTableIT {
+
+    /** PostgreSQL "check kısıtı ihlali" (SQLSTATE 23514). */
+    private static final String CHECK_VIOLATION = "23514";
+
+    /** PostgreSQL "yabancı anahtar ihlali" (SQLSTATE 23503). */
+    private static final String FOREIGN_KEY_VIOLATION = "23503";
+
+    private static final Instant STARTS_AT = Instant.parse("2030-06-01T18:00:00Z");
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private final UUID venue = UUID.randomUUID();
+
+    @BeforeEach
+    void insertAVenue() {
+        jdbc.update("insert into venue (id, owner_id, name) values (?, ?, 'Harbiye')", venue, UUID.randomUUID());
+    }
+
+    /** Yalnızca bu testin salonu ve etkinlikleri: başka testlerin kalıcı satırlarına dokunulmaz. */
+    @AfterEach
+    void deleteRows() {
+        String events = "(select id from event where venue_id = ?)";
+        jdbc.update("delete from event_seat where event_id in " + events, venue);
+        jdbc.update("delete from event_price where event_id in " + events, venue);
+        jdbc.update("delete from event where venue_id = ?", venue);
+        jdbc.update("delete from venue_row where venue_id = ?", venue);
+        jdbc.update("delete from venue where id = ?", venue);
+    }
+
+    @Test
+    void storesAnEvent() {
+        UUID id = insert("Konser", venue, "DRAFT");
+
+        assertThat(jdbc.queryForObject("select name from event where id = ?", String.class, id))
+                .isEqualTo("Konser");
+        // timestamptz: an olduğu gibi, UTC olarak geri gelir; sunucunun saat diliminden etkilenmez.
+        assertThat(jdbc.queryForObject("select starts_at from event where id = ?", OffsetDateTime.class, id))
+                .isEqualTo(STARTS_AT.atOffset(ZoneOffset.UTC));
+    }
+
+    @Test
+    void nameMustNotBeBlank() {
+        assertViolation(CHECK_VIOLATION, () -> insert("  ", venue, "DRAFT"));
+    }
+
+    @Test
+    void statusMustBeKnown() {
+        assertViolation(CHECK_VIOLATION, () -> insert("Konser", venue, "ARCHIVED"));
+    }
+
+    @Test
+    void theVenueMustExist() {
+        assertViolation(FOREIGN_KEY_VIOLATION, () -> insert("Konser", UUID.randomUUID(), "DRAFT"));
+    }
+
+    /** Sıra: bölüm kodu ve sıra adı biçimi, koltuk sayısı 1-200. */
+    @Test
+    void venueRowsAreChecked() {
+        row(0, "A", "1", 200);
+        assertViolation(CHECK_VIOLATION, () -> row(1, "A", "2", 0));
+        assertViolation(CHECK_VIOLATION, () -> row(1, "A", "2", 201));
+        assertViolation(CHECK_VIOLATION, () -> row(1, "a", "2", 10));
+        assertViolation(CHECK_VIOLATION, () -> row(1, "A", "2 B", 10));
+    }
+
+    @Test
+    void pricesAreChecked() {
+        UUID event = insert("Konser", venue, "DRAFT");
+        String sql = "insert into event_price (event_id, section, amount, currency) values (?, ?, ?, ?)";
+
+        jdbc.update(sql, event, "A", BigDecimal.ZERO, "TRY");
+        assertViolation(CHECK_VIOLATION, () -> jdbc.update(sql, event, "B", new BigDecimal("-1"), "TRY"));
+        assertViolation(CHECK_VIOLATION, () -> jdbc.update(sql, event, "B", BigDecimal.ONE, "try"));
+    }
+
+    /** Koltuğun kimliği veritabanında üretilir (UUID v7), durumu AVAILABLE başlar; bilinmeyen durum reddedilir. */
+    @Test
+    void seatsGetAnIdAndStartAvailable() {
+        UUID event = insert("Konser", venue, "PUBLISHED");
+        String sql = "insert into event_seat (event_id, section, row_position, row_label, number)"
+                + " values (?, 'A', 0, '1', ?)";
+        jdbc.update(sql, event, 1);
+
+        assertThat(jdbc.queryForObject("select status from event_seat where event_id = ?", String.class, event))
+                .isEqualTo("AVAILABLE");
+        assertThat(jdbc.queryForObject(
+                        "select uuid_extract_version(id) from event_seat where event_id = ?", Integer.class, event))
+                .isEqualTo(7);
+        assertViolation(CHECK_VIOLATION, () -> jdbc.update(sql, event, 0));
+        assertViolation(
+                CHECK_VIOLATION, () -> jdbc.update("update event_seat set status = 'HELD' where event_id = ?", event));
+        // Tutma (ADR-0032): üç sütun birlikte dolu ya da birlikte boş; HELD yazılmaz, süreden hesaplanır.
+        assertViolation(
+                CHECK_VIOLATION,
+                () -> jdbc.update("update event_seat set hold_id = ? where event_id = ?", UUID.randomUUID(), event));
+        jdbc.update(
+                "update event_seat set hold_id = ?, hold_owner = ?, held_until = now() where event_id = ?",
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                event);
+    }
+
+    private UUID insert(String name, UUID venueId, String status) {
+        UUID id = UUID.randomUUID();
+        jdbc.update(
+                "insert into event (id, provider_id, name, venue_id, starts_at, status) values (?, ?, ?, ?, ?, ?)",
+                id,
+                UUID.randomUUID(),
+                name,
+                venueId,
+                Timestamp.from(STARTS_AT),
+                status);
+        return id;
+    }
+
+    private void row(int position, String section, String label, int seats) {
+        jdbc.update(
+                "insert into venue_row (venue_id, position, section, label, seats) values (?, ?, ?, ?, ?)",
+                venue,
+                position,
+                section,
+                label,
+                seats);
+    }
+
+    private static void assertViolation(String sqlState, Runnable insert) {
+        assertThatThrownBy(insert::run)
+                .isInstanceOfSatisfying(
+                        DataAccessException.class,
+                        exception -> assertThat(exception.getMostSpecificCause())
+                                .isInstanceOfSatisfying(
+                                        SQLException.class,
+                                        cause -> assertThat(cause.getSQLState()).isEqualTo(sqlState)));
+    }
+}

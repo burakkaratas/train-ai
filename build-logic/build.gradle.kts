@@ -1,6 +1,6 @@
 plugins {
     // kotlin-dsl: src/main/kotlin altındaki *.gradle.kts dosyalarını "precompiled script plugin"lere derler.
-    // Dosya adı eklenti id'si olur: ticketing.java-conventions.gradle.kts -> id("ticketing.java-conventions")
+    // Dosya adı eklenti id'si olur: reservation.java-conventions.gradle.kts -> id("reservation.java-conventions")
     `kotlin-dsl`
 }
 
