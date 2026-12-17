@@ -268,3 +268,6 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
   [RedisMessageListenerContainer](https://github.com/spring-projects/spring-data-redis/blob/4.2.0/src/main/java/org/springframework/data/redis/listener/RedisMessageListenerContainer.java)
   (`InitialBackoffExecution`).
 * Yeniden değerlendirme: step-07 (devre kesici: Redis kapalıyken 1 saniye beklememek), step-13 (tam sistem yük testi).
+* **Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** her ayırma türü kendi simülasyonunu
+  getirir: aralık (step-04.8, aynı odaya kesişen 500 istek → bir kazanan), adet (step-04.9, 20 kişilik yere 500 istek
+  → tam 20 kazanan).

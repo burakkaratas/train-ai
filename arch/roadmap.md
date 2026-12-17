@@ -9,22 +9,33 @@ Sonraki büyük adımlar sırası geldiğinde step-01 gibi küçük alt adımlar
                  ┌──────────────┐
   istemci ──────▶│ api-gateway  │ :8080  (routing, rate limit, traceId)
                  └──────┬───────┘
-        ┌───────────────┼────────────────┐
-        ▼               ▼                ▼
- ┌─────────────┐ ┌──────────────┐ ┌───────────────┐
- │event-service│ │booking-service│ │payment-service│
- │ :8081       │ │ :8082 (saga)  │ │ :8083         │
- └──────┬──────┘ └──────┬────────┘ └──────┬────────┘
-        │   HTTP Interface (@HttpExchange) + Resilience4j
-        └───────────────┼──────────────────┘
-                        ▼
-                   ┌─────────┐        ┌──────────────────────┐
-                   │  Kafka  │──────▶ │ notification-service │ :8084
-                   └─────────┘        └──────────────────────┘
+        ┌───────────────┼──────────────────────┐
+        ▼               ▼                      ▼
+ ┌─────────────────┐ ┌───────────────┐ ┌───────────────┐
+ │inventory-service│ │booking-service│ │payment-service│
+ │ :8081           │ │ :8082 (saga)  │ │ :8083         │
+ └────────┬────────┘ └───────┬───────┘ └───────┬───────┘
+          │   HTTP Interface (@HttpExchange) + Resilience4j
+          └──────────────────┼─────────────────┘
+                             ▼
+                        ┌─────────┐        ┌──────────────────────┐
+                        │  Kafka  │──────▶ │ notification-service │ :8084
+                        └─────────┘        └──────────────────────┘
 
- Postgres (servis başına şema) · Redis (cache, koltuk hold, rate limit)
+ Postgres (servis başına şema) · Redis (cache, tutma, rate limit)
  grafana/otel-lgtm (Loki, Tempo, Prometheus, Grafana) · SonarQube
 ```
+
+Proje bir bilet sistemi olarak başladı; step-04.6'dan beri hedef **genel bir rezervasyon sistemidir**
+([ADR-0034](adr/0034-genel-rezervasyon-modeli.md)). Üç ayırma türü vardır:
+
+| Tür | Müşteri ne alır? | Çakışma kuralı | Örnek |
+|---|---|---|---|
+| Birim | Belirli bir birim | Birime bir etkin ayırma | Konser ve sinema koltuğu |
+| Adet | Havuzdan N tane | Toplam ≤ kapasite | Yoga dersinde yer, ayakta alan |
+| Zaman aralığı | Kaynağı `[başlangıç, bitiş)` için | Aynı kaynakta aralıklar kesişmez | Otel odası, toplantı odası; salonda film seansları |
+
+event-service step-04.7'de inventory-service olur; o adımda bu belgedeki ve ADR'lerdeki adlar da değişir.
 
 ## step-01: Temeller
 
@@ -82,7 +93,8 @@ kaldı (ADR-0028).
 
 ## step-04: Redis
 
-step-04 beş alt adıma bölündü (2026-12-16). ADR numaraları step-03'ün bittiği yerden sürer (`step-04.1` → ADR-0029).
+step-04 beş alt adıma bölündü (2026-12-16); genel rezervasyon modeli için dört alt adım eklendi (2026-12-17,
+`step-04.6` ... `step-04.9`, step-05'ten önce). ADR numaraları step-03'ün bittiği yerden sürer (`step-04.1` → ADR-0029).
 
 | Tag | ADR | İçerik |
 |---|---|---|
@@ -91,20 +103,24 @@ step-04 beş alt adıma bölündü (2026-12-16). ADR numaraları step-03'ün bit
 | `step-04.3` | 0031 Koltuk modeli: salon, koltuk satırı, bölüm fiyatı | Ayrı `Venue` aggregate'i (bölüm, sıra, koltuk sayısı; değişmez, sahibi organizatör); etkinlik `venueId` ve bölüm başına `Money` fiyat; `capacity` kalktı, koltuk sayısından; yayınlanınca `event_seat` satırları tek `INSERT ... SELECT generate_series` ile, kimlik `uuidv7()`; `GET /api/v1/events/{id}/sections/{section}/seats`, `POST/GET /api/v1/venues`; fiyatlar `@BatchSize` ile (N+1 yok); v1 bilerek kırıldı; `V3` eski etkinliklere tek bölümlü salon kurar, `VenueMigrationIT`; Flyway `integrationTest`'te (build-logic, dört DB servisi) |
 | `step-04.4` | 0032 Koltuk tutma: Redis Lua ve tablo yedeği | `POST /api/v1/events/{id}/holds` (1-10 koltuk, hepsi ya da hiçbiri), `DELETE .../holds/{holdId}` (tutan ya da ADMIN); tek Lua betiği: `SET NX PX`'in çok anahtarlı hâli, hash tag `{etkinlik}` (Cluster yuvası), koşullu bırakma; tutmanın kimliği UUID v7, süre 10 dakika (`event.seat-hold.ttl`); bölüm listesinde `HELD` (tek `MGET`); Redis kapalıyken `V4` sütunlarına koşullu `UPDATE`, süre okunurken denetlenir; `SeatHoldApiIT` ve `SeatHoldFallbackIT` aynı akış, aynı koltuğa 20 HTTP / 50 Redis isteği bir kazanan, `JpaSeatHoldIT` iki işlem yarışı |
 | `step-04.5` | 0033 Yük testi: Gatling | Ayrı `load-tests` build'i (build-logic `ticketing.load-test`: Gatling 3.16.1 Java DSL, Java 25, Spotless/Checkstyle/Error Prone, `-Ploadtest.*`); `SameSeatHoldSimulation`: hazırlık (Keycloak token'ı, iki koltuklu salon), ısınma (saniyede 50, 10 sn), aynı koltuğa aynı anda 500 tutma (tek kazanan, sıfır hata, p95 1,5 sn), yarışla birlikte Redis'e gitmeyen 50 okuma (seyirci); `load-test.yml` gece ve elle, Redis açık ve kapalı; `ci.yml` simülasyonu derler. İlk koşuların bulduğu üç kusur düzeltildi: platform-starter `server.tomcat.accept-count` 1000 (soğuk servise 500 bağlantıda 124-165 ret); tutma ve bölüm listesi işlemsiz, yedek yazma depoda kendi işleminde (Redis kapalıyken havuz park ediyordu, seyirci p95 1225 → 394 ms; `SeatHoldStoreWatch`); `RetryingSubscriptionStarter` (Redis kapalıyken servis açılmıyordu; `StartsWithoutRedisIT` dört serviste) |
+| `step-04.6` | 0034 Genel rezervasyon modeli | Yalnızca tasarım, kod yok: üç ayırma türü (birim, adet, zaman aralığı) ve çakışma kuralları; kaynak (`Venue`'nun genellemesi), etkinlik kaynakta bir aralık, tutma türlü, rezervasyon tek tutmadan; tek envanter servisi (tür başına servis reddedildi); aralık PostgreSQL `EXCLUDE USING gist` ile, koşullu (iptal edilen girmez; `WITHOUT OVERLAPS` koşul almıyor), Redis yok; adlar genelleşir; ADR-0005, 0014, 0031, 0032, 0033'e güncelleme notu; PostgreSQL 18.7 denemeleri ADR'de |
+| `step-04.7` | 0035 Yeniden adlandırma | `com.ticketing` → `com.reservation`, `ticketing.*` → `reservation.*`, `event-service` → `inventory-service`, Keycloak realm ve istemciler, PostgreSQL şeması ve rolleri, Redis ACL kullanıcısı ve öneki, `EVT-` → `INV-`, `ORGANIZER` → `PROVIDER`; uygulanmış göçler değişmez; davranış değişmez; ADR'ler ve `arch/` belgeleri yeni adlarla (adım rehberleri kendi tag'lerinde kalır) |
+| `step-04.8` | 0036 Zaman aralığı ve çakışma | `Venue` → `Resource` (saat dilimi, doğrudan kiralama, ücret); etkinliğin bitişi, kaynakta etkinlikler kesişmez (film programı); kaynak programı uç noktası; aralık tutması; `EXCLUDE USING gist`, `btree_gist`; süresi geçen tutmaların temizliği; yük testi: aynı odaya kesişen 500 istek → bir kazanan |
+| `step-04.9` | 0037 Havuzdan adet | Ayakta bölüm (kapasite); adet tutması: Redis Lua (süresi geçenler düşülür, toplam ≤ kapasite), Redis kapalıyken koşullu `UPDATE`; yük testi: 20 kişilik yere 500 istek → tam 20 kazanan |
 
 ## Sonraki adımlar
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-05 | booking- ve payment-service iş mantığı, HTTP Interface | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
+| step-05 | booking- ve payment-service iş mantığı, HTTP Interface; rezervasyon tek tutmadan oluşur, satış onayı üç türde aynı akış (ADR-0034) | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
 | step-06 | Distributed tracing ve logging (OpenTelemetry, LGTM) | Trace doğrulama |
 | step-07 | Resilience: Spring 7 `@Retryable` ve Resilience4j | WireMock ile hata enjeksiyonu, circuit breaker testleri |
-| step-08 | Kafka ve notification-service, retry, DLT | Contract testing (Kafka mesajları) |
+| step-08 | Kafka ve notification-service, retry, DLT; şablonlar ayırma türüne göre (koltuk, adet, aralık) | Contract testing (Kafka mesajları) |
 | step-09 | Saga: Choreography | Saga senaryo ve telafi testleri |
 | step-10 | Transactional Outbox | Tutarlılık testleri |
 | step-11 | Saga: Orchestration | Saga senaryo testleri, step-09 ile karşılaştırma |
 | step-12 | api-gateway: routing, rate limit, circuit breaker; `X-Forwarded-*` ve `trusted-proxies` (step-01.14'teki `Location` sorunu) | Rate limit testleri |
-| step-13 | Uçtan uca testler | E2E, tam sistem Gatling, CI'da smoke ve E2E aşamaları |
+| step-13 | Uçtan uca testler | E2E, tam sistem Gatling (her ayırma türü için bir senaryo), CI'da smoke ve E2E aşamaları |
 
 ## Güvenlik tasarımı
 
@@ -113,6 +129,7 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0012, ADR-001
 * **Kimlik sağlayıcı:** Keycloak (OIDC). Kullanıcı yönetimi, giriş ekranı ve token üretimi servislerin işi değildir.
   Yerelde Docker Compose ile çalışır; realm tanımı repoda dosya olarak durur ve açılışta içe aktarılır.
 * **Roller:** `CUSTOMER` (bilet alır), `ORGANIZER` (etkinlik oluşturur ve yönetir), `ADMIN` (her şey).
+  step-04.7'de `ORGANIZER` → `PROVIDER` (sağlayıcı: etkinlik düzenleyen de, oda kiraya veren de; ADR-0034).
 * **Doğrulama iki yerde:** Gateway token'ı doğrular ve servislere iletir (token relay). Her servis de token'ı
   kendisi doğrular (`oauth2-resource-server`). Gateway atlanırsa servis yine korunur (zero trust).
 * **Yetki: rol ve sahiplik.** Rol, uç noktaya kimin gelebileceğini belirler (`@PreAuthorize`). Sahiplik, kaynağın

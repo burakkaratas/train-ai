@@ -270,3 +270,7 @@ taslağı görme 404, yayınlama 404; orhan yayınlama 200; zeynep iptal 403 (Pr
   * [Zanzibar: Google's Consistent, Global Authorization System (USENIX ATC '19)](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/)
   * [Keycloak: Authorization Services Guide](https://www.keycloak.org/docs/latest/authorization_services/index.html)
   * [ArchUnit User Guide](https://www.archunit.org/userguide/html/000_Index.html)
+
+**Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** `ORGANIZER` rolü step-04.7'de
+**`PROVIDER`** (sağlayıcı) olur: etkinlik düzenleyen de, otel odası ya da toplantı odası kiraya veren de kaynağın
+sahibidir. Sahiplik kuralı aynıdır (`OrganizerId` → `ProviderId`).

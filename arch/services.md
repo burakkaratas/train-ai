@@ -17,6 +17,17 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" 
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
 | **platform-starter** | - (kütüphane) | - | Güvenlik (JWT doğrulama, step-01.14; roller, hiyerarşi, `@PreAuthorize`, `AuthenticatedUser`, step-01.15; OpenAPI belgesi ve Swagger UI, step-01.16); hata modeli (ProblemDetail, hata kataloğu) ve traceId, step-01.17; dil seçimi (TR, EN) ve kısıt mesajları, step-01.18; ECS JSON log biçimi ve log bağlamı (`trace.id`, `user.id`, `errorCode`), step-01.19. İş mantığı **içermez** | - | - |
 
+**Hedef: genel rezervasyon (ADR-0034, step-04.6).** Proje bilet sisteminden genel bir rezervasyon sistemine dönüşüyor:
+
+| Servis | Hedefte |
+|---|---|
+| event-service → **inventory-service** (step-04.7) | Envanter: kaynak (salon, oda, stüdyo; `Venue`'nun genellemesi, step-04.8), etkinlik (kaynakta bir aralık), üç ayırma türünün tutması: birim (koltuk), adet (ayakta bölüm, ders; step-04.9), zaman aralığı (oda; step-04.8). Çakışma kuralları burada. |
+| booking-service | Rezervasyon tek bir tutmadan oluşur, türü etiket olarak taşır; kuralı bilmez. |
+| notification-service | Şablon türe göre (step-08). |
+| api-gateway, payment-service | Değişmez. |
+
+Roller step-04.7'de `CUSTOMER`, `PROVIDER` (eski `ORGANIZER`), `ADMIN`; hata kodu öneki `EVT` → `INV`.
+
 *Alt alan türü (DDD):* **Çekirdek** işi farklılaştıran alandır, en çok emek buraya harcanır.
 **Destekleyici** alan gereklidir ama farklılaştırıcı değildir. **Genel** alan hazır çözümle karşılanabilir
 (gerçek hayatta Stripe, iyzico gibi bir ödeme sağlayıcısı).

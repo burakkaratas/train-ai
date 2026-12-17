@@ -294,3 +294,7 @@ iki zorunlu alan kalktı, istekte iki zorunlu alan eklendi). PR açılsaydı `br
 * oasdiff, kırıcı değişiklikler: <https://github.com/oasdiff/oasdiff>
 * RFC 9745, `Deprecation` başlığı: <https://www.rfc-editor.org/rfc/rfc9745>
 * ADR-0014 (sahiplik), ADR-0023 (göçler), ADR-0025 (sorgu sayısı), ADR-0028 (kilit)
+
+**Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** bu model genel rezervasyon modelinin
+**birim** türü olarak kalır. step-04.8'de salon (`Venue`) kaynağa (`Resource`) genelleşir ve etkinlik bitiş zamanı
+alır (kaynakta aralıklar kesişmez: film programı); step-04.9'da bölüm numaralı ya da ayakta (kapasite) olur.

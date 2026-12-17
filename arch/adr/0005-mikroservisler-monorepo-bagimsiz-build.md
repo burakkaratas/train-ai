@@ -174,3 +174,6 @@ ama composite build onların görevlerine bağımlılık tanımlayabilir.
 * Kaynaklara göre monorepo bir **depolama** kararıdır, dağıtım kararı değildir. Monorepo'daki servisler yine bağımsız dağıtılabilir.
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md), [ADR-0004](0004-surum-yonetimi-version-catalog-ve-bom.md),
   ADR-0022 (PostgreSQL ve servis başına veritabanı, step-02), [ADR-0013](0013-jwt-dogrulama-gateway-ve-her-servis.md) (platform-starter).
+* **Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** proje genel bir rezervasyon sistemine
+  dönüşüyor. event-service step-04.7'de **inventory-service** olur (kaynak, etkinlik, üç ayırma türünün tutması);
+  servis sayısı değişmez.
