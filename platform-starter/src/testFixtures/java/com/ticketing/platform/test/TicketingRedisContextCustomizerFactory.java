@@ -17,11 +17,17 @@ import org.springframework.test.context.MergedContextConfiguration;
  * <p>Ölçüt servisin kendi ayarı: ortamda {@code ticketing.redis.namespace} varsa container başlatılır, adres ve
  * parola en yüksek öncelikle oraya çevrilir; kullanıcı yine platform-starter'ın varsayılanından gelir. Ayar yoksa
  * (gateway, platform-starter'ın kendi testleri) hiçbir şey yapılmaz, container da başlamaz.
+ *
+ * <p>Redis'e ulaşılamayan servisi sınayan test ({@link AbstractStartsWithoutRedisIT}) bunu {@value #CONTAINER}{@code =false}
+ * ile kapatır; adresi kendisi verir.
  */
 public final class TicketingRedisContextCustomizerFactory implements ContextCustomizerFactory {
 
     static final String NAMESPACE = "ticketing.redis.namespace";
     static final String PROPERTY_SOURCE_NAME = "ticketingRedisTestcontainer";
+
+    /** {@code false} ise container bağlanmaz (ADR-0033). */
+    public static final String CONTAINER = "ticketing.test.redis.container";
 
     @Override
     public @Nullable ContextCustomizer createContextCustomizer(
@@ -36,7 +42,7 @@ public final class TicketingRedisContextCustomizerFactory implements ContextCust
         public void customizeContext(ConfigurableApplicationContext context, MergedContextConfiguration mergedConfig) {
             var environment = context.getEnvironment();
             String namespace = environment.getProperty(NAMESPACE);
-            if (namespace == null) {
+            if (namespace == null || !environment.getProperty(CONTAINER, Boolean.class, true)) {
                 return;
             }
             environment

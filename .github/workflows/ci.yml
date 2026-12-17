@@ -1,4 +1,4 @@
-# Sürekli entegrasyon (ADR-0020): her push'ta ve her PR'da yedi build'in hepsi derlenir ve test edilir.
+# Sürekli entegrasyon (ADR-0020): her push'ta ve her PR'da sekiz build'in hepsi derlenir ve test edilir.
 #
 # Bir iş = bir Gradle build'i (ADR-0005: build'ler bağımsız). Servisler build-logic'i ve platform-starter'ı kaynaktan
 # derler; ortak koddaki bir değişiklik bu yüzden hiçbir servisi atlamaz. Yol filtresi bilerek yok.
@@ -43,6 +43,8 @@ jobs:
           - booking-service
           - payment-service
           - notification-service
+          # Simülasyonlar derlenir ve denetlenir (Spotless, Checkstyle, Error Prone); yük testi load-test.yml'da (ADR-0033).
+          - load-tests
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,11 +58,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          # Depodaki sekiz gradle-wrapper.jar'ın SHA-256'sı Gradle'ın yayınladığı listeyle karşılaştırılır
+          # Depodaki dokuz gradle-wrapper.jar'ın SHA-256'sı Gradle'ın yayınladığı listeyle karşılaştırılır
           # (varsayılan açık; burada açıkça). Dağıtımın kendisini distributionSha256Sum doğrular (ADR-0002).
           validate-wrappers: true
           # Gradle User Home'u bu action değil, aşağıdaki iki adım kaydeder ve geri yükler (ADR-0020, değişiklik).
-          # Varsayılan "enhanced" sağlayıcı kapalı kaynaklı bir kütüphane. "basic" ise yedi işe aynı anahtarı veriyor:
+          # Varsayılan "enhanced" sağlayıcı kapalı kaynaklı bir kütüphane. "basic" ise bütün işlere aynı anahtarı veriyor:
           # anahtarı bir iş kaydediyor, öbür altısı boş başlıyor, Maven Central 429 dönüyordu.
           cache-provider: external
 

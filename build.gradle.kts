@@ -22,7 +22,7 @@ tasks.register("formatAll") {
 }
 
 // Tüm servislerin bağımlılıklarını bilinen açıklara karşı tarar (OWASP dependency-check, ADR-0021).
-// Yedi build aynı NVD veritabanını (~/.gradle/dependency-check-data) kullanır; bir proje kırılsa da diğerleri
+// Sekiz build aynı NVD veritabanını (~/.gradle/dependency-check-data) kullanır; bir proje kırılsa da diğerleri
 // taransın diye --continue ile çalıştırın: ./gradlew --continue dependencyCheckAll
 tasks.register("dependencyCheckAll") {
     group = "ticketing"

@@ -29,6 +29,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -115,8 +116,12 @@ class EventService implements EventCommands, EventQueries {
         return new EventPage(List.copyOf(page), page.getLast().id());
     }
 
+    /**
+     * İşlem dışında (ADR-0033): Redis'teki tutmalar ({@link #withHolds}) beklenirken veritabanı bağlantısı tutulmaz.
+     * Etkinlik ve koltuklar depoların kendi kısa okuma işlemlerinde okunur.
+     */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public SectionSeats seats(EventId id, SectionCode section, Requester requester) {
         Event event = visible(events.findById(id), id, requester);
         if (event.status() == EventStatus.DRAFT) {

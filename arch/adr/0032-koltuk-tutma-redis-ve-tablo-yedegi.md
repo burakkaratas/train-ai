@@ -111,7 +111,9 @@ where event_id = :event and id in (:seats)
 ```
 
 Yazılan satır sayısı koltuk sayısından azsa biri araya girmiştir: use case 409 fırlatır, işlem geri alınır, yazılan
-satırlar da. Aynı koltuğa aynı anda iki `UPDATE` gelirse ikincisi satır kilidinde bekler; ilki bitince PostgreSQL
+satırlar da. **Güncelleme (step-04.5, ADR-0033):** geri alma artık depoda: use case işlemsiz, yedek yazma kendi
+işleminde. Use case işlem açıkken Redis kapalıyken her istek bağlantıyı tutarak 1 saniye bekliyor, havuzun hepsi park
+ediyordu. Aynı koltuğa aynı anda iki `UPDATE` gelirse ikincisi satır kilidinde bekler; ilki bitince PostgreSQL
 satırın yeni hâline bakar (READ COMMITTED), koşul tutmaz, yazmaz.
 
 Liste Redis'e ulaşamazsa tutmaları göstermeden döner (uyarı logu); tutulmuş bir koltuğu seçen tutarken 409 alır.
@@ -125,7 +127,7 @@ satırı `SOLD` bulur. Tutma bir kilit değil, bir "kira"dır (lease): süresi d
 Kleppmann'ın dağıtık kilit yazısındaki "fencing" burada satır kilidi ve durum geçişidir.
 
 **Bekleme.** Redis kapalıyken her istek bağlantı denemesini bekler (komut süresi 1 saniye, ADR-0029). Devre kesici
-(circuit breaker) bunu kısaltırdı; step-07'de (Resilience4j).
+(circuit breaker) bunu kısaltırdı; step-07'de (Resilience4j). Bu bekleme sırasında veritabanı bağlantısı tutulmaz (ADR-0033).
 
 **Neden tabloda `HELD` durumu yok?** `status` kalıcı durumdur (`AVAILABLE`, `SOLD`). `HELD` okunurken hesaplanır:
 `held_until > now`. Yazılsaydı süresi dolan tutmayı birinin silmesi gerekirdi (zamanlayıcı). Kısıt `status`'e `HELD`

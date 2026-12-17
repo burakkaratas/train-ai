@@ -95,6 +95,10 @@ saklamaz. Bu yüzden dinleyici abonelik her kurulduğunda (açılışta ve yenid
 **Redis kapalıysa.** Hash okunamazsa tablo okunur; değişiklik duyurulamazsa uyarı loglanır, kayıt yine yapılır. Hata
 yanıtı Redis'e bağlı değil. Komut süresi 1 saniye (ADR-0029).
 
+**Güncelleme (step-04.5, ADR-0033):** Redis açılışta kapalıysa servis açılmıyordu: container ilk aboneliği yeniden
+denemez, `start()` hata fırlatır. Artık `RetryingSubscriptionStarter` başlatır: açılış kırılmaz, abonelik 5 saniyede bir
+yeniden denenir, kurulunca L1 atılır. `StartsWithoutRedisIT` dört serviste.
+
 **Ayrı dinleyici bağlantısı.** Abone olan bağlantı başka komut çalıştıramaz; dinleyici kendi `RedisMessageListenerContainer`'ında
 (`ticketingErrorMessageListenerContainer`). Spring Boot 4.2'nin kendi `redisMessageListenerContainer`'ı `@RedisListener`
 metotları içindir ve spring-messaging ister; ona bağlı kalınmadı.

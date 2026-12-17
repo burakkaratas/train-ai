@@ -1,0 +1,80 @@
+# Yük testi (ADR-0033): aynı koltuğa aynı anda 500 tutma isteği, önce Redis açıkken, sonra Redis kapalıyken (tablo yedeği).
+# Simülasyon load-tests/ altında; çalışan bir servise istek atar. Burada servis gerçekten çalışır: compose (Keycloak,
+# PostgreSQL, Redis) ve event-service'in bootRun'u.
+#
+# Neden her PR'da değil: koşu birkaç dakika sürer ve paylaşılan runner'da süre ölçümü gürültülüdür. Doğruluğu (tek
+# kazanan) PR'da SeatHoldApiIT ve SeatHoldFallbackIT 20 HTTP isteğiyle zaten sınıyor; burada aynı kural 500 istekle ve
+# gecikme eşikleriyle. Gecelik koşu, gün içinde giren gerilemeyi ertesi sabah gösterir.
+name: load-test
+
+on:
+  schedule:
+    # Her gece 03:17 UTC. Tam saat değil: GitHub tam saatlerde yoğun, zamanlanmış işler gecikebilir.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: load-test
+  cancel-in-progress: false
+
+jobs:
+  same-seat:
+    name: aynı koltuğa 500 istek
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+
+      # Compose'daki sağlık denetimleri tutana kadar bekler (Keycloak realm'i içe aktarır).
+      - name: Altyapı
+        run: docker compose up -d --wait keycloak postgres redis
+
+      - name: event-service
+        working-directory: event-service
+        run: |
+          nohup ./gradlew bootRun > "$RUNNER_TEMP/event-service.log" 2>&1 &
+          for _ in $(seq 1 120); do
+            curl -fs http://localhost:8081/actuator/health > /dev/null && exit 0
+            sleep 2
+          done
+          echo "event-service 4 dakikada açılmadı"; tail -50 "$RUNNER_TEMP/event-service.log"; exit 1
+
+      - name: Redis açık
+        working-directory: load-tests
+        run: ./gradlew gatlingRun --simulation com.ticketing.loadtest.event.SameSeatHoldSimulation
+
+      # Tablo yedeği (ADR-0032): her istek Redis'in komut süresini (1 saniye) bekler, sonra tabloya yazar. Tutmanın eşikleri
+      # bu yüzden gevşek; kural aynı: tek kazanan, sıfır hata. Seyircinin eşiği ise sıkı: Redis'i beklerken veritabanı
+      # bağlantısı tutulursa havuz park eder ve Redis'e hiç gitmeyen okuma da takılır (ADR-0033; önce 1225 ms, sonra 394 ms).
+      - name: Redis kapalı
+        if: ${{ !cancelled() }}
+        working-directory: load-tests
+        run: |
+          docker compose -f ../compose.yaml stop redis
+          ./gradlew gatlingRun --simulation com.ticketing.loadtest.event.SameSeatHoldSimulation \
+            -Ploadtest.p95Millis=3000 -Ploadtest.maxMillis=5000 -Ploadtest.bystanderP95Millis=700
+
+      - name: Raporlar
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: load-test
+          path: |
+            load-tests/build/reports/gatling/
+            ${{ runner.temp }}/event-service.log
+          if-no-files-found: ignore
+          retention-days: 14

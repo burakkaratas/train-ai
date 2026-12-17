@@ -1,4 +1,4 @@
-# Bağımlılıklardaki bilinen açıklar (ADR-0021): yedi build'in çalışma zamanı bağımlılıkları her gün NVD'deki CVE'lerle
+# Bağımlılıklardaki bilinen açıklar (ADR-0021): sekiz build'in çalışma zamanı bağımlılıkları her gün NVD'deki CVE'lerle
 # karşılaştırılır. CVSS 7.0 ve üstü işi kırar (ayar build-logic'te: ticketing.dependency-check).
 #
 # Neden her PR'da değil: tarama NVD veritabanına ve ağa bağlı. NVD yavaşlarsa ya da kapanırsa PR'lar takılmasın.
@@ -45,7 +45,7 @@ jobs:
           # Gradle User Home aşağıdaki adımlarla (ADR-0020, değişiklik); ci.yml ile aynı desen.
           cache-provider: external
 
-      # Yedi build'in hepsi bu işte çözülür: CI'ın proje başına önbelleklerinden ayrı, kendi anahtarı.
+      # Sekiz build'in hepsi bu işte çözülür: CI'ın proje başına önbelleklerinden ayrı, kendi anahtarı.
       - name: Gradle önbelleği (geri yükle)
         id: gradle-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -12,4 +12,5 @@ dependencies {
     implementation(libs.errorprone.gradle.plugin)
     implementation(libs.dependency.check.gradle.plugin)
     implementation(libs.pitest.gradle.plugin)
+    implementation(libs.gatling.gradle.plugin)
 }

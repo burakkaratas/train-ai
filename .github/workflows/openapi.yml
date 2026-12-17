@@ -5,7 +5,7 @@
 # denetlenir. Kırıcı değişiklik PR'ı kırar. Bilinçliyse PR'a "breaking-change" etiketi eklenir: denetim yeniden çalışır,
 # değişiklikleri listeler ve geçer.
 #
-# ci.yml'den ayrı: etiket eklenince yalnızca bu denetim yeniden çalışır, yedi build değil.
+# ci.yml'den ayrı: etiket eklenince yalnızca bu denetim yeniden çalışır, sekiz build değil.
 name: OpenAPI
 
 on:

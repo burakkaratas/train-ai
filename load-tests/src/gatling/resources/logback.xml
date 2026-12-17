@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Gatling'in kendi logu. Varsayılan DEBUG: her Netty arabelleği bir satır. Sonuç tablosu ve doğrulamalar log değil,
+     konsola ayrıca yazılır; burada yalnızca uyarılar kalır. Başarısız bir isteğin ayrıntısı için io.gatling.http.engine.response
+     logger'ını DEBUG yapın. -->
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{30} - %msg%n</pattern>
+        </encoder>
+    </appender>
+    <root level="WARN">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

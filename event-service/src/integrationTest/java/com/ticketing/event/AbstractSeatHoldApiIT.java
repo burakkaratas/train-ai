@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -30,6 +31,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
+@Import(SeatHoldStoreWatch.class)
 abstract class AbstractSeatHoldApiIT {
 
     record Hold(String id, List<String> seatIds, Instant expiresAt) {}
@@ -152,6 +154,24 @@ abstract class AbstractSeatHoldApiIT {
 
         assertThat(statuses).filteredOn(status -> status == 201).hasSize(1);
         assertThat(statuses).filteredOn(status -> status == 409).hasSize(19);
+    }
+
+    /**
+     * Depo (Redis) beklenirken veritabanı bağlantısı tutulmaz (ADR-0033): listeleme, tutma ve bırakma. Redis kapalıyken
+     * her komut 1 saniye bekler; bağlantı tutulsaydı havuzun hepsi park ederdi.
+     */
+    @Test
+    void noDatabaseConnectionIsHeldWhileTheStoreIsCalled() {
+        SeatHoldStoreWatch.reset();
+
+        String seat = seatsOfA().getFirst().id();
+        Hold hold = hold(ayse, List.of(seat));
+        release(ayse, hold.id()).expectStatus().isNoContent();
+
+        // Listeleme (heldAmong), tutma (hold) ve bırakma (find, release; tabloda tutulduysa yalnızca find).
+        assertThat(SeatHoldStoreWatch.calls()).isGreaterThanOrEqualTo(3);
+        assertThat(SeatHoldStoreWatch.transactionSeen()).isFalse();
+        assertThat(SeatHoldStoreWatch.maxActiveConnections()).isZero();
     }
 
     Hold hold(String token, List<String> seatIds) {

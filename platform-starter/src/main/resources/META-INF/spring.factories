@@ -3,4 +3,5 @@ org.springframework.boot.EnvironmentPostProcessor=\
   com.ticketing.platform.openapi.OpenApiDefaultsEnvironmentPostProcessor,\
   com.ticketing.platform.logging.LoggingDefaultsEnvironmentPostProcessor,\
   com.ticketing.platform.persistence.PersistenceDefaultsEnvironmentPostProcessor,\
-  com.ticketing.platform.redis.RedisDefaultsEnvironmentPostProcessor
+  com.ticketing.platform.redis.RedisDefaultsEnvironmentPostProcessor,\
+  com.ticketing.platform.server.ServerDefaultsEnvironmentPostProcessor

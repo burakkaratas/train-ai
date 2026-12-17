@@ -14,8 +14,10 @@ import com.ticketing.platform.error.web.TicketingErrorAutoConfiguration;
 import com.ticketing.platform.i18n.I18nProperties;
 import com.ticketing.platform.i18n.TicketingI18nAutoConfiguration;
 import com.ticketing.platform.redis.RedisNamespace;
+import com.ticketing.platform.redis.RetryingSubscriptionStarter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
+import java.time.Duration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -111,8 +113,9 @@ public final class TicketingErrorMessageAutoConfiguration {
         }
 
         /**
-         * Kendi bağlantısı vardır: abone olan bağlantı başka komut çalıştıramaz. Redis kapalıyken açılış beklemez,
-         * abonelik arka planda yeniden denenir. Spring Boot'un {@code redisMessageListenerContainer}'ı ayrıdır:
+         * Kendi bağlantısı vardır: abone olan bağlantı başka komut çalıştıramaz. Başlatan {@link
+         * #ticketingErrorMessageSubscription}: Redis kapalıyken açılış kırılmaz, ilk abonelik arka planda yeniden denenir
+         * (ADR-0033). Kurulduktan sonra kopan aboneliği container kendisi yeniden kurar. Spring Boot'un {@code redisMessageListenerContainer}'ı ayrıdır:
          * {@code @RedisListener} metotları içindir ve spring-messaging ister.
          */
         @Bean
@@ -124,6 +127,14 @@ public final class TicketingErrorMessageAutoConfiguration {
                     new RedisErrorMessageListener(store),
                     new ChannelTopic(RedisErrorMessageSnapshot.channel(namespace)));
             return container;
+        }
+
+        /** Container'ı başlatır; Redis'e ulaşılamazsa 5 saniyede bir yeniden dener (ADR-0033). */
+        @Bean
+        RetryingSubscriptionStarter ticketingErrorMessageSubscription(
+                RedisMessageListenerContainer ticketingErrorMessageListenerContainer) {
+            return new RetryingSubscriptionStarter(
+                    ticketingErrorMessageListenerContainer, Duration.ofSeconds(5), "error-messages");
         }
     }
 }

@@ -33,7 +33,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Koltuk tutma use case'leri (ADR-0032). Asıl depo Redis ({@link SeatHoldStore}); Redis'e ulaşılamazsa tutma
@@ -46,9 +45,13 @@ import org.springframework.transaction.annotation.Transactional;
  * <p><b>İki yerin bedeli.</b> Redis'teki bir tutmayı tablo görmez. Redis'e bir kopya ulaşıp öbürü ulaşamazsa (ağ
  * bölünmesi) aynı koltuk iki yerde tutulabilir. Çift satış yine olmaz: satış (step-05) koltuk satırını kilitleyip
  * {@code AVAILABLE}'dan {@code SOLD}'a geçirir; ikinci satış satırı {@code SOLD} bulur.
+ *
+ * <p><b>İşlem yok (ADR-0033).</b> Redis beklenirken veritabanı bağlantısı tutulmaz. Sınıf düzeyinde {@code @Transactional}
+ * varken Redis kapalıyken her tutma 1 saniyelik komut süresini bağlantıyı elinde tutarak bekliyordu: havuzun bütün
+ * bağlantıları park etti, servisin veritabanına giden her isteği takıldı (yük testinde Redis'e giden istek sayısı havuz
+ * boyutuna eşitti, 10 da 30 da). Okumalar ve yedek yazma kendi kısa işlemlerinde, depoların içinde.
  */
 @Service
-@Transactional
 // Ayarı burada bağlar: config paketi uygulama katmanına bağımlı olamaz (ArchUnit HEXAGONAL_LAYERS).
 @EnableConfigurationProperties(SeatHoldProperties.class)
 class SeatHoldService implements SeatHoldCommands {
@@ -111,7 +114,7 @@ class SeatHoldService implements SeatHoldCommands {
                 "Seat hold store unavailable, holding {} seat(s) in the database",
                 hold.seats().size());
         if (!eventSeats.holdInDatabase(hold, now)) {
-            // Denetimden bu yana biri koltuklardan birini aldı. Exception işlemi geri alır: yazılmış satırlar da.
+            // Denetimden bu yana biri koltuklardan birini aldı. Depo yazdıklarını geri aldı: hepsi ya da hiçbiri.
             throw taken(hold.seats());
         }
         return hold;

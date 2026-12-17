@@ -17,6 +17,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /** {@link EventSeatRepository} portunun PostgreSQL gerçekleştirimi (ADR-0031, ADR-0032). */
 @Repository
@@ -36,6 +37,7 @@ class JpaEventSeatRepository implements EventSeatRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<EventSeat> findBySection(EventId event, SectionCode section, Instant now) {
         return entities.findBySection(event.value(), section.value()).stream()
                 .map(seat -> seat.toDomain(now))
@@ -43,19 +45,28 @@ class JpaEventSeatRepository implements EventSeatRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<EventSeat> findByIds(EventId event, Collection<SeatId> seats, Instant now) {
         return entities.findByIds(event.value(), uuids(seats)).stream()
                 .map(seat -> seat.toDomain(now))
                 .toList();
     }
 
-    /** {@code MANDATORY}: eksik yazılırsa çağıranın işlemi geri alınmalı; işlem olmadan yazılan satırlar kalırdı. */
+    /**
+     * Kendi işleminde (ADR-0033): servis Redis'i işlem dışında bekler, yedek yazma burada başlar ve biter. Eksik yazılırsa
+     * işlem geri alınır; çağıranın geri alacağı bir işlem yoktur.
+     */
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional
     public boolean holdInDatabase(SeatHold hold, Instant now) {
         int written = entities.hold(
                 hold.eventId().value(), uuids(hold.seats()), hold.id().value(), hold.holderId(), hold.expiresAt(), now);
-        return written == hold.seats().size();
+        if (written != hold.seats().size()) {
+            // Denetimden bu yana biri koltuklardan birini aldı: yazılan satırlar da geri alınır, hepsi ya da hiçbiri.
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return false;
+        }
+        return true;
     }
 
     @Override
@@ -75,7 +86,7 @@ class JpaEventSeatRepository implements EventSeatRepository {
     }
 
     @Override
-    @Transactional(propagation = Propagation.MANDATORY)
+    @Transactional
     public int releaseInDatabase(EventId event, HoldId id) {
         return entities.release(event.value(), id.value());
     }

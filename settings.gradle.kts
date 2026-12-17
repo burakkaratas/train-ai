@@ -19,3 +19,5 @@ includeBuild("architecture-rules")
 // Ortak auto-configuration: güvenlik (ADR-0013), API belgesi (ADR-0015), hata modeli ve traceId (ADR-0016), dil (ADR-0017),
 // log biçimi (ADR-0018).
 includeBuild("platform-starter")
+// Yük testleri (ADR-0033): çalışan servise istek atar; buildAll yalnızca derler ve denetler.
+includeBuild("load-tests")

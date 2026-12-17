@@ -35,8 +35,9 @@ public interface EventSeatRepository {
 
     /**
      * Redis kapalıyken tutma (ADR-0032): koltukların hepsi {@code AVAILABLE} ve tabloda geçerli bir tutması yoksa
-     * hepsine tutmayı yazar. Tek bir koşullu {@code UPDATE}; koşulu tutan satır sayısı koltuk sayısına eşitse
-     * {@code true}. {@code false} ise bazı satırlar yazılmış olabilir: çağıran işlemi geri almalıdır.
+     * hepsine tutmayı yazar. Tek bir koşullu {@code UPDATE}, kendi işleminde; koşulu tutan satır sayısı koltuk sayısına
+     * eşitse {@code true}. Hepsi ya da hiçbiri: {@code false} ise yazılan satırlar geri alınmıştır (ADR-0033: çağıranın
+     * işlemi yok, Redis beklenirken veritabanı bağlantısı tutulmaz).
      */
     boolean holdInDatabase(SeatHold hold, Instant now);
 

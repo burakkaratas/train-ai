@@ -38,6 +38,9 @@ dependency-check = "13.1.0"
 pitest = "1.31.0"
 pitest-junit5-plugin = "1.2.3"
 pitest-gradle-plugin = "1.19.0"
+# Yük testi (ADR-0033). Eklenti Gatling sürümünü kendi sürüm numarasının ilk üç hanesinden seçer: 3.16.1 -> Gatling 3.16.1.
+# Yalnızca Gradle Plugin Portal'da yayınlanır.
+gatling-gradle-plugin = "3.16.1"
 
 [libraries]
 # --- BOM'lar ---
@@ -117,6 +120,7 @@ spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradl
 errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin", version.ref = "errorprone-gradle-plugin" }
 dependency-check-gradle-plugin = { module = "org.owasp:dependency-check-gradle", version.ref = "dependency-check" }
 pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest-gradle-plugin" }
+gatling-gradle-plugin = { module = "io.gatling.gradle:io.gatling.gradle.gradle.plugin", version.ref = "gatling-gradle-plugin" }
 
 # --- Kod stili araçları (ADR-0008) ---
 # Doğrudan bağımlılık olarak eklenmezler; convention plugin sürümü catalog.findVersion(...) ile okur.

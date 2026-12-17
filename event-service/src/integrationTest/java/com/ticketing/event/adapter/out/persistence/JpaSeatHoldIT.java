@@ -169,13 +169,39 @@ class JpaSeatHoldIT {
                 return held;
             }));
             assertThat(firstHeld.await(15, TimeUnit.SECONDS)).isTrue();
-            CompletableFuture<Boolean> second = CompletableFuture.supplyAsync(() ->
-                    tx.execute(status -> seats.holdInDatabase(hold(event, ZEYNEP, List.of(seat)), NOW)));
+            // Kendi işleminde (ADR-0033): dış bir işleme sarılsaydı, tutmayan yazma onu da geri alınacak diye
+            // işaretlerdi.
+            CompletableFuture<Boolean> second =
+                    CompletableFuture.supplyAsync(() -> seats.holdInDatabase(hold(event, ZEYNEP, List.of(seat)), NOW));
             awaitLockWaiter();
             commitFirst.countDown();
 
             assertThat(first.get(15, TimeUnit.SECONDS)).isTrue();
             assertThat(second.get(15, TimeUnit.SECONDS)).isFalse();
+        } finally {
+            delete(event);
+        }
+    }
+
+    /**
+     * Eksik yazılan tutma geri alınır (ADR-0033): yedek yazma kendi işleminde, çağıranın geri alacağı bir işlem yok.
+     * Geri alma depodan gelmeseydi 2. koltuk, kimsenin tutmadığı bir {@code hold_id} ile 10 dakika HELD kalırdı.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void aPartlyWrittenHoldIsRolledBack() {
+        TransactionTemplate tx = new TransactionTemplate(transactions);
+        Event event = tx.execute(status -> publishedEventWithSeats());
+        try {
+            List<SeatId> ids = seatIds(event);
+            assertThat(seats.holdInDatabase(hold(event, AYSE, List.of(ids.get(0))), NOW))
+                    .isTrue();
+
+            assertThat(seats.holdInDatabase(hold(event, ZEYNEP, List.of(ids.get(1), ids.get(0))), NOW))
+                    .isFalse();
+
+            assertThat(statuses(event, NOW))
+                    .containsExactly(SeatStatus.HELD, SeatStatus.AVAILABLE, SeatStatus.AVAILABLE);
         } finally {
             delete(event);
         }
