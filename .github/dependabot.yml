@@ -8,7 +8,7 @@
 version: 2
 
 updates:
-  # Gradle: kataloğu (gradle/libs.versions.toml, kökte) ve sekiz Gradle wrapper'ı. Projelerin build betiklerinde sürüm
+  # Gradle: kataloğu (gradle/libs.versions.toml, kökte) ve dokuz Gradle wrapper'ı. Projelerin build betiklerinde sürüm
   # yok, hepsi katalogdan; dizinler wrapper'lar için listeli.
   - package-ecosystem: gradle
     directories:
@@ -20,6 +20,7 @@ updates:
       - "/booking-service"
       - "/payment-service"
       - "/notification-service"
+      - "/load-tests"
     schedule:
       interval: weekly
       day: monday

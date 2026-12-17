@@ -255,3 +255,10 @@ Workflow'lar GitHub'da koşmadı; şunlar yerelde yapıldı:
     [GitHub Docs: Dependency review](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-review)
   * [OSV-Scanner: desteklenen kilit dosyaları](https://google.github.io/osv-scanner/supported-languages-and-lockfiles/)
   * [Renovate](https://docs.renovatebot.com/)
+
+**Güncelleme (2026-12-17):** step-04.5'te sekizinci build `load-tests` geldi (ADR-0033). `ci.yml` ve
+`dependency-check.yml` onu kapsıyordu, ama bağımlılık grafiği matrisi (`dependency-graph.yml`) ve Dependabot'un Gradle
+dizinleri kapsamıyordu: Gatling'in bağımlılıkları grafikte yoktu, wrapper'ı güncellenmiyordu. İkisine de eklendi.
+Ayrıca `dependency-submit` ilk günden beri her koşuda kırılıyordu: "The Dependency graph is disabled for this
+repository". Bu bir depo ayarıydı, kod değil. Dependabot uyarıları açıldı (`PUT /repos/{owner}/{repo}/vulnerability-alerts`,
+bağımlılık grafiğini de açar); grafik o günden beri gönderiliyor, açık uyarı yok.
