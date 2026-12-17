@@ -65,7 +65,8 @@ class EventServiceTest {
     final ResourceService resourceService = new ResourceService(resources, occupancy, clock);
     final InMemoryEventSlotRepository eventSlots = new InMemoryEventSlotRepository(resources);
     final InMemorySlotHoldStore holds = new InMemorySlotHoldStore(clock);
-    final EventService service = new EventService(events, resources, eventSlots, occupancy, holds, clock);
+    final EventService service = new EventService(
+            events, resources, eventSlots, new InMemoryEventPoolRepository(resources), occupancy, holds, clock);
 
     /** Kaynak: A bölümü 2 sıra (3 + 2 slot), B bölümü 1 sıra (4). */
     Resource resource(Requester owner) {

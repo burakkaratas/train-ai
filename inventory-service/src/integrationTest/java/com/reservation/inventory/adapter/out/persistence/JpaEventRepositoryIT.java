@@ -220,7 +220,8 @@ class JpaEventRepositoryIT {
     void listsWhatTheViewerMaySeeInIdOrder() {
         // Başka testlerin (EventApiIT) kalıcı satırları listeye karışmasın. Silme de testin işlemindedir, sonunda geri
         // alınır: başka testin verisi kaybolmaz.
-        for (String table : new String[] {"resource_occupancy", "event_slot", "event_price", "event"}) {
+        for (String table :
+                new String[] {"pool_hold", "event_pool", "resource_occupancy", "event_slot", "event_price", "event"}) {
             entityManager
                     .getEntityManager()
                     .createNativeQuery("delete from " + table)

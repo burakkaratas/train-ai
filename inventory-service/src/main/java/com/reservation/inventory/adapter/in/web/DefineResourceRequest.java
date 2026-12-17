@@ -7,7 +7,6 @@ import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotRow;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
@@ -22,7 +21,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <pre>{@code
  * {"name": "Ankara Arena", "turnoverMinutes": 30, "sections": [
- *   {"code": "A", "rows": [{"label": "1", "slots": 20}, {"label": "2", "slots": 22}]}]}
+ *   {"code": "A", "rows": [{"label": "1", "slots": 20}, {"label": "2", "slots": 22}]},
+ *   {"code": "SAHA", "capacity": 2000}]}
  *
  * {"name": "Toplantı Odası 3", "turnoverMinutes": 15, "rental": {
  *   "hourlyPrice": {"amount": 400, "currency": "TRY"}, "incrementMinutes": 30, "minMinutes": 60, "maxMinutes": 480}}
@@ -54,15 +54,24 @@ record DefineResourceRequest(
         return rental == null ? null : rental.toDomain();
     }
 
+    /**
+     * Bölüm: ya sıraları (numaralı) ya da kapasitesi (ayakta, ADR-0040) verilir, ikisi birden değil.
+     *
+     * @param rows numaralı bölümün sıraları; ayakta bölümde yok
+     * @param capacity ayakta bölümün kapasitesi (saha, yoga dersi); numaralı bölümde yok
+     */
     record SectionRequest(
-            @NotNull String code, @NotEmpty @Size(max = 100) List<@Valid @NotNull RowRequest> rows) {
+            @NotNull String code,
+            @Nullable @Size(max = 100) List<@Valid @NotNull RowRequest> rows,
+            @Nullable Integer capacity) {
 
         Section toDomain() {
-            return new Section(
-                    new SectionCode(code),
-                    rows.stream()
+            List<SlotRow> slotRows = rows == null
+                    ? List.of()
+                    : rows.stream()
                             .map(row -> new SlotRow(row.label(), row.slots()))
-                            .toList());
+                            .toList();
+            return new Section(new SectionCode(code), slotRows, capacity == null ? 0 : capacity);
         }
     }
 

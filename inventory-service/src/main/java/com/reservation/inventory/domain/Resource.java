@@ -30,7 +30,8 @@ import org.jspecify.annotations.Nullable;
  *       Kaynağı herkes görür (oturma planı).
  * </ul>
  *
- * <p>Kapasite saklanmaz, slot sayısından türer ({@link #slotCount()}): iki değer çelişemez.
+ * <p>Numaralı bölümün kapasitesi saklanmaz, slot sayısından türer ({@link #slotCount()}): iki değer çelişemez. Ayakta
+ * bölümün (ADR-0040) yalnızca kapasitesi vardır ({@link Section#standing}).
  */
 public record Resource(
         ResourceId id,
@@ -102,6 +103,11 @@ public record Resource(
 
     public int slotCount() {
         return sections.stream().mapToInt(Section::slotCount).sum();
+    }
+
+    /** Kaynağa kaç kişi girer: numaralı slotlar ve ayakta bölümlerin kapasitesi. */
+    public int capacity() {
+        return sections.stream().mapToInt(Section::capacity).sum();
     }
 
     /** Bölüm kodları, kaynaktaki sırasıyla. */

@@ -17,8 +17,9 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * {@code V3__venue_and_seats.sql} (ADR-0031), {@code V5__rename_organizer_to_provider.sql} (ADR-0035) ve
- * {@code V6__resource_and_occupancy.sql} (ADR-0036) ve {@code V8__seat_to_slot.sql} (ADR-0038) var olan veriyi taşır. Servisin şeması zaten en son sürümde; bu test
+ * {@code V3__venue_and_seats.sql} (ADR-0031), {@code V5__rename_organizer_to_provider.sql} (ADR-0035),
+ * {@code V6__resource_and_occupancy.sql} (ADR-0036), {@code V8__seat_to_slot.sql} (ADR-0038) ve
+ * {@code V9__standing_section_and_pool.sql} (ADR-0040) var olan veriyi taşır. Servisin şeması zaten en son sürümde; bu test
  * kendi boş PostgreSQL'ini açar, göçleri V2'ye kadar çalıştırır, step-04.2'deki biçimde etkinlikler ekler, sonra
  * sınanan göçe kadar çalıştırır. Yalnızca servisin göçleri ({@code db/migration}) ve yöneticinin kurduğu eklenti; platformun
  * tablosu ve rolleri burada gerekmez.
@@ -170,6 +171,33 @@ class DataMigrationIT {
                 .isZero();
         assertThat(count("select count(*) from pg_indexes where indexname ~ 'seat'"))
                 .isZero();
+    }
+
+    /**
+     * {@code V9}: ayakta bölüm (ADR-0040). Var olan satırlar numaralı sıralar olarak kalır, havuz oluşmaz; bir satır
+     * hem sıra hem kapasite olamaz.
+     */
+    @Test
+    void existingRowsStayNumberedAndARowIsNeverBoth() {
+        UUID published = insertOldEvent("Kadıköy Sahnesi", 30, "PUBLISHED");
+
+        flyway("latest").migrate();
+
+        assertThat(count(
+                        "select count(*) from resource_row r join event e on e.resource_id = r.resource_id"
+                                + " where e.id = ? and r.capacity is null and r.slots is not null",
+                        published))
+                .isOne();
+        assertThat(count("select count(*) from event_pool")).isZero();
+        assertThatThrownBy(() -> jdbc.update(
+                        "insert into resource_row (resource_id, position, section, label, slots, capacity)"
+                                + " select resource_id, 1, 'SAHA', 'A', 10, 100 from event where id = ?",
+                        published))
+                .hasMessageContaining("resource_row_numbered_or_standing");
+        jdbc.update(
+                "insert into resource_row (resource_id, position, section, capacity)"
+                        + " select resource_id, 1, 'SAHA', 100 from event where id = ?",
+                published);
     }
 
     /**

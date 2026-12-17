@@ -64,6 +64,12 @@ jobs:
         working-directory: infra/load-tests
         run: ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameRangeHoldSimulation
 
+      # Havuzdan adet (ADR-0040): 20 yere 500 istek, tam 20 kazanan.
+      - name: Aynı havuza 500 istek
+        if: ${{ !cancelled() }}
+        working-directory: infra/load-tests
+        run: ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameQuantityHoldSimulation
+
       # Tablo yedeği (ADR-0032): her istek Redis'in komut süresini (1 saniye) bekler, sonra tabloya yazar. Tutmanın eşikleri
       # bu yüzden gevşek; kural aynı: tek kazanan, sıfır hata. Seyircinin eşiği ise sıkı: Redis'i beklerken veritabanı
       # bağlantısı tutulursa havuz park eder ve Redis'e hiç gitmeyen okuma da takılır (ADR-0033; önce 1225 ms, sonra 394 ms).
@@ -74,6 +80,16 @@ jobs:
           docker compose -f ../compose.yaml stop redis
           ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation \
             -Ploadtest.p95Millis=3000 -Ploadtest.maxMillis=5000 -Ploadtest.bystanderP95Millis=700
+
+      # Adet tutmanın tablo yedeği (ADR-0040): kural aynı, tam 20 kazanan. Eşik slottakinden gevşek: bütün istekler aynı
+      # havuz satırının kilidinde sıraya girer (kilit, sayım, ekleme, onay); slotta tek bir koşullu UPDATE vardı. İlk
+      # yerel koşu p95 3094 ms.
+      - name: Redis kapalı, havuz
+        if: ${{ !cancelled() }}
+        working-directory: infra/load-tests
+        run: |
+          ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameQuantityHoldSimulation \
+            -Ploadtest.p95Millis=4000 -Ploadtest.maxMillis=6000 -Ploadtest.bystanderP95Millis=700
 
       - name: Raporlar
         if: ${{ !cancelled() }}

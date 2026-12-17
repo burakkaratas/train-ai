@@ -7,7 +7,8 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Kaynağın API görünümü: oturma planı. {@code slots} toplam slot, yani kaynakta açılan etkinliğin kapasitesi.
+ * Kaynağın API görünümü: oturma planı. {@code slots} numaralı slotların toplamı, {@code capacity} kaynağa kaç kişi
+ * girdiği: slotlar ve ayakta bölümlerin kapasitesi (ADR-0040).
  * {@code turnoverMinutes}: etkinlik ya da kiralamadan sonraki hazırlık süresi (ADR-0036). {@code rental}: doğrudan
  * kiralama koşulları (ADR-0037); kaynak doğrudan kiralanmıyorsa yok.
  */
@@ -16,6 +17,7 @@ record ResourceResponse(
         UUID ownerId,
         String name,
         int slots,
+        int capacity,
         long turnoverMinutes,
         List<SectionResponse> sections,
         @Nullable RentalResponse rental) {
@@ -26,11 +28,14 @@ record ResourceResponse(
                 resource.ownerId().value(),
                 resource.name(),
                 resource.slotCount(),
+                resource.capacity(),
                 resource.turnover().toMinutes(),
                 resource.sections().stream()
                         .map(section -> new SectionResponse(
                                 section.code().value(),
                                 section.slotCount(),
+                                section.capacity(),
+                                section.isStanding(),
                                 section.rows().stream()
                                         .map(row -> new RowResponse(row.label(), row.slots()))
                                         .toList()))
@@ -48,7 +53,10 @@ record ResourceResponse(
                         terms.maximum().toMinutes());
     }
 
-    record SectionResponse(String code, int slots, List<RowResponse> rows) {}
+    /**
+     * @param standing ayakta bölüm: sırası yok, havuzundan adet tutulur ({@code capacity} kadar)
+     */
+    record SectionResponse(String code, int slots, int capacity, boolean standing, List<RowResponse> rows) {}
 
     record RowResponse(String label, int slots) {}
 

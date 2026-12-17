@@ -2,6 +2,7 @@ package com.reservation.inventory.application.service;
 
 import com.reservation.inventory.application.port.in.EventCommands;
 import com.reservation.inventory.application.port.in.EventQueries;
+import com.reservation.inventory.application.port.out.EventPoolRepository;
 import com.reservation.inventory.application.port.out.EventRepository;
 import com.reservation.inventory.application.port.out.EventSlotRepository;
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
@@ -52,6 +53,7 @@ class EventService implements EventCommands, EventQueries {
     private final EventRepository events;
     private final ResourceRepository resources;
     private final EventSlotRepository eventSlots;
+    private final EventPoolRepository pools;
     private final ResourceOccupancy occupancy;
     private final SlotHoldStore holds;
     private final Clock clock;
@@ -60,12 +62,14 @@ class EventService implements EventCommands, EventQueries {
             EventRepository events,
             ResourceRepository resources,
             EventSlotRepository eventSlots,
+            EventPoolRepository pools,
             ResourceOccupancy occupancy,
             SlotHoldStore holds,
             Clock clock) {
         this.events = events;
         this.resources = resources;
         this.eventSlots = eventSlots;
+        this.pools = pools;
         this.occupancy = occupancy;
         this.holds = holds;
         this.clock = clock;
@@ -88,14 +92,15 @@ class EventService implements EventCommands, EventQueries {
     }
 
     /**
-     * Önce kaynak kaplanır, sonra slotlar oluşur (ADR-0036). Çakışmada 409 fırlar, işlem geri alınır: etkinlik taslak
-     * kalır, slot oluşmaz.
+     * Önce kaynak kaplanır, sonra slotlar ve ayakta bölümlerin havuzları oluşur (ADR-0036, ADR-0040). Çakışmada 409
+     * fırlar, işlem geri alınır: etkinlik taslak kalır, slot ve havuz oluşmaz.
      */
     @Override
     public Event publish(EventId id, ExpectedVersion expected, Requester requester) {
         Event published = update(id, expected, requester, event -> event.publish(requester));
         occupy(published);
         eventSlots.createFor(published);
+        pools.createFor(published);
         return published;
     }
 
@@ -163,7 +168,13 @@ class EventService implements EventCommands, EventQueries {
         if (price == null) {
             throw new ValidationException("INV-VAL-0013", section);
         }
-        return new SectionSlots(section, price, withHolds(id, eventSlots.findBySection(id, section, clock.instant())));
+        Instant now = clock.instant();
+        List<EventSlot> slots = eventSlots.findBySection(id, section, now);
+        if (slots.isEmpty() && pools.find(id, section, now).isPresent()) {
+            // Ayakta bölüm (ADR-0040): slotu yok, havuzundan adet tutulur. Boş liste "hepsi satıldı" gibi okunurdu.
+            throw new BusinessException(Reason.CONFLICT, "INV-BUS-0018", section);
+        }
+        return new SectionSlots(section, price, withHolds(id, slots));
     }
 
     /**

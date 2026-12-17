@@ -50,6 +50,8 @@ class RangeHoldServiceTest {
     final ResourceService resourceService = new ResourceService(resources, occupancy, clock);
     final RangeHoldService service =
             new RangeHoldService(resources, occupancy, clock, new HoldProperties(TTL, Duration.ofMinutes(5)));
+    final ExpiredHoldService purger =
+            new ExpiredHoldService(occupancy, new InMemoryEventPoolRepository(resources), clock);
 
     /** Slotsuz oda: 30 dakikalık adım, 1-8 saat, saati 400 TRY, 15 dakika hazırlık. */
     final Resource room = resourceService.define(
@@ -106,8 +108,8 @@ class RangeHoldServiceTest {
 
         assertThat(resourceService.schedule(room.id(), DAY, DAY.plus(Duration.ofDays(1))))
                 .isEmpty();
-        assertThat(service.purge()).isEqualTo(1);
-        assertThat(service.purge()).isZero();
+        assertThat(purger.purge()).isEqualTo(1);
+        assertThat(purger.purge()).isZero();
 
         RangeHold second = service.hold(room.id(), at(14, 16), ZEYNEP);
         assertThat(second.holderId()).isEqualTo(ZEYNEP.userId());
@@ -165,6 +167,7 @@ class RangeHoldServiceTest {
                 events,
                 resources,
                 new InMemoryEventSlotRepository(resources),
+                new InMemoryEventPoolRepository(resources),
                 occupancy,
                 new InMemorySlotHoldStore(clock),
                 clock);

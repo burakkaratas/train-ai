@@ -52,7 +52,8 @@ class SlotHoldServiceTest {
     final InMemoryResourceOccupancy occupancy = new InMemoryResourceOccupancy(events);
     final InMemoryEventSlotRepository eventSlots = new InMemoryEventSlotRepository(resources);
     final InMemorySlotHoldStore store = new InMemorySlotHoldStore(clock);
-    final EventService eventService = new EventService(events, resources, eventSlots, occupancy, store, clock);
+    final EventService eventService = new EventService(
+            events, resources, eventSlots, new InMemoryEventPoolRepository(resources), occupancy, store, clock);
     final SlotHoldService service =
             new SlotHoldService(events, eventSlots, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)));
 

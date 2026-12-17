@@ -14,7 +14,8 @@ interface EventSlotJpaRepository extends JpaRepository<EventSlotEntity, UUID> {
     /**
      * Etkinliğin slotları, kaynağın sıralarından: her sıra {@code generate_series(1, slots)} ile numaralara açılır.
      * 20.000 slot tek bir SQL cümlesi; Java'da 20.000 nesne kurulmaz, ağdan 20.000 satır gitmez. Kimlikleri veritabanı
-     * üretir ({@code uuidv7()}). JPQL'de {@code generate_series} olmadığı için yerel SQL.
+     * üretir ({@code uuidv7()}). JPQL'de {@code generate_series} olmadığı için yerel SQL. Ayakta bölümün satırında
+     * slot yok (ADR-0040), atlanır.
      */
     @Modifying
     @Query(nativeQuery = true, value = """
@@ -22,7 +23,7 @@ interface EventSlotJpaRepository extends JpaRepository<EventSlotEntity, UUID> {
                     select :event, r.section, r.position, r.label, n
                     from resource_row r
                     cross join generate_series(1, r.slots) as n
-                    where r.resource_id = :resource""")
+                    where r.resource_id = :resource and r.slots is not null""")
     int createFor(UUID event, UUID resource);
 
     @Query("""

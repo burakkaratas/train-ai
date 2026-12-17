@@ -1,0 +1,167 @@
+package com.reservation.inventory.application.service;
+
+import com.reservation.inventory.application.port.in.QuantityHoldCommands;
+import com.reservation.inventory.application.port.out.EventPoolRepository;
+import com.reservation.inventory.application.port.out.EventRepository;
+import com.reservation.inventory.application.port.out.QuantityHoldStore;
+import com.reservation.inventory.application.port.out.QuantityHoldStore.Found;
+import com.reservation.inventory.application.port.out.QuantityHoldStore.Full;
+import com.reservation.inventory.application.port.out.QuantityHoldStore.Held;
+import com.reservation.inventory.application.port.out.QuantityHoldStore.Missing;
+import com.reservation.inventory.application.port.out.QuantityHoldStore.Unavailable;
+import com.reservation.inventory.domain.Event;
+import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.EventStatus;
+import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.Pool;
+import com.reservation.inventory.domain.QuantityHold;
+import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.SectionCode;
+import com.reservation.platform.error.BusinessException;
+import com.reservation.platform.error.BusinessException.Reason;
+import com.reservation.platform.error.SystemException;
+import com.reservation.platform.error.ValidationException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.OptionalInt;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+/**
+ * Adet tutma use case'leri (ADR-0040). {@link SlotHoldService}'in eşi: asıl depo Redis ({@link QuantityHoldStore}),
+ * Redis'e ulaşılamazsa tablo ({@link EventPoolRepository#holdInDatabase}). İşlem yok (ADR-0033): Redis beklenirken
+ * veritabanı bağlantısı tutulmaz; okumalar ve yedek yazma depoların kendi kısa işlemlerinde.
+ *
+ * <p><b>Sınır iki yerden gelir.</b> Havuzun kapasitesi, satılanı ve tabloda tutulanı veritabanında; Redis bunlardan
+ * kalanı ({@link Pool#availableOutsideRedis}) sınır olarak alır, kendi tutmalarını o sınırın içinde sayar. Tabloyu
+ * Redis'ten önce okumak, Redis kapalıyken yazılmış tutmaları Redis açılınca da saymayı sağlar.
+ *
+ * <p><b>İki yerin bedeli</b> slotlardakiyle aynı ({@link SlotHoldService}): Redis'teki tutmayı tablo görmez; ağ
+ * bölünmesinde aynı yer iki yerde tutulabilir. Fazla satış yine olmaz: satış (step-05) havuz satırını kilitler ve
+ * {@code sold <= capacity} kısıtı son savunmadır.
+ */
+@Service
+class QuantityHoldService implements QuantityHoldCommands {
+
+    private static final Logger LOG = LoggerFactory.getLogger(QuantityHoldService.class);
+
+    private final EventRepository events;
+    private final EventPoolRepository pools;
+    private final QuantityHoldStore store;
+    private final Clock clock;
+    private final Duration ttl;
+
+    QuantityHoldService(
+            EventRepository events,
+            EventPoolRepository pools,
+            QuantityHoldStore store,
+            Clock clock,
+            HoldProperties properties) {
+        this.events = events;
+        this.pools = pools;
+        this.store = store;
+        this.clock = clock;
+        this.ttl = properties.ttl();
+    }
+
+    /** Sıra: etkinlik (404, 409), adet (400), bölüm (400, 409), tablodaki boş yer, sonra Redis. */
+    @Override
+    public QuantityHold hold(EventId eventId, SectionCode section, int quantity, Requester requester) {
+        Instant now = clock.instant();
+        Event event = EventService.visible(events.findById(eventId), eventId, requester);
+        event.requireHoldable(now);
+        QuantityHold hold =
+                QuantityHold.place(HoldId.newId(now.toEpochMilli()), event, section, requester, quantity, now, ttl);
+        int limit = pool(event, section, now).availableOutsideRedis();
+        if (quantity > limit) {
+            throw full(quantity, limit);
+        }
+        return switch (store.hold(hold, limit)) {
+            case Held held -> hold;
+            case Full full -> throw full(quantity, full.available());
+            case Unavailable unavailable -> holdInDatabase(hold, now);
+        };
+    }
+
+    @Override
+    public void release(EventId eventId, SectionCode section, HoldId id, Requester requester) {
+        Instant now = clock.instant();
+        EventService.visible(events.findById(eventId), eventId, requester);
+        switch (store.find(eventId, section, id)) {
+            case Found found -> {
+                requireReleasable(found.hold(), requester);
+                store.release(found.hold());
+            }
+            case Missing missing -> releaseInDatabase(eventId, section, id, requester, now, false);
+            case Unavailable unavailable -> releaseInDatabase(eventId, section, id, requester, now, true);
+        }
+    }
+
+    @Override
+    public Availability availability(EventId eventId, SectionCode section, Requester requester) {
+        Instant now = clock.instant();
+        Event event = EventService.visible(events.findById(eventId), eventId, requester);
+        if (event.status() == EventStatus.DRAFT) {
+            throw new BusinessException(Reason.CONFLICT, "INV-BUS-0008");
+        }
+        Pool pool = pool(event, section, now);
+        OptionalInt held = store.held(eventId, section);
+        if (held.isEmpty()) {
+            LOG.warn("Quantity hold store unavailable, availability without its holds");
+        }
+        return new Availability(section, pool.capacity(), Math.max(0, pool.availableOutsideRedis() - held.orElse(0)));
+    }
+
+    /** Bölümün havuzu. Etkinlikte bölüm yoksa 400; varsa ama numaralıysa (havuzu yok) 409. */
+    private Pool pool(Event event, SectionCode section, Instant now) {
+        Optional<Pool> pool = pools.find(event.id(), section, now);
+        if (pool.isPresent()) {
+            return pool.get();
+        }
+        if (event.prices().containsKey(section)) {
+            throw new BusinessException(Reason.CONFLICT, "INV-BUS-0016", section);
+        }
+        throw new ValidationException("INV-VAL-0013", section);
+    }
+
+    private QuantityHold holdInDatabase(QuantityHold hold, Instant now) {
+        LOG.warn("Quantity hold store unavailable, holding {} place(s) in the database", hold.quantity());
+        int available = pools.holdInDatabase(hold, now);
+        if (available < hold.quantity()) {
+            // Denetimden bu yana başkası tuttu; tutma yazılmadı.
+            throw full(hold.quantity(), available);
+        }
+        return hold;
+    }
+
+    private void releaseInDatabase(
+            EventId eventId, SectionCode section, HoldId id, Requester requester, Instant now, boolean storeDown) {
+        Optional<QuantityHold> inDatabase = pools.findHeldInDatabase(eventId, section, id, now);
+        if (inDatabase.isEmpty()) {
+            if (storeDown) {
+                // Tutma Redis'te olabilir; olup olmadığı bilinmiyor. "Bırakıldı" demek yalan olurdu.
+                throw new SystemException("INV-SYS-0001", null);
+            }
+            throw notFound(id);
+        }
+        requireReleasable(inDatabase.get(), requester);
+        pools.releaseInDatabase(id);
+    }
+
+    private static void requireReleasable(QuantityHold hold, Requester requester) {
+        if (!hold.isReleasableBy(requester)) {
+            throw notFound(hold.id());
+        }
+    }
+
+    private static BusinessException full(int requested, int available) {
+        return new BusinessException(Reason.CONFLICT, "INV-BUS-0017", requested, available);
+    }
+
+    private static BusinessException notFound(HoldId id) {
+        return new BusinessException(Reason.NOT_FOUND, "INV-BUS-0012", id.value());
+    }
+}

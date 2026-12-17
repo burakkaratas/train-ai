@@ -49,6 +49,44 @@ class ResourceTest {
         assertInvalid(() -> new Section(new SectionCode("A"), List.of()), "INV-VAL-0017");
     }
 
+    /** ADR-0040: ayakta bölümün sırası yok, kapasitesi var; bölüm ikisinden biridir. */
+    @Test
+    void aStandingSectionHasOnlyACapacity() {
+        SectionCode saha = new SectionCode("SAHA");
+        Section standing = Section.standing(saha, 500);
+        Resource mixed = resource(section("A", new SlotRow("1", 10)), standing);
+
+        assertThat(standing.isStanding()).isTrue();
+        assertThat(standing.rows()).isEmpty();
+        assertThat(standing.slotCount()).isZero();
+        assertThat(standing.capacity()).isEqualTo(500);
+        assertThat(section("A", new SlotRow("1", 10)).isStanding()).isFalse();
+        assertThat(section("A", new SlotRow("1", 10)).capacity()).isEqualTo(10);
+        assertThat(mixed.slotCount()).isEqualTo(10);
+        assertThat(mixed.capacity()).isEqualTo(510);
+
+        assertThat(Section.standing(saha, 1).capacity()).isOne();
+        assertThat(Section.standing(saha, Section.MAX_STANDING).capacity()).isEqualTo(50_000);
+        assertInvalid(() -> Section.standing(saha, 0), "INV-VAL-0031");
+        assertInvalid(() -> Section.standing(saha, Section.MAX_STANDING + 1), "INV-VAL-0031");
+        assertInvalid(() -> new Section(saha, List.of(), -1), "INV-VAL-0031");
+        assertInvalid(() -> new Section(saha, List.of(new SlotRow("1", 1)), 5), "INV-VAL-0033");
+    }
+
+    /** Ayakta bölümler slot sınırına girmez: 20.000 slot ve yanında büyük bir saha. */
+    @Test
+    void standingPlacesAreNotSlots() {
+        List<SlotRow> rows = new ArrayList<>();
+        for (int i = 1; i <= 100; i++) {
+            rows.add(new SlotRow(String.valueOf(i), 200));
+        }
+        Resource arena =
+                resource(new Section(new SectionCode("A"), rows), Section.standing(new SectionCode("SAHA"), 50_000));
+
+        assertThat(arena.slotCount()).isEqualTo(Resource.MAX_SLOTS);
+        assertThat(arena.capacity()).isEqualTo(70_000);
+    }
+
     /** ADR-0036: hazırlık süresi 0 ile 24 saat arası; sınırlar dahil. */
     @Test
     void theTurnoverIsBetweenZeroAndADay() {

@@ -155,7 +155,10 @@ class EventController {
             responseCode = "400",
             description = "Kaynakta böyle bir bölüm yok (`INV-VAL-0013`) ya da kod geçersiz (`INV-VAL-0019`)")
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)")
-    @ApiResponse(responseCode = "409", description = "Etkinlik taslak; slotlar yayınlanınca oluşur (`INV-BUS-0008`)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Etkinlik taslak; slotlar yayınlanınca oluşur (`INV-BUS-0008`). Bölüm ayakta, slotu yok;"
+                    + " havuzundan adet tutulur (`INV-BUS-0018`)")
     SectionSlotsResponse slots(@PathVariable UUID id, @PathVariable String section, AuthenticatedUser user) {
         return SectionSlotsResponse.from(queries.slots(new EventId(id), new SectionCode(section), requester(user)));
     }

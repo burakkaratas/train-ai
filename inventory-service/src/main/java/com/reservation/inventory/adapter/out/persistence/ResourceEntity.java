@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 import org.jspecify.annotations.Nullable;
@@ -33,7 +34,8 @@ import org.springframework.data.domain.Persistable;
  * bu entity için hiç {@code UPDATE} yazmaz.
  *
  * <p>Tabloda bölüm ayrı satır değil: her sıra kendi bölümünün kodunu taşır, sıralar kaynaktaki sırasıyla
- * ({@code position}). Domain'in bölüm listesi okurken ardışık sıralardan kurulur.
+ * ({@code position}). Ayakta bölüm (ADR-0040) tek satırdır, yalnızca kapasitesi
+ * vardır. Domain'in bölüm listesi okurken ardışık satırlardan kurulur.
  */
 @Entity
 @Table(name = "resource")
@@ -72,8 +74,11 @@ class ResourceEntity implements Persistable<UUID> {
         RentalTerms terms = resource.rental();
         this.rental = terms == null ? null : RentalEmbeddable.from(terms);
         for (Section section : resource.sections()) {
+            if (section.isStanding()) {
+                rows.add(ResourceRowEmbeddable.standing(section.code().value(), section.standingCapacity()));
+            }
             for (SlotRow row : section.rows()) {
-                rows.add(new ResourceRowEmbeddable(section.code().value(), row.label(), (short) row.slots()));
+                rows.add(ResourceRowEmbeddable.numbered(section.code().value(), row.label(), row.slots()));
             }
         }
         this.isNew = true;
@@ -85,13 +90,20 @@ class ResourceEntity implements Persistable<UUID> {
 
     Resource toDomain() {
         Map<String, List<SlotRow>> bySection = new LinkedHashMap<>();
+        Map<String, Integer> standing = new LinkedHashMap<>();
         for (ResourceRowEmbeddable row : rows) {
-            bySection
-                    .computeIfAbsent(row.section(), section -> new ArrayList<>())
-                    .add(new SlotRow(row.label(), row.slots()));
+            List<SlotRow> sectionRows = bySection.computeIfAbsent(row.section(), section -> new ArrayList<>());
+            Integer capacity = row.capacity();
+            if (capacity != null) {
+                standing.put(row.section(), capacity);
+            } else {
+                sectionRows.add(new SlotRow(
+                        Objects.requireNonNull(row.label(), "label"), Objects.requireNonNull(row.slots(), "slots")));
+            }
         }
         List<Section> sections = bySection.entrySet().stream()
-                .map(entry -> new Section(new SectionCode(entry.getKey()), entry.getValue()))
+                .map(entry -> new Section(
+                        new SectionCode(entry.getKey()), entry.getValue(), standing.getOrDefault(entry.getKey(), 0)))
                 .toList();
         return new Resource(
                 new ResourceId(id),

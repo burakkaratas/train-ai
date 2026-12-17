@@ -13,6 +13,8 @@ security:
 tags:
 - description: "Etkinlikler: oluşturma, yayınlama, erteleme, iptal, listeleme ve slotlar"
   name: events
+- description: "Ayakta bölümden adet tutma: birkaç dakikalığına, hepsi ya da hiçbiri"
+  name: quantity-holds
 - description: "Kaynaklar: oturma düzeni (bölüm, sıra, slot) ve program"
   name: resources
 - description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
@@ -426,6 +428,220 @@ paths:
       - CUSTOMER
       - PROVIDER
       - ADMIN
+  /api/v1/events/{eventId}/sections/{section}/availability:
+    get:
+      description: |-
+        Boş yer = kapasite − satılan − tutulan. Redis'e ulaşılamazsa Redis'teki tutmalar sayılmaz; boş yer olduğundan fazla görünebilir, tutmaya çalışan yine 409 alır.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: getSectionAvailability
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: section
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilityResponse"
+          description: Kapasite ve boş yer
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlikte böyle bir bölüm yok (`INV-VAL-0013`) ya da kod geçersiz
+            (`INV-VAL-0019`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Etkinlik taslak (`INV-BUS-0008`) ya da bölüm numaralı, havuzu\
+            \ yok (`INV-BUS-0016`)"
+      summary: Ayakta bölümün kapasitesini ve boş yerini döner
+      tags:
+      - quantity-holds
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/events/{eventId}/sections/{section}/holds:
+    post:
+      description: |-
+        Hepsi ya da hiçbiri: yeterli boş yer yoksa hiç tutulmaz. En çok 10 yer. Süre dolunca yerler kendiliğinden havuza döner.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: holdQuantity
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: section
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldQuantityRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuantityHoldResponse"
+          description: Tutuldu
+          headers:
+            Location:
+              description: Tutmanın adresi; bırakmak için DELETE
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Gövde geçersiz (`PLT-VAL-0001`), adet 1-10 değil (`INV-VAL-0032`);\
+            \ Etkinlikte böyle bir bölüm yok (`INV-VAL-0013`) ya da kod geçersiz (`INV-VAL-0019`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`);\
+            \ bölüm numaralı, slot seçilerek tutulur (`INV-BUS-0016`); yeterli boş\
+            \ yer yok (`INV-BUS-0017`)"
+      summary: Ayakta bölümden birkaç yeri birkaç dakikalığına tutar
+      tags:
+      - quantity-holds
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/events/{eventId}/sections/{section}/holds/{holdId}:
+    delete:
+      description: |-
+        Yalnızca tutan ve ADMIN bırakabilir.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: releaseQuantityHold
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: section
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: holdId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Bırakıldı
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Bölüm kodu geçersiz (`INV-VAL-0019`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Etkinlik yok (`INV-BUS-0001`); tutma yok, süresi doldu ya\
+            \ da başkasının (`INV-BUS-0012`)"
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Redis'e ulaşılamıyor, tutma tabloda da yok; olup olmadığı\
+            \ bilinmiyor (`INV-SYS-0001`)"
+      summary: Adet tutmasını bırakır; yerler hemen havuza döner
+      tags:
+      - quantity-holds
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
   /api/v1/events/{id}:
     get:
       description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN"
@@ -770,7 +986,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Etkinlik taslak; slotlar yayınlanınca oluşur (`INV-BUS-0008`)
+          description: "Etkinlik taslak; slotlar yayınlanınca oluşur (`INV-BUS-0008`).\
+            \ Bölüm ayakta, slotu yok; havuzundan adet tutulur (`INV-BUS-0018`)"
       summary: Bir bölümün fiyatını ve slotlarını döner
       tags:
       - events
@@ -1100,6 +1317,21 @@ paths:
       - ADMIN
 components:
   schemas:
+    AvailabilityResponse:
+      type: object
+      properties:
+        available:
+          type: integer
+          format: int32
+        capacity:
+          type: integer
+          format: int32
+        section:
+          type: string
+      required:
+      - available
+      - capacity
+      - section
     CreateEventRequest:
       type: object
       properties:
@@ -1275,6 +1507,16 @@ components:
       - startsAt
       - status
       - version
+    HoldQuantityRequest:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          format: int32
+          description: "Kaç yer, en çok 10"
+          example: 4
+      required:
+      - quantity
     HoldRangeRequest:
       type: object
       properties:
@@ -1394,6 +1636,29 @@ components:
       - errorCode
       - status
       - title
+    QuantityHoldResponse:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          format: int32
+        section:
+          type: string
+      required:
+      - eventId
+      - expiresAt
+      - id
+      - quantity
+      - section
     RangeHoldResponse:
       type: object
       properties:
@@ -1470,6 +1735,9 @@ components:
     ResourceResponse:
       type: object
       properties:
+        capacity:
+          type: integer
+          format: int32
         id:
           type: string
           format: uuid
@@ -1493,6 +1761,7 @@ components:
           type: integer
           format: int64
       required:
+      - capacity
       - id
       - name
       - ownerId
@@ -1556,21 +1825,29 @@ components:
     SectionRequest:
       type: object
       properties:
+        capacity:
+          type:
+          - integer
+          - "null"
+          format: int32
         code:
           type: string
         rows:
-          type: array
+          type:
+          - array
+          - "null"
           items:
             $ref: "#/components/schemas/RowRequest"
           maxItems: 100
           minItems: 0
-          minLength: 1
       required:
       - code
-      - rows
     SectionResponse:
       type: object
       properties:
+        capacity:
+          type: integer
+          format: int32
         code:
           type: string
         rows:
@@ -1580,10 +1857,14 @@ components:
         slots:
           type: integer
           format: int32
+        standing:
+          type: boolean
       required:
+      - capacity
       - code
       - rows
       - slots
+      - standing
     SectionSlotsResponse:
       type: object
       properties:

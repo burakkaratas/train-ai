@@ -1,6 +1,5 @@
 package com.reservation.inventory.application.service;
 
-import com.reservation.inventory.application.port.in.ExpiredHolds;
 import com.reservation.inventory.application.port.in.RangeHoldCommands;
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
 import com.reservation.inventory.application.port.out.ResourceRepository;
@@ -17,7 +16,6 @@ import java.time.Duration;
 import java.time.Instant;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -32,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @EnableConfigurationProperties(HoldProperties.class)
-class RangeHoldService implements RangeHoldCommands, ExpiredHolds {
+class RangeHoldService implements RangeHoldCommands {
 
     private final ResourceRepository resources;
     private final ResourceOccupancy occupancy;
@@ -72,12 +70,5 @@ class RangeHoldService implements RangeHoldCommands, ExpiredHolds {
                 .filter(found -> found.isReleasableBy(requester))
                 .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "INV-BUS-0012", id.value()));
         occupancy.releaseHold(hold.id());
-    }
-
-    /** Tek bir {@code DELETE}; depo onu kendi işleminde çalıştırır. */
-    @Override
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public int purge() {
-        return occupancy.purgeExpiredHolds(clock.instant());
     }
 }

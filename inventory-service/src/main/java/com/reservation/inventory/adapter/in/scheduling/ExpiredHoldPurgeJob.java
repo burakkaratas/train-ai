@@ -7,7 +7,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Süresi geçen aralık tutmalarını aralıklarla siler (ADR-0037). Aralık {@code inventory.hold.purge-interval} ayarıdır.
+ * Süresi geçen tablo tutmalarını aralıklarla siler: aralık tutmaları (ADR-0037) ve Redis kapalıyken yazılan adet tutmaları
+ * (ADR-0040). Aralık {@code inventory.hold.purge-interval} ayarıdır.
  *
  * <p>Temizlik doğruluk için gerekmez: yazan işlem kesişen süresi geçmiş tutmayı zaten önce siler, okuyan göstermez. İş
  * yalnızca tablonun ve {@code resource_occupancy_no_overlap} indeksinin ölü satırlarla şişmesini önler. Her kopyada
@@ -30,7 +31,7 @@ class ExpiredHoldPurgeJob {
     void purge() {
         int purged = expiredHolds.purge();
         if (purged > 0) {
-            LOG.info("Süresi geçen {} aralık tutması silindi", purged);
+            LOG.info("Süresi geçen {} tutma silindi (aralık ve adet)", purged);
         }
     }
 }

@@ -1,14 +1,18 @@
 package com.reservation.inventory;
 
+import com.reservation.inventory.application.port.out.QuantityHoldStore;
 import com.reservation.inventory.application.port.out.SlotHoldStore;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.QuantityHold;
+import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -21,8 +25,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Slot deposu (Redis) çağrılırken veritabanı bağlantısı tutuluyor mu (ADR-0033)? Her {@link SlotHoldStore} bean'ini
- * sarar; her çağrıda açık bir işlem olup olmadığını ve havuzdaki kullanımda bağlantı sayısını kaydeder.
+ * Tutma depoları (Redis) çağrılırken veritabanı bağlantısı tutuluyor mu (ADR-0033)? Her {@link SlotHoldStore} ve
+ * {@link QuantityHoldStore} bean'ini (ADR-0040) sarar; her çağrıda açık bir işlem olup olmadığını ve havuzdaki kullanımda
+ * bağlantı sayısını kaydeder.
  *
  * <p>Redis kapalıyken her komut 1 saniye bekler. O sırada bağlantı tutulursa havuzun hepsi park eder, servisin veritabanına
  * giden her isteği takılır: yük testinde Redis'e giden istek sayısı havuz boyutuna eşitti.
@@ -57,26 +62,32 @@ class SlotHoldStoreWatch {
         return new BeanPostProcessor() {
             @Override
             public Object postProcessAfterInitialization(Object bean, String beanName) {
-                return bean instanceof SlotHoldStore store ? new Watched(store, dataSource) : bean;
+                if (bean instanceof SlotHoldStore store) {
+                    return new WatchedSlots(store, new Observer(dataSource));
+                }
+                if (bean instanceof QuantityHoldStore store) {
+                    return new WatchedQuantities(store, new Observer(dataSource));
+                }
+                return bean;
             }
         };
     }
 
-    private record Watched(SlotHoldStore store, ObjectProvider<DataSource> dataSource) implements SlotHoldStore {
+    private record WatchedSlots(SlotHoldStore store, Observer observer) implements SlotHoldStore {
 
         @Override
-        public HoldAttempt hold(SlotHold hold) {
-            return observe(() -> store.hold(hold));
+        public SlotHoldStore.HoldAttempt hold(SlotHold hold) {
+            return observer.observe(() -> store.hold(hold));
         }
 
         @Override
-        public Lookup find(EventId event, HoldId id) {
-            return observe(() -> store.find(event, id));
+        public SlotHoldStore.Lookup find(EventId event, HoldId id) {
+            return observer.observe(() -> store.find(event, id));
         }
 
         @Override
         public void release(SlotHold hold) {
-            observe(() -> {
+            observer.observe(() -> {
                 store.release(hold);
                 return null;
             });
@@ -84,10 +95,39 @@ class SlotHoldStoreWatch {
 
         @Override
         public Optional<Set<SlotId>> heldAmong(EventId event, Collection<SlotId> slots) {
-            return observe(() -> store.heldAmong(event, slots));
+            return observer.observe(() -> store.heldAmong(event, slots));
+        }
+    }
+
+    private record WatchedQuantities(QuantityHoldStore store, Observer observer) implements QuantityHoldStore {
+
+        @Override
+        public QuantityHoldStore.HoldAttempt hold(QuantityHold hold, int limit) {
+            return observer.observe(() -> store.hold(hold, limit));
         }
 
-        private <T> T observe(Supplier<T> call) {
+        @Override
+        public QuantityHoldStore.Lookup find(EventId event, SectionCode section, HoldId id) {
+            return observer.observe(() -> store.find(event, section, id));
+        }
+
+        @Override
+        public void release(QuantityHold hold) {
+            observer.observe(() -> {
+                store.release(hold);
+                return null;
+            });
+        }
+
+        @Override
+        public OptionalInt held(EventId event, SectionCode section) {
+            return observer.observe(() -> store.held(event, section));
+        }
+    }
+
+    private record Observer(ObjectProvider<DataSource> dataSource) {
+
+        <T> T observe(Supplier<T> call) {
             CALLS.incrementAndGet();
             if (TransactionSynchronizationManager.isActualTransactionActive()) {
                 TRANSACTION_SEEN.set(true);

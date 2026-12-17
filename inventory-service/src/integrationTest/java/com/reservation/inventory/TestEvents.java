@@ -30,7 +30,42 @@ final class TestEvents {
                     Map.of("code", "A", "rows", List.of(row("1", 10), row("2", 10))),
                     Map.of("code", "B", "rows", List.of(row("1", 5)))));
 
+    /** Ayakta bölümlü kaynak (ADR-0040): A numaralı (1 sıra, 3 slot), SAHA ayakta, 20 kişilik. */
+    static final Map<String, Object> STANDING_RESOURCE = Map.of(
+            "name",
+            "Açık Hava Sahnesi",
+            "sections",
+            List.of(Map.of("code", "A", "rows", List.of(row("1", 3))), Map.of("code", "SAHA", "capacity", 20)));
+
     private TestEvents() {}
+
+    /** Beş gün sonraki, yayınlanmış bir etkinlik, ayakta bölümlü yeni bir kaynakta: A 750 TRY, SAHA 300 TRY. */
+    static String publishedWithStanding(RestTestClient client, String token) {
+        UUID resource = UUID.fromString(post(client, token, "/api/v1/resources", STANDING_RESOURCE));
+        Instant startsAt = Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS);
+        String event = post(
+                client,
+                token,
+                "/api/v1/events",
+                Map.of(
+                        "name",
+                        "Açık hava konseri",
+                        "resourceId",
+                        resource,
+                        "startsAt",
+                        startsAt,
+                        "endsAt",
+                        startsAt.plus(Duration.ofHours(2)),
+                        "prices",
+                        List.of(price("A", "750"), price("SAHA", "300"))));
+        client.post()
+                .uri("/api/v1/events/{id}/publish", event)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isOk();
+        return event;
+    }
 
     private static Map<String, Object> row(String label, int slots) {
         return Map.of("label", label, "slots", slots);
