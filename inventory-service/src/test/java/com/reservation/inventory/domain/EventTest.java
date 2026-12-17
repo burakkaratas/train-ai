@@ -20,6 +20,7 @@ class EventTest {
 
     static final Instant NOW = Instant.parse("2026-12-14T10:00:00Z");
     static final Instant NEXT_MONTH = NOW.plus(Duration.ofDays(30));
+    static final Instant NEXT_MONTH_END = NEXT_MONTH.plus(Duration.ofHours(2));
 
     static final Requester ORHAN = Requester.user(UUID.fromString("11111111-1111-4111-8111-111111111111"));
     static final Requester ZEYNEP = Requester.user(UUID.fromString("22222222-2222-4222-8222-222222222222"));
@@ -40,14 +41,15 @@ class EventTest {
                         invalid -> assertThat(invalid.code()).isEqualTo(code));
     }
 
-    /** orhan'ın salonu: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 koltuk. */
-    static final Venue ARENA = Venue.define(
-            VenueId.newId(NOW.toEpochMilli()),
+    /** orhan'ın kaynağı: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 koltuk. */
+    static final Resource ARENA = Resource.define(
+            ResourceId.newId(NOW.toEpochMilli()),
             ORHAN,
             "Ankara Arena",
             List.of(
                     new Section(new SectionCode("A"), List.of(new SeatRow("1", 10), new SeatRow("2", 10))),
-                    new Section(new SectionCode("B"), List.of(new SeatRow("1", 5)))));
+                    new Section(new SectionCode("B"), List.of(new SeatRow("1", 5)))),
+            Duration.ofMinutes(30));
 
     static final List<SectionPrice> PRICES = List.of(price("A", "750"), price("B", "300"));
 
@@ -61,7 +63,8 @@ class EventTest {
     }
 
     static Event draft(List<SectionPrice> prices) {
-        return Event.draft(EventId.newId(NOW.toEpochMilli()), ORHAN, "Konser", ARENA, NEXT_MONTH, prices, NOW);
+        return Event.draft(
+                EventId.newId(NOW.toEpochMilli()), ORHAN, "Konser", ARENA, NEXT_MONTH, NEXT_MONTH_END, prices, NOW);
     }
 
     @Test
@@ -86,7 +89,10 @@ class EventTest {
 
     @Test
     void eventMustStartInTheFuture() {
-        assertInvalid(() -> Event.draft(EventId.newId(0), ORHAN, "Konser", ARENA, NOW, PRICES, NOW), "INV-VAL-0004");
+        assertInvalid(
+                () -> Event.draft(
+                        EventId.newId(0), ORHAN, "Konser", ARENA, NOW, NOW.plus(Duration.ofHours(2)), PRICES, NOW),
+                "INV-VAL-0004");
     }
 
     /**
@@ -96,18 +102,20 @@ class EventTest {
      */
     @Test
     void nameMustNotBeBlank() {
-        assertInvalid(() -> Event.draft(EventId.newId(0), ORHAN, " ", ARENA, NEXT_MONTH, PRICES, NOW), "INV-VAL-0001");
+        assertInvalid(
+                () -> Event.draft(EventId.newId(0), ORHAN, " ", ARENA, NEXT_MONTH, NEXT_MONTH_END, PRICES, NOW),
+                "INV-VAL-0001");
     }
 
-    /** ADR-0031: etkinlik salonundadır; salonun her bölümünün fiyatı var. */
+    /** ADR-0031: etkinlik kaynağındadır; kaynağın her bölümünün fiyatı var. */
     @Nested
     class Pricing {
 
         @Test
-        void theEventKeepsItsVenueAndOnePricePerSection() {
+        void theEventKeepsItsResourceAndOnePricePerSection() {
             Event draft = draft();
 
-            assertThat(draft.venueId()).isEqualTo(ARENA.id());
+            assertThat(draft.resourceId()).isEqualTo(ARENA.id());
             assertThat(draft.prices())
                     .containsOnlyKeys(new SectionCode("A"), new SectionCode("B"))
                     .containsEntry(new SectionCode("A"), Money.of(new BigDecimal("750.00"), "TRY"));
@@ -119,7 +127,7 @@ class EventTest {
         }
 
         @Test
-        void aPriceForASectionTheVenueDoesNotHaveIsRejected() {
+        void aPriceForASectionTheResourceDoesNotHaveIsRejected() {
             assertInvalid(() -> draft(List.of(price("A", "750"), price("B", "300"), price("C", "1"))), "INV-VAL-0013");
         }
 
@@ -136,14 +144,15 @@ class EventTest {
             assertInvalid(() -> draft(List.of(price("A", "750"), euro)), "INV-VAL-0015");
         }
 
-        /** Sahiplik önce: başkasının salonunu deneyen, fiyat hatasından salonun bölümlerini öğrenmez. */
+        /** Sahiplik önce: başkasının kaynağını deneyen, fiyat hatasından kaynağın bölümlerini öğrenmez. */
         @Test
-        void onlyTheOwnerOfTheVenueOpensEventsInIt() {
+        void onlyTheOwnerOfTheResourceOpensEventsInIt() {
             assertRejected(
-                    () -> Event.draft(EventId.newId(0), ZEYNEP, "Konser", ARENA, NEXT_MONTH, List.of(), NOW),
+                    () -> Event.draft(
+                            EventId.newId(0), ZEYNEP, "Konser", ARENA, NEXT_MONTH, NEXT_MONTH_END, List.of(), NOW),
                     Reason.ACCESS_DENIED,
                     "INV-BUS-0007");
-            assertThat(Event.draft(EventId.newId(0), ADA, "Konser", ARENA, NEXT_MONTH, PRICES, NOW)
+            assertThat(Event.draft(EventId.newId(0), ADA, "Konser", ARENA, NEXT_MONTH, NEXT_MONTH_END, PRICES, NOW)
                             .providerId())
                     .isEqualTo(ADA.asProvider());
         }
@@ -175,6 +184,25 @@ class EventTest {
         assertRejected(() -> cancelled.cancel(ORHAN), Reason.CONFLICT, "INV-BUS-0003");
         assertRejected(
                 () -> cancelled.reschedule(NEXT_MONTH.plusSeconds(60), NOW, ORHAN), Reason.CONFLICT, "INV-BUS-0003");
+    }
+
+    /** ADR-0036: etkinliğin bir sonu var; sıfır ya da eksi süre olmaz. */
+    @Test
+    void theEndMustBeAfterTheStart() {
+        assertInvalid(
+                () -> Event.draft(EventId.newId(0), ORHAN, "Konser", ARENA, NEXT_MONTH, NEXT_MONTH, PRICES, NOW),
+                "INV-VAL-0024");
+        assertThat(draft().schedule().duration()).isEqualTo(Duration.ofHours(2));
+    }
+
+    /** Ertelenen etkinliğin süresi korunur; kapladığı aralık bitiş ve kaynağın hazırlık süresi (30 dakika). */
+    @Test
+    void rescheduleKeepsTheDurationAndTheOccupancyAddsTheTurnover() {
+        Instant later = NEXT_MONTH.plus(Duration.ofDays(7));
+        Event moved = draft().reschedule(later, NOW, ORHAN);
+
+        assertThat(moved.endsAt()).isEqualTo(later.plus(Duration.ofHours(2)));
+        assertThat(moved.occupancyOn(ARENA)).isEqualTo(new TimeRange(later, later.plus(Duration.ofMinutes(150))));
     }
 
     @Test

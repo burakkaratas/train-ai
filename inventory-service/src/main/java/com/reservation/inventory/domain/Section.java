@@ -5,7 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Salonun bir bölümü ve sıraları, salondaki sırasıyla. Aynı bölümde aynı adlı iki sıra olmaz. */
+/** Kaynağın bir bölümü ve sıraları, kaynaktaki sırasıyla. Aynı bölümde aynı adlı iki sıra olmaz. */
 public record Section(SectionCode code, List<SeatRow> rows) {
 
     public Section {

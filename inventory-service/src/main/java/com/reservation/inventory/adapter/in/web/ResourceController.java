@@ -1,0 +1,98 @@
+package com.reservation.inventory.adapter.in.web;
+
+import com.reservation.inventory.application.port.in.ResourceCommands;
+import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
+import com.reservation.inventory.application.port.in.ResourceQueries;
+import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.ResourceId;
+import com.reservation.platform.security.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+/**
+ * Kaynak REST API'si, sürüm 1 (ADR-0031). Kaynağı sağlayıcı tanımlar; oturma planını herkes görür. Kaynak değişmez:
+ * güncelleme ve silme uç noktası yok, düzen değişirse yeni kaynak tanımlanır.
+ */
+@Tag(name = "resources", description = "Kaynaklar: oturma düzeni (bölüm, sıra, koltuk) ve program")
+@RestController
+@RequestMapping("/api/v{version}/resources")
+class ResourceController {
+
+    private final ResourceCommands commands;
+    private final ResourceQueries queries;
+
+    ResourceController(ResourceCommands commands, ResourceQueries queries) {
+        this.commands = commands;
+        this.queries = queries;
+    }
+
+    @PostMapping(version = "1")
+    @PreAuthorize("hasRole('PROVIDER')")
+    @Operation(
+            operationId = "defineResource",
+            summary = "Kaynak tanımlar",
+            description =
+                    "Sahibi token'daki kullanıcıdır; kaynakta yalnızca sahibi ve ADMIN etkinlik açar. En çok 20.000"
+                            + " koltuk, bir sırada en çok 200.")
+    @ApiResponse(
+            responseCode = "201",
+            description = "Tanımlandı",
+            headers = @Header(name = "Location", description = "Yeni kaynağın adresi"))
+    @ApiResponse(
+            responseCode = "400",
+            description = "Gövde geçersiz (`PLT-VAL-0001`) ya da düzen kurallara uymuyor (`INV-VAL-0006` ..."
+                    + " `INV-VAL-0011`, `INV-VAL-0017`, `INV-VAL-0019`, `INV-VAL-0020`)"
+                    + " ya da hazırlık süresi 0 ile 1440 dakika arasında değil (`INV-VAL-0025`)")
+    ResponseEntity<ResourceResponse> define(@Valid @RequestBody DefineResourceRequest request, AuthenticatedUser user) {
+        var resource = commands.define(
+                new DefineResourceCommand(request.name(), request.toDomain(), request.turnover()),
+                new Requester(user.id(), user.isAdmin()));
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(resource.id())
+                .toUri();
+        return ResponseEntity.created(location).body(ResourceResponse.from(resource));
+    }
+
+    @GetMapping(path = "/{id}/schedule", version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "getResourceSchedule",
+            summary = "Kaynağın programını döner",
+            description = "[from, to) ile kesişen yayınlanmış etkinlikler, başlangıca göre: salonun seansları, odanın"
+                    + " haftası. Taslaklar görünmez. En çok 31 gün.")
+    @ApiResponse(responseCode = "200", description = "Program")
+    @ApiResponse(
+            responseCode = "400",
+            description = "to, from'dan sonra değil ya da aralık 31 günden uzun (`INV-VAL-0026`); parametre eksik"
+                    + " (`PLT-VAL-0001`)")
+    @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")
+    ScheduleResponse schedule(@PathVariable UUID id, @RequestParam Instant from, @RequestParam Instant to) {
+        return ScheduleResponse.from(id, from, to, queries.schedule(new ResourceId(id), from, to));
+    }
+
+    @GetMapping(path = "/{id}", version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(operationId = "getResource", summary = "Kaynağın oturma planını döner")
+    @ApiResponse(responseCode = "200", description = "Kaynak")
+    @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")
+    ResourceResponse get(@PathVariable UUID id) {
+        return ResourceResponse.from(queries.get(new ResourceId(id)));
+    }
+}

@@ -49,7 +49,7 @@ class EventApiIT {
         var created = client.post()
                 .uri("/api/v1/events")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(TestEvents.body("Konser", TestEvents.venue(client, token), startsAt))
+                .body(TestEvents.body("Konser", TestEvents.resource(client, token), startsAt))
                 .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
@@ -98,9 +98,9 @@ class EventApiIT {
 
     @Test
     void listIsPagedWithCursor() {
-        var venue = TestEvents.venue(client, token);
+        var resource = TestEvents.resource(client, token);
         for (int i = 0; i < 3; i++) {
-            TestEvents.create(client, token, venue);
+            TestEvents.create(client, token, resource);
         }
 
         client.get()
@@ -115,8 +115,8 @@ class EventApiIT {
     }
 
     /**
-     * Koltuklar yayınlanınca salonun düzeninden oluşur (ADR-0031): taslakta yok (409), yayından sonra bölüm bölüm, sıra ve
-     * numara sırasıyla, fiyatıyla. Salonu ve koltukları müşteri de görür.
+     * Koltuklar yayınlanınca kaynağın düzeninden oluşur (ADR-0031): taslakta yok (409), yayından sonra bölüm bölüm, sıra ve
+     * numara sırasıyla, fiyatıyla. Kaynağı ve koltukları müşteri de görür.
      */
     @Test
     void seatsAreCreatedWhenTheEventIsPublished() {

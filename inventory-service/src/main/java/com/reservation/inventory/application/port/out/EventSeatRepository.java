@@ -22,7 +22,7 @@ import java.util.Optional;
 public interface EventSeatRepository {
 
     /**
-     * Etkinliğin koltuklarını salonunun düzeninden oluşturur, hepsi {@code AVAILABLE}. Tek bir SQL cümlesi
+     * Etkinliğin koltuklarını kaynağının düzeninden oluşturur, hepsi {@code AVAILABLE}. Tek bir SQL cümlesi
      * ({@code INSERT ... SELECT}): koltuk sayısı kadar cümle değil. Kaç koltuk oluştuğunu döner.
      */
     int createFor(Event event);

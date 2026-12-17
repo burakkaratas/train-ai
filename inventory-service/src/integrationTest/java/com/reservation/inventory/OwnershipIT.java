@@ -31,15 +31,15 @@ class OwnershipIT {
     @Autowired
     RestTestClient client;
 
-    /** orhan'ın salonu ve taslak etkinliği. */
-    UUID orhansVenue = new UUID(0, 0);
+    /** orhan'ın kaynağı ve taslak etkinliği. */
+    UUID orhansResource = new UUID(0, 0);
 
     String eventId = "";
 
     @BeforeEach
     void orhanCreatesAnEvent() {
-        orhansVenue = TestEvents.venue(client, ReservationKeycloak.accessToken("orhan"));
-        eventId = TestEvents.create(client, ReservationKeycloak.accessToken("orhan"), orhansVenue);
+        orhansResource = TestEvents.resource(client, ReservationKeycloak.accessToken("orhan"));
+        eventId = TestEvents.create(client, ReservationKeycloak.accessToken("orhan"), orhansResource);
     }
 
     @Test
@@ -48,20 +48,20 @@ class OwnershipIT {
                 .uri("/api/v1/events")
                 .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("ayse")))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(TestEvents.body("X", orhansVenue, Instant.now().plus(Duration.ofDays(3))))
+                .body(TestEvents.body("X", orhansResource, Instant.now().plus(Duration.ofDays(3))))
                 .exchange()
                 .expectStatus()
                 .isForbidden();
     }
 
-    /** ADR-0031: başkasının salonunda etkinlik açılmaz (403); salonun oturma planını herkes görür. */
+    /** ADR-0031: başkasının kaynağında etkinlik açılmaz (403); kaynağın oturma planını herkes görür. */
     @Test
-    void onlyTheOwnerOpensEventsInAVenue() {
+    void onlyTheOwnerOpensEventsInAResource() {
         client.post()
                 .uri("/api/v1/events")
                 .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("zeynep")))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(TestEvents.body("Zeynep", orhansVenue, Instant.now().plus(Duration.ofDays(3))))
+                .body(TestEvents.body("Zeynep", orhansResource, Instant.now().plus(Duration.ofDays(3))))
                 .exchange()
                 .expectStatus()
                 .isForbidden()
@@ -69,15 +69,15 @@ class OwnershipIT {
                 .jsonPath("$.errorCode")
                 .isEqualTo("INV-BUS-0007");
         client.post()
-                .uri("/api/v1/venues")
+                .uri("/api/v1/resources")
                 .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("ayse")))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(TestEvents.VENUE)
+                .body(TestEvents.RESOURCE)
                 .exchange()
                 .expectStatus()
                 .isForbidden();
         client.get()
-                .uri("/api/v1/venues/{id}", orhansVenue)
+                .uri("/api/v1/resources/{id}", orhansResource)
                 .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("ayse")))
                 .exchange()
                 .expectBody()

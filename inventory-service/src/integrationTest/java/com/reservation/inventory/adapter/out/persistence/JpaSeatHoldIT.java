@@ -9,14 +9,14 @@ import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.ProviderId;
+import com.reservation.inventory.domain.Resource;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SeatHold;
 import com.reservation.inventory.domain.SeatId;
 import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.SeatStatus;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
-import com.reservation.inventory.domain.Venue;
-import com.reservation.inventory.domain.VenueId;
 import com.reservation.platform.test.SqlStatements;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
@@ -45,7 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * yarış testi hariç: o iki ayrı işlem ister.
  */
 @DataJpaTest
-@Import({JpaVenueRepository.class, JpaEventRepository.class, JpaEventSeatRepository.class})
+@Import({JpaResourceRepository.class, JpaEventRepository.class, JpaEventSeatRepository.class})
 class JpaSeatHoldIT {
 
     private static final UUID ORHAN = UUID.fromString("11111111-1111-4111-8111-111111111111");
@@ -56,7 +56,7 @@ class JpaSeatHoldIT {
     private static final SectionCode A = new SectionCode("A");
 
     @Autowired
-    private JpaVenueRepository venues;
+    private JpaResourceRepository resources;
 
     @Autowired
     private JpaEventRepository events;
@@ -208,18 +208,20 @@ class JpaSeatHoldIT {
     }
 
     private Event publishedEventWithSeats() {
-        Venue venue = new Venue(
-                VenueId.newId(clock++),
+        Resource resource = new Resource(
+                ResourceId.newId(clock++),
                 new ProviderId(ORHAN),
-                "Salon",
-                List.of(new Section(A, List.of(new SeatRow("1", 3)))));
-        venues.add(venue);
+                "Kaynak",
+                List.of(new Section(A, List.of(new SeatRow("1", 3)))),
+                Duration.ZERO);
+        resources.add(resource);
         Event event = new Event(
                 EventId.newId(clock++),
                 new ProviderId(ORHAN),
                 "Konser",
-                venue.id(),
+                resource.id(),
                 NOW.plus(Duration.ofDays(10)),
+                NOW.plus(Duration.ofDays(10)).plus(Duration.ofHours(2)),
                 Map.of(A, Money.of(BigDecimal.TEN, "TRY")),
                 EventStatus.PUBLISHED,
                 0);
@@ -275,11 +277,11 @@ class JpaSeatHoldIT {
     /** Yarış testi işlemsiz: kendi satırlarını siler, başka testlerin satırlarına dokunmaz. */
     private void delete(Event event) {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-        UUID venue = event.venueId().value();
+        UUID resource = event.resourceId().value();
         jdbc.update("delete from event_seat where event_id = ?", event.id().value());
         jdbc.update("delete from event_price where event_id = ?", event.id().value());
         jdbc.update("delete from event where id = ?", event.id().value());
-        jdbc.update("delete from venue_row where venue_id = ?", venue);
-        jdbc.update("delete from venue where id = ?", venue);
+        jdbc.update("delete from resource_row where resource_id = ?", resource);
+        jdbc.update("delete from resource where id = ?", resource);
     }
 }

@@ -4,8 +4,9 @@ import com.reservation.inventory.application.port.in.EventCommands;
 import com.reservation.inventory.application.port.in.EventQueries;
 import com.reservation.inventory.application.port.out.EventRepository;
 import com.reservation.inventory.application.port.out.EventSeatRepository;
+import com.reservation.inventory.application.port.out.ResourceOccupancy;
+import com.reservation.inventory.application.port.out.ResourceRepository;
 import com.reservation.inventory.application.port.out.SeatHoldStore;
-import com.reservation.inventory.application.port.out.VenueRepository;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSeat;
@@ -15,6 +16,7 @@ import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.SeatId;
 import com.reservation.inventory.domain.SeatStatus;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.TimeRange;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -48,20 +50,23 @@ class EventService implements EventCommands, EventQueries {
     private static final Logger LOG = LoggerFactory.getLogger(EventService.class);
 
     private final EventRepository events;
-    private final VenueRepository venues;
+    private final ResourceRepository resources;
     private final EventSeatRepository eventSeats;
+    private final ResourceOccupancy occupancy;
     private final SeatHoldStore holds;
     private final Clock clock;
 
     EventService(
             EventRepository events,
-            VenueRepository venues,
+            ResourceRepository resources,
             EventSeatRepository eventSeats,
+            ResourceOccupancy occupancy,
             SeatHoldStore holds,
             Clock clock) {
         this.events = events;
-        this.venues = venues;
+        this.resources = resources;
         this.eventSeats = eventSeats;
+        this.occupancy = occupancy;
         this.holds = holds;
         this.clock = clock;
     }
@@ -73,29 +78,56 @@ class EventService implements EventCommands, EventQueries {
                 EventId.newId(now.toEpochMilli()),
                 requester,
                 command.name(),
-                VenueService.find(venues, command.venueId()),
+                ResourceService.find(resources, command.resourceId()),
                 command.startsAt(),
+                command.endsAt(),
                 command.prices(),
                 now);
         events.add(event);
         return event;
     }
 
+    /**
+     * Önce kaynak kaplanır, sonra koltuklar oluşur (ADR-0036). Çakışmada 409 fırlar, işlem geri alınır: etkinlik taslak
+     * kalır, koltuk oluşmaz.
+     */
     @Override
     public Event publish(EventId id, ExpectedVersion expected, Requester requester) {
         Event published = update(id, expected, requester, event -> event.publish(requester));
+        occupy(published);
         eventSeats.createFor(published);
         return published;
     }
 
+    /**
+     * Yayınlanmış etkinlik ertelenirse eski aralık bırakılır, yeni aralık kaplanır; ikisi aynı işlemde. Yeni aralık
+     * başka bir etkinlikle kesişirse 409 ve işlem geri alınır: eski aralık da geri gelir. Etkinliğin eski aralığı yeni
+     * aralığıyla kesişebilir (bir saat ileri almak): önce bıraktığı için kendisiyle çakışmaz.
+     */
     @Override
     public Event reschedule(EventId id, Instant newStartsAt, ExpectedVersion expected, Requester requester) {
-        return update(id, expected, requester, event -> event.reschedule(newStartsAt, clock.instant(), requester));
+        Event rescheduled =
+                update(id, expected, requester, event -> event.reschedule(newStartsAt, clock.instant(), requester));
+        if (rescheduled.status() == EventStatus.PUBLISHED) {
+            occupancy.release(id);
+            occupy(rescheduled);
+        }
+        return rescheduled;
     }
 
+    /** İptal edilen etkinlik kaynağı bırakır: aynı aralıkta başka bir etkinlik yayınlanabilir. */
     @Override
     public Event cancel(EventId id, ExpectedVersion expected, Requester requester) {
-        return update(id, expected, requester, event -> event.cancel(requester));
+        Event cancelled = update(id, expected, requester, event -> event.cancel(requester));
+        occupancy.release(id);
+        return cancelled;
+    }
+
+    private void occupy(Event event) {
+        TimeRange range = event.occupancyOn(ResourceService.find(resources, event.resourceId()));
+        if (!occupancy.occupy(event.resourceId(), event.id(), range)) {
+            throw new BusinessException(Reason.CONFLICT, "INV-BUS-0013", range.start(), range.end());
+        }
     }
 
     @Override

@@ -1,0 +1,17 @@
+package com.reservation.inventory.application.port.in;
+
+import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.Resource;
+import com.reservation.inventory.domain.Section;
+import java.time.Duration;
+import java.util.List;
+
+/** Giriş portu: kaynak tanımlamak (ADR-0031, ADR-0036). Kaynak tanımlandıktan sonra değişmez; değiştiren komut yok. */
+public interface ResourceCommands {
+
+    /** Kaynağın sahibi, isteği yapan kullanıcı olur. */
+    Resource define(DefineResourceCommand command, Requester requester);
+
+    /** {@code turnover}: bir etkinlik bittikten sonra kaynağın hazırlanma süresi (ADR-0036), 0 ile 24 saat arası. */
+    record DefineResourceCommand(String name, List<Section> sections, Duration turnover) {}
+}

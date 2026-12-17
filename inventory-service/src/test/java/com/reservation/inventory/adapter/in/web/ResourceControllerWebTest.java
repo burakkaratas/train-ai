@@ -1,0 +1,173 @@
+package com.reservation.inventory.adapter.in.web;
+
+import static com.reservation.inventory.adapter.in.web.EventControllerWebTest.ORHAN_ID;
+import static com.reservation.inventory.adapter.in.web.EventControllerWebTest.customer;
+import static com.reservation.inventory.adapter.in.web.EventControllerWebTest.provider;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import com.reservation.inventory.application.port.in.ResourceCommands;
+import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
+import com.reservation.inventory.application.port.in.ResourceQueries;
+import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.Occupation;
+import com.reservation.inventory.domain.ProviderId;
+import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.Resource;
+import com.reservation.inventory.domain.ResourceId;
+import com.reservation.inventory.domain.SeatRow;
+import com.reservation.inventory.domain.Section;
+import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.TimeRange;
+import com.reservation.platform.error.BusinessException;
+import com.reservation.platform.error.BusinessException.Reason;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+/** Kaynak API'sinin HTTP çevirisi (ADR-0031). Kurallar domain'de: {@code ResourceTest}. */
+@WebMvcTest(ResourceController.class)
+class ResourceControllerWebTest {
+
+    static final ResourceId ID = new ResourceId(UUID.fromString("019b1c3e-0000-7000-8000-000000000001"));
+    static final List<Section> SECTIONS =
+            List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 20), new SeatRow("2", 22))));
+    static final Resource RESOURCE =
+            new Resource(ID, new ProviderId(ORHAN_ID), "Ankara Arena", SECTIONS, Duration.ofMinutes(30));
+    static final String BODY = """
+            {"name":"Ankara Arena","turnoverMinutes":30,
+             "sections":[{"code":"A","rows":[{"label":"1","seats":20},{"label":"2","seats":22}]}]}
+            """;
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @MockitoBean
+    ResourceCommands commands;
+
+    @MockitoBean
+    ResourceQueries queries;
+
+    @Test
+    void defineReturns201WithTheSeatPlan() {
+        given(commands.define(any(), any())).willReturn(RESOURCE);
+
+        assertThat(mvc.post()
+                        .with(provider())
+                        .uri("/api/v1/resources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .hasStatus(201)
+                .hasHeader("Location", "http://localhost/api/v1/resources/" + ID)
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"name":"Ankara Arena","seats":42,"turnoverMinutes":30,
+                         "sections":[{"code":"A","seats":42,"rows":[{"label":"1","seats":20},{"label":"2","seats":22}]}]}
+                        """);
+        then(commands)
+                .should()
+                .define(
+                        new DefineResourceCommand("Ankara Arena", SECTIONS, Duration.ofMinutes(30)),
+                        Requester.user(ORHAN_ID));
+    }
+
+    @Test
+    void customerCannotDefineAResource() {
+        assertThat(mvc.post()
+                        .with(customer())
+                        .uri("/api/v1/resources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY))
+                .hasStatus(403);
+        verifyNoInteractions(commands);
+    }
+
+    /** Kural ihlali domain'den gelir; burada yalnızca 400'e çevrildiği görülür. */
+    @Test
+    void anInvalidLayoutIsRejected() {
+        assertThat(mvc.post()
+                        .with(provider())
+                        .uri("/api/v1/resources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Kaynak","sections":[{"code":"A","rows":[{"label":"1","seats":201}]}]}
+                                """))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("INV-VAL-0010");
+        verifyNoInteractions(commands);
+    }
+
+    @Test
+    void unknownResourceIs404() {
+        given(queries.get(ID)).willThrow(new BusinessException(Reason.NOT_FOUND, "INV-BUS-0006", ID.value()));
+
+        assertThat(mvc.get().with(customer()).uri("/api/v1/resources/{id}", ID))
+                .hasStatus(404)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("INV-BUS-0006");
+    }
+
+    /** Hazırlık süresi verilmezse 0: kaynağın arka arkaya etkinlikleri arasında boşluk gerekmez. */
+    @Test
+    void theTurnoverDefaultsToZero() {
+        given(commands.define(any(), any())).willReturn(RESOURCE);
+
+        assertThat(mvc.post()
+                        .with(provider())
+                        .uri("/api/v1/resources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Arena","sections":[{"code":"A","rows":[{"label":"1","seats":20},{"label":"2","seats":22}]}]}
+                                """))
+                .hasStatus(201);
+        then(commands)
+                .should()
+                .define(new DefineResourceCommand("Arena", SECTIONS, Duration.ZERO), Requester.user(ORHAN_ID));
+    }
+
+    /** Program (ADR-0036): etkinlik, kendi aralığı ve kaynağın yeniden boşaldığı an. */
+    @Test
+    void theScheduleListsTheOccupations() {
+        Instant from = Instant.parse("2027-01-15T00:00:00Z");
+        Instant to = Instant.parse("2027-01-16T00:00:00Z");
+        EventId event = EventId.parse("019b1c3e-7a2f-7c41-9e0a-3f5d8b2a1c77");
+        given(queries.schedule(ID, from, to))
+                .willReturn(List.of(new Occupation(
+                        event,
+                        "Matine",
+                        new TimeRange(Instant.parse("2027-01-15T14:00:00Z"), Instant.parse("2027-01-15T16:00:00Z")),
+                        new TimeRange(Instant.parse("2027-01-15T14:00:00Z"), Instant.parse("2027-01-15T16:30:00Z")))));
+
+        assertThat(mvc.get().with(customer()).uri("/api/v1/resources/{id}/schedule?from={from}&to={to}", ID, from, to))
+                .hasStatus(200)
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"resourceId":"019b1c3e-0000-7000-8000-000000000001",
+                         "from":"2027-01-15T00:00:00Z","to":"2027-01-16T00:00:00Z",
+                         "entries":[{"eventId":"019b1c3e-7a2f-7c41-9e0a-3f5d8b2a1c77","name":"Matine",
+                                     "startsAt":"2027-01-15T14:00:00Z","endsAt":"2027-01-15T16:00:00Z",
+                                     "occupiedUntil":"2027-01-15T16:30:00Z"}]}
+                        """);
+    }
+
+    /** {@code from} ve {@code to} zorunlu. */
+    @Test
+    void theScheduleNeedsAWindow() {
+        assertThat(mvc.get().with(customer()).uri("/api/v1/resources/{id}/schedule?from=2027-01-15T00:00:00Z", ID))
+                .hasStatus(400);
+        verifyNoInteractions(queries);
+    }
+}

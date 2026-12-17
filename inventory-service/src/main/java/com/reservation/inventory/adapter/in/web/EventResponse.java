@@ -11,8 +11,8 @@ import java.util.UUID;
 /**
  * Bir etkinliğin API görünümü. Domain nesnesi doğrudan JSON'a çevrilmez.
  *
- * @param prices bölüm başına fiyat, bölüm koduna göre sıralı (ADR-0031). Kapasite yok: salonun koltuk sayısı
- *     ({@code GET /api/v1/venues/{venueId}}).
+ * @param prices bölüm başına fiyat, bölüm koduna göre sıralı (ADR-0031). Kapasite yok: kaynağın koltuk sayısı
+ *     ({@code GET /api/v1/resources/{resourceId}}).
  * @param version tek etkinlik yanıtlarında {@code ETag} başlığının değeri (ADR-0028). Listede başlık yok; istemci
  *     sürümü buradan okur ve {@code If-Match: "<version>"} olarak gönderir.
  */
@@ -20,8 +20,9 @@ record EventResponse(
         UUID id,
         UUID providerId,
         String name,
-        UUID venueId,
+        UUID resourceId,
         Instant startsAt,
+        Instant endsAt,
         List<SectionPriceResponse> prices,
         EventStatus status,
 
@@ -33,8 +34,9 @@ record EventResponse(
                 event.id().value(),
                 event.providerId().value(),
                 event.name(),
-                event.venueId().value(),
+                event.resourceId().value(),
                 event.startsAt(),
+                event.endsAt(),
                 event.prices().entrySet().stream()
                         .sorted(Map.Entry.comparingByKey())
                         .map(entry ->

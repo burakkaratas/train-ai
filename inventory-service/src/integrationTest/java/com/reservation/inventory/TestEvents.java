@@ -13,16 +13,16 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * IT'lerin ortak hazırlığı, HTTP üzerinden (ADR-0031): etkinlik bir salonda açılır, salonun her bölümüne fiyat verilir.
+ * IT'lerin ortak hazırlığı, HTTP üzerinden (ADR-0031): etkinlik bir kaynakta açılır, kaynağın her bölümüne fiyat verilir.
  *
- * <p>Test salonu: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 koltuk.
+ * <p>Test kaynağı: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 koltuk.
  */
 final class TestEvents {
 
     /** Yanıttan sadece kimlik. Ham {@code Map} yerine tip: -Werror altında unchecked uyarısı vermez. */
     record Created(String id) {}
 
-    static final Map<String, Object> VENUE = Map.of(
+    static final Map<String, Object> RESOURCE = Map.of(
             "name",
             "Ankara Arena",
             "sections",
@@ -36,20 +36,22 @@ final class TestEvents {
         return Map.of("label", label, "seats", seats);
     }
 
-    /** {@code token}'ın sahibi olduğu yeni bir test salonu. */
-    static UUID venue(RestTestClient client, String token) {
-        return UUID.fromString(post(client, token, "/api/v1/venues", VENUE));
+    /** {@code token}'ın sahibi olduğu yeni bir test kaynağı. */
+    static UUID resource(RestTestClient client, String token) {
+        return UUID.fromString(post(client, token, "/api/v1/resources", RESOURCE));
     }
 
     /** {@code POST /api/v1/events} gövdesi: A 750 TRY, B 300 TRY. */
-    static Map<String, Object> body(String name, UUID venue, Instant startsAt) {
+    static Map<String, Object> body(String name, UUID resource, Instant startsAt) {
         return Map.of(
                 "name",
                 name,
-                "venueId",
-                venue,
+                "resourceId",
+                resource,
                 "startsAt",
                 startsAt,
+                "endsAt",
+                startsAt.plus(Duration.ofHours(2)),
                 "prices",
                 List.of(price("A", "750"), price("B", "300")));
     }
@@ -58,18 +60,18 @@ final class TestEvents {
         return Map.of("section", section, "amount", new BigDecimal(amount), "currency", "TRY");
     }
 
-    /** Beş gün sonraki bir etkinlik, verilen salonda. */
-    static String create(RestTestClient client, String token, UUID venue) {
+    /** Beş gün sonraki bir etkinlik, verilen kaynakta. */
+    static String create(RestTestClient client, String token, UUID resource) {
         return post(
                 client,
                 token,
                 "/api/v1/events",
-                body("Konser", venue, Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS)));
+                body("Konser", resource, Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS)));
     }
 
-    /** Beş gün sonraki bir etkinlik, kendi yeni salonunda. */
+    /** Beş gün sonraki bir etkinlik, kendi yeni kaynağında. */
     static String create(RestTestClient client, String token) {
-        return create(client, token, venue(client, token));
+        return create(client, token, resource(client, token));
     }
 
     private static String post(RestTestClient client, String token, String uri, Map<String, Object> body) {

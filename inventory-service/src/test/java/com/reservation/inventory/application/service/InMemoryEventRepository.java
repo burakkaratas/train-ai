@@ -61,8 +61,9 @@ class InMemoryEventRepository implements EventRepository {
                 event.id(),
                 event.providerId(),
                 event.name(),
-                event.venueId(),
+                event.resourceId(),
                 event.startsAt(),
+                event.endsAt(),
                 event.prices(),
                 event.status(),
                 version);

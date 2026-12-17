@@ -29,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Bölümler art arda çalışır; yarış ve seyirci aynı anda:
  *
  * <ol>
- *   <li><b>Hazırlık</b> (1 kullanıcı): Keycloak'tan token'lar, iki koltuklu bir salon, yayınlanmış bir etkinlik. Her
+ *   <li><b>Hazırlık</b> (1 kullanıcı): Keycloak'tan token'lar, iki koltuklu bir kaynak, yayınlanmış bir etkinlik. Her
  *       koşu kendi etkinliğini kurar: önceki koşunun tutuşu sonucu bozmaz.
  *   <li><b>Isınma</b> (saniyede {@code loadtest.warmupRate} istek, {@code loadtest.warmupSeconds} saniye): aynı
  *       istek ikinci koltuğa. Yeni açılmış servisin JIT'i soğuktur; yarış soğuk sunucuda ölçülürse p95 yaklaşık 500 ms daha
@@ -90,19 +90,20 @@ public final class SameSeatHoldSimulation extends Simulation {
 
     private final ScenarioBuilder setup = scenario("hazırlık")
             .exec(token("orhan"), token("ayse"), token("john"))
-            .exec(http("salon")
-                    .post("/api/v1/venues")
+            .exec(http("kaynak")
+                    .post("/api/v1/resources")
                     .header("Authorization", "Bearer #{orhan}")
                     .body(StringBody("""
                             {"name":"Yük Testi Sahnesi","sections":[{"code":"A","rows":[{"label":"1","seats":2}]}]}"""))
                     .asJson()
-                    .check(status().is(201), jmesPath("id").saveAs("venueId")))
+                    .check(status().is(201), jmesPath("id").saveAs("resourceId")))
             .exec(http("etkinlik")
                     .post("/api/v1/events")
                     .header("Authorization", "Bearer #{orhan}")
-                    .body(StringBody(session -> """
-                            {"name":"Yük Testi","venueId":"%s","startsAt":"%s",\
-                            "prices":[{"section":"A","amount":200,"currency":"TRY"}]}""".formatted(session.getString("venueId"), aMonthFromNow())))
+                    .body(StringBody(session ->
+                            """
+                            {"name":"Yük Testi","resourceId":"%s","startsAt":"%s","endsAt":"%s",\
+                            "prices":[{"section":"A","amount":200,"currency":"TRY"}]}""".formatted(session.getString("resourceId"), aMonthFromNow(0), aMonthFromNow(2))))
                     .asJson()
                     .check(status().is(201), jmesPath("id").saveAs("eventId")))
             .exec(http("yayınla")
@@ -208,10 +209,11 @@ public final class SameSeatHoldSimulation extends Simulation {
                 .check(status().is(200), jmesPath("access_token").saveAs(username)));
     }
 
-    /** Etkinlik gelecekte olmalı (INV-VAL); saat başı, saniyesiz. */
-    private static String aMonthFromNow() {
+    /** Etkinlik gelecekte olmalı (INV-VAL); saat başı, saniyesiz. {@code hours}: o kadar saat sonrası (bitiş için). */
+    private static String aMonthFromNow(int hours) {
         return Instant.now()
                 .plus(30, ChronoUnit.DAYS)
+                .plus(hours, ChronoUnit.HOURS)
                 .truncatedTo(ChronoUnit.HOURS)
                 .toString();
     }

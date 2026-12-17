@@ -1,11 +1,11 @@
 package com.reservation.inventory.adapter.out.persistence;
 
 import com.reservation.inventory.domain.ProviderId;
+import com.reservation.inventory.domain.Resource;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
-import com.reservation.inventory.domain.Venue;
-import com.reservation.inventory.domain.VenueId;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
@@ -16,6 +16,7 @@ import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,16 +26,16 @@ import org.hibernate.annotations.Immutable;
 import org.springframework.data.domain.Persistable;
 
 /**
- * {@code venue} tablosunun bir satırı ve sıraları ({@code venue_row}). Salon değişmez ({@code @Immutable}): Hibernate
+ * {@code resource} tablosunun bir satırı ve sıraları ({@code resource_row}). Kaynak değişmez ({@code @Immutable}): Hibernate
  * bu entity için hiç {@code UPDATE} yazmaz.
  *
- * <p>Tabloda bölüm ayrı satır değil: her sıra kendi bölümünün kodunu taşır, sıralar salondaki sırasıyla
+ * <p>Tabloda bölüm ayrı satır değil: her sıra kendi bölümünün kodunu taşır, sıralar kaynaktaki sırasıyla
  * ({@code position}). Domain'in bölüm listesi okurken ardışık sıralardan kurulur.
  */
 @Entity
-@Table(name = "venue")
+@Table(name = "resource")
 @Immutable
-class VenueEntity implements Persistable<UUID> {
+class ResourceEntity implements Persistable<UUID> {
 
     @Id
     private UUID id;
@@ -42,36 +43,40 @@ class VenueEntity implements Persistable<UUID> {
     private UUID ownerId;
     private String name;
 
+    /** Hazırlık süresi, dakika (ADR-0036). Tabloda {@code check}: 0 ile 1440 arası. */
+    private int turnoverMinutes;
+
     @ElementCollection
-    @CollectionTable(name = "venue_row", joinColumns = @JoinColumn(name = "venue_id"))
+    @CollectionTable(name = "resource_row", joinColumns = @JoinColumn(name = "resource_id"))
     @OrderColumn(name = "position")
-    private List<VenueRowEmbeddable> rows = new ArrayList<>();
+    private List<ResourceRowEmbeddable> rows = new ArrayList<>();
 
     @Transient
     private boolean isNew;
 
     @SuppressWarnings("NullAway.Init")
-    protected VenueEntity() {}
+    protected ResourceEntity() {}
 
-    private VenueEntity(Venue venue) {
-        this.id = venue.id().value();
-        this.ownerId = venue.ownerId().value();
-        this.name = venue.name();
-        for (Section section : venue.sections()) {
+    private ResourceEntity(Resource resource) {
+        this.id = resource.id().value();
+        this.ownerId = resource.ownerId().value();
+        this.name = resource.name();
+        this.turnoverMinutes = (int) resource.turnover().toMinutes();
+        for (Section section : resource.sections()) {
             for (SeatRow row : section.rows()) {
-                rows.add(new VenueRowEmbeddable(section.code().value(), row.label(), (short) row.seats()));
+                rows.add(new ResourceRowEmbeddable(section.code().value(), row.label(), (short) row.seats()));
             }
         }
         this.isNew = true;
     }
 
-    static VenueEntity from(Venue venue) {
-        return new VenueEntity(venue);
+    static ResourceEntity from(Resource resource) {
+        return new ResourceEntity(resource);
     }
 
-    Venue toDomain() {
+    Resource toDomain() {
         Map<String, List<SeatRow>> bySection = new LinkedHashMap<>();
-        for (VenueRowEmbeddable row : rows) {
+        for (ResourceRowEmbeddable row : rows) {
             bySection
                     .computeIfAbsent(row.section(), section -> new ArrayList<>())
                     .add(new SeatRow(row.label(), row.seats()));
@@ -79,7 +84,8 @@ class VenueEntity implements Persistable<UUID> {
         List<Section> sections = bySection.entrySet().stream()
                 .map(entry -> new Section(new SectionCode(entry.getKey()), entry.getValue()))
                 .toList();
-        return new Venue(new VenueId(id), new ProviderId(ownerId), name, sections);
+        return new Resource(
+                new ResourceId(id), new ProviderId(ownerId), name, sections, Duration.ofMinutes(turnoverMinutes));
     }
 
     @Override

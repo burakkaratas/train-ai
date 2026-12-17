@@ -43,7 +43,7 @@ class EventQueryPlanIT {
     private static final int ROWS = 100_000;
     private static final int PAGE = 20;
     private static final UUID ORHAN = UUID.fromString("11111111-1111-4111-8111-111111111111");
-    private static final UUID VENUE = UUID.fromString("019b1c3e-0000-7000-8000-000000000001");
+    private static final UUID RESOURCE = UUID.fromString("019b1c3e-0000-7000-8000-000000000001");
     private static final Requester ZEYNEP = Requester.user(UUID.fromString("22222222-2222-4222-8222-222222222222"));
 
     @Autowired
@@ -62,22 +62,22 @@ class EventQueryPlanIT {
     void fillTheTable() {
         // uuidv7(): PostgreSQL 18'in kendi UUID v7 üreteci; uygulamanın ürettiği kimliklerle aynı biçim.
         jdbc.update("""
-                insert into venue (id, owner_id, name) values (?, ?, 'Salon')""", VENUE, ORHAN);
+                insert into resource (id, owner_id, name) values (?, ?, 'Kaynak')""", RESOURCE, ORHAN);
         jdbc.update("""
-                insert into event (id, provider_id, name, venue_id, starts_at, status)
+                insert into event (id, provider_id, name, resource_id, starts_at, ends_at, status)
                 select uuidv7(),
                        case when g % 10 = 0 then ? else gen_random_uuid() end,
-                       'Etkinlik ' || g, ?, now() + interval '30 days',
+                       'Etkinlik ' || g, ?, now() + interval '30 days', now() + interval '30 days 2 hours',
                        case when g % 5 = 0 then 'DRAFT' else 'PUBLISHED' end
-                from generate_series(1, ?) g""", ORHAN, VENUE, ROWS);
+                from generate_series(1, ?) g""", ORHAN, RESOURCE, ROWS);
         ReservationPostgres.analyze(schema, "event");
     }
 
     @AfterAll
     void emptyTheTable() {
         // Yalnızca bu testin satırları: başka testlerin etkinliklerinin fiyatları ve koltukları var (yabancı anahtar).
-        jdbc.update("delete from event where venue_id = ?", VENUE);
-        jdbc.update("delete from venue where id = ?", VENUE);
+        jdbc.update("delete from event where resource_id = ?", RESOURCE);
+        jdbc.update("delete from resource where id = ?", RESOURCE);
         ReservationPostgres.analyze(schema, "event");
     }
 

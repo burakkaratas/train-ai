@@ -37,27 +37,28 @@ class EventTableIT {
     @Autowired
     private JdbcTemplate jdbc;
 
-    private final UUID venue = UUID.randomUUID();
+    private final UUID resource = UUID.randomUUID();
 
     @BeforeEach
-    void insertAVenue() {
-        jdbc.update("insert into venue (id, owner_id, name) values (?, ?, 'Harbiye')", venue, UUID.randomUUID());
+    void insertAResource() {
+        jdbc.update("insert into resource (id, owner_id, name) values (?, ?, 'Harbiye')", resource, UUID.randomUUID());
     }
 
-    /** Yalnızca bu testin salonu ve etkinlikleri: başka testlerin kalıcı satırlarına dokunulmaz. */
+    /** Yalnızca bu testin kaynağı ve etkinlikleri: başka testlerin kalıcı satırlarına dokunulmaz. */
     @AfterEach
     void deleteRows() {
-        String events = "(select id from event where venue_id = ?)";
-        jdbc.update("delete from event_seat where event_id in " + events, venue);
-        jdbc.update("delete from event_price where event_id in " + events, venue);
-        jdbc.update("delete from event where venue_id = ?", venue);
-        jdbc.update("delete from venue_row where venue_id = ?", venue);
-        jdbc.update("delete from venue where id = ?", venue);
+        String events = "(select id from event where resource_id = ?)";
+        jdbc.update("delete from resource_occupancy where resource_id = ?", resource);
+        jdbc.update("delete from event_seat where event_id in " + events, resource);
+        jdbc.update("delete from event_price where event_id in " + events, resource);
+        jdbc.update("delete from event where resource_id = ?", resource);
+        jdbc.update("delete from resource_row where resource_id = ?", resource);
+        jdbc.update("delete from resource where id = ?", resource);
     }
 
     @Test
     void storesAnEvent() {
-        UUID id = insert("Konser", venue, "DRAFT");
+        UUID id = insert("Konser", resource, "DRAFT");
 
         assertThat(jdbc.queryForObject("select name from event where id = ?", String.class, id))
                 .isEqualTo("Konser");
@@ -68,22 +69,49 @@ class EventTableIT {
 
     @Test
     void nameMustNotBeBlank() {
-        assertViolation(CHECK_VIOLATION, () -> insert("  ", venue, "DRAFT"));
+        assertViolation(CHECK_VIOLATION, () -> insert("  ", resource, "DRAFT"));
     }
 
     @Test
     void statusMustBeKnown() {
-        assertViolation(CHECK_VIOLATION, () -> insert("Konser", venue, "ARCHIVED"));
+        assertViolation(CHECK_VIOLATION, () -> insert("Konser", resource, "ARCHIVED"));
+    }
+
+    /** ADR-0036: bitiş başlangıçtan sonra. */
+    @Test
+    void theEndMustBeAfterTheStart() {
+        UUID id = insert("Konser", resource, "DRAFT");
+        assertViolation(CHECK_VIOLATION, () -> jdbc.update("update event set ends_at = starts_at where id = ?", id));
+    }
+
+    /**
+     * ADR-0036: aynı kaynakta kesişen iki aralık olmaz (dışlama kısıtı, {@code 23P01}); başka kaynakta ve arka arkaya
+     * ({@code [)}) olur. Uygulamayı atlayan yazmada da.
+     */
+    @Test
+    void occupiedRangesOfAResourceDoNotOverlap() {
+        String occupy = "insert into resource_occupancy (resource_id, period) values (?, tstzrange(?::timestamptz,"
+                + " ?::timestamptz))";
+        jdbc.update(occupy, resource, "2030-06-01T10:00:00Z", "2030-06-01T12:00:00Z");
+        jdbc.update(occupy, resource, "2030-06-01T12:00:00Z", "2030-06-01T14:00:00Z");
+
+        assertViolation("23P01", () -> jdbc.update(occupy, resource, "2030-06-01T11:00:00Z", "2030-06-01T13:00:00Z"));
+        assertViolation(
+                CHECK_VIOLATION,
+                () -> jdbc.update(
+                        "insert into resource_occupancy (resource_id, period)"
+                                + " values (?, tstzrange('2030-06-02T10:00:00Z', '2030-06-02T12:00:00Z', '(]'))",
+                        resource));
     }
 
     @Test
-    void theVenueMustExist() {
+    void theResourceMustExist() {
         assertViolation(FOREIGN_KEY_VIOLATION, () -> insert("Konser", UUID.randomUUID(), "DRAFT"));
     }
 
     /** Sıra: bölüm kodu ve sıra adı biçimi, koltuk sayısı 1-200. */
     @Test
-    void venueRowsAreChecked() {
+    void resourceRowsAreChecked() {
         row(0, "A", "1", 200);
         assertViolation(CHECK_VIOLATION, () -> row(1, "A", "2", 0));
         assertViolation(CHECK_VIOLATION, () -> row(1, "A", "2", 201));
@@ -93,7 +121,7 @@ class EventTableIT {
 
     @Test
     void pricesAreChecked() {
-        UUID event = insert("Konser", venue, "DRAFT");
+        UUID event = insert("Konser", resource, "DRAFT");
         String sql = "insert into event_price (event_id, section, amount, currency) values (?, ?, ?, ?)";
 
         jdbc.update(sql, event, "A", BigDecimal.ZERO, "TRY");
@@ -104,7 +132,7 @@ class EventTableIT {
     /** Koltuğun kimliği veritabanında üretilir (UUID v7), durumu AVAILABLE başlar; bilinmeyen durum reddedilir. */
     @Test
     void seatsGetAnIdAndStartAvailable() {
-        UUID event = insert("Konser", venue, "PUBLISHED");
+        UUID event = insert("Konser", resource, "PUBLISHED");
         String sql = "insert into event_seat (event_id, section, row_position, row_label, number)"
                 + " values (?, 'A', 0, '1', ?)";
         jdbc.update(sql, event, 1);
@@ -128,23 +156,25 @@ class EventTableIT {
                 event);
     }
 
-    private UUID insert(String name, UUID venueId, String status) {
+    private UUID insert(String name, UUID resourceId, String status) {
         UUID id = UUID.randomUUID();
         jdbc.update(
-                "insert into event (id, provider_id, name, venue_id, starts_at, status) values (?, ?, ?, ?, ?, ?)",
+                "insert into event (id, provider_id, name, resource_id, starts_at, ends_at, status)"
+                        + " values (?, ?, ?, ?, ?, ?, ?)",
                 id,
                 UUID.randomUUID(),
                 name,
-                venueId,
+                resourceId,
                 Timestamp.from(STARTS_AT),
+                Timestamp.from(STARTS_AT.plusSeconds(7200)),
                 status);
         return id;
     }
 
     private void row(int position, String section, String label, int seats) {
         jdbc.update(
-                "insert into venue_row (venue_id, position, section, label, seats) values (?, ?, ?, ?, ?)",
-                venue,
+                "insert into resource_row (resource_id, position, section, label, seats) values (?, ?, ?, ?, ?)",
+                resource,
                 position,
                 section,
                 label,

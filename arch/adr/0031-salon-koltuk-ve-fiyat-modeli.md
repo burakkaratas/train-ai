@@ -298,3 +298,7 @@ iki zorunlu alan kalktı, istekte iki zorunlu alan eklendi). PR açılsaydı `br
 **Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** bu model genel rezervasyon modelinin
 **birim** türü olarak kalır. step-04.8'de salon (`Venue`) kaynağa (`Resource`) genelleşir ve etkinlik bitiş zamanı
 alır (kaynakta aralıklar kesişmez: film programı); step-04.9'da bölüm numaralı ya da ayakta (kapasite) olur.
+
+**Güncelleme (step-04.8, [ADR-0036](0036-kaynak-zaman-araligi-ve-cakisma.md)):** salon artık kaynak (`Resource`,
+`/api/v1/resources`, tablolar `resource` ve `resource_row`); kaynağın hazırlık süresi var, etkinliğin bitişi var.
+Yayınlama koltuklardan önce kaynağı kaplar. Ayakta bölüm (adet) step-04.10'da.

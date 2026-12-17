@@ -5,18 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.reservation.inventory.application.port.in.EventCommands;
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
 import com.reservation.inventory.application.port.in.EventQueries;
-import com.reservation.inventory.application.port.in.VenueCommands;
-import com.reservation.inventory.application.port.in.VenueCommands.DefineVenueCommand;
+import com.reservation.inventory.application.port.in.ResourceCommands;
+import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SectionPrice;
-import com.reservation.inventory.domain.Venue;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.test.ReservationKeycloak;
 import java.math.BigDecimal;
@@ -70,7 +70,7 @@ class EventConcurrencyIT {
     EventCommands commands;
 
     @Autowired
-    VenueCommands venues;
+    ResourceCommands resources;
 
     @Autowired
     EventQueries queries;
@@ -99,15 +99,21 @@ class EventConcurrencyIT {
      */
     @Test
     void concurrentCommandsDoNotLoseUpdates() throws Exception {
-        Venue venue = venues.define(
-                new DefineVenueCommand(
-                        "Salon", List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10))))),
+        Resource resource = resources.define(
+                new DefineResourceCommand(
+                        "Kaynak",
+                        List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
+                        Duration.ZERO),
                 PROVIDER);
         Event event = commands.create(
                 new CreateEventCommand(
                         "Kilit",
-                        venue.id(),
+                        resource.id(),
                         Instant.now().plus(Duration.ofDays(10)).truncatedTo(ChronoUnit.SECONDS),
+                        Instant.now()
+                                .plus(Duration.ofDays(10))
+                                .plus(Duration.ofHours(2))
+                                .truncatedTo(ChronoUnit.SECONDS),
                         List.of(new SectionPrice(new SectionCode("A"), Money.of(BigDecimal.TEN, "TRY")))),
                 PROVIDER);
         Instant later = event.startsAt().plus(Duration.ofDays(1));
@@ -233,7 +239,7 @@ class EventConcurrencyIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(TestEvents.body(
                         "Kilit",
-                        TestEvents.venue(client, orhan),
+                        TestEvents.resource(client, orhan),
                         Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS)))
                 .headers(headers -> headers.setBearerAuth(orhan))
                 .exchange()

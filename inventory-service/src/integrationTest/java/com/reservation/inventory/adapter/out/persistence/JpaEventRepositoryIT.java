@@ -9,14 +9,15 @@ import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.Resource;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
-import com.reservation.inventory.domain.Venue;
-import com.reservation.inventory.domain.VenueId;
 import com.reservation.platform.test.SqlStatements;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
  * yazdırır, {@code clear()} ile Hibernate'in önbelleğini boşaltır: sonraki okuma gerçekten veritabanından gelir.
  */
 @DataJpaTest
-@Import({JpaEventRepository.class, JpaVenueRepository.class})
+@Import({JpaEventRepository.class, JpaResourceRepository.class})
 class JpaEventRepositoryIT {
 
     private static final Instant STARTS_AT = Instant.parse("2030-06-01T18:00:00Z");
@@ -54,7 +55,7 @@ class JpaEventRepositoryIT {
     private JpaEventRepository repository;
 
     @Autowired
-    private JpaVenueRepository venues;
+    private JpaResourceRepository resources;
 
     @Autowired
     private TestEntityManager entityManager;
@@ -65,18 +66,19 @@ class JpaEventRepositoryIT {
     /** Kimlikler zamana göre sıralı (UUID v7): her çağrı bir milisaniye sonrası. */
     private long clock = Instant.parse("2026-12-16T10:00:00Z").toEpochMilli();
 
-    /** Etkinliklerin salonu (yabancı anahtar): A bölümü, tek sıra. */
-    private final Venue venue = new Venue(
-            VenueId.newId(clock++),
+    /** Etkinliklerin kaynağı (yabancı anahtar): A bölümü, tek sıra. */
+    private final Resource resource = new Resource(
+            ResourceId.newId(clock++),
             new ProviderId(ORHAN),
             "Harbiye",
-            List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))));
+            List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
+            Duration.ZERO);
 
-    /** İşlemsiz test ({@link #updateRequiresATransaction}) salona gerek duymaz; yazsaydı satır geri alınmazdı. */
+    /** İşlemsiz test ({@link #updateRequiresATransaction}) kaynağa gerek duymaz; yazsaydı satır geri alınmazdı. */
     @BeforeEach
-    void storeTheVenue() {
+    void storeTheResource() {
         if (TestTransaction.isActive()) {
-            venues.add(venue);
+            resources.add(resource);
             entityManager.flush();
         }
     }
@@ -217,7 +219,7 @@ class JpaEventRepositoryIT {
     void listsWhatTheViewerMaySeeInIdOrder() {
         // Başka testlerin (EventApiIT) kalıcı satırları listeye karışmasın. Silme de testin işlemindedir, sonunda geri
         // alınır: başka testin verisi kaybolmaz.
-        for (String table : new String[] {"event_seat", "event_price", "event"}) {
+        for (String table : new String[] {"resource_occupancy", "event_seat", "event_price", "event"}) {
             entityManager
                     .getEntityManager()
                     .createNativeQuery("delete from " + table)
@@ -249,8 +251,9 @@ class JpaEventRepositoryIT {
                 EventId.newId(clock++),
                 new ProviderId(provider),
                 "Konser",
-                venue.id(),
+                resource.id(),
                 STARTS_AT,
+                STARTS_AT.plus(Duration.ofHours(2)),
                 Map.of(new SectionCode("A"), Money.of(new BigDecimal("100"), "TRY")),
                 status,
                 0);

@@ -3,15 +3,15 @@ package com.reservation.inventory.domain;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Salon kimliği, UUID v7 ({@link UuidV7}). */
-public record VenueId(UUID value) {
+/** Kaynak kimliği, UUID v7 ({@link UuidV7}). */
+public record ResourceId(UUID value) {
 
-    public VenueId {
+    public ResourceId {
         Objects.requireNonNull(value, "value");
     }
 
-    public static VenueId newId(long epochMillis) {
-        return new VenueId(UuidV7.generate(epochMillis));
+    public static ResourceId newId(long epochMillis) {
+        return new ResourceId(UuidV7.generate(epochMillis));
     }
 
     @Override

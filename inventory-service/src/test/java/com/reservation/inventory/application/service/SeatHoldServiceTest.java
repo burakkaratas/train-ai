@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
-import com.reservation.inventory.application.port.in.VenueCommands.DefineVenueCommand;
+import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventSeat;
 import com.reservation.inventory.domain.HoldId;
@@ -47,11 +47,12 @@ class SeatHoldServiceTest {
     static final Requester ADA = Requester.administrator(UUID.fromString("33333333-3333-4333-8333-333333333333"));
 
     final MovableClock clock = new MovableClock(NOW);
-    final InMemoryVenueRepository venues = new InMemoryVenueRepository();
+    final InMemoryResourceRepository resources = new InMemoryResourceRepository();
     final InMemoryEventRepository events = new InMemoryEventRepository();
-    final InMemoryEventSeatRepository eventSeats = new InMemoryEventSeatRepository(venues);
+    final InMemoryResourceOccupancy occupancy = new InMemoryResourceOccupancy(events);
+    final InMemoryEventSeatRepository eventSeats = new InMemoryEventSeatRepository(resources);
     final InMemorySeatHoldStore store = new InMemorySeatHoldStore(clock);
-    final EventService eventService = new EventService(events, venues, eventSeats, store, clock);
+    final EventService eventService = new EventService(events, resources, eventSeats, occupancy, store, clock);
     final SeatHoldService service = new SeatHoldService(events, eventSeats, store, clock, new SeatHoldProperties(TTL));
 
     Event event;
@@ -64,17 +65,22 @@ class SeatHoldServiceTest {
     }
 
     Event create(Requester provider) {
-        var venue = new VenueService(venues, clock)
+        var resource = new ResourceService(resources, occupancy, clock)
                 .define(
-                        new DefineVenueCommand(
+                        new DefineResourceCommand(
                                 "Ankara Arena",
                                 List.of(
                                         new Section(A, List.of(new SeatRow("1", 3), new SeatRow("2", 2))),
-                                        new Section(new SectionCode("B"), List.of(new SeatRow("1", 4))))),
+                                        new Section(new SectionCode("B"), List.of(new SeatRow("1", 4)))),
+                                Duration.ZERO),
                         provider);
         return eventService.create(
                 new CreateEventCommand(
-                        "Konser", venue.id(), NOW.plus(Duration.ofDays(10)), List.of(price("A"), price("B"))),
+                        "Konser",
+                        resource.id(),
+                        NOW.plus(Duration.ofDays(10)),
+                        NOW.plus(Duration.ofDays(10)).plus(Duration.ofHours(2)),
+                        List.of(price("A"), price("B"))),
                 provider);
     }
 

@@ -11,8 +11,8 @@ security:
   - openid
 - bearer: []
 tags:
-- description: "Salonlar: oturma düzeni (bölüm, sıra, koltuk)"
-  name: venues
+- description: "Kaynaklar: oturma düzeni (bölüm, sıra, koltuk) ve program"
+  name: resources
 - description: "Etkinlikler: oluşturma, yayınlama, erteleme, iptal, listeleme ve koltuklar"
   name: events
 - description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
@@ -258,9 +258,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Gövde geçersiz (`PLT-VAL-0001`), başlangıç zamanı geçmişte\
-            \ (`INV-VAL-0004`) ya da fiyatlar salonun bölümleriyle uyuşmuyor (`INV-VAL-0012`,\
-            \ `INV-VAL-0013`, `INV-VAL-0018`), tutar ya da para birimi geçersiz (`INV-VAL-0014`,\
-            \ `INV-VAL-0015`, `INV-VAL-0016`, `INV-VAL-0019`)"
+            \ (`INV-VAL-0004`), bitiş başlangıçtan sonra değil (`INV-VAL-0024`) ya\
+            \ da fiyatlar kaynağın bölümleriyle uyuşmuyor (`INV-VAL-0012`, `INV-VAL-0013`,\
+            \ `INV-VAL-0018`), tutar ya da para birimi geçersiz (`INV-VAL-0014`, `INV-VAL-0015`,\
+            \ `INV-VAL-0016`, `INV-VAL-0019`)"
         "401":
           content:
             application/problem+json:
@@ -273,13 +274,13 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Salon başkasının (`INV-BUS-0007`)
+          description: Kaynak başkasının (`INV-BUS-0007`)
         "404":
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Salon yok (`INV-BUS-0006`)
+          description: Kaynak yok (`INV-BUS-0006`)
       summary: Taslak etkinlik oluşturur
       tags:
       - events
@@ -544,7 +545,7 @@ paths:
   /api/v1/events/{id}/publish:
     post:
       description: |-
-        Etkinliğin koltukları salonun düzeninden bu anda oluşur, hepsi AVAILABLE.
+        Etkinliğin koltukları kaynağın düzeninden bu anda oluşur, hepsi AVAILABLE.
 
         **Yetki:** PROVIDER, ADMIN
       operationId: publishEvent
@@ -601,8 +602,10 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "Etkinlik taslak değil (`INV-BUS-0002`); ya da kaynağı aynı\
-            \ anda başka bir istek değiştiriyor, biraz sonra yeniden deneyin (`PLT-BUS-0003`)"
+          description: "Etkinlik taslak değil (`INV-BUS-0002`) ya da kaynakta aynı\
+            \ aralıkta yayınlanmış başka bir etkinlik var (`INV-BUS-0013`); ya da\
+            \ kaynağı aynı anda başka bir istek değiştiriyor, biraz sonra yeniden\
+            \ deneyin (`PLT-BUS-0003`)"
         "412":
           content:
             application/problem+json:
@@ -685,8 +688,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "Etkinlik iptal edilmiş (`INV-BUS-0003`); ya da kaynağı aynı\
-            \ anda başka bir istek değiştiriyor, biraz sonra yeniden deneyin (`PLT-BUS-0003`)"
+          description: "Etkinlik iptal edilmiş (`INV-BUS-0003`) ya da yeni aralıkta\
+            \ kaynak dolu (`INV-BUS-0013`); ya da kaynağı aynı anda başka bir istek\
+            \ değiştiriyor, biraz sonra yeniden deneyin (`PLT-BUS-0003`)"
         "412":
           content:
             application/problem+json:
@@ -731,7 +735,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Salonda böyle bir bölüm yok (`INV-VAL-0013`) ya da kod geçersiz
+          description: Kaynakta böyle bir bölüm yok (`INV-VAL-0013`) ya da kod geçersiz
             (`INV-VAL-0019`)
         "401":
           content:
@@ -796,29 +800,29 @@ paths:
       - internal
       x-required-roles:
       - ADMIN
-  /api/v1/venues:
+  /api/v1/resources:
     post:
       description: |-
-        Sahibi token'daki kullanıcıdır; salonda yalnızca sahibi ve ADMIN etkinlik açar. En çok 20.000 koltuk, bir sırada en çok 200.
+        Sahibi token'daki kullanıcıdır; kaynakta yalnızca sahibi ve ADMIN etkinlik açar. En çok 20.000 koltuk, bir sırada en çok 200.
 
         **Yetki:** PROVIDER, ADMIN
-      operationId: defineVenue
+      operationId: defineResource
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DefineVenueRequest"
+              $ref: "#/components/schemas/DefineResourceRequest"
         required: true
       responses:
         "201":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/VenueResponse"
+                $ref: "#/components/schemas/ResourceResponse"
           description: Tanımlandı
           headers:
             Location:
-              description: Yeni salonun adresi
+              description: Yeni kaynağın adresi
               style: simple
         "400":
           content:
@@ -827,7 +831,8 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Gövde geçersiz (`PLT-VAL-0001`) ya da düzen kurallara uymuyor\
             \ (`INV-VAL-0006` ... `INV-VAL-0011`, `INV-VAL-0017`, `INV-VAL-0019`,\
-            \ `INV-VAL-0020`)"
+            \ `INV-VAL-0020`) ya da hazırlık süresi 0 ile 1440 dakika arasında değ\
+            il (`INV-VAL-0025`)"
         "401":
           content:
             application/problem+json:
@@ -842,16 +847,16 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
             \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
-      summary: Salon tanımlar
+      summary: Kaynak tanımlar
       tags:
-      - venues
+      - resources
       x-required-roles:
       - PROVIDER
       - ADMIN
-  /api/v1/venues/{id}:
+  /api/v1/resources/{id}:
     get:
       description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN"
-      operationId: getVenue
+      operationId: getResource
       parameters:
       - in: path
         name: id
@@ -864,8 +869,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/VenueResponse"
-          description: Salon
+                $ref: "#/components/schemas/ResourceResponse"
+          description: Kaynak
         "401":
           content:
             application/problem+json:
@@ -885,10 +890,77 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Salon yok (`INV-BUS-0006`)
-      summary: Salonun oturma planını döner
+          description: Kaynak yok (`INV-BUS-0006`)
+      summary: Kaynağın oturma planını döner
       tags:
-      - venues
+      - resources
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/resources/{id}/schedule:
+    get:
+      description: |-
+        [from, to) ile kesişen yayınlanmış etkinlikler, başlangıca göre: salonun seansları, odanın haftası. Taslaklar görünmez. En çok 31 gün.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: getResourceSchedule
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date-time
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleResponse"
+          description: Program
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "to, from'dan sonra değil ya da aralık 31 günden uzun (`INV-VAL-0026`);\
+            \ parametre eksik (`PLT-VAL-0001`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Kaynak yok (`INV-BUS-0006`)
+      summary: Kaynağın programını döner
+      tags:
+      - resources
       x-required-roles:
       - CUSTOMER
       - PROVIDER
@@ -898,6 +970,9 @@ components:
     CreateEventRequest:
       type: object
       properties:
+        endsAt:
+          type: string
+          format: date-time
         name:
           type: string
           maxLength: 200
@@ -909,18 +984,19 @@ components:
           maxItems: 50
           minItems: 0
           minLength: 1
+        resourceId:
+          type: string
+          format: uuid
         startsAt:
           type: string
           format: date-time
-        venueId:
-          type: string
-          format: uuid
       required:
+      - endsAt
       - name
       - prices
+      - resourceId
       - startsAt
-      - venueId
-    DefineVenueRequest:
+    DefineResourceRequest:
       type: object
       properties:
         name:
@@ -934,9 +1010,37 @@ components:
           maxItems: 50
           minItems: 0
           minLength: 1
+        turnoverMinutes:
+          type:
+          - integer
+          - "null"
+          format: int32
       required:
       - name
       - sections
+    Entry:
+      type: object
+      properties:
+        endsAt:
+          type: string
+          format: date-time
+        eventId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        occupiedUntil:
+          type: string
+          format: date-time
+        startsAt:
+          type: string
+          format: date-time
+      required:
+      - endsAt
+      - eventId
+      - name
+      - occupiedUntil
+      - startsAt
     ErrorMessageRequest:
       type: object
       properties:
@@ -984,6 +1088,9 @@ components:
     EventResponse:
       type: object
       properties:
+        endsAt:
+          type: string
+          format: date-time
         id:
           type: string
           format: uuid
@@ -996,6 +1103,9 @@ components:
         providerId:
           type: string
           format: uuid
+        resourceId:
+          type: string
+          format: uuid
         startsAt:
           type: string
           format: date-time
@@ -1005,22 +1115,20 @@ components:
           - DRAFT
           - PUBLISHED
           - CANCELLED
-        venueId:
-          type: string
-          format: uuid
         version:
           type: integer
           format: int64
           description: "Sürüm: her değişiklikte bir artar. If-Match'e tırnak içinde\
             \ yazılır, ör. \"3\"."
       required:
+      - endsAt
       - id
       - name
       - prices
       - providerId
+      - resourceId
       - startsAt
       - status
-      - venueId
       - version
     HoldSeatsRequest:
       type: object
@@ -1125,6 +1233,34 @@ components:
           format: date-time
       required:
       - startsAt
+    ResourceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        seats:
+          type: integer
+          format: int32
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectionResponse"
+        turnoverMinutes:
+          type: integer
+          format: int64
+      required:
+      - id
+      - name
+      - ownerId
+      - seats
+      - sections
+      - turnoverMinutes
     RowRequest:
       type: object
       properties:
@@ -1147,6 +1283,27 @@ components:
       required:
       - label
       - seats
+    ScheduleResponse:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Entry"
+        from:
+          type: string
+          format: date-time
+        resourceId:
+          type: string
+          format: uuid
+        to:
+          type: string
+          format: date-time
+      required:
+      - entries
+      - from
+      - resourceId
+      - to
     SeatHoldResponse:
       type: object
       properties:
@@ -1263,30 +1420,6 @@ components:
       - javaVersion
       - name
       - virtual
-    VenueResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        ownerId:
-          type: string
-          format: uuid
-        seats:
-          type: integer
-          format: int32
-        sections:
-          type: array
-          items:
-            $ref: "#/components/schemas/SectionResponse"
-      required:
-      - id
-      - name
-      - ownerId
-      - seats
-      - sections
   securitySchemes:
     bearer:
       bearerFormat: JWT

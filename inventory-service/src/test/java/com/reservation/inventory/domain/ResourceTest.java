@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import com.reservation.platform.error.BusinessException.Reason;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -17,15 +18,15 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
-/** Salonun kuralları (ADR-0031): düzen, sınırlar, sahiplik. */
-class VenueTest {
+/** Kaynağın kuralları (ADR-0031): düzen, sınırlar, sahiplik. */
+class ResourceTest {
 
     private static Section section(String code, SeatRow... rows) {
         return new Section(new SectionCode(code), List.of(rows));
     }
 
-    private static Venue venue(Section... sections) {
-        return Venue.define(VenueId.newId(0), ORHAN, "Salon", List.of(sections));
+    private static Resource resource(Section... sections) {
+        return Resource.define(ResourceId.newId(0), ORHAN, "Kaynak", List.of(sections), Duration.ZERO);
     }
 
     @Test
@@ -38,12 +39,29 @@ class VenueTest {
 
     @Test
     void theLayoutIsValidated() {
-        assertInvalid(() -> Venue.define(VenueId.newId(0), ORHAN, " ", ARENA.sections()), "INV-VAL-0006");
-        assertInvalid(() -> venue(), "INV-VAL-0007");
         assertInvalid(
-                () -> venue(section("A", new SeatRow("1", 1)), section("A", new SeatRow("1", 1))), "INV-VAL-0008");
+                () -> Resource.define(ResourceId.newId(0), ORHAN, " ", ARENA.sections(), Duration.ZERO),
+                "INV-VAL-0006");
+        assertInvalid(() -> resource(), "INV-VAL-0007");
+        assertInvalid(
+                () -> resource(section("A", new SeatRow("1", 1)), section("A", new SeatRow("1", 1))), "INV-VAL-0008");
         assertInvalid(() -> section("A", new SeatRow("1", 1), new SeatRow("1", 2)), "INV-VAL-0009");
         assertInvalid(() -> new Section(new SectionCode("A"), List.of()), "INV-VAL-0017");
+    }
+
+    /** ADR-0036: hazırlık süresi 0 ile 24 saat arası; sınırlar dahil. */
+    @Test
+    void theTurnoverIsBetweenZeroAndADay() {
+        List<Section> layout = ARENA.sections();
+        assertThat(Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofHours(24))
+                        .turnover())
+                .isEqualTo(Duration.ofHours(24));
+        assertInvalid(
+                () -> Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofMinutes(-1)),
+                "INV-VAL-0025");
+        assertInvalid(
+                () -> Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofMinutes(24 * 60 + 1)),
+                "INV-VAL-0025");
     }
 
     /** Sınırlar tam değerde: 1 ve 200 koltuklu sıra geçerli, 0 ve 201 değil. */
@@ -57,15 +75,15 @@ class VenueTest {
 
     /** 100 sıra x 200 koltuk = 20.000 geçerli; bir koltuk daha fazlası değil. */
     @Test
-    void aVenueHasAtMostTwentyThousandSeats() {
+    void aResourceHasAtMostTwentyThousandSeats() {
         List<SeatRow> rows = new ArrayList<>();
         for (int row = 1; row <= 100; row++) {
             rows.add(new SeatRow(String.valueOf(row), SeatRow.MAX_SEATS));
         }
         Section full = new Section(new SectionCode("A"), rows);
 
-        assertThat(venue(full).seatCount()).isEqualTo(Venue.MAX_SEATS);
-        assertInvalid(() -> venue(full, section("B", new SeatRow("1", 1))), "INV-VAL-0011");
+        assertThat(resource(full).seatCount()).isEqualTo(Resource.MAX_SEATS);
+        assertInvalid(() -> resource(full, section("B", new SeatRow("1", 1))), "INV-VAL-0011");
     }
 
     @Test
@@ -88,7 +106,7 @@ class VenueTest {
     }
 
     @Test
-    void onlyTheOwnerAndAdminsUseTheVenue() {
+    void onlyTheOwnerAndAdminsUseTheResource() {
         assertThatNoException().isThrownBy(() -> ARENA.requireUsableBy(ORHAN));
         assertThatNoException().isThrownBy(() -> ARENA.requireUsableBy(ADA));
         assertRejected(() -> ARENA.requireUsableBy(ZEYNEP), Reason.ACCESS_DENIED, "INV-BUS-0007");
@@ -98,7 +116,7 @@ class VenueTest {
     void idsAreWrittenAsTheBareUuid() {
         UUID value = UUID.fromString("0193f000-0000-7000-8000-000000000001");
 
-        assertThat(new VenueId(value)).hasToString(value.toString());
+        assertThat(new ResourceId(value)).hasToString(value.toString());
         assertThat(new SeatId(value)).hasToString(value.toString());
     }
 }

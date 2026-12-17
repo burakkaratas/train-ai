@@ -4,8 +4,8 @@ import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.ProviderId;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SectionCode;
-import com.reservation.inventory.domain.VenueId;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -54,11 +54,14 @@ class EventEntity implements Persistable<UUID> {
 
     private String name;
 
-    /** Etkinliğin salonu değişmez. */
+    /** Etkinliğin kaynağı değişmez. */
     @Column(updatable = false)
-    private UUID venueId;
+    private UUID resourceId;
 
     private Instant startsAt;
+
+    /** Bitiş (ADR-0036). Tabloda {@code check (ends_at > starts_at)}. */
+    private Instant endsAt;
 
     /**
      * Bölüm fiyatları, {@code event_price} tablosunda (ADR-0031). Tembel: etkinlik okunurken değil, ilk erişimde.
@@ -97,8 +100,9 @@ class EventEntity implements Persistable<UUID> {
         this.id = event.id().value();
         this.providerId = event.providerId().value();
         this.name = event.name();
-        this.venueId = event.venueId().value();
+        this.resourceId = event.resourceId().value();
         this.startsAt = event.startsAt();
+        this.endsAt = event.endsAt();
         event.prices().forEach((section, price) -> prices.put(section.value(), PriceEmbeddable.from(price)));
         this.status = event.status();
         this.isNew = true;
@@ -116,6 +120,7 @@ class EventEntity implements Persistable<UUID> {
     void apply(Event event) {
         this.name = event.name();
         this.startsAt = event.startsAt();
+        this.endsAt = event.endsAt();
         this.status = event.status();
     }
 
@@ -125,8 +130,9 @@ class EventEntity implements Persistable<UUID> {
                 new EventId(id),
                 new ProviderId(providerId),
                 name,
-                new VenueId(venueId),
+                new ResourceId(resourceId),
                 startsAt,
+                endsAt,
                 prices.entrySet().stream()
                         .collect(Collectors.toMap(
                                 entry -> new SectionCode(entry.getKey()),

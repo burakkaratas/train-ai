@@ -2,24 +2,25 @@ package com.reservation.inventory.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
 import com.reservation.inventory.application.port.in.EventQueries.EventPage;
 import com.reservation.inventory.application.port.in.EventQueries.SectionSeats;
-import com.reservation.inventory.application.port.in.VenueCommands.DefineVenueCommand;
+import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSeat;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.Resource;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.SeatStatus;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SectionPrice;
-import com.reservation.inventory.domain.Venue;
-import com.reservation.inventory.domain.VenueId;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -58,31 +59,38 @@ class EventServiceTest {
     }
 
     final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-    final InMemoryVenueRepository venues = new InMemoryVenueRepository();
-    final VenueService venueService = new VenueService(venues, clock);
+    final InMemoryResourceRepository resources = new InMemoryResourceRepository();
     final InMemoryEventRepository events = new InMemoryEventRepository();
-    final InMemoryEventSeatRepository eventSeats = new InMemoryEventSeatRepository(venues);
+    final InMemoryResourceOccupancy occupancy = new InMemoryResourceOccupancy(events);
+    final ResourceService resourceService = new ResourceService(resources, occupancy, clock);
+    final InMemoryEventSeatRepository eventSeats = new InMemoryEventSeatRepository(resources);
     final InMemorySeatHoldStore holds = new InMemorySeatHoldStore(clock);
-    final EventService service = new EventService(events, venues, eventSeats, holds, clock);
+    final EventService service = new EventService(events, resources, eventSeats, occupancy, holds, clock);
 
-    /** Salon: A bölümü 2 sıra (3 + 2 koltuk), B bölümü 1 sıra (4). */
-    Venue venue(Requester owner) {
-        return venueService.define(
-                new DefineVenueCommand(
+    /** Kaynak: A bölümü 2 sıra (3 + 2 koltuk), B bölümü 1 sıra (4). */
+    Resource resource(Requester owner) {
+        return resourceService.define(
+                new DefineResourceCommand(
                         "Ankara Arena",
                         List.of(
                                 new Section(new SectionCode("A"), List.of(new SeatRow("1", 3), new SeatRow("2", 2))),
-                                new Section(new SectionCode("B"), List.of(new SeatRow("1", 4))))),
+                                new Section(new SectionCode("B"), List.of(new SeatRow("1", 4)))),
+                        Duration.ofMinutes(30)),
                 owner);
     }
 
     Event create(String name, Requester provider) {
-        return create(name, provider, venue(provider).id());
+        return create(name, provider, resource(provider).id());
     }
 
-    Event create(String name, Requester provider, VenueId venue) {
+    Event create(String name, Requester provider, ResourceId resource) {
         return service.create(
-                new CreateEventCommand(name, venue, NOW.plus(Duration.ofDays(10)), List.of(price("A"), price("B"))),
+                new CreateEventCommand(
+                        name,
+                        resource,
+                        NOW.plus(Duration.ofDays(10)),
+                        NOW.plus(Duration.ofDays(10)).plus(Duration.ofHours(2)),
+                        List.of(price("A"), price("B"))),
                 provider);
     }
 
@@ -215,9 +223,9 @@ class EventServiceTest {
         assertThat(service.list(null, 2, ORHAN).items()).hasSize(2);
     }
 
-    /** ADR-0031: koltuklar yayınlanınca salonun düzeninden oluşur, bölüm bölüm okunur. */
+    /** ADR-0031: koltuklar yayınlanınca kaynağın düzeninden oluşur, bölüm bölüm okunur. */
     @Test
-    void publishingCreatesTheSeatsFromTheVenue() {
+    void publishingCreatesTheSeatsFromTheResource() {
         EventId id = create("Konser", ORHAN).id();
         assertRejected(() -> service.seats(id, new SectionCode("A"), ORHAN), Reason.CONFLICT, "INV-BUS-0008");
 
@@ -244,13 +252,123 @@ class EventServiceTest {
                         invalid -> assertThat(invalid.code()).isEqualTo("INV-VAL-0013"));
     }
 
-    /** Salon yoksa 404; başkasının salonunda etkinlik açılamaz (403). */
+    /** Kaynak yoksa 404; başkasının kaynağında etkinlik açılamaz (403). */
     @Test
-    void theVenueMustExistAndBelongToTheProvider() {
-        VenueId orhans = venue(ORHAN).id();
+    void theResourceMustExistAndBelongToTheProvider() {
+        ResourceId orhans = resource(ORHAN).id();
 
-        assertRejected(() -> create("Konser", ORHAN, new VenueId(UUID.randomUUID())), Reason.NOT_FOUND, "INV-BUS-0006");
+        assertRejected(
+                () -> create("Konser", ORHAN, new ResourceId(UUID.randomUUID())), Reason.NOT_FOUND, "INV-BUS-0006");
         assertRejected(() -> create("Konser", ZEYNEP, orhans), Reason.ACCESS_DENIED, "INV-BUS-0007");
-        assertThat(create("Konser", ORHAN, orhans).venueId()).isEqualTo(orhans);
+        assertThat(create("Konser", ORHAN, orhans).resourceId()).isEqualTo(orhans);
+    }
+    /** Kaynakta {@code startsAt}'tan {@code hours} saat süren bir taslak. */
+    Event createAt(ResourceId resource, Instant startsAt, long hours) {
+        return service.create(
+                new CreateEventCommand(
+                        "Seans",
+                        resource,
+                        startsAt,
+                        startsAt.plus(Duration.ofHours(hours)),
+                        List.of(price("A"), price("B"))),
+                ORHAN);
+    }
+
+    /**
+     * ADR-0036: yayınlanmış etkinlik kaynağı kaplar; aralık etkinlik ve ardından kaynağın hazırlık süresi (30 dakika).
+     * Hazırlık bitmeden başlayan etkinlik yayınlanamaz ve taslak kalır; tam bittiği anda başlayan yayınlanır.
+     */
+    @Test
+    void anEventCannotBePublishedWhileTheResourceIsOccupied() {
+        ResourceId hall = resource(ORHAN).id();
+        Instant start = NOW.plus(Duration.ofDays(10));
+        service.publish(createAt(hall, start, 2).id(), ANY, ORHAN);
+        EventId tooEarly =
+                createAt(hall, start.plus(Duration.ofMinutes(149)), 2).id();
+        EventId justInTime =
+                createAt(hall, start.plus(Duration.ofMinutes(150)), 2).id();
+        EventId elsewhere = createAt(resource(ORHAN).id(), start, 2).id();
+
+        assertRejected(() -> service.publish(tooEarly, ANY, ORHAN), Reason.CONFLICT, "INV-BUS-0013");
+        assertThat(service.publish(justInTime, ANY, ORHAN).status()).isEqualTo(EventStatus.PUBLISHED);
+        assertThat(service.publish(elsewhere, ANY, ORHAN).status())
+                .as("başka kaynak: aynı saat serbest")
+                .isEqualTo(EventStatus.PUBLISHED);
+    }
+
+    /** Taslak kaynağı kaplamaz: aynı saatte istenen kadar taslak olur, yayınlanan ilki kazanır. */
+    @Test
+    void draftsDoNotOccupyTheResource() {
+        ResourceId hall = resource(ORHAN).id();
+        Instant start = NOW.plus(Duration.ofDays(10));
+        EventId first = createAt(hall, start, 2).id();
+        EventId second = createAt(hall, start, 2).id();
+
+        assertThat(resourceService.schedule(hall, start, start.plus(Duration.ofDays(1))))
+                .isEmpty();
+        service.publish(second, ANY, ORHAN);
+        assertRejected(() -> service.publish(first, ANY, ORHAN), Reason.CONFLICT, "INV-BUS-0013");
+    }
+
+    /** İptal edilen etkinlik kaynağı bırakır. */
+    @Test
+    void cancellingReleasesTheResource() {
+        ResourceId hall = resource(ORHAN).id();
+        Instant start = NOW.plus(Duration.ofDays(10));
+        EventId cancelled = createAt(hall, start, 2).id();
+        EventId next = createAt(hall, start, 2).id();
+        service.publish(cancelled, ANY, ORHAN);
+
+        service.cancel(cancelled, ANY, ORHAN);
+
+        assertThat(service.publish(next, ANY, ORHAN).status()).isEqualTo(EventStatus.PUBLISHED);
+    }
+
+    /**
+     * Ertelenen yayınlanmış etkinlik eski aralığını bırakır, yenisini kaplar: kendi eski aralığıyla kesişmesi engel
+     * değil. Başka etkinliğin aralığına ertelenemez.
+     */
+    @Test
+    void reschedulingMovesTheOccupation() {
+        ResourceId hall = resource(ORHAN).id();
+        Instant start = NOW.plus(Duration.ofDays(10));
+        EventId moved = createAt(hall, start, 2).id();
+        EventId evening = createAt(hall, start.plus(Duration.ofHours(6)), 2).id();
+        service.publish(moved, ANY, ORHAN);
+        service.publish(evening, ANY, ORHAN);
+
+        service.reschedule(moved, start.plus(Duration.ofHours(1)), ANY, ORHAN);
+
+        assertThat(resourceService.schedule(hall, start, start.plus(Duration.ofDays(1))))
+                .extracting(
+                        occupation -> occupation.event().start(),
+                        occupation -> occupation.occupied().end())
+                .containsExactly(
+                        tuple(start.plus(Duration.ofHours(1)), start.plus(Duration.ofMinutes(210))),
+                        tuple(start.plus(Duration.ofHours(6)), start.plus(Duration.ofMinutes(510))));
+        assertRejected(
+                () -> service.reschedule(moved, start.plus(Duration.ofHours(5)), ANY, ORHAN),
+                Reason.CONFLICT,
+                "INV-BUS-0013");
+    }
+
+    /** Program aralığı boş olamaz, 31 günden uzun olamaz; kaynak yoksa 404. */
+    @Test
+    void theScheduleWindowIsBounded() {
+        ResourceId hall = resource(ORHAN).id();
+
+        assertThatThrownBy(() -> resourceService.schedule(hall, NOW, NOW))
+                .isInstanceOfSatisfying(
+                        ValidationException.class,
+                        invalid -> assertThat(invalid.code()).isEqualTo("INV-VAL-0026"));
+        assertThatThrownBy(() -> resourceService.schedule(
+                        hall, NOW, NOW.plus(Duration.ofDays(31).plusSeconds(1))))
+                .isInstanceOf(ValidationException.class);
+        assertThat(resourceService.schedule(hall, NOW, NOW.plus(Duration.ofDays(31))))
+                .isEmpty();
+        assertRejected(
+                () -> resourceService.schedule(new ResourceId(UUID.randomUUID()), NOW, NOW.plus(Duration.ofDays(1))),
+                Reason.NOT_FOUND,
+                "INV-BUS-0006");
     }
 }

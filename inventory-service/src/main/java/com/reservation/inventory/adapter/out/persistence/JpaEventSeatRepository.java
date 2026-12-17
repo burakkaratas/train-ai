@@ -33,7 +33,7 @@ class JpaEventSeatRepository implements EventSeatRepository {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public int createFor(Event event) {
-        return entities.createFor(event.id().value(), event.venueId().value());
+        return entities.createFor(event.id().value(), event.resourceId().value());
     }
 
     @Override

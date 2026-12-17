@@ -1,7 +1,7 @@
 package com.reservation.inventory.application.service;
 
 import com.reservation.inventory.application.port.out.EventSeatRepository;
-import com.reservation.inventory.application.port.out.VenueRepository;
+import com.reservation.inventory.application.port.out.ResourceRepository;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSeat;
@@ -24,26 +24,27 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Bellek içi, sahte koltuk deposu: gerçek depo gibi koltukları salonun sıralarından kurar, tutmayı satırın üstüne
+ * Bellek içi, sahte koltuk deposu: gerçek depo gibi koltukları kaynağın sıralarından kurar, tutmayı satırın üstüne
  * yazar ve süresini okurken denetler. Gerçek depodaki tek {@code INSERT ... SELECT} ve koşullu {@code UPDATE}:
- * {@code JpaVenueAndSeatRepositoryIT}, {@code JpaSeatHoldIT}.
+ * {@code JpaResourceAndSeatRepositoryIT}, {@code JpaSeatHoldIT}.
  *
  * <p>Gerçek depo eksik yazılan tutmayı işlemin geri alınmasına bırakır; burada işlem yok, bu yüzden önce denetler sonra
  * yazar. Davranış (hepsi ya da hiçbiri) aynı.
  */
 class InMemoryEventSeatRepository implements EventSeatRepository {
 
-    private final VenueRepository venues;
+    private final ResourceRepository resources;
     private final Map<EventId, List<Row>> seats = new ConcurrentHashMap<>();
 
-    InMemoryEventSeatRepository(VenueRepository venues) {
-        this.venues = venues;
+    InMemoryEventSeatRepository(ResourceRepository resources) {
+        this.resources = resources;
     }
 
     @Override
     public int createFor(Event event) {
         List<Row> created = new ArrayList<>();
-        for (Section section : venues.findById(event.venueId()).orElseThrow().sections()) {
+        for (Section section :
+                resources.findById(event.resourceId()).orElseThrow().sections()) {
             for (SeatRow row : section.rows()) {
                 for (int number = 1; number <= row.seats(); number++) {
                     created.add(new Row(new EventSeat(

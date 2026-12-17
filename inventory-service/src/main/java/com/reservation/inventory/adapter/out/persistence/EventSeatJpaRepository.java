@@ -12,7 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 interface EventSeatJpaRepository extends JpaRepository<EventSeatEntity, UUID> {
 
     /**
-     * Etkinliğin koltukları, salonun sıralarından: her sıra {@code generate_series(1, seats)} ile numaralara açılır.
+     * Etkinliğin koltukları, kaynağın sıralarından: her sıra {@code generate_series(1, seats)} ile numaralara açılır.
      * 20.000 koltuk tek bir SQL cümlesi; Java'da 20.000 nesne kurulmaz, ağdan 20.000 satır gitmez. Kimlikleri veritabanı
      * üretir ({@code uuidv7()}). JPQL'de {@code generate_series} olmadığı için yerel SQL.
      */
@@ -20,10 +20,10 @@ interface EventSeatJpaRepository extends JpaRepository<EventSeatEntity, UUID> {
     @Query(nativeQuery = true, value = """
                     insert into event_seat (event_id, section, row_position, row_label, number)
                     select :event, r.section, r.position, r.label, n
-                    from venue_row r
+                    from resource_row r
                     cross join generate_series(1, r.seats) as n
-                    where r.venue_id = :venue""")
-    int createFor(UUID event, UUID venue);
+                    where r.resource_id = :resource""")
+    int createFor(UUID event, UUID resource);
 
     @Query("""
             select s from EventSeatEntity s

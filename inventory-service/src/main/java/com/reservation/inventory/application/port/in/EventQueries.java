@@ -30,7 +30,7 @@ public interface EventQueries {
 
     /**
      * Görebildiği etkinliğin bir bölümündeki koltuklar (ADR-0031). Etkinlik görünmüyorsa 404 ({@code INV-BUS-0001});
-     * taslaksa koltukları henüz yok, 409 ({@code INV-BUS-0008}). Salonda olmayan bölüm 400 ({@code INV-VAL-0013}).
+     * taslaksa koltukları henüz yok, 409 ({@code INV-BUS-0008}). Kaynakta olmayan bölüm 400 ({@code INV-VAL-0013}).
      */
     SectionSeats seats(EventId id, SectionCode section, Requester requester);
 

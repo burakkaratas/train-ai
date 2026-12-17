@@ -6,8 +6,8 @@ import com.reservation.inventory.application.port.in.EventQueries;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SectionCode;
-import com.reservation.inventory.domain.VenueId;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -90,15 +90,21 @@ class EventController {
             })
     @ApiResponse(
             responseCode = "400",
-            description = "Gövde geçersiz (`PLT-VAL-0001`), başlangıç zamanı geçmişte (`INV-VAL-0004`) ya da fiyatlar"
-                    + " salonun bölümleriyle uyuşmuyor (`INV-VAL-0012`, `INV-VAL-0013`, `INV-VAL-0018`), tutar ya da para"
-                    + " birimi geçersiz (`INV-VAL-0014`, `INV-VAL-0015`, `INV-VAL-0016`, `INV-VAL-0019`)")
-    @ApiResponse(responseCode = "403", description = "Salon başkasının (`INV-BUS-0007`)")
-    @ApiResponse(responseCode = "404", description = "Salon yok (`INV-BUS-0006`)")
+            description =
+                    "Gövde geçersiz (`PLT-VAL-0001`), başlangıç zamanı geçmişte (`INV-VAL-0004`), bitiş başlangıçtan"
+                            + " sonra değil (`INV-VAL-0024`) ya da fiyatlar"
+                            + " kaynağın bölümleriyle uyuşmuyor (`INV-VAL-0012`, `INV-VAL-0013`, `INV-VAL-0018`), tutar ya da para"
+                            + " birimi geçersiz (`INV-VAL-0014`, `INV-VAL-0015`, `INV-VAL-0016`, `INV-VAL-0019`)")
+    @ApiResponse(responseCode = "403", description = "Kaynak başkasının (`INV-BUS-0007`)")
+    @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")
     ResponseEntity<EventResponse> create(@Valid @RequestBody CreateEventRequest request, AuthenticatedUser user) {
         var event = commands.create(
                 new CreateEventCommand(
-                        request.name(), new VenueId(request.venueId()), request.startsAt(), request.sectionPrices()),
+                        request.name(),
+                        new ResourceId(request.resourceId()),
+                        request.startsAt(),
+                        request.endsAt(),
+                        request.sectionPrices()),
                 requester(user));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
@@ -146,7 +152,7 @@ class EventController {
     @ApiResponse(responseCode = "200", description = "Bölümün fiyatı ve koltukları")
     @ApiResponse(
             responseCode = "400",
-            description = "Salonda böyle bir bölüm yok (`INV-VAL-0013`) ya da kod geçersiz (`INV-VAL-0019`)")
+            description = "Kaynakta böyle bir bölüm yok (`INV-VAL-0013`) ya da kod geçersiz (`INV-VAL-0019`)")
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)")
     @ApiResponse(responseCode = "409", description = "Etkinlik taslak; koltuklar yayınlanınca oluşur (`INV-BUS-0008`)")
     SectionSeatsResponse seats(@PathVariable UUID id, @PathVariable String section, AuthenticatedUser user) {
@@ -158,10 +164,13 @@ class EventController {
     @Operation(
             operationId = "publishEvent",
             summary = "Taslağı yayınlar; etkinlik herkese görünür olur",
-            description = "Etkinliğin koltukları salonun düzeninden bu anda oluşur, hepsi AVAILABLE.")
+            description = "Etkinliğin koltukları kaynağın düzeninden bu anda oluşur, hepsi AVAILABLE.")
     @ApiResponse(responseCode = "200", description = "Yayınlandı", headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)")
-    @ApiResponse(responseCode = "409", description = "Etkinlik taslak değil (`INV-BUS-0002`)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Etkinlik taslak değil (`INV-BUS-0002`) ya da kaynakta aynı aralıkta yayınlanmış başka bir"
+                    + " etkinlik var (`INV-BUS-0013`)")
     ResponseEntity<EventResponse> publish(@PathVariable UUID id, ExpectedVersion expected, AuthenticatedUser user) {
         return withVersion(commands.publish(new EventId(id), expected, requester(user)));
     }
@@ -174,7 +183,9 @@ class EventController {
             responseCode = "400",
             description = "Yeni zaman geçmişte (`INV-VAL-0004`) ya da gövde geçersiz (`PLT-VAL-0001`)")
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)")
-    @ApiResponse(responseCode = "409", description = "Etkinlik iptal edilmiş (`INV-BUS-0003`)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Etkinlik iptal edilmiş (`INV-BUS-0003`) ya da yeni aralıkta kaynak dolu (`INV-BUS-0013`)")
     ResponseEntity<EventResponse> reschedule(
             @PathVariable UUID id,
             @Valid @RequestBody RescheduleEventRequest request,

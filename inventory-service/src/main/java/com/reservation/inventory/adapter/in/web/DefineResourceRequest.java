@@ -8,20 +8,30 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.Duration;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
- * {@code POST /api/v1/venues} gövdesi. Liste uzunlukları gövdenin boyutunu sınırlar (en çok 50 bölüm, bölümde 100 sıra);
- * kodların biçimi, tekrarlar, sıradaki koltuk sayısı ve salonun toplam koltuğu domain kuralıdır ({@code Venue}).
+ * {@code POST /api/v1/resources} gövdesi. Liste uzunlukları gövdenin boyutunu sınırlar (en çok 50 bölüm, bölümde 100 sıra);
+ * kodların biçimi, tekrarlar, sıradaki koltuk sayısı ve kaynağın toplam koltuğu domain kuralıdır ({@code Resource}).
  *
  * <pre>{@code
- * {"name": "Ankara Arena", "sections": [
+ * {"name": "Ankara Arena", "turnoverMinutes": 30, "sections": [
  *   {"code": "A", "rows": [{"label": "1", "seats": 20}, {"label": "2", "seats": 22}]}]}
  * }</pre>
+ *
+ * @param turnoverMinutes bir etkinlik bittikten sonra kaynağın hazırlanma süresi (ADR-0036): temizlik, set değişimi. Yoksa
+ *     0. Bu sürede kaynakta başka etkinlik başlayamaz.
  */
-record DefineVenueRequest(
+record DefineResourceRequest(
         @NotBlank @Size(max = 200) String name,
+        @Nullable Integer turnoverMinutes,
         @NotEmpty @Size(max = 50) List<@Valid @NotNull SectionRequest> sections) {
+
+    Duration turnover() {
+        return Duration.ofMinutes(turnoverMinutes == null ? 0 : turnoverMinutes);
+    }
 
     List<Section> toDomain() {
         return sections.stream().map(SectionRequest::toDomain).toList();

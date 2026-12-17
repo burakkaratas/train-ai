@@ -19,11 +19,11 @@ import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SeatId;
 import com.reservation.inventory.domain.SeatStatus;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SectionPrice;
-import com.reservation.inventory.domain.VenueId;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -58,17 +58,18 @@ class EventControllerWebTest {
 
     static final UUID ORHAN_ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
     static final EventId ID = EventId.parse("019b1c3e-7a2f-7c41-9e0a-3f5d8b2a1c77");
-    static final VenueId VENUE = new VenueId(UUID.fromString("019b1c3e-0000-7000-8000-000000000001"));
+    static final ResourceId RESOURCE = new ResourceId(UUID.fromString("019b1c3e-0000-7000-8000-000000000001"));
     static final String BODY = """
-            {"name":"Konser","venueId":"019b1c3e-0000-7000-8000-000000000001","startsAt":"2027-01-15T19:00:00Z",
-             "prices":[{"section":"A","amount":750.5,"currency":"TRY"}]}
+            {"name":"Konser","resourceId":"019b1c3e-0000-7000-8000-000000000001","startsAt":"2027-01-15T19:00:00Z",
+             "endsAt":"2027-01-15T21:00:00Z","prices":[{"section":"A","amount":750.5,"currency":"TRY"}]}
             """;
     static final Event EVENT = new Event(
             ID,
             new ProviderId(ORHAN_ID),
             "Konser",
-            VENUE,
+            RESOURCE,
             Instant.parse("2027-01-15T19:00:00Z"),
+            Instant.parse("2027-01-15T21:00:00Z"),
             Map.of(new SectionCode("A"), Money.of(new BigDecimal("750"), "TRY")),
             EventStatus.DRAFT,
             3);
@@ -116,6 +117,7 @@ class EventControllerWebTest {
                 .hasPathSatisfying("$.status", v -> assertThat(v).isEqualTo("DRAFT"))
                 // Jackson 3: Instant varsayılan olarak ISO-8601 metin (Jackson 2'de sayıydı)
                 .hasPathSatisfying("$.startsAt", v -> assertThat(v).isEqualTo("2027-01-15T19:00:00Z"))
+                .hasPathSatisfying("$.endsAt", v -> assertThat(v).isEqualTo("2027-01-15T21:00:00Z"))
                 .hasPathSatisfying("$.prices[0].section", v -> assertThat(v).isEqualTo("A"))
                 .hasPathSatisfying(
                         "$.prices[0].price.currency", v -> assertThat(v).isEqualTo("TRY"));
@@ -123,7 +125,8 @@ class EventControllerWebTest {
         // Tutar BigDecimal olarak, kayıpsız: 750.5 -> 750.50 TRY.
         ArgumentCaptor<CreateEventCommand> command = ArgumentCaptor.forClass(CreateEventCommand.class);
         then(commands).should().create(command.capture(), any());
-        assertThat(command.getValue().venueId()).isEqualTo(VENUE);
+        assertThat(command.getValue().resourceId()).isEqualTo(RESOURCE);
+        assertThat(command.getValue().endsAt()).isEqualTo(Instant.parse("2027-01-15T21:00:00Z"));
         assertThat(command.getValue().prices())
                 .containsExactly(new SectionPrice(new SectionCode("A"), Money.of(new BigDecimal("750.50"), "TRY")));
     }
@@ -160,7 +163,7 @@ class EventControllerWebTest {
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
                 .asArray()
-                .containsExactlyInAnyOrder("name", "venueId", "prices");
+                .containsExactlyInAnyOrder("name", "resourceId", "endsAt", "prices");
         verifyNoInteractions(commands);
     }
 

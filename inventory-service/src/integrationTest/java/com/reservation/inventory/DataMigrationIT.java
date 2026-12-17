@@ -17,12 +17,13 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * {@code V3__venue_and_seats.sql} (ADR-0031) ve {@code V5__rename_organizer_to_provider.sql} (ADR-0035) var olan
- * veriyi taşır. Servisin şeması zaten en son sürümde; bu test kendi
- * boş PostgreSQL'ini açar, göçleri V2'ye kadar çalıştırır, step-04.2'deki biçimde etkinlikler ekler, sonra V3'ü
- * çalıştırır. Yalnızca servisin göçleri ({@code db/migration}); platformun tablosu ve rolleri burada gerekmez.
+ * {@code V3__venue_and_seats.sql} (ADR-0031), {@code V5__rename_organizer_to_provider.sql} (ADR-0035) ve
+ * {@code V6__resource_and_occupancy.sql} (ADR-0036) var olan veriyi taşır. Servisin şeması zaten en son sürümde; bu test
+ * kendi boş PostgreSQL'ini açar, göçleri V2'ye kadar çalıştırır, step-04.2'deki biçimde etkinlikler ekler, sonra
+ * sınanan göçe kadar çalıştırır. Yalnızca servisin göçleri ({@code db/migration}) ve yöneticinin kurduğu eklenti; platformun
+ * tablosu ve rolleri burada gerekmez.
  */
-class VenueMigrationIT {
+class DataMigrationIT {
 
     private static final Instant STARTS_AT = Instant.parse("2030-06-01T18:00:00Z");
 
@@ -36,6 +37,9 @@ class VenueMigrationIT {
         postgres.start();
         jdbc = new JdbcTemplate(
                 new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
+        // Yöneticinin işi (postgres/init): V6 eklentiyi kurmaz, var olduğunu denetler.
+        jdbc.execute("create schema extensions");
+        jdbc.execute("create extension btree_gist schema extensions");
         flyway("2").migrate();
     }
 
@@ -53,7 +57,7 @@ class VenueMigrationIT {
         UUID draft = insertOldEvent("Harbiye", 250, "DRAFT");
         UUID published = insertOldEvent("İzmir Arena", 30, "PUBLISHED");
 
-        flyway("latest").migrate();
+        flyway("3").migrate();
 
         assertThat(jdbc.queryForObject(
                         "select v.name from venue v join event e on e.venue_id = v.id where e.id = ?",
@@ -85,7 +89,7 @@ class VenueMigrationIT {
     void anEventLargerThanTheLimitStopsTheMigration() {
         insertOldEvent("Stadyum", 20_001, "DRAFT");
 
-        assertThatThrownBy(() -> flyway("latest").migrate())
+        assertThatThrownBy(() -> flyway("3").migrate())
                 .isInstanceOf(FlywayException.class)
                 .hasMessageContaining("capacity > 20000");
         assertThat(count("select count(*) from information_schema.tables where table_name = 'venue'"))
@@ -99,7 +103,7 @@ class VenueMigrationIT {
         UUID organizer = UUID.randomUUID();
         UUID event = insertOldEvent("Harbiye", 10, "DRAFT", organizer);
 
-        flyway("latest").migrate();
+        flyway("5").migrate();
 
         assertThat(jdbc.queryForObject("select provider_id from event where id = ?", UUID.class, event))
                 .isEqualTo(organizer);
@@ -108,6 +112,67 @@ class VenueMigrationIT {
                 .isZero();
         assertThat(count("select count(*) from pg_indexes where indexname = 'event_provider_id_idx'"))
                 .isOne();
+    }
+
+    /**
+     * {@code V6}: salon kaynak olur, etkinliğe 2 saatlik bir bitiş gelir, yayınlanmış etkinlik kaynağını kaplar; taslak
+     * kaplamaz. Eski adlar kısıtlardan da kalkar.
+     */
+    @Test
+    void publishedEventsOccupyTheirResource() {
+        UUID draft = insertOldEvent("Harbiye", 10, "DRAFT");
+        UUID published = insertOldEvent("İzmir Arena", 10, "PUBLISHED");
+
+        flyway("latest").migrate();
+
+        assertThat(jdbc.queryForObject(
+                        "select ends_at - starts_at = interval '2 hours' from event where id = ?",
+                        Boolean.class,
+                        published))
+                .isTrue();
+        assertThat(jdbc.queryForObject(
+                        "select lower(o.period) = e.starts_at and upper(o.period) = e.ends_at"
+                                + " from resource_occupancy o join event e on e.id = o.event_id where e.id = ?",
+                        Boolean.class,
+                        published))
+                .as("hazırlık süresi 0: aralık etkinliğin kendisi")
+                .isTrue();
+        assertThat(count("select count(*) from resource_occupancy where event_id = ?", draft))
+                .isZero();
+        assertThat(count("select count(*) from information_schema.tables where table_name like 'venue%'"))
+                .isZero();
+        assertThat(count("select count(*) from pg_constraint where conname ~ 'venue|organizer'"))
+                .isZero();
+    }
+
+    /**
+     * Aynı kaynakta aynı saatte iki yayınlanmış etkinlik: dışlama kısıtı taşımayı durdurur, göç bütünüyle geri alınır.
+     * Hangisinin taşınacağına bir insan karar verir.
+     */
+    @Test
+    void overlappingPublishedEventsStopTheMigration() {
+        UUID first = insertOldEvent("Harbiye", 10, "PUBLISHED");
+        UUID second = insertOldEvent("Harbiye", 10, "PUBLISHED");
+        flyway("5").migrate();
+        jdbc.update(
+                "update event set venue_id = (select venue_id from event where id = ?) where id = ?", first, second);
+
+        assertThatThrownBy(() -> flyway("latest").migrate())
+                .isInstanceOf(FlywayException.class)
+                .hasMessageContaining("resource_occupancy_no_overlap");
+        assertThat(count("select count(*) from information_schema.tables where table_name = 'venue'"))
+                .as("göç bir işlemde: yarım kalmaz")
+                .isOne();
+    }
+
+    /** Eklenti yoksa göç ne yapılacağını söyleyerek durur; şemanın sahibi onu kendisi kuramaz. */
+    @Test
+    void withoutTheExtensionTheMigrationExplainsWhatIsMissing() {
+        jdbc.execute("drop extension btree_gist");
+
+        assertThatThrownBy(() -> flyway("latest").migrate())
+                .isInstanceOf(FlywayException.class)
+                .hasMessageContaining("btree_gist eklentisi extensions şemasında yok");
     }
 
     private Flyway flyway(String target) {

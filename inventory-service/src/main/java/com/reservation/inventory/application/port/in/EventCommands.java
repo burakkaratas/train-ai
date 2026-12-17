@@ -3,8 +3,8 @@ package com.reservation.inventory.application.port.in;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SectionPrice;
-import com.reservation.inventory.domain.VenueId;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import java.time.Instant;
 import java.util.List;
@@ -28,18 +28,27 @@ import java.util.List;
 public interface EventCommands {
 
     /**
-     * Etkinliğin sahibi, isteği yapan kullanıcı olur. Salon yoksa 404 ({@code INV-BUS-0006}); başkasının salonuysa 403
+     * Etkinliğin sahibi, isteği yapan kullanıcı olur. Kaynak yoksa 404 ({@code INV-BUS-0006}); başkasının kaynağıysa 403
      * ({@code INV-BUS-0007}).
      */
     Event create(CreateEventCommand command, Requester requester);
 
-    /** Yayınlanan etkinliğin koltukları salonundan oluşur (ADR-0031). */
+    /**
+     * Yayınlanan etkinliğin koltukları kaynağından oluşur (ADR-0031). Etkinlik kaynağı kaplar (ADR-0036): aynı kaynakta
+     * kesişen yayınlanmış etkinlik varsa 409 ({@code INV-BUS-0013}), etkinlik taslak kalır.
+     */
     Event publish(EventId id, ExpectedVersion expected, Requester requester);
 
+    /**
+     * Başlangıç kayar, süre korunur. Yayınlanmış etkinliğin yeni aralığı kaynakta başka bir etkinlikle kesişirse 409
+     * ({@code INV-BUS-0013}), etkinlik eski zamanında kalır.
+     */
     Event reschedule(EventId id, Instant newStartsAt, ExpectedVersion expected, Requester requester);
 
+    /** İptal edilen etkinlik kaynağı bırakır. */
     Event cancel(EventId id, ExpectedVersion expected, Requester requester);
 
     /** Yeni etkinlik için gereken bilgiler. Kimlik ve durum burada yok: onları uygulama belirler. */
-    record CreateEventCommand(String name, VenueId venueId, Instant startsAt, List<SectionPrice> prices) {}
+    record CreateEventCommand(
+            String name, ResourceId resourceId, Instant startsAt, Instant endsAt, List<SectionPrice> prices) {}
 }

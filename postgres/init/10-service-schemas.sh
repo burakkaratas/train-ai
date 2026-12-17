@@ -31,6 +31,16 @@ REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
 REVOKE CONNECT ON DATABASE postgres FROM PUBLIC;
 SQL
 
+# Eklentiler (ADR-0036): ayrı bir "extensions" şemasında, yönetici kurar. Şema sahipleri eklenti kuramaz (veritabanında
+# CREATE yetkileri yok); göçleri yalnızca kullanır. btree_gist: uuid gibi düz tipler için GiST operatör sınıfları; bir
+# dışlama kısıtı "aynı kaynak VE kesişen aralık" der. Servis şemalarına kurulmaz: dört kopya olurdu ve şemayı silen göç
+# eklentiyi de silerdi.
+psql_admin <<'SQL'
+CREATE SCHEMA extensions;
+REVOKE ALL ON SCHEMA extensions FROM PUBLIC;
+CREATE EXTENSION btree_gist SCHEMA extensions;
+SQL
+
 for service in "${services[@]}"; do
   # Parolalar ortamdan: INVENTORY_DB_PASSWORD (uygulama), INVENTORY_OWNER_DB_PASSWORD (Flyway), ... Yoksa yerel varsayılan:
   # rolün adı (inventory, inventory_owner).
@@ -51,6 +61,9 @@ GRANT CONNECT ON DATABASE :"db" TO :"owner", :"app";
 CREATE SCHEMA :"schema" AUTHORIZATION :"owner";
 -- USAGE: şemadaki nesneleri adıyla bulabilir. CREATE verilmez: uygulama tablo açamaz.
 GRANT USAGE ON SCHEMA :"schema" TO :"app";
+-- Eklentinin operatör sınıflarını tablo açarken sahibi kullanır. Uygulamaya gerekmez: INSERT kısıtı yetki denetimsiz
+-- işletir.
+GRANT USAGE ON SCHEMA extensions TO :"owner";
 
 -- Sahibin İLERİDE açacağı her tablo ve sequence için uygulamaya verilecek yetkiler. Flyway her migration'dan sonra
 -- GRANT yazmak zorunda kalmaz; unutulan bir GRANT uygulamayı üretimde kırmaz.

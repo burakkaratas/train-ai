@@ -16,10 +16,14 @@ import java.util.Objects;
  *
  * <ul>
  *   <li>Ad boş olamaz.
- *   <li><b>Salon ve fiyat (ADR-0031):</b> etkinlik bir salonda açılır; salonun her bölümüne bir fiyat verilir, salonda
- *       olmayan bölüme verilmez. Fiyatların hepsi aynı para biriminde. Sağlayıcı yalnızca kendi salonunu kullanır.
- *       Kapasite saklanmaz: salonun koltuk sayısıdır.
- *   <li>Başlangıç zamanı gelecekte olmalıdır (oluşturma ve erteleme).
+ *   <li><b>Kaynak ve fiyat (ADR-0031):</b> etkinlik bir kaynakta açılır; kaynağın her bölümüne bir fiyat verilir, kaynakta
+ *       olmayan bölüme verilmez. Fiyatların hepsi aynı para biriminde. Sağlayıcı yalnızca kendi kaynağını kullanır.
+ *       Kapasite saklanmaz: kaynağın koltuk sayısıdır.
+ *   <li>Başlangıç zamanı gelecekte olmalıdır (oluşturma ve erteleme). Bitiş başlangıçtan sonradır; erteleme süreyi korur,
+ *       bitiş de aynı kadar kayar.
+ *   <li><b>Kaynakta çakışma yok (ADR-0036):</b> yayınlanmış etkinlik kaynağı {@link #occupancyOn} aralığı için kaplar;
+ *       aynı kaynakta kesişen ikinci etkinlik yayınlanamaz ya da oraya ertelenemez. Kural birden çok etkinliğe bakar,
+ *       bu yüzden aggregate'ın değil veritabanının kısıtıdır (use case çağırır).
  *   <li>Sadece taslak (DRAFT) etkinlik yayınlanır.
  *   <li>İptal edilmiş etkinlik değiştirilemez.
  *   <li><b>Sahiplik (ADR-0014):</b> Etkinliği yalnızca sahibi ve yönetici yönetir (yayınla, ertele, iptal et).
@@ -27,7 +31,7 @@ import java.util.Objects;
  *       açıktır.
  * </ul>
  *
- * <p>Rol ("sağlayıcı mü?") uç noktada denetlenir ({@code @PreAuthorize}). Sahiplik ("bu etkinlik onun mu?") veriye
+ * <p>Rol ("sağlayıcı mı?") uç noktada denetlenir ({@code @PreAuthorize}). Sahiplik ("bu etkinlik onun mu?") veriye
  * bağlı bir iş kuralıdır, bu yüzden burada: hangi adapter'dan gelinirse gelinsin (REST, ileride Kafka) atlanamaz.
  *
  * <p><b>Hatalar (ADR-0016):</b> Kural ihlali kodlu bir exception'dır; mesaj inventory-service'in kataloğundadır
@@ -42,8 +46,9 @@ public record Event(
         EventId id,
         ProviderId providerId,
         String name,
-        VenueId venueId,
+        ResourceId resourceId,
         Instant startsAt,
+        Instant endsAt,
         Map<SectionCode, Money> prices,
         EventStatus status,
         long version) {
@@ -52,11 +57,15 @@ public record Event(
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(providerId, "providerId");
         Objects.requireNonNull(startsAt, "startsAt");
-        Objects.requireNonNull(venueId, "venueId");
+        Objects.requireNonNull(endsAt, "endsAt");
+        Objects.requireNonNull(resourceId, "resourceId");
         Objects.requireNonNull(status, "status");
         prices = Map.copyOf(prices);
         if (name.isBlank()) {
             throw new ValidationException("INV-VAL-0001");
+        }
+        if (!endsAt.isAfter(startsAt)) {
+            throw new ValidationException("INV-VAL-0024", startsAt, endsAt);
         }
         if (prices.values().stream().map(Money::currency).distinct().count() > 1) {
             throw new ValidationException("INV-VAL-0015");
@@ -67,34 +76,49 @@ public record Event(
      * Yeni bir taslak etkinlik; sahibi isteği yapan kullanıcı. {@code now}, saat dışarıdan verilir: test edilebilirlik
      * için {@code Clock} kullanılmaz.
      *
-     * <p>Sıra: önce salonun sahipliği (403), sonra fiyatlar ve zaman (400). Başkasının salonunu kullanmaya çalışan,
-     * hata mesajından salonun bölümlerini öğrenmesin.
+     * <p>Sıra: önce kaynağın sahipliği (403), sonra fiyatlar ve zaman (400). Başkasının kaynağını kullanmaya çalışan,
+     * hata mesajından kaynağın bölümlerini öğrenmesin.
      */
     public static Event draft(
             EventId id,
             Requester requester,
             String name,
-            Venue venue,
+            Resource resource,
             Instant startsAt,
+            Instant endsAt,
             List<SectionPrice> prices,
             Instant now) {
-        venue.requireUsableBy(requester);
+        resource.requireUsableBy(requester);
         Map<SectionCode, Money> bySection = new HashMap<>();
         for (SectionPrice price : prices) {
-            if (!venue.sectionCodes().contains(price.section())) {
+            if (!resource.sectionCodes().contains(price.section())) {
                 throw new ValidationException("INV-VAL-0013", price.section());
             }
             if (bySection.put(price.section(), price.price()) != null) {
                 throw new ValidationException("INV-VAL-0018", price.section());
             }
         }
-        for (SectionCode section : venue.sectionCodes()) {
+        for (SectionCode section : resource.sectionCodes()) {
             if (!bySection.containsKey(section)) {
                 throw new ValidationException("INV-VAL-0012", section);
             }
         }
         requireFuture(startsAt, now);
-        return new Event(id, requester.asProvider(), name, venue.id(), startsAt, bySection, EventStatus.DRAFT, 0);
+        return new Event(
+                id, requester.asProvider(), name, resource.id(), startsAt, endsAt, bySection, EventStatus.DRAFT, 0);
+    }
+
+    /** Etkinliğin kendisi: {@code [startsAt, endsAt)}. */
+    public TimeRange schedule() {
+        return new TimeRange(startsAt, endsAt);
+    }
+
+    /**
+     * Etkinliğin kaynakta kapladığı aralık (ADR-0036): etkinlik ve ardından kaynağın hazırlık süresi. Aynı kaynakta iki
+     * yayınlanmış etkinliğin bu aralıkları kesişmez; kuralı veritabanı korur ({@code resource_occupancy}).
+     */
+    public TimeRange occupancyOn(Resource resource) {
+        return schedule().extendedBy(resource.turnover());
     }
 
     /** Bu kullanıcı etkinliği yönetebilir mi? Sahibi veya yönetici. */
@@ -122,7 +146,8 @@ public record Event(
         requireManagedBy(requester);
         requireNotCancelled();
         requireFuture(newStartsAt, now);
-        return new Event(id, providerId, name, venueId, newStartsAt, prices, status, version);
+        Instant newEndsAt = newStartsAt.plus(schedule().duration());
+        return new Event(id, providerId, name, resourceId, newStartsAt, newEndsAt, prices, status, version);
     }
 
     public Event cancel(Requester requester) {
@@ -145,7 +170,7 @@ public record Event(
     }
 
     private Event withStatus(EventStatus newStatus) {
-        return new Event(id, providerId, name, venueId, startsAt, prices, newStatus, version);
+        return new Event(id, providerId, name, resourceId, startsAt, endsAt, prices, newStatus, version);
     }
 
     private void requireManagedBy(Requester requester) {

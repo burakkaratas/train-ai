@@ -293,3 +293,8 @@ Otel gecesi ya da 15 dakikalık dilim bir birim olur; birim türünün Redis Lua
 * İlgili ADR'ler: ADR-0005 (servisler), ADR-0014 (roller), ADR-0031 (salon ve koltuk), ADR-0032 (koltuk tutma),
   ADR-0033 (yük testi). Her birine bu ADR'ye işaret eden bir güncelleme notu eklendi.
 * Karar 2026-12-17'de alındı; step-04.6'da yalnızca tasarım ve belgeler değişti.
+
+**Güncelleme (step-04.8, [ADR-0036](0036-kaynak-zaman-araligi-ve-cakisma.md)):** dışlama kısıtı `event` tablosunda
+koşullu değil, ayrı bir doluluk tablosunda (`resource_occupancy`) kuruldu: step-04.9'daki doğrudan aralık tutmaları
+aynı kısıta girecek. `btree_gist`'i yönetici `extensions` şemasına kurar. step-04.8 ikiye bölündü: doğrudan aralık
+tutması step-04.9 (ADR-0037), havuzdan adet step-04.10 (ADR-0038).

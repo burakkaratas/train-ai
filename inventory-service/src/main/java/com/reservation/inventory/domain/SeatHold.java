@@ -21,7 +21,7 @@ import java.util.UUID;
  */
 public record SeatHold(HoldId id, EventId eventId, UUID holderId, List<SeatId> seats, Instant expiresAt) {
 
-    /** Bir tutmada en çok bu kadar koltuk. Bir kişi bir salonu tek istekle tutamasın. */
+    /** Bir tutmada en çok bu kadar koltuk. Bir kişi bir kaynağı tek istekle tutamasın. */
     public static final int MAX_SEATS = 10;
 
     public SeatHold {

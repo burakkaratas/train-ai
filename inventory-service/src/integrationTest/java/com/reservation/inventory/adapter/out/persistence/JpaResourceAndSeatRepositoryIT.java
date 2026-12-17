@@ -8,15 +8,16 @@ import com.reservation.inventory.domain.EventSeat;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.ProviderId;
+import com.reservation.inventory.domain.Resource;
+import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.SeatStatus;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
-import com.reservation.inventory.domain.Venue;
-import com.reservation.inventory.domain.VenueId;
 import com.reservation.platform.test.SqlStatements;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,17 +31,17 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 /**
- * Salon ve koltuk adapter'ları, gerçek PostgreSQL'de (ADR-0031). Her test bir işlemdir ve sonunda geri alınır.
+ * Kaynak ve koltuk adapter'ları, gerçek PostgreSQL'de (ADR-0031). Her test bir işlemdir ve sonunda geri alınır.
  */
 @DataJpaTest
-@Import({JpaVenueRepository.class, JpaEventRepository.class, JpaEventSeatRepository.class})
-class JpaVenueAndSeatRepositoryIT {
+@Import({JpaResourceRepository.class, JpaEventRepository.class, JpaEventSeatRepository.class})
+class JpaResourceAndSeatRepositoryIT {
 
     private static final UUID ORHAN = UUID.fromString("11111111-1111-4111-8111-111111111111");
     private static final Instant STARTS_AT = Instant.parse("2030-06-01T18:00:00Z");
 
     @Autowired
-    private JpaVenueRepository venues;
+    private JpaResourceRepository resources;
 
     @Autowired
     private JpaEventRepository events;
@@ -58,15 +59,15 @@ class JpaVenueAndSeatRepositoryIT {
 
     /** Bölümler ve sıralar tanımlandığı sırayla geri gelir ({@code position}); bölüm sırası da korunur. */
     @Test
-    void aVenueIsReadBackInItsOrder() {
-        Venue venue = venue(
+    void aResourceIsReadBackInItsOrder() {
+        Resource resource = resource(
                 new Section(new SectionCode("BALKON"), List.of(new SeatRow("2", 5), new SeatRow("1", 4))),
                 new Section(new SectionCode("A"), List.of(new SeatRow("1", 10))));
 
-        venues.add(venue);
+        resources.add(resource);
         flushAndClear();
 
-        assertThat(venues.findById(venue.id())).contains(venue);
+        assertThat(resources.findById(resource.id())).contains(resource);
     }
 
     /**
@@ -79,21 +80,21 @@ class JpaVenueAndSeatRepositoryIT {
         for (int row = 1; row <= 100; row++) {
             rows.add(new SeatRow(String.valueOf(row), SeatRow.MAX_SEATS));
         }
-        Venue venue = venue(new Section(new SectionCode("A"), rows));
-        venues.add(venue);
-        Event event = event(venue);
+        Resource resource = resource(new Section(new SectionCode("A"), rows));
+        resources.add(resource);
+        Event event = event(resource);
         events.add(event);
         entityManager.flush();
 
         SqlStatements sql = SqlStatements.recording(entityManagerFactory);
         int created = seats.createFor(event);
 
-        assertThat(created).isEqualTo(Venue.MAX_SEATS);
+        assertThat(created).isEqualTo(Resource.MAX_SEATS);
         assertThat(sql.statements()).singleElement().asString().startsWith("insert into event_seat ");
     }
 
     /**
-     * Koltuklar sıranın salondaki yerine göre sıralı, metnine göre değil: "10" sırası "2"den sonra gelir. Bölüm süzülür,
+     * Koltuklar sıranın kaynaktaki yerine göre sıralı, metnine göre değil: "10" sırası "2"den sonra gelir. Bölüm süzülür,
      * hepsi AVAILABLE ve her birinin kimliği var.
      */
     @Test
@@ -102,11 +103,11 @@ class JpaVenueAndSeatRepositoryIT {
         for (int row = 1; row <= 10; row++) {
             rows.add(new SeatRow(String.valueOf(row), 2));
         }
-        Venue venue = venue(
+        Resource resource = resource(
                 new Section(new SectionCode("A"), rows),
                 new Section(new SectionCode("B"), List.of(new SeatRow("1", 3))));
-        venues.add(venue);
-        Event event = event(venue);
+        resources.add(resource);
+        Event event = event(resource);
         events.add(event);
         seats.createFor(event);
         flushAndClear();
@@ -124,19 +125,21 @@ class JpaVenueAndSeatRepositoryIT {
                 .hasSize(3);
     }
 
-    private Venue venue(Section... sections) {
-        return new Venue(VenueId.newId(clock++), new ProviderId(ORHAN), "Salon", List.of(sections));
+    private Resource resource(Section... sections) {
+        return new Resource(
+                ResourceId.newId(clock++), new ProviderId(ORHAN), "Kaynak", List.of(sections), Duration.ofMinutes(15));
     }
 
-    private Event event(Venue venue) {
+    private Event event(Resource resource) {
         Map<SectionCode, Money> prices = new HashMap<>();
-        venue.sectionCodes().forEach(code -> prices.put(code, Money.of(BigDecimal.TEN, "TRY")));
+        resource.sectionCodes().forEach(code -> prices.put(code, Money.of(BigDecimal.TEN, "TRY")));
         return new Event(
                 EventId.newId(clock++),
                 new ProviderId(ORHAN),
                 "Konser",
-                venue.id(),
+                resource.id(),
                 STARTS_AT,
+                STARTS_AT.plus(Duration.ofHours(2)),
                 prices,
                 EventStatus.PUBLISHED,
                 0);
