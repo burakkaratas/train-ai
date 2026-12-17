@@ -3,8 +3,11 @@ package com.ticketing.event.application.port.in;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SectionPrice;
+import com.ticketing.event.domain.VenueId;
 import com.ticketing.platform.concurrency.ExpectedVersion;
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Giriş portu: etkinliği değiştiren use case'ler (komutlar).
@@ -24,9 +27,13 @@ import java.time.Instant;
  */
 public interface EventCommands {
 
-    /** Etkinliğin sahibi, isteği yapan kullanıcı olur. */
+    /**
+     * Etkinliğin sahibi, isteği yapan kullanıcı olur. Salon yoksa 404 ({@code EVT-BUS-0006}); başkasının salonuysa 403
+     * ({@code EVT-BUS-0007}).
+     */
     Event create(CreateEventCommand command, Requester requester);
 
+    /** Yayınlanan etkinliğin koltukları salonundan oluşur (ADR-0031). */
     Event publish(EventId id, ExpectedVersion expected, Requester requester);
 
     Event reschedule(EventId id, Instant newStartsAt, ExpectedVersion expected, Requester requester);
@@ -34,5 +41,5 @@ public interface EventCommands {
     Event cancel(EventId id, ExpectedVersion expected, Requester requester);
 
     /** Yeni etkinlik için gereken bilgiler. Kimlik ve durum burada yok: onları uygulama belirler. */
-    record CreateEventCommand(String name, String venue, Instant startsAt, int capacity) {}
+    record CreateEventCommand(String name, VenueId venueId, Instant startsAt, List<SectionPrice> prices) {}
 }

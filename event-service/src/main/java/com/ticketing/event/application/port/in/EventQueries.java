@@ -2,7 +2,10 @@ package com.ticketing.event.application.port.in;
 
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
+import com.ticketing.event.domain.EventSeat;
+import com.ticketing.event.domain.Money;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SectionCode;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -24,6 +27,15 @@ public interface EventQueries {
      * @param after önceki sayfanın {@link EventPage#next()} değeri; ilk sayfa için {@code null}
      */
     EventPage list(@Nullable EventId after, int limit, Requester requester);
+
+    /**
+     * Görebildiği etkinliğin bir bölümündeki koltuklar (ADR-0031). Etkinlik görünmüyorsa 404 ({@code EVT-BUS-0001});
+     * taslaksa koltukları henüz yok, 409 ({@code EVT-BUS-0008}). Salonda olmayan bölüm 400 ({@code EVT-VAL-0013}).
+     */
+    SectionSeats seats(EventId id, SectionCode section, Requester requester);
+
+    /** Bir bölümün bu etkinlikteki fiyatı ve koltukları, sıra ve numara sırasıyla. */
+    record SectionSeats(SectionCode section, Money price, List<EventSeat> seats) {}
 
     /**
      * Bir sayfa etkinlik.

@@ -49,7 +49,7 @@ class EventApiIT {
         var created = client.post()
                 .uri("/api/v1/events")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("name", "Konser", "venue", "Ankara Arena", "startsAt", startsAt, "capacity", 500))
+                .body(TestEvents.body("Konser", TestEvents.venue(client, token), startsAt))
                 .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
@@ -98,23 +98,9 @@ class EventApiIT {
 
     @Test
     void listIsPagedWithCursor() {
+        var venue = TestEvents.venue(client, token);
         for (int i = 0; i < 3; i++) {
-            client.post()
-                    .uri("/api/v1/events")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of(
-                            "name",
-                            "Etkinlik " + i,
-                            "venue",
-                            "İzmir",
-                            "startsAt",
-                            Instant.now().plus(Duration.ofDays(5)),
-                            "capacity",
-                            10))
-                    .headers(headers -> headers.setBearerAuth(token))
-                    .exchange()
-                    .expectStatus()
-                    .isCreated();
+            TestEvents.create(client, token, venue);
         }
 
         client.get()
@@ -126,5 +112,56 @@ class EventApiIT {
                 .isEqualTo(2)
                 .jsonPath("$.next")
                 .isNotEmpty();
+    }
+
+    /**
+     * Koltuklar yayınlanınca salonun düzeninden oluşur (ADR-0031): taslakta yok (409), yayından sonra bölüm bölüm, sıra ve
+     * numara sırasıyla, fiyatıyla. Salonu ve koltukları müşteri de görür.
+     */
+    @Test
+    void seatsAreCreatedWhenTheEventIsPublished() {
+        String id = TestEvents.create(client, token);
+        String ayse = TicketingKeycloak.accessToken("ayse");
+        client.get()
+                .uri("/api/v1/events/{id}/sections/A/seats", id)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("EVT-BUS-0008");
+
+        client.post()
+                .uri("/api/v1/events/{id}/publish", id)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isOk();
+
+        client.get()
+                .uri("/api/v1/events/{id}/sections/A/seats", id)
+                .headers(headers -> headers.setBearerAuth(ayse))
+                .exchange()
+                .expectBody()
+                .jsonPath("$.price.amount")
+                .isEqualTo(750.0)
+                .jsonPath("$.seats.length()")
+                .isEqualTo(20)
+                .jsonPath("$.seats[0].row")
+                .isEqualTo("1")
+                .jsonPath("$.seats[19].row")
+                .isEqualTo("2")
+                .jsonPath("$.seats[19].number")
+                .isEqualTo(10)
+                .jsonPath("$.seats[*].status")
+                .value(statuses -> assertThat(statuses.toString()).doesNotContain("SOLD"));
+        client.get()
+                .uri("/api/v1/events/{id}/sections/B/seats", id)
+                .headers(headers -> headers.setBearerAuth(ayse))
+                .exchange()
+                .expectBody()
+                .jsonPath("$.seats.length()")
+                .isEqualTo(5);
     }
 }

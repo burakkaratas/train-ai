@@ -48,7 +48,13 @@ class JpaEventRepository implements EventRepository {
         return entity.toDomain();
     }
 
+    /**
+     * Okumalar kendi salt-okunur işleminde (çağıranınki varsa ona katılır): fiyatlar tembel yüklenir, domain nesnesi
+     * kurulurken oturum açık olmalı. İşlemsiz çağrıda oturum sorgudan hemen sonra kapanırdı
+     * ({@code LazyInitializationException}).
+     */
     @Override
+    @Transactional(readOnly = true)
     public Optional<Event> findById(EventId id) {
         return entities.findById(id.value()).map(EventEntity::toDomain);
     }
@@ -61,6 +67,7 @@ class JpaEventRepository implements EventRepository {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Event> findAfter(@Nullable EventId after, int limit, Requester viewer) {
         List<EventEntity> found = after == null
                 ? entities.findVisible(viewer.userId(), viewer.admin(), Limit.of(limit))

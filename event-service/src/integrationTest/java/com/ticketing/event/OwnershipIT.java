@@ -3,8 +3,7 @@ package com.ticketing.event;
 import com.ticketing.platform.test.TicketingKeycloak;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,8 +23,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @AutoConfigureRestTestClient
 class OwnershipIT {
 
-    record CreatedEvent(String id, String organizerId) {}
-
     @DynamicPropertySource
     static void keycloak(DynamicPropertyRegistry registry) {
         TicketingKeycloak.registerIssuer(registry);
@@ -34,33 +31,15 @@ class OwnershipIT {
     @Autowired
     RestTestClient client;
 
-    /** orhan'ın taslak etkinliği. */
+    /** orhan'ın salonu ve taslak etkinliği. */
+    UUID orhansVenue = new UUID(0, 0);
+
     String eventId = "";
 
     @BeforeEach
     void orhanCreatesAnEvent() {
-        var body = client.post()
-                .uri("/api/v1/events")
-                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("orhan")))
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of(
-                        "name",
-                        "Konser",
-                        "venue",
-                        "Ankara Arena",
-                        "startsAt",
-                        Instant.now().plus(Duration.ofDays(30)).truncatedTo(ChronoUnit.SECONDS),
-                        "capacity",
-                        500))
-                .exchange()
-                .expectStatus()
-                .isCreated()
-                .returnResult(CreatedEvent.class)
-                .getResponseBody();
-        if (body == null) {
-            throw new IllegalStateException("yanıt gövdesi boş");
-        }
-        eventId = body.id();
+        orhansVenue = TestEvents.venue(client, TicketingKeycloak.accessToken("orhan"));
+        eventId = TestEvents.create(client, TicketingKeycloak.accessToken("orhan"), orhansVenue);
     }
 
     @Test
@@ -69,11 +48,41 @@ class OwnershipIT {
                 .uri("/api/v1/events")
                 .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("ayse")))
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of(
-                        "name", "X", "venue", "Y", "startsAt", Instant.now().plus(Duration.ofDays(3)), "capacity", 1))
+                .body(TestEvents.body("X", orhansVenue, Instant.now().plus(Duration.ofDays(3))))
                 .exchange()
                 .expectStatus()
                 .isForbidden();
+    }
+
+    /** ADR-0031: başkasının salonunda etkinlik açılmaz (403); salonun oturma planını herkes görür. */
+    @Test
+    void onlyTheOwnerOpensEventsInAVenue() {
+        client.post()
+                .uri("/api/v1/events")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("zeynep")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(TestEvents.body("Zeynep", orhansVenue, Instant.now().plus(Duration.ofDays(3))))
+                .exchange()
+                .expectStatus()
+                .isForbidden()
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("EVT-BUS-0007");
+        client.post()
+                .uri("/api/v1/venues")
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("ayse")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(TestEvents.VENUE)
+                .exchange()
+                .expectStatus()
+                .isForbidden();
+        client.get()
+                .uri("/api/v1/venues/{id}", orhansVenue)
+                .headers(headers -> headers.setBearerAuth(TicketingKeycloak.accessToken("ayse")))
+                .exchange()
+                .expectBody()
+                .jsonPath("$.seats")
+                .isEqualTo(25);
     }
 
     /** Taslak sadece sahibine görünür: başkası için etkinlik yoktur. */

@@ -6,8 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ticketing.platform.error.BusinessException;
 import com.ticketing.platform.error.BusinessException.Reason;
 import com.ticketing.platform.error.ValidationException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Nested;
@@ -38,10 +40,28 @@ class EventTest {
                         invalid -> assertThat(invalid.code()).isEqualTo(code));
     }
 
+    /** orhan'ın salonu: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 koltuk. */
+    static final Venue ARENA = Venue.define(
+            VenueId.newId(NOW.toEpochMilli()),
+            ORHAN,
+            "Ankara Arena",
+            List.of(
+                    new Section(new SectionCode("A"), List.of(new SeatRow("1", 10), new SeatRow("2", 10))),
+                    new Section(new SectionCode("B"), List.of(new SeatRow("1", 5)))));
+
+    static final List<SectionPrice> PRICES = List.of(price("A", "750"), price("B", "300"));
+
+    static SectionPrice price(String section, String amount) {
+        return new SectionPrice(new SectionCode(section), Money.of(new BigDecimal(amount), "TRY"));
+    }
+
     /** orhan'ın taslağı. */
     static Event draft() {
-        return Event.draft(
-                EventId.newId(NOW.toEpochMilli()), ORHAN.asOrganizer(), "Konser", "Ankara Arena", NEXT_MONTH, 500, NOW);
+        return draft(PRICES);
+    }
+
+    static Event draft(List<SectionPrice> prices) {
+        return Event.draft(EventId.newId(NOW.toEpochMilli()), ORHAN, "Konser", ARENA, NEXT_MONTH, prices, NOW);
     }
 
     @Test
@@ -66,9 +86,7 @@ class EventTest {
 
     @Test
     void eventMustStartInTheFuture() {
-        assertInvalid(
-                () -> Event.draft(EventId.newId(0), ORHAN.asOrganizer(), "Konser", "Ankara", NOW, 500, NOW),
-                "EVT-VAL-0004");
+        assertInvalid(() -> Event.draft(EventId.newId(0), ORHAN, "Konser", ARENA, NOW, PRICES, NOW), "EVT-VAL-0004");
     }
 
     /**
@@ -77,20 +95,58 @@ class EventTest {
      * geçmez. Kapsam raporu bu iki dalı kırmızı gösterdi (step-01.20).
      */
     @Test
-    void nameAndVenueMustNotBeBlank() {
-        assertInvalid(
-                () -> Event.draft(EventId.newId(0), ORHAN.asOrganizer(), " ", "Ankara", NEXT_MONTH, 500, NOW),
-                "EVT-VAL-0001");
-        assertInvalid(
-                () -> Event.draft(EventId.newId(0), ORHAN.asOrganizer(), "Konser", "", NEXT_MONTH, 500, NOW),
-                "EVT-VAL-0002");
+    void nameMustNotBeBlank() {
+        assertInvalid(() -> Event.draft(EventId.newId(0), ORHAN, " ", ARENA, NEXT_MONTH, PRICES, NOW), "EVT-VAL-0001");
     }
 
-    @Test
-    void capacityMustBePositive() {
-        assertInvalid(
-                () -> Event.draft(EventId.newId(0), ORHAN.asOrganizer(), "Konser", "Ankara", NEXT_MONTH, 0, NOW),
-                "EVT-VAL-0003");
+    /** ADR-0031: etkinlik salonundadır; salonun her bölümünün fiyatı var. */
+    @Nested
+    class Pricing {
+
+        @Test
+        void theEventKeepsItsVenueAndOnePricePerSection() {
+            Event draft = draft();
+
+            assertThat(draft.venueId()).isEqualTo(ARENA.id());
+            assertThat(draft.prices())
+                    .containsOnlyKeys(new SectionCode("A"), new SectionCode("B"))
+                    .containsEntry(new SectionCode("A"), Money.of(new BigDecimal("750.00"), "TRY"));
+        }
+
+        @Test
+        void everySectionNeedsAPrice() {
+            assertInvalid(() -> draft(List.of(price("A", "750"))), "EVT-VAL-0012");
+        }
+
+        @Test
+        void aPriceForASectionTheVenueDoesNotHaveIsRejected() {
+            assertInvalid(() -> draft(List.of(price("A", "750"), price("B", "300"), price("C", "1"))), "EVT-VAL-0013");
+        }
+
+        @Test
+        void aSectionIsPricedOnce() {
+            assertInvalid(
+                    () -> draft(List.of(price("A", "750"), price("A", "700"), price("B", "300"))), "EVT-VAL-0018");
+        }
+
+        @Test
+        void allPricesShareOneCurrency() {
+            SectionPrice euro = new SectionPrice(new SectionCode("B"), Money.of(BigDecimal.TEN, "EUR"));
+
+            assertInvalid(() -> draft(List.of(price("A", "750"), euro)), "EVT-VAL-0015");
+        }
+
+        /** Sahiplik önce: başkasının salonunu deneyen, fiyat hatasından salonun bölümlerini öğrenmez. */
+        @Test
+        void onlyTheOwnerOfTheVenueOpensEventsInIt() {
+            assertRejected(
+                    () -> Event.draft(EventId.newId(0), ZEYNEP, "Konser", ARENA, NEXT_MONTH, List.of(), NOW),
+                    Reason.ACCESS_DENIED,
+                    "EVT-BUS-0007");
+            assertThat(Event.draft(EventId.newId(0), ADA, "Konser", ARENA, NEXT_MONTH, PRICES, NOW)
+                            .organizerId())
+                    .isEqualTo(ADA.asOrganizer());
+        }
     }
 
     @Test

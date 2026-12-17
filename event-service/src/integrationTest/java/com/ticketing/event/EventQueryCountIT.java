@@ -5,15 +5,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ticketing.platform.test.SqlStatements;
 import com.ticketing.platform.test.TicketingKeycloak;
 import jakarta.persistence.EntityManagerFactory;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -21,7 +17,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 /**
  * Bir HTTP isteği veritabanına kaç SQL gönderiyor (ADR-0025)? Uçtan uca sayılır: controller, use case, adapter.
  * N+1 sorunu burada görünür: listedeki her etkinlik için ayrı bir sorgu atılsaydı sorgu sayısı sayfa boyutuyla artardı.
- * İleride etkinliğe bağlı veri (koltuklar, kategoriler) geldiğinde bu test, onların tek tek yüklenmesini yakalar.
+ * Etkinliğe bağlı veri (fiyatlar, koltuklar, ADR-0031) tek tek yüklenseydi bu test yakalardı.
  *
  * <p>Sayı sunucu thread'inde çalışan SQL'i de kapsar: Hibernate'in istatistikleri ve SQL kaydı JVM'de tektir
  * ({@link SqlStatements}).
@@ -29,8 +25,6 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureRestTestClient
 class EventQueryCountIT {
-
-    record CreatedEvent(String id) {}
 
     @DynamicPropertySource
     static void keycloak(DynamicPropertyRegistry registry) {
@@ -45,10 +39,15 @@ class EventQueryCountIT {
 
     private final String token = TicketingKeycloak.accessToken("orhan");
 
+    /**
+     * Liste iki sorgu, sayfa boyutu ne olursa olsun: etkinlikler, sonra sayfadaki tüm etkinliklerin fiyatları tek
+     * sorguda ({@code @BatchSize}, ADR-0031). Fiyatlar etkinlik başına ayrı okunsaydı 1 + limit sorgu olurdu (N+1).
+     */
     @Test
-    void listingRunsOneQueryWhateverThePageSize() {
+    void listingRunsTwoQueriesWhateverThePageSize() {
+        var venue = TestEvents.venue(client, token);
         for (int i = 0; i < 5; i++) {
-            create();
+            TestEvents.create(client, token, venue);
         }
 
         for (int limit : new int[] {1, 5}) {
@@ -62,16 +61,37 @@ class EventQueryCountIT {
                     .jsonPath("$.items.length()")
                     .isEqualTo(limit);
 
-            assertThat(sql.count()).as("limit=%d: %s", limit, sql.statements()).isEqualTo(1);
+            assertThat(sql.statements())
+                    .as("limit=%d", limit)
+                    .satisfiesExactly(
+                            events -> assertThat(events).contains("from event "),
+                            prices -> assertThat(prices).contains("from event_price "));
         }
     }
 
-    /** Oluşturma yalnızca yazar; komut bir kez kilitleyerek okur (ADR-0028), bir kez yazar; okuma tek sorgu. */
+    /**
+     * Her istek yalnızca gerekeni gönderir:
+     *
+     * <ul>
+     *   <li>Oluşturma: salonu okur (salon, sıraları), etkinliği ve bölüm başına fiyatı yazar.
+     *   <li>Yayınlama: bir kez kilitleyerek okur (ADR-0028), fiyatları okur, bir kez yazar; koltuklar tek bir
+     *       {@code INSERT ... SELECT} (25 koltuk, bir cümle).
+     *   <li>Okuma: etkinlik ve fiyatları.
+     * </ul>
+     */
     @Test
     void eachRequestSendsOnlyWhatItNeeds() {
+        var venue = TestEvents.venue(client, token);
+
         SqlStatements sql = SqlStatements.recording(entityManagerFactory);
-        String id = create();
-        assertThat(sql.statements()).singleElement().asString().startsWith("insert into event");
+        String id = TestEvents.create(client, token, venue);
+        assertThat(sql.statements())
+                .satisfiesExactly(
+                        venueRow -> assertThat(venueRow).contains("from venue "),
+                        rows -> assertThat(rows).contains("from venue_row "),
+                        event -> assertThat(event).startsWith("insert into event "),
+                        price -> assertThat(price).startsWith("insert into event_price "),
+                        price -> assertThat(price).startsWith("insert into event_price "));
 
         sql = SqlStatements.recording(entityManagerFactory);
         client.post()
@@ -83,7 +103,9 @@ class EventQueryCountIT {
         assertThat(sql.statements())
                 .satisfiesExactly(
                         select -> assertThat(select).startsWith("select").contains(" for no key update"),
-                        update -> assertThat(update).startsWith("update event"));
+                        prices -> assertThat(prices).contains("from event_price "),
+                        update -> assertThat(update).startsWith("update event "),
+                        seats -> assertThat(seats).startsWith("insert into event_seat "));
 
         sql = SqlStatements.recording(entityManagerFactory);
         client.get()
@@ -92,29 +114,35 @@ class EventQueryCountIT {
                 .exchange()
                 .expectStatus()
                 .isOk();
-        assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(1);
-    }
+        assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(2);
 
-    private String create() {
-        var body = client.post()
-                .uri("/api/v1/events")
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of(
-                        "name",
-                        "Konser",
-                        "venue",
-                        "İzmir",
-                        "startsAt",
-                        Instant.now().plus(Duration.ofDays(5)),
-                        "capacity",
-                        10))
+        sql = SqlStatements.recording(entityManagerFactory);
+        client.get()
+                .uri("/api/v1/events/{id}/sections/A/seats", id)
                 .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
-                .isCreated()
-                .returnResult(CreatedEvent.class)
-                .getResponseBody();
-        assertThat(body).isNotNull();
-        return body.id();
+                .isOk();
+        assertThat(sql.statements())
+                .as("20 koltuk, tek sorgu")
+                .satisfiesExactly(
+                        event -> assertThat(event).contains("from event "),
+                        prices -> assertThat(prices).contains("from event_price "),
+                        seats -> assertThat(seats).contains("from event_seat "));
+    }
+
+    /** Salon: bir satır salona, sıra başına bir satır; koltuk başına satır yok (25 koltuk, 3 sıra). */
+    @Test
+    void definingAVenueWritesOneRowPerSeatRow() {
+        SqlStatements sql = SqlStatements.recording(entityManagerFactory);
+
+        TestEvents.venue(client, token);
+
+        assertThat(sql.statements())
+                .satisfiesExactly(
+                        venue -> assertThat(venue).startsWith("insert into venue "),
+                        row -> assertThat(row).startsWith("insert into venue_row "),
+                        row -> assertThat(row).startsWith("insert into venue_row "),
+                        row -> assertThat(row).startsWith("insert into venue_row "));
     }
 }

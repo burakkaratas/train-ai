@@ -43,6 +43,7 @@ class EventQueryPlanIT {
     private static final int ROWS = 100_000;
     private static final int PAGE = 20;
     private static final UUID ORHAN = UUID.fromString("11111111-1111-4111-8111-111111111111");
+    private static final UUID VENUE = UUID.fromString("019b1c3e-0000-7000-8000-000000000001");
     private static final Requester ZEYNEP = Requester.user(UUID.fromString("22222222-2222-4222-8222-222222222222"));
 
     @Autowired
@@ -61,18 +62,22 @@ class EventQueryPlanIT {
     void fillTheTable() {
         // uuidv7(): PostgreSQL 18'in kendi UUID v7 üreteci; uygulamanın ürettiği kimliklerle aynı biçim.
         jdbc.update("""
-                insert into event (id, organizer_id, name, venue, starts_at, capacity, status)
+                insert into venue (id, owner_id, name) values (?, ?, 'Salon')""", VENUE, ORHAN);
+        jdbc.update("""
+                insert into event (id, organizer_id, name, venue_id, starts_at, status)
                 select uuidv7(),
                        case when g % 10 = 0 then ? else gen_random_uuid() end,
-                       'Etkinlik ' || g, 'Salon', now() + interval '30 days', 100,
+                       'Etkinlik ' || g, ?, now() + interval '30 days',
                        case when g % 5 = 0 then 'DRAFT' else 'PUBLISHED' end
-                from generate_series(1, ?) g""", ORHAN, ROWS);
+                from generate_series(1, ?) g""", ORHAN, VENUE, ROWS);
         TicketingPostgres.analyze(schema, "event");
     }
 
     @AfterAll
     void emptyTheTable() {
-        jdbc.update("delete from event");
+        // Yalnızca bu testin satırları: başka testlerin etkinliklerinin fiyatları ve koltukları var (yabancı anahtar).
+        jdbc.update("delete from event where venue_id = ?", VENUE);
+        jdbc.update("delete from venue where id = ?", VENUE);
         TicketingPostgres.analyze(schema, "event");
     }
 
@@ -82,8 +87,9 @@ class EventQueryPlanIT {
 
         assertThat(repository.findAfter(null, PAGE, ZEYNEP)).hasSize(PAGE);
 
-        assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(1);
-        QueryPlan plan = QueryPlan.generic(schema, sql.single());
+        // İkinci cümle sayfadaki etkinliklerin fiyatları, tek sorguda (@BatchSize, ADR-0031).
+        assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(2);
+        QueryPlan plan = QueryPlan.generic(schema, sql.statements().getFirst());
         assertThat(plan.text())
                 .as("%s", plan)
                 .contains("Limit", "Index Scan using event_pkey")
@@ -98,7 +104,7 @@ class EventQueryPlanIT {
 
         assertThat(repository.findAfter(first.getLast().id(), PAGE, ZEYNEP)).hasSize(PAGE);
 
-        QueryPlan plan = QueryPlan.generic(schema, sql.single());
+        QueryPlan plan = QueryPlan.generic(schema, sql.statements().getFirst());
         assertThat(plan.text())
                 .as("%s", plan)
                 .contains("Index Scan using event_pkey", "Index Cond: (id > $1)")

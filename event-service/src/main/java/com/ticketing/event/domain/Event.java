@@ -4,6 +4,9 @@ import com.ticketing.platform.error.BusinessException;
 import com.ticketing.platform.error.BusinessException.Reason;
 import com.ticketing.platform.error.ValidationException;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -12,7 +15,10 @@ import java.util.Objects;
  * <p>İş kuralları burada, düz Java ile yazılır; Spring veya veritabanı bilmez (ADR-0010). Kurallar:
  *
  * <ul>
- *   <li>Ad ve mekân boş olamaz, kapasite pozitiftir.
+ *   <li>Ad boş olamaz.
+ *   <li><b>Salon ve fiyat (ADR-0031):</b> etkinlik bir salonda açılır; salonun her bölümüne bir fiyat verilir, salonda
+ *       olmayan bölüme verilmez. Fiyatların hepsi aynı para biriminde. Organizatör yalnızca kendi salonunu kullanır.
+ *       Kapasite saklanmaz: salonun koltuk sayısıdır.
  *   <li>Başlangıç zamanı gelecekte olmalıdır (oluşturma ve erteleme).
  *   <li>Sadece taslak (DRAFT) etkinlik yayınlanır.
  *   <li>İptal edilmiş etkinlik değiştirilemez.
@@ -36,9 +42,9 @@ public record Event(
         EventId id,
         OrganizerId organizerId,
         String name,
-        String venue,
+        VenueId venueId,
         Instant startsAt,
-        int capacity,
+        Map<SectionCode, Money> prices,
         EventStatus status,
         long version) {
 
@@ -46,29 +52,49 @@ public record Event(
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(organizerId, "organizerId");
         Objects.requireNonNull(startsAt, "startsAt");
+        Objects.requireNonNull(venueId, "venueId");
         Objects.requireNonNull(status, "status");
+        prices = Map.copyOf(prices);
         if (name.isBlank()) {
             throw new ValidationException("EVT-VAL-0001");
         }
-        if (venue.isBlank()) {
-            throw new ValidationException("EVT-VAL-0002");
-        }
-        if (capacity <= 0) {
-            throw new ValidationException("EVT-VAL-0003", capacity);
+        if (prices.values().stream().map(Money::currency).distinct().count() > 1) {
+            throw new ValidationException("EVT-VAL-0015");
         }
     }
 
-    /** Yeni bir taslak etkinlik. {@code now}, saat dışarıdan verilir: test edilebilirlik için {@code Clock} kullanılmaz. */
+    /**
+     * Yeni bir taslak etkinlik; sahibi isteği yapan kullanıcı. {@code now}, saat dışarıdan verilir: test edilebilirlik
+     * için {@code Clock} kullanılmaz.
+     *
+     * <p>Sıra: önce salonun sahipliği (403), sonra fiyatlar ve zaman (400). Başkasının salonunu kullanmaya çalışan,
+     * hata mesajından salonun bölümlerini öğrenmesin.
+     */
     public static Event draft(
             EventId id,
-            OrganizerId organizerId,
+            Requester requester,
             String name,
-            String venue,
+            Venue venue,
             Instant startsAt,
-            int capacity,
+            List<SectionPrice> prices,
             Instant now) {
+        venue.requireUsableBy(requester);
+        Map<SectionCode, Money> bySection = new HashMap<>();
+        for (SectionPrice price : prices) {
+            if (!venue.sectionCodes().contains(price.section())) {
+                throw new ValidationException("EVT-VAL-0013", price.section());
+            }
+            if (bySection.put(price.section(), price.price()) != null) {
+                throw new ValidationException("EVT-VAL-0018", price.section());
+            }
+        }
+        for (SectionCode section : venue.sectionCodes()) {
+            if (!bySection.containsKey(section)) {
+                throw new ValidationException("EVT-VAL-0012", section);
+            }
+        }
         requireFuture(startsAt, now);
-        return new Event(id, organizerId, name, venue, startsAt, capacity, EventStatus.DRAFT, 0);
+        return new Event(id, requester.asOrganizer(), name, venue.id(), startsAt, bySection, EventStatus.DRAFT, 0);
     }
 
     /** Bu kullanıcı etkinliği yönetebilir mi? Sahibi veya yönetici. */
@@ -96,7 +122,7 @@ public record Event(
         requireManagedBy(requester);
         requireNotCancelled();
         requireFuture(newStartsAt, now);
-        return new Event(id, organizerId, name, venue, newStartsAt, capacity, status, version);
+        return new Event(id, organizerId, name, venueId, newStartsAt, prices, status, version);
     }
 
     public Event cancel(Requester requester) {
@@ -106,7 +132,7 @@ public record Event(
     }
 
     private Event withStatus(EventStatus newStatus) {
-        return new Event(id, organizerId, name, venue, startsAt, capacity, newStatus, version);
+        return new Event(id, organizerId, name, venueId, startsAt, prices, newStatus, version);
     }
 
     private void requireManagedBy(Requester requester) {

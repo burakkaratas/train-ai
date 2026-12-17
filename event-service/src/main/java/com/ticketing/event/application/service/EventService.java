@@ -3,12 +3,18 @@ package com.ticketing.event.application.service;
 import com.ticketing.event.application.port.in.EventCommands;
 import com.ticketing.event.application.port.in.EventQueries;
 import com.ticketing.event.application.port.out.EventRepository;
+import com.ticketing.event.application.port.out.EventSeatRepository;
+import com.ticketing.event.application.port.out.VenueRepository;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
+import com.ticketing.event.domain.EventStatus;
+import com.ticketing.event.domain.Money;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SectionCode;
 import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.error.BusinessException;
 import com.ticketing.platform.error.BusinessException.Reason;
+import com.ticketing.platform.error.ValidationException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -32,10 +38,14 @@ import org.springframework.transaction.annotation.Transactional;
 class EventService implements EventCommands, EventQueries {
 
     private final EventRepository events;
+    private final VenueRepository venues;
+    private final EventSeatRepository eventSeats;
     private final Clock clock;
 
-    EventService(EventRepository events, Clock clock) {
+    EventService(EventRepository events, VenueRepository venues, EventSeatRepository eventSeats, Clock clock) {
         this.events = events;
+        this.venues = venues;
+        this.eventSeats = eventSeats;
         this.clock = clock;
     }
 
@@ -44,11 +54,11 @@ class EventService implements EventCommands, EventQueries {
         Instant now = clock.instant();
         Event event = Event.draft(
                 EventId.newId(now.toEpochMilli()),
-                requester.asOrganizer(),
+                requester,
                 command.name(),
-                command.venue(),
+                VenueService.find(venues, command.venueId()),
                 command.startsAt(),
-                command.capacity(),
+                command.prices(),
                 now);
         events.add(event);
         return event;
@@ -56,7 +66,9 @@ class EventService implements EventCommands, EventQueries {
 
     @Override
     public Event publish(EventId id, ExpectedVersion expected, Requester requester) {
-        return update(id, expected, requester, event -> event.publish(requester));
+        Event published = update(id, expected, requester, event -> event.publish(requester));
+        eventSeats.createFor(published);
+        return published;
     }
 
     @Override
@@ -85,6 +97,20 @@ class EventService implements EventCommands, EventQueries {
         }
         List<Event> page = found.subList(0, limit);
         return new EventPage(List.copyOf(page), page.getLast().id());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SectionSeats seats(EventId id, SectionCode section, Requester requester) {
+        Event event = visible(events.findById(id), id, requester);
+        if (event.status() == EventStatus.DRAFT) {
+            throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0008");
+        }
+        Money price = event.prices().get(section);
+        if (price == null) {
+            throw new ValidationException("EVT-VAL-0013", section);
+        }
+        return new SectionSeats(section, price, eventSeats.findBySection(id, section));
     }
 
     /**

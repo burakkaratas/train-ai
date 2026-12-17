@@ -6,6 +6,8 @@ import com.ticketing.event.application.port.in.EventQueries;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SectionCode;
+import com.ticketing.event.domain.VenueId;
 import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
@@ -57,7 +59,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  *
  * <p>Controller HTTP'yi çevirir, iş kuralı içermez: istek DTO'su -> komut, domain nesnesi -> yanıt DTO'su.
  */
-@Tag(name = "events", description = "Etkinlikler: oluşturma, yayınlama, erteleme, iptal ve listeleme")
+@Tag(name = "events", description = "Etkinlikler: oluşturma, yayınlama, erteleme, iptal, listeleme ve koltuklar")
 @RestController
 @RequestMapping("/api/v{version}/events")
 class EventController {
@@ -88,10 +90,15 @@ class EventController {
             })
     @ApiResponse(
             responseCode = "400",
-            description = "Gövde geçersiz (`PLT-VAL-0001`) ya da başlangıç zamanı geçmişte (`EVT-VAL-0004`)")
+            description = "Gövde geçersiz (`PLT-VAL-0001`), başlangıç zamanı geçmişte (`EVT-VAL-0004`) ya da fiyatlar"
+                    + " salonun bölümleriyle uyuşmuyor (`EVT-VAL-0012`, `EVT-VAL-0013`, `EVT-VAL-0018`), tutar ya da para"
+                    + " birimi geçersiz (`EVT-VAL-0014`, `EVT-VAL-0015`, `EVT-VAL-0016`, `EVT-VAL-0019`)")
+    @ApiResponse(responseCode = "403", description = "Salon başkasının (`EVT-BUS-0007`)")
+    @ApiResponse(responseCode = "404", description = "Salon yok (`EVT-BUS-0006`)")
     ResponseEntity<EventResponse> create(@Valid @RequestBody CreateEventRequest request, AuthenticatedUser user) {
         var event = commands.create(
-                new CreateEventCommand(request.name(), request.venue(), request.startsAt(), request.capacity()),
+                new CreateEventCommand(
+                        request.name(), new VenueId(request.venueId()), request.startsAt(), request.sectionPrices()),
                 requester(user));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
@@ -129,9 +136,29 @@ class EventController {
         return EventPageResponse.from(page);
     }
 
+    @GetMapping(path = "/{id}/sections/{section}/seats", version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "listSectionSeats",
+            summary = "Bir bölümün fiyatını ve koltuklarını döner",
+            description = "Koltuklar sıra ve numara sırasıyla. Durum kalıcı durumdur (AVAILABLE, SOLD); geçici tutma"
+                    + " burada görünmez.")
+    @ApiResponse(responseCode = "200", description = "Bölümün fiyatı ve koltukları")
+    @ApiResponse(
+            responseCode = "400",
+            description = "Salonda böyle bir bölüm yok (`EVT-VAL-0013`) ya da kod geçersiz (`EVT-VAL-0019`)")
+    @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)")
+    @ApiResponse(responseCode = "409", description = "Etkinlik taslak; koltuklar yayınlanınca oluşur (`EVT-BUS-0008`)")
+    SectionSeatsResponse seats(@PathVariable UUID id, @PathVariable String section, AuthenticatedUser user) {
+        return SectionSeatsResponse.from(queries.seats(new EventId(id), new SectionCode(section), requester(user)));
+    }
+
     @PostMapping(path = "/{id}/publish", version = "1")
     @PreAuthorize("hasRole('ORGANIZER')")
-    @Operation(operationId = "publishEvent", summary = "Taslağı yayınlar; etkinlik herkese görünür olur")
+    @Operation(
+            operationId = "publishEvent",
+            summary = "Taslağı yayınlar; etkinlik herkese görünür olur",
+            description = "Etkinliğin koltukları salonun düzeninden bu anda oluşur, hepsi AVAILABLE.")
     @ApiResponse(responseCode = "200", description = "Yayınlandı", headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`EVT-BUS-0001`)")
     @ApiResponse(responseCode = "409", description = "Etkinlik taslak değil (`EVT-BUS-0002`)")

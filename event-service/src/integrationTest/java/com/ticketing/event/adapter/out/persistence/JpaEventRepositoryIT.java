@@ -6,18 +6,29 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.EventStatus;
+import com.ticketing.event.domain.Money;
 import com.ticketing.event.domain.OrganizerId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SeatRow;
+import com.ticketing.event.domain.Section;
+import com.ticketing.event.domain.SectionCode;
+import com.ticketing.event.domain.Venue;
+import com.ticketing.event.domain.VenueId;
 import com.ticketing.platform.test.SqlStatements;
 import jakarta.persistence.EntityManagerFactory;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
  * yazdırır, {@code clear()} ile Hibernate'in önbelleğini boşaltır: sonraki okuma gerçekten veritabanından gelir.
  */
 @DataJpaTest
-@Import(JpaEventRepository.class)
+@Import({JpaEventRepository.class, JpaVenueRepository.class})
 class JpaEventRepositoryIT {
 
     private static final Instant STARTS_AT = Instant.parse("2030-06-01T18:00:00Z");
@@ -43,6 +54,9 @@ class JpaEventRepositoryIT {
     private JpaEventRepository repository;
 
     @Autowired
+    private JpaVenueRepository venues;
+
+    @Autowired
     private TestEntityManager entityManager;
 
     @Autowired
@@ -50,6 +64,22 @@ class JpaEventRepositoryIT {
 
     /** Kimlikler zamana göre sıralı (UUID v7): her çağrı bir milisaniye sonrası. */
     private long clock = Instant.parse("2026-12-16T10:00:00Z").toEpochMilli();
+
+    /** Etkinliklerin salonu (yabancı anahtar): A bölümü, tek sıra. */
+    private final Venue venue = new Venue(
+            VenueId.newId(clock++),
+            new OrganizerId(ORHAN),
+            "Harbiye",
+            List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))));
+
+    /** İşlemsiz test ({@link #updateRequiresATransaction}) salona gerek duymaz; yazsaydı satır geri alınmazdı. */
+    @BeforeEach
+    void storeTheVenue() {
+        if (TestTransaction.isActive()) {
+            venues.add(venue);
+            entityManager.flush();
+        }
+    }
 
     @Test
     void storesAndReadsAnEvent() {
@@ -61,16 +91,21 @@ class JpaEventRepositoryIT {
         assertThat(repository.findById(event.id())).contains(event);
     }
 
-    /** {@code Persistable}: atanmış kimlikli yeni entity için önce SELECT yapılmaz, yalnızca INSERT (ADR-0024). */
+    /**
+     * {@code Persistable}: atanmış kimlikli yeni entity için önce SELECT yapılmaz, yalnızca INSERT (ADR-0024). Etkinlik
+     * satırı ve bölüm başına bir fiyat satırı (ADR-0031).
+     */
     @Test
-    void addingWritesASingleInsert() {
+    void addingWritesOnlyInserts() {
         SqlStatements sql = SqlStatements.recording(entityManagerFactory);
 
         repository.add(event(ORHAN, EventStatus.DRAFT));
         entityManager.flush();
 
-        assertThat(sql.count()).as("%s", sql.statements()).isEqualTo(1);
-        assertThat(sql.single()).startsWith("insert into event");
+        assertThat(sql.statements())
+                .satisfiesExactly(
+                        event -> assertThat(event).startsWith("insert into event "),
+                        price -> assertThat(price).startsWith("insert into event_price "));
     }
 
     /** Okunan entity değişince Hibernate {@code UPDATE} yazar ("dirty checking"); {@code save} gerekmez. */
@@ -112,7 +147,10 @@ class JpaEventRepositoryIT {
                 .endsWith("where id=? and version=?");
     }
 
-    /** Komutun okuması satırı kilitler (ADR-0028): PostgreSQL'de {@code for no key update}. */
+    /**
+     * Komutun okuması satırı kilitler (ADR-0028): PostgreSQL'de {@code for no key update}. Fiyatlar ayrı sorguda ve
+     * kilitsiz: fiyat tablosu değişmez, kilitlenecek bir şey yok (ADR-0031).
+     */
     @Test
     void findForUpdateLocksTheRow() {
         Event draft = event(ORHAN, EventStatus.DRAFT);
@@ -122,7 +160,11 @@ class JpaEventRepositoryIT {
 
         assertThat(repository.findForUpdate(draft.id())).contains(draft);
 
-        assertThat(sql.single()).startsWith("select").contains(" for no key update");
+        assertThat(sql.statements())
+                .satisfiesExactly(
+                        event -> assertThat(event).startsWith("select").contains(" for no key update"),
+                        prices ->
+                                assertThat(prices).contains("from event_price ").doesNotContain(" for "));
     }
 
     /** Hiçbir alan değişmediyse {@code UPDATE} yazılmaz, sürüm artmaz: ETag aynı kalır. */
@@ -175,7 +217,12 @@ class JpaEventRepositoryIT {
     void listsWhatTheViewerMaySeeInIdOrder() {
         // Başka testlerin (EventApiIT) kalıcı satırları listeye karışmasın. Silme de testin işlemindedir, sonunda geri
         // alınır: başka testin verisi kaybolmaz.
-        entityManager.getEntityManager().createQuery("delete from EventEntity").executeUpdate();
+        for (String table : new String[] {"event_seat", "event_price", "event"}) {
+            entityManager
+                    .getEntityManager()
+                    .createNativeQuery("delete from " + table)
+                    .executeUpdate();
+        }
         Event orhanDraft = event(ORHAN, EventStatus.DRAFT);
         Event zeynepDraft = event(ZEYNEP, EventStatus.DRAFT);
         Event zeynepPublished = event(ZEYNEP, EventStatus.PUBLISHED);
@@ -199,7 +246,14 @@ class JpaEventRepositoryIT {
 
     private Event event(UUID organizer, EventStatus status) {
         return new Event(
-                EventId.newId(clock++), new OrganizerId(organizer), "Konser", "Harbiye", STARTS_AT, 100, status, 0);
+                EventId.newId(clock++),
+                new OrganizerId(organizer),
+                "Konser",
+                venue.id(),
+                STARTS_AT,
+                Map.of(new SectionCode("A"), Money.of(new BigDecimal("100"), "TRY")),
+                status,
+                0);
     }
 
     private void flushAndClear() {

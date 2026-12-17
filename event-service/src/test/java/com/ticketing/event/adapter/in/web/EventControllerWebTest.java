@@ -9,15 +9,25 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.ticketing.event.application.port.in.EventCommands;
+import com.ticketing.event.application.port.in.EventCommands.CreateEventCommand;
 import com.ticketing.event.application.port.in.EventQueries;
+import com.ticketing.event.application.port.in.EventQueries.SectionSeats;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
+import com.ticketing.event.domain.EventSeat;
 import com.ticketing.event.domain.EventStatus;
+import com.ticketing.event.domain.Money;
 import com.ticketing.event.domain.OrganizerId;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SeatId;
+import com.ticketing.event.domain.SeatStatus;
+import com.ticketing.event.domain.SectionCode;
+import com.ticketing.event.domain.SectionPrice;
+import com.ticketing.event.domain.VenueId;
 import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.error.BusinessException;
 import com.ticketing.platform.error.BusinessException.Reason;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -48,13 +58,18 @@ class EventControllerWebTest {
 
     static final UUID ORHAN_ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
     static final EventId ID = EventId.parse("019b1c3e-7a2f-7c41-9e0a-3f5d8b2a1c77");
+    static final VenueId VENUE = new VenueId(UUID.fromString("019b1c3e-0000-7000-8000-000000000001"));
+    static final String BODY = """
+            {"name":"Konser","venueId":"019b1c3e-0000-7000-8000-000000000001","startsAt":"2027-01-15T19:00:00Z",
+             "prices":[{"section":"A","amount":750.5,"currency":"TRY"}]}
+            """;
     static final Event EVENT = new Event(
             ID,
             new OrganizerId(ORHAN_ID),
             "Konser",
-            "Ankara Arena",
+            VENUE,
             Instant.parse("2027-01-15T19:00:00Z"),
-            500,
+            Map.of(new SectionCode("A"), Money.of(new BigDecimal("750"), "TRY")),
             EventStatus.DRAFT,
             3);
 
@@ -94,15 +109,42 @@ class EventControllerWebTest {
                         .with(organizer())
                         .uri("/api/v1/events")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"name":"Konser","venue":"Ankara Arena","startsAt":"2027-01-15T19:00:00Z","capacity":500}
-                                """))
+                        .content(BODY))
                 .hasStatus(201)
                 .hasHeader("Location", "http://localhost/api/v1/events/" + ID)
                 .bodyJson()
                 .hasPathSatisfying("$.status", v -> assertThat(v).isEqualTo("DRAFT"))
                 // Jackson 3: Instant varsayılan olarak ISO-8601 metin (Jackson 2'de sayıydı)
-                .hasPathSatisfying("$.startsAt", v -> assertThat(v).isEqualTo("2027-01-15T19:00:00Z"));
+                .hasPathSatisfying("$.startsAt", v -> assertThat(v).isEqualTo("2027-01-15T19:00:00Z"))
+                .hasPathSatisfying("$.prices[0].section", v -> assertThat(v).isEqualTo("A"))
+                .hasPathSatisfying(
+                        "$.prices[0].price.currency", v -> assertThat(v).isEqualTo("TRY"));
+
+        // Tutar BigDecimal olarak, kayıpsız: 750.5 -> 750.50 TRY.
+        ArgumentCaptor<CreateEventCommand> command = ArgumentCaptor.forClass(CreateEventCommand.class);
+        then(commands).should().create(command.capture(), any());
+        assertThat(command.getValue().venueId()).isEqualTo(VENUE);
+        assertThat(command.getValue().prices())
+                .containsExactly(new SectionPrice(new SectionCode("A"), Money.of(new BigDecimal("750.50"), "TRY")));
+    }
+
+    /** Fiyat {@code 750.00} olarak yazılır: sayı, kuruşuyla. */
+    @Test
+    void sectionSeatsCarryThePriceOnce() {
+        given(queries.seats(eq(ID), eq(new SectionCode("A")), any()))
+                .willReturn(new SectionSeats(
+                        new SectionCode("A"),
+                        Money.of(new BigDecimal("750"), "TRY"),
+                        List.of(new EventSeat(
+                                new SeatId(ORHAN_ID), new SectionCode("A"), "12", 7, SeatStatus.AVAILABLE))));
+
+        assertThat(mvc.get().with(customer()).uri("/api/v1/events/{id}/sections/A/seats", ID))
+                .hasStatusOk()
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"section":"A","price":{"amount":750.00,"currency":"TRY"},
+                         "seats":[{"id":"11111111-1111-4111-8111-111111111111","row":"12","number":7,"status":"AVAILABLE"}]}
+                        """);
     }
 
     @Test
@@ -112,13 +154,13 @@ class EventControllerWebTest {
                         .uri("/api/v1/events")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"","venue":"Ankara","startsAt":"2027-01-15T19:00:00Z","capacity":0}
+                                {"name":"","startsAt":"2027-01-15T19:00:00Z","prices":[]}
                                 """))
                 .hasStatus(400)
                 .bodyJson()
                 .extractingPath("$.errors[*].field")
                 .asArray()
-                .containsExactlyInAnyOrder("name", "capacity");
+                .containsExactlyInAnyOrder("name", "venueId", "prices");
         verifyNoInteractions(commands);
     }
 
@@ -248,9 +290,7 @@ class EventControllerWebTest {
                         .with(customer())
                         .uri("/api/v1/events")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"name":"Konser","venue":"Ankara Arena","startsAt":"2027-01-15T19:00:00Z","capacity":500}
-                                """))
+                        .content(BODY))
                 .hasStatus(403)
                 .bodyJson()
                 .extractingPath("$.errorCode")

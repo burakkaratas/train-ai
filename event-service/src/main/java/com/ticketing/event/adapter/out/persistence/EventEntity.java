@@ -4,18 +4,28 @@ import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.EventStatus;
 import com.ticketing.event.domain.OrganizerId;
+import com.ticketing.event.domain.SectionCode;
+import com.ticketing.event.domain.VenueId;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import org.hibernate.annotations.BatchSize;
 import org.springframework.data.domain.Persistable;
 
 /**
@@ -43,9 +53,25 @@ class EventEntity implements Persistable<UUID> {
     private UUID organizerId;
 
     private String name;
-    private String venue;
+
+    /** Etkinliğin salonu değişmez. */
+    @Column(updatable = false)
+    private UUID venueId;
+
     private Instant startsAt;
-    private int capacity;
+
+    /**
+     * Bölüm fiyatları, {@code event_price} tablosunda (ADR-0031). Tembel: etkinlik okunurken değil, ilk erişimde.
+     *
+     * <p><b>N+1:</b> liste 101 etkinlik okur; her birinin fiyatları ayrı bir sorgu olsaydı 1 + 101 sorgu. {@code
+     * @BatchSize}: ilk erişimde sayfadaki 128 etkinliğe kadar hepsinin fiyatları tek sorguda ({@code where event_id in
+     * (...)}). {@code join fetch} sayfalamayla birlikte kullanılamaz: Hibernate sınırı bellekte uygular.
+     */
+    @ElementCollection
+    @CollectionTable(name = "event_price", joinColumns = @JoinColumn(name = "event_id"))
+    @MapKeyColumn(name = "section")
+    @BatchSize(size = 128)
+    private Map<String, PriceEmbeddable> prices = new HashMap<>();
 
     /** Sütunda adıyla ({@code 'DRAFT'}); varsayılan {@code ORDINAL} sıra numarası yazar, enum'a ekleme veriyi bozar. */
     @Enumerated(EnumType.STRING)
@@ -71,9 +97,9 @@ class EventEntity implements Persistable<UUID> {
         this.id = event.id().value();
         this.organizerId = event.organizerId().value();
         this.name = event.name();
-        this.venue = event.venue();
+        this.venueId = event.venueId().value();
         this.startsAt = event.startsAt();
-        this.capacity = event.capacity();
+        event.prices().forEach((section, price) -> prices.put(section.value(), PriceEmbeddable.from(price)));
         this.status = event.status();
         this.isNew = true;
     }
@@ -89,16 +115,24 @@ class EventEntity implements Persistable<UUID> {
      */
     void apply(Event event) {
         this.name = event.name();
-        this.venue = event.venue();
         this.startsAt = event.startsAt();
-        this.capacity = event.capacity();
         this.status = event.status();
     }
 
     /** Satırdan domain nesnesi. Record'un kurucusu kuralları yeniden denetler; tablo kısıtları da aynı kuralları tutar. */
     Event toDomain() {
         return new Event(
-                new EventId(id), new OrganizerId(organizerId), name, venue, startsAt, capacity, status, version);
+                new EventId(id),
+                new OrganizerId(organizerId),
+                name,
+                new VenueId(venueId),
+                startsAt,
+                prices.entrySet().stream()
+                        .collect(Collectors.toMap(
+                                entry -> new SectionCode(entry.getKey()),
+                                entry -> entry.getValue().toDomain())),
+                status,
+                version);
     }
 
     @Override

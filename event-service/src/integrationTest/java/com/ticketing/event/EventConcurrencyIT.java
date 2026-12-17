@@ -5,19 +5,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ticketing.event.application.port.in.EventCommands;
 import com.ticketing.event.application.port.in.EventCommands.CreateEventCommand;
 import com.ticketing.event.application.port.in.EventQueries;
+import com.ticketing.event.application.port.in.VenueCommands;
+import com.ticketing.event.application.port.in.VenueCommands.DefineVenueCommand;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
 import com.ticketing.event.domain.EventStatus;
+import com.ticketing.event.domain.Money;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SeatRow;
+import com.ticketing.event.domain.Section;
+import com.ticketing.event.domain.SectionCode;
+import com.ticketing.event.domain.SectionPrice;
+import com.ticketing.event.domain.Venue;
 import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.test.TicketingKeycloak;
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -61,6 +70,9 @@ class EventConcurrencyIT {
     EventCommands commands;
 
     @Autowired
+    VenueCommands venues;
+
+    @Autowired
     EventQueries queries;
 
     @Autowired
@@ -87,12 +99,16 @@ class EventConcurrencyIT {
      */
     @Test
     void concurrentCommandsDoNotLoseUpdates() throws Exception {
+        Venue venue = venues.define(
+                new DefineVenueCommand(
+                        "Salon", List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10))))),
+                ORGANIZER);
         Event event = commands.create(
                 new CreateEventCommand(
                         "Kilit",
-                        "Ankara",
+                        venue.id(),
                         Instant.now().plus(Duration.ofDays(10)).truncatedTo(ChronoUnit.SECONDS),
-                        100),
+                        List.of(new SectionPrice(new SectionCode("A"), Money.of(BigDecimal.TEN, "TRY")))),
                 ORGANIZER);
         Instant later = event.startsAt().plus(Duration.ofDays(1));
         Future<Event> rescheduled;
@@ -215,15 +231,10 @@ class EventConcurrencyIT {
         var body = client.post()
                 .uri("/api/v1/events")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of(
-                        "name",
+                .body(TestEvents.body(
                         "Kilit",
-                        "venue",
-                        "İzmir",
-                        "startsAt",
-                        Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS),
-                        "capacity",
-                        10))
+                        TestEvents.venue(client, orhan),
+                        Instant.now().plus(Duration.ofDays(5)).truncatedTo(ChronoUnit.SECONDS)))
                 .headers(headers -> headers.setBearerAuth(orhan))
                 .exchange()
                 .expectStatus()

@@ -31,5 +31,7 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(library("spring-boot-starter-jdbc"))
         // @DataJpaTest: yalnızca JPA katmanı (entity, depo, Flyway); web ve güvenlik yok (ADR-0024).
         implementation(library("spring-boot-starter-data-jpa-test"))
+        // Göç testi (ör. event-service VenueMigrationIT, ADR-0031): Flyway kendi boş veritabanında, hedef sürüme kadar.
+        implementation(library("spring-boot-starter-flyway"))
     }
 }

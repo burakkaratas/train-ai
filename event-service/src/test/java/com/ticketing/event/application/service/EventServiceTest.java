@@ -5,17 +5,31 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ticketing.event.application.port.in.EventCommands.CreateEventCommand;
 import com.ticketing.event.application.port.in.EventQueries.EventPage;
+import com.ticketing.event.application.port.in.EventQueries.SectionSeats;
+import com.ticketing.event.application.port.in.VenueCommands.DefineVenueCommand;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
+import com.ticketing.event.domain.EventSeat;
 import com.ticketing.event.domain.EventStatus;
+import com.ticketing.event.domain.Money;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SeatRow;
+import com.ticketing.event.domain.SeatStatus;
+import com.ticketing.event.domain.Section;
+import com.ticketing.event.domain.SectionCode;
+import com.ticketing.event.domain.SectionPrice;
+import com.ticketing.event.domain.Venue;
+import com.ticketing.event.domain.VenueId;
 import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.error.BusinessException;
 import com.ticketing.platform.error.BusinessException.Reason;
+import com.ticketing.platform.error.ValidationException;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -43,10 +57,35 @@ class EventServiceTest {
         });
     }
 
-    final EventService service = new EventService(new InMemoryEventRepository(), Clock.fixed(NOW, ZoneOffset.UTC));
+    final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+    final InMemoryVenueRepository venues = new InMemoryVenueRepository();
+    final VenueService venueService = new VenueService(venues, clock);
+    final EventService service =
+            new EventService(new InMemoryEventRepository(), venues, new InMemoryEventSeatRepository(venues), clock);
+
+    /** Salon: A bölümü 2 sıra (3 + 2 koltuk), B bölümü 1 sıra (4). */
+    Venue venue(Requester owner) {
+        return venueService.define(
+                new DefineVenueCommand(
+                        "Ankara Arena",
+                        List.of(
+                                new Section(new SectionCode("A"), List.of(new SeatRow("1", 3), new SeatRow("2", 2))),
+                                new Section(new SectionCode("B"), List.of(new SeatRow("1", 4))))),
+                owner);
+    }
 
     Event create(String name, Requester organizer) {
-        return service.create(new CreateEventCommand(name, "Ankara", NOW.plus(Duration.ofDays(10)), 100), organizer);
+        return create(name, organizer, venue(organizer).id());
+    }
+
+    Event create(String name, Requester organizer, VenueId venue) {
+        return service.create(
+                new CreateEventCommand(name, venue, NOW.plus(Duration.ofDays(10)), List.of(price("A"), price("B"))),
+                organizer);
+    }
+
+    static SectionPrice price(String section) {
+        return new SectionPrice(new SectionCode(section), Money.of(new BigDecimal("100"), "TRY"));
     }
 
     @Test
@@ -172,5 +211,44 @@ class EventServiceTest {
                 // kimliklerin sırasını rastgele bitlere bırakır (bkz. InMemoryEventRepository).
                 .containsExactlyInAnyOrder(published, zeynepsDraft);
         assertThat(service.list(null, 2, ORHAN).items()).hasSize(2);
+    }
+
+    /** ADR-0031: koltuklar yayınlanınca salonun düzeninden oluşur, bölüm bölüm okunur. */
+    @Test
+    void publishingCreatesTheSeatsFromTheVenue() {
+        EventId id = create("Konser", ORHAN).id();
+        assertRejected(() -> service.seats(id, new SectionCode("A"), ORHAN), Reason.CONFLICT, "EVT-BUS-0008");
+
+        service.publish(id, ANY, ORHAN);
+        SectionSeats a = service.seats(id, new SectionCode("A"), AYSE);
+
+        assertThat(a.price()).isEqualTo(Money.of(new BigDecimal("100"), "TRY"));
+        assertThat(a.seats())
+                .extracting(seat -> seat.row() + "-" + seat.number())
+                .containsExactly("1-1", "1-2", "1-3", "2-1", "2-2");
+        assertThat(a.seats()).extracting(EventSeat::status).containsOnly(SeatStatus.AVAILABLE);
+        assertThat(service.seats(id, new SectionCode("B"), AYSE).seats()).hasSize(4);
+    }
+
+    @Test
+    void seatsOfAnUnknownSectionOrAnInvisibleEventAreNotListed() {
+        EventId id = create("Konser", ORHAN).id();
+        assertRejected(() -> service.seats(id, new SectionCode("A"), ZEYNEP), Reason.NOT_FOUND, "EVT-BUS-0001");
+
+        service.publish(id, ANY, ORHAN);
+        assertThatThrownBy(() -> service.seats(id, new SectionCode("C"), AYSE))
+                .isInstanceOfSatisfying(
+                        ValidationException.class,
+                        invalid -> assertThat(invalid.code()).isEqualTo("EVT-VAL-0013"));
+    }
+
+    /** Salon yoksa 404; başkasının salonunda etkinlik açılamaz (403). */
+    @Test
+    void theVenueMustExistAndBelongToTheOrganizer() {
+        VenueId orhans = venue(ORHAN).id();
+
+        assertRejected(() -> create("Konser", ORHAN, new VenueId(UUID.randomUUID())), Reason.NOT_FOUND, "EVT-BUS-0006");
+        assertRejected(() -> create("Konser", ZEYNEP, orhans), Reason.ACCESS_DENIED, "EVT-BUS-0007");
+        assertThat(create("Konser", ORHAN, orhans).venueId()).isEqualTo(orhans);
     }
 }
