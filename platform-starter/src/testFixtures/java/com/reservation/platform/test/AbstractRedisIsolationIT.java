@@ -43,7 +43,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 @SpringBootTest
 public abstract class AbstractRedisIsolationIT {
 
-    /** Başlatma betiğindeki servisler: redis/start.sh. */
+    /** Başlatma betiğindeki servisler: infra/redis/start.sh. */
     private static final List<String> SERVICES = List.of("inventory", "booking", "payment", "notification");
 
     @Autowired
@@ -115,7 +115,7 @@ public abstract class AbstractRedisIsolationIT {
                 .isEqualTo(Status.UP);
     }
 
-    /** Sunucunun ayarları (redis/start.sh): slot tutması sessizce kaybolmaz; yeniden başlayınca Redis boş açılır. */
+    /** Sunucunun ayarları (infra/redis/start.sh): slot tutması sessizce kaybolmaz; yeniden başlayınca Redis boş açılır. */
     @Test
     void serverNeverEvictsNorPersists() {
         RedisClient client = RedisClient.create(RedisURI.builder()

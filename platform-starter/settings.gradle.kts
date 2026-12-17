@@ -5,13 +5,13 @@
 // bir Maven deposundan değil, buradaki kaynak koddan derleyerek karşılar (composite build "dependency substitution").
 
 pluginManagement {
-    includeBuild("../build-logic")
+    includeBuild("../infra/build-logic")
 }
 
 rootProject.name = "platform-starter"
 
 // ADR-0016: mimari kurallarının bir kısmı (exception tipleri, @NullMarked) bu kütüphanenin kendi koduna da uygulanır.
-includeBuild("../architecture-rules")
+includeBuild("../infra/architecture-rules")
 
 dependencyResolutionManagement {
     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
     versionCatalogs {
         create("libs") {
-            from(files("../gradle/libs.versions.toml"))
+            from(files("../infra/gradle/libs.versions.toml"))
         }
     }
 }

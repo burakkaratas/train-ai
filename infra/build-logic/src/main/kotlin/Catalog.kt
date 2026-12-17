@@ -16,15 +16,15 @@ internal val Project.catalog: VersionCatalog
 
 internal fun Project.library(alias: String): Provider<MinimalExternalModuleDependency> =
     catalog.findLibrary(alias).orElseThrow {
-        GradleException("gradle/libs.versions.toml içinde '$alias' kütüphanesi yok")
+        GradleException("infra/gradle/libs.versions.toml içinde '$alias' kütüphanesi yok")
     }
 
 internal fun Project.bundle(alias: String): Provider<ExternalModuleDependencyBundle> =
     catalog.findBundle(alias).orElseThrow {
-        GradleException("gradle/libs.versions.toml içinde '$alias' bundle'ı yok")
+        GradleException("infra/gradle/libs.versions.toml içinde '$alias' bundle'ı yok")
     }
 
 internal fun Project.versionOf(alias: String): String =
     catalog.findVersion(alias).orElseThrow {
-        GradleException("gradle/libs.versions.toml içinde '$alias' sürümü yok")
+        GradleException("infra/gradle/libs.versions.toml içinde '$alias' sürümü yok")
     }.requiredVersion

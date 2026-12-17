@@ -30,33 +30,37 @@ cd inventory-service && ./gradlew build  # tek bir servis, tamamen bağımsız
 cd inventory-service && ./gradlew updateOpenApi  # API bilerek değiştiyse sözleşme dosyasını (src/main/openapi) yeniden yaz
 ```
 
-Uygulamayı yerelde çalıştırmak için altyapı (Keycloak, servislerin PostgreSQL'i; ileride Redis, Kafka) compose ile açılır:
+Uygulamayı yerelde çalıştırmak için altyapı (Keycloak, servislerin PostgreSQL'i ve Redis'i; ileride Kafka) compose ile açılır. Compose dosyası
+`infra/` altında ([ADR-0039](arch/adr/0039-altyapi-klasoru.md)); komutlar kökten `-f` ile:
 
 ```bash
-docker compose up -d --wait        # altyapıyı başlat ve hazır olmasını bekle
-docker compose down                # durdur (veriler kalır); -v ile veriler de silinir
+docker compose -f infra/compose.yaml up -d --wait   # altyapıyı başlat ve hazır olmasını bekle
+docker compose -f infra/compose.yaml down           # durdur (veriler kalır); -v ile veriler de silinir
 ```
 
 | Bileşen | Adres | Giriş |
 |---|---|---|
 | Keycloak yönetim konsolu | http://localhost:8180/admin | `admin` / `admin` |
 | PostgreSQL (servisler) | `localhost:5432`, veritabanı `reservation` | servis başına şema ve iki rol, parola = rolün adı: uygulama `inventory`, `booking`, `payment`, `notification` (yalnızca veri); şemanın sahibi `inventory_owner`, `booking_owner`, ... (Flyway); yönetici `postgres` / `postgres` ([ADR-0022](arch/adr/0022-postgresql-servis-basina-sema.md), [ADR-0023](arch/adr/0023-sema-gocleri-flyway.md)) |
-| Redis (servisler) | `localhost:6379` | servis başına ACL kullanıcısı, parola = kullanıcının adı: `inventory`, `booking`, `payment`, `notification` (yalnızca kendi öneki: `inventory:*`); bakım `admin` / `admin`. `docker compose exec redis redis-cli --user event --pass event` ([ADR-0029](arch/adr/0029-redis-servis-basina-acl.md)) |
+| Redis (servisler) | `localhost:6379` | servis başına ACL kullanıcısı, parola = kullanıcının adı: `inventory`, `booking`, `payment`, `notification` (yalnızca kendi öneki: `inventory:*`); bakım `admin` / `admin`. `docker compose -f infra/compose.yaml exec redis redis-cli --user event --pass event` ([ADR-0029](arch/adr/0029-redis-servis-basina-acl.md)) |
 | Test kullanıcıları (`reservation` realm) | `ayse`, `john`, `orhan`, `zeynep`, `ada` | parola `test`; roller: ayse ve john müşteri, orhan ve zeynep sağlayıcı, ada yönetici ([ADR-0012](arch/adr/0012-kimlik-saglayici-keycloak-oidc.md)) |
 | API | http://localhost:8080/api/v1/... (gateway) | `Authorization: Bearer <token>`; token alma: [step-01.14](arch/steps/step-01.14.md#kendin-dene) |
 | API belgesi (Swagger UI) | http://localhost:8080/swagger-ui.html (gateway, tüm servisler), http://localhost:8081/swagger-ui.html (tek servis) | **Authorize** → Keycloak girişi ([ADR-0015](arch/adr/0015-api-belgesi-openapi-springdoc.md), [step-01.16](arch/steps/step-01.16.md#kendin-dene)) |
 
-Servislerin ortak parçaları:
+Servislerin ortak parçaları. Kodu servislerde çalışan `platform-starter` kökte; build, test ve yerel ortam araçları
+`infra/` altında ([ADR-0039](arch/adr/0039-altyapi-klasoru.md)):
 
 | Klasör | İçerik |
 |---|---|
-| `build-logic/` | Ortak build ayarları, convention plugin'ler ([ADR-0007](arch/adr/0007-ortak-build-mantigi-build-logic-convention-plugin.md)): kod stili, Error Prone, test kapsamı alt eşiği ([ADR-0019](arch/adr/0019-test-kapsami-jacoco.md)), mutasyon testi eşiği (PIT, [ADR-0028](arch/adr/0028-eszamanlilik-satir-kilidi-ve-surum.md)), bağımlılık taraması ([ADR-0021](arch/adr/0021-dependency-security.md)), veritabanı olan servis (`reservation.persistence`: JPA ve Flyway, [ADR-0022](arch/adr/0022-postgresql-servis-basina-sema.md), [ADR-0023](arch/adr/0023-sema-gocleri-flyway.md), [ADR-0024](arch/adr/0024-kalicilik-jpa-hibernate.md)), Redis kullanan servis (`reservation.redis`, [ADR-0029](arch/adr/0029-redis-servis-basina-acl.md)) |
-| `architecture-rules/` | Ortak ArchUnit kuralları, sadece testlerde ([ADR-0010](arch/adr/0010-hexagonal-paket-yapisi-ve-archunit.md)) |
 | `platform-starter/` | Ortak auto-configuration: JWT doğrulama, roller ve `AuthenticatedUser` ([ADR-0014](arch/adr/0014-yetkilendirme-rol-ve-sahiplik.md)); OpenAPI belgesi ([ADR-0015](arch/adr/0015-api-belgesi-openapi-springdoc.md)); hata modeli, ProblemDetail ve traceId ([ADR-0016](arch/adr/0016-hata-modeli-problemdetail.md)); dil seçimi ve iki dilli hata kataloğu ([ADR-0017](arch/adr/0017-i18n-hata-mesajlari.md)); ECS JSON log biçimi, satırda `trace.id`, `user.id`, `errorCode` ([ADR-0018](arch/adr/0018-yapilandirilmis-json-loglama.md)); hata mesajlarını deploy etmeden değiştirme, veritabanı katmanı ve yönetici API'si ([ADR-0026](arch/adr/0026-hata-katalogu-veritabani-katmani.md)) ve servis belleğindeki önbelleği ([ADR-0027](arch/adr/0027-hata-katalogu-onbellek.md)), Redis'teki paylaşılan kopyası ve değişiklik duyurusu ([ADR-0030](arch/adr/0030-hata-katalogu-redis-l2-ve-pubsub.md)); eşzamanlı değişiklik: `ETag` ve `If-Match`, 412 ve 409, satır kilidi bekleme sınırı ([ADR-0028](arch/adr/0028-eszamanlilik-satir-kilidi-ve-surum.md)); Redis bağlantısı ve anahtar öneki ([ADR-0029](arch/adr/0029-redis-servis-basina-acl.md)); veritabanı bağlantısı, Flyway ve JPA varsayılanları ([ADR-0022](arch/adr/0022-postgresql-servis-basina-sema.md), [ADR-0023](arch/adr/0023-sema-gocleri-flyway.md), [ADR-0024](arch/adr/0024-kalicilik-jpa-hibernate.md)); testler için Keycloak, PostgreSQL, SQL sayacı ve sorgu planı ([ADR-0025](arch/adr/0025-sorgular-plan-ve-sorgu-sayisi.md)) ve ortak testler ([ADR-0013](arch/adr/0013-jwt-dogrulama-gateway-ve-her-servis.md)) |
-| `load-tests/` | Yük testleri, Gatling ([ADR-0033](arch/adr/0033-yuk-testi-gatling.md)): çalışan servise istek atar; `docker compose up -d`, servisin `bootRun`'u, sonra `./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation` |
-| `keycloak/` | Keycloak realm dosyası: roller, client'lar, test kullanıcıları |
-| `postgres/` | Servislerin veritabanı hazırlığı: tek veritabanı, servis başına şema, şemanın sahibi ve uygulamanın rolü ([ADR-0022](arch/adr/0022-postgresql-servis-basina-sema.md), [ADR-0023](arch/adr/0023-sema-gocleri-flyway.md)); compose ve testler aynı betiği çalıştırır. Tabloları her servisin `src/main/resources/db/migration/` göçleri açar |
-| `redis/` | Servislerin Redis'i: servis başına ACL kullanıcısı ve anahtar öneki, bellek dolunca anahtar atılmaz, kalıcılık yok ([ADR-0029](arch/adr/0029-redis-servis-basina-acl.md)); compose ve testler aynı betiği çalıştırır |
+| `infra/build-logic/` | Ortak build ayarları, convention plugin'ler ([ADR-0007](arch/adr/0007-ortak-build-mantigi-build-logic-convention-plugin.md)): kod stili, Error Prone, test kapsamı alt eşiği ([ADR-0019](arch/adr/0019-test-kapsami-jacoco.md)), mutasyon testi eşiği (PIT, [ADR-0028](arch/adr/0028-eszamanlilik-satir-kilidi-ve-surum.md)), bağımlılık taraması ([ADR-0021](arch/adr/0021-dependency-security.md)), veritabanı olan servis (`reservation.persistence`: JPA ve Flyway, [ADR-0022](arch/adr/0022-postgresql-servis-basina-sema.md), [ADR-0023](arch/adr/0023-sema-gocleri-flyway.md), [ADR-0024](arch/adr/0024-kalicilik-jpa-hibernate.md)), Redis kullanan servis (`reservation.redis`, [ADR-0029](arch/adr/0029-redis-servis-basina-acl.md)) |
+| `infra/architecture-rules/` | Ortak ArchUnit kuralları, sadece testlerde ([ADR-0010](arch/adr/0010-hexagonal-paket-yapisi-ve-archunit.md)) |
+| `infra/load-tests/` | Yük testleri, Gatling ([ADR-0033](arch/adr/0033-yuk-testi-gatling.md)): çalışan servise istek atar; `docker compose -f infra/compose.yaml up -d`, servisin `bootRun`'u, sonra `infra/load-tests` içinde `./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation` |
+| `infra/keycloak/` | Keycloak realm dosyası: roller, client'lar, test kullanıcıları |
+| `infra/postgres/` | Servislerin veritabanı hazırlığı: tek veritabanı, servis başına şema, şemanın sahibi ve uygulamanın rolü ([ADR-0022](arch/adr/0022-postgresql-servis-basina-sema.md), [ADR-0023](arch/adr/0023-sema-gocleri-flyway.md)); compose ve testler aynı betiği çalıştırır. Tabloları her servisin `src/main/resources/db/migration/` göçleri açar |
+| `infra/redis/` | Servislerin Redis'i: servis başına ACL kullanıcısı ve anahtar öneki, bellek dolunca anahtar atılmaz, kalıcılık yok ([ADR-0029](arch/adr/0029-redis-servis-basina-acl.md)); compose ve testler aynı betiği çalıştırır |
+| `infra/gradle/` | Sürüm kataloğu `libs.versions.toml` ([ADR-0004](arch/adr/0004-surum-yonetimi-version-catalog-ve-bom.md)) ve dependency-check bastırmaları; Gradle wrapper (`gradle/wrapper`) her build'in kendi kökünde kalır |
+| `infra/compose.yaml` | Yerel geliştirme altyapısı: Keycloak, PostgreSQL, Redis |
 | `.github/` | CI: her push ve PR'da sekiz build, PR'da API sözleşmesinde kırıcı değişiklik denetimi ([ADR-0020](arch/adr/0020-ci-github-actions.md)); bağımlılık güvenliği: Dependabot, günlük dependency-check, bağımlılık grafiği ve PR incelemesi ([ADR-0021](arch/adr/0021-dependency-security.md)); PR'da uygulanmış göçün değişmezliği ([ADR-0023](arch/adr/0023-sema-gocleri-flyway.md)); gecelik yük testi, Redis açık ve kapalı ([ADR-0033](arch/adr/0033-yuk-testi-gatling.md)) |
 
 ## Bir adımı incelemek

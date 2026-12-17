@@ -8,19 +8,20 @@
 version: 2
 
 updates:
-  # Gradle: kataloğu (gradle/libs.versions.toml, kökte) ve dokuz Gradle wrapper'ı. Projelerin build betiklerinde sürüm
-  # yok, hepsi katalogdan; dizinler wrapper'lar için listeli.
+  # Gradle: katalog (infra/gradle/libs.versions.toml, ADR-0039) ve dokuz Gradle wrapper'ı. Projelerin build
+  # betiklerinde sürüm yok, hepsi katalogdan. Dependabot kataloğu dizinlerin settings.gradle.kts dosyasındaki
+  # from(files("../infra/gradle/libs.versions.toml")) satırından bulur; dizinler wrapper'lar için de listeli.
   - package-ecosystem: gradle
     directories:
       - "/"
-      - "/architecture-rules"
+      - "/infra/architecture-rules"
       - "/platform-starter"
       - "/api-gateway"
       - "/inventory-service"
       - "/booking-service"
       - "/payment-service"
       - "/notification-service"
-      - "/load-tests"
+      - "/infra/load-tests"
     schedule:
       interval: weekly
       day: monday
@@ -61,9 +62,9 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Yerel geliştirme imajları (compose.yaml).
+  # Yerel geliştirme imajları (infra/compose.yaml).
   - package-ecosystem: docker-compose
-    directory: "/"
+    directory: "/infra"
     schedule:
       interval: weekly
       day: monday
@@ -74,7 +75,7 @@ updates:
     commit-message:
       prefix: deps
     ignore:
-      # Keycloak'ın sürümü üç yerde birlikte değişir: compose.yaml, ReservationKeycloak.IMAGE (testler) ve
+      # Keycloak'ın sürümü üç yerde birlikte değişir: infra/compose.yaml, ReservationKeycloak.IMAGE (testler) ve
       # testcontainers-keycloak (katalog). Dependabot yalnızca birincisini görür; elle yükseltilir.
       - dependency-name: "*keycloak/keycloak"
       # Keycloak 26.8 PostgreSQL 14-18'i destekler. Büyük sürüm Keycloak'la birlikte, elle.

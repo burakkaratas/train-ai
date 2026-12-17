@@ -34,7 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @SpringBootTest
 public abstract class AbstractPostgresIsolationIT {
 
-    /** Hazırlık betiğindeki servisler: postgres/init/10-service-schemas.sh. */
+    /** Hazırlık betiğindeki servisler: infra/postgres/init/10-service-schemas.sh. */
     private static final List<String> SCHEMAS = List.of("inventory", "booking", "payment", "notification");
 
     /** Flyway'in geçmiş tabloları: servisin (varsayılan ad) ve platformun kendi migration'larınınki (ADR-0026). */

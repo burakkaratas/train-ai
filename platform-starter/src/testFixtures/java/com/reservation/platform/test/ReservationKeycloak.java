@@ -9,7 +9,7 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Testler için gerçek bir Keycloak (Testcontainers). Docker Compose'un kullandığı realm dosyasının aynısını içe aktarır
- * ({@code keycloak/reservation-realm.json}): testteki kullanıcılar, roller ve client'lar yereldekiyle birebir aynıdır.
+ * ({@code infra/keycloak/reservation-realm.json}): testteki kullanıcılar, roller ve client'lar yereldekiyle birebir aynıdır.
  *
  * <p>Container JVM başına bir kez ve ilk kullanımda başlar (holder idiom); aynı test çalıştırmasındaki tüm test sınıfları
  * onu paylaşır. Testler bitince Testcontainers'ın Ryuk container'ı onu siler.
@@ -25,7 +25,7 @@ import org.springframework.web.client.RestClient;
  */
 public final class ReservationKeycloak {
 
-    /** compose.yaml'daki imajla aynı tutulmalı: test ile yerel ortam aynı Keycloak sürümünü kullanır. */
+    /** infra/compose.yaml'daki imajla aynı tutulmalı: test ile yerel ortam aynı Keycloak sürümünü kullanır. */
     public static final String IMAGE = "quay.io/keycloak/keycloak:26.8.2";
 
     public static final String REALM = "reservation";

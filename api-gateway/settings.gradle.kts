@@ -2,13 +2,13 @@
 
 pluginManagement {
     // Ortak build mantığı: reservation.* convention plugin'leri buradan gelir (ADR-0007).
-    includeBuild("../build-logic")
+    includeBuild("../infra/build-logic")
 }
 
 rootProject.name = "api-gateway"
 
 // Ortak ArchUnit kuralları (ADR-0010): testImplementation("com.reservation:architecture-rules") kaynak koddan derlenir.
-includeBuild("../architecture-rules")
+includeBuild("../infra/architecture-rules")
 // Ortak auto-configuration (ADR-0013): implementation("com.reservation:platform-starter") da kaynak koddan derlenir.
 includeBuild("../platform-starter")
 
@@ -21,7 +21,7 @@ dependencyResolutionManagement {
     // Ortak version catalog (ADR-0004).
     versionCatalogs {
         create("libs") {
-            from(files("../gradle/libs.versions.toml"))
+            from(files("../infra/gradle/libs.versions.toml"))
         }
     }
 }

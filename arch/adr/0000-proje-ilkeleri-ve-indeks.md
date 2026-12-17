@@ -35,6 +35,9 @@ bağlanır.
   ([ADR-0007](0007-ortak-build-mantigi-build-logic-convention-plugin.md)), çalışma zamanı davranışı `platform-starter`'a,
   mimari kural `architecture-rules`'a ([ADR-0010](0010-hexagonal-paket-yapisi-ve-archunit.md)) girer. Gateway'in
   veritabanı yoktur; veritabanı ve Redis özellikleri dört veritabanlı servise gelir.
+* **Servis olmayan her şey `infra/` altında.** Kökte servisler ve `platform-starter` durur; build-logic, architecture-rules,
+  load-tests, sürüm kataloğu ve yerel ortam (compose, keycloak, postgres, redis) `infra/`'dadır
+  ([ADR-0039](0039-altyapi-klasoru.md)).
 * **Dil.** Belgeler, yorumlar ve hata mesajları Türkçe (İngilizce karşılığıyla); sınıf, metot, alan, tablo ve uç nokta
   adları İngilizce ([ADR-0017](0017-i18n-hata-mesajlari.md)).
 * **Uygulanmış göç değişmez** ([ADR-0023](0023-sema-gocleri-flyway.md)); düzeltme yeni bir göçtür.
@@ -115,3 +118,4 @@ Eski ve yeni adların tablosu: [ADR-0034](0034-genel-rezervasyon-modeli.md) ve A
 | [0036](0036-kaynak-zaman-araligi-ve-cakisma.md) | Kaynak ve zaman aralığı: `Venue` → `Resource`, etkinliğin bitişi, kaynağın hazırlık süresi; tek doluluk tablosu ve `EXCLUDE USING gist` (`on conflict do nothing` → 409), `btree_gist` yöneticiden `extensions` şemasına; kaynak programı; v1 bilerek kırıldı | accepted | step-04.8 |
 | [0037](0037-dogrudan-aralik-tutmasi.md) | Doğrudan aralık tutması: kaynakta isteğe bağlı kiralama koşulları (saatlik ücret, adım, en kısa ve en uzun süre), slotsuz kaynak; tutma etkinlikle aynı doluluk tablosunda ve kısıtta; süresi geçen tutma yazarken silinir, zamanlanmış iş temizler (platformda `@EnableScheduling`, ArchUnit: `adapter.in.scheduling`); tek süre ayarı `inventory.hold.ttl` | accepted | step-04.9 |
 | [0038](0038-slot-tutulan-birimin-adi.md) | Slot: rezervasyonun tuttuğu birimin genel adı; koltuk yerine slot (kod, API, tablolar `V8`, Redis anahtarları, belgeler, ADR başlıkları), kaynak adı kalır; tek mekanik değişiklik | accepted | step-04.10 |
+| [0039](0039-altyapi-klasoru.md) | Altyapı klasörü: build-logic, architecture-rules, load-tests, sürüm kataloğu, keycloak, postgres, redis ve compose `infra/` altında; compose `-f infra/compose.yaml`, sabit proje adı, CI matrisinde ad ve dizin ayrı | accepted | step-04.11 |

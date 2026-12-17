@@ -1,7 +1,7 @@
 // build-logic: tüm servislerin ortak build mantığı (convention plugin'ler, ADR-0007).
 //
 // Bu bir "included build"dir. Her servis kendi settings.gradle.kts dosyasında
-//   pluginManagement { includeBuild("../build-logic") }
+//   pluginManagement { includeBuild("../infra/build-logic") }
 // satırıyla bunu dahil eder ve buradaki eklentileri id("reservation.xxx") ile uygular.
 rootProject.name = "build-logic"
 

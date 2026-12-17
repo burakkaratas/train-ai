@@ -35,16 +35,16 @@ jobs:
       # Bir proje kırılınca diğerleri durdurulmaz: hepsinin durumu tek koşuda görülür.
       fail-fast: false
       matrix:
-        project:
-          - architecture-rules
-          - platform-starter
-          - api-gateway
-          - inventory-service
-          - booking-service
-          - payment-service
-          - notification-service
+        include:
+          - { project: architecture-rules, dir: infra/architecture-rules }
+          - { project: platform-starter, dir: platform-starter }
+          - { project: api-gateway, dir: api-gateway }
+          - { project: inventory-service, dir: inventory-service }
+          - { project: booking-service, dir: booking-service }
+          - { project: payment-service, dir: payment-service }
+          - { project: notification-service, dir: notification-service }
           # Simülasyonlar derlenir ve denetlenir (Spotless, Checkstyle, Error Prone); yük testi load-test.yml'da (ADR-0033).
-          - load-tests
+          - { project: load-tests, dir: infra/load-tests }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,11 +75,11 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'gradle/libs.versions.toml') }}
+          key: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
           restore-keys: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-
 
       - name: Build
-        working-directory: ${{ matrix.project }}
+        working-directory: ${{ matrix.dir }}
         run: ./gradlew build
 
       # Önbelleği yalnızca main yazar; PR'lar okur. Bir PR'ın önbelleği zehirlemesi önlenir. Yalnızca build geçtiyse:
@@ -96,7 +96,7 @@ jobs:
 
       - name: Kapsam ve mutasyon özeti
         if: ${{ !cancelled() }}
-        run: .github/scripts/coverage-summary.sh "${{ matrix.project }}" >> "$GITHUB_STEP_SUMMARY"
+        run: .github/scripts/coverage-summary.sh "${{ matrix.dir }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Raporlar
         if: ${{ !cancelled() }}
@@ -104,6 +104,6 @@ jobs:
         with:
           name: reports-${{ matrix.project }}
           # Test, kapsam (HTML ve XML), Checkstyle ve mutasyon (PIT, ADR-0028) raporları.
-          path: ${{ matrix.project }}/build/reports/
+          path: ${{ matrix.dir }}/build/reports/
           if-no-files-found: ignore
           retention-days: 7

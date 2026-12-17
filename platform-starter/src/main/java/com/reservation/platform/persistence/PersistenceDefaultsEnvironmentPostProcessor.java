@@ -33,7 +33,7 @@ import org.springframework.core.env.MapPropertySource;
  *   <li><b>Satır kilidi</b> en çok 5 saniye beklenir, sonra hata ve 409 (ADR-0028).
  * </ul>
  *
- * <p>Rolleri ve şemayı {@code postgres/init/10-service-schemas.sh} açar.
+ * <p>Rolleri ve şemayı {@code infra/postgres/init/10-service-schemas.sh} açar.
  *
  * <p><b>Parolalar yalnızca {@code local} profilinde</b> varsayılanlı (rolün adı, compose'daki gibi). Üretimde
  * {@code SPRING_DATASOURCE_PASSWORD} ve {@code SPRING_FLYWAY_PASSWORD} verilmezse bağlantı açılmaz; bilinen bir parolayla

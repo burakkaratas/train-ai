@@ -1,5 +1,5 @@
 // Ortak ayarların tamamı (Java 25, test suite'leri, Mockito agent, BOM, Actuator, bootRun) convention
-// plugin'den gelir: build-logic/src/main/kotlin/reservation.spring-boot-service.gradle.kts (ADR-0007).
+// plugin'den gelir: infra/build-logic/src/main/kotlin/reservation.spring-boot-service.gradle.kts (ADR-0007).
 // Burada sadece bu servise özel olanlar durur.
 plugins {
     id("reservation.spring-boot-service")

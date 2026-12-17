@@ -3,7 +3,7 @@
 // step-12'de (rate limit).
 //
 //   bağlantı ayarları                -> platform-starter (RedisDefaultsEnvironmentPostProcessor)
-//   kullanıcılar, yetkiler, bellek   -> redis/start.sh (docker compose ve testler aynı betik)
+//   kullanıcılar, yetkiler, bellek   -> infra/redis/start.sh (docker compose ve testler aynı betik)
 //   anahtar ve kanal adları          -> platform-starter RedisNamespace ("inventory:..."), başka önek ACL'e takılır
 //   Redis'e yazan kod                -> servisin adapter/out/redis paketi (ArchUnit dışarıda Redis'i yasaklar)
 //   testlerdeki Redis                -> platform-starter testFixtures (ReservationRedis), her Spring testine kendiliğinden

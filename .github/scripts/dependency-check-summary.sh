@@ -5,11 +5,11 @@
 set -euo pipefail
 
 threshold=7.0
-projects=(architecture-rules platform-starter api-gateway inventory-service booking-service payment-service notification-service)
+projects=(infra/architecture-rules platform-starter api-gateway inventory-service booking-service payment-service notification-service)
 
 echo "### Bilinen açıklar"
 echo
-echo "Eşik: CVSS ${threshold} ve üstü işi kırar. Bastırılanlar sayılmaz (\`gradle/dependency-check-suppressions.xml\`)."
+echo "Eşik: CVSS ${threshold} ve üstü işi kırar. Bastırılanlar sayılmaz (\`infra/gradle/dependency-check-suppressions.xml\`)."
 echo
 
 rows=""

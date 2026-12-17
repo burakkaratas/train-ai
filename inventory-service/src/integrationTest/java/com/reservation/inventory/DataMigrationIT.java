@@ -37,7 +37,7 @@ class DataMigrationIT {
         postgres.start();
         jdbc = new JdbcTemplate(
                 new DriverManagerDataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword()));
-        // Yöneticinin işi (postgres/init): V6 eklentiyi kurmaz, var olduğunu denetler.
+        // Yöneticinin işi (infra/postgres/init): V6 eklentiyi kurmaz, var olduğunu denetler.
         jdbc.execute("create schema extensions");
         jdbc.execute("create extension btree_gist schema extensions");
         flyway("2").migrate();

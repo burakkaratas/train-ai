@@ -6,7 +6,7 @@ import org.testcontainers.utility.MountableFile;
 
 /**
  * Testler için gerçek bir Redis (Testcontainers), yereldekiyle aynı hazırlıkla: docker compose'un başlatma betiği
- * ({@code redis/start.sh}) burada da çalışır. Testteki kullanıcılar, yetkiler ve bellek ayarları yereldekiyle birebir
+ * ({@code infra/redis/start.sh}) burada da çalışır. Testteki kullanıcılar, yetkiler ve bellek ayarları yereldekiyle birebir
  * aynıdır (ADR-0029).
  *
  * <p>Servis testlerinin bunu çağırması gerekmez: {@code reservation.redis.namespace} ayarlı her Spring Boot testine
@@ -16,7 +16,7 @@ import org.testcontainers.utility.MountableFile;
  */
 public final class ReservationRedis {
 
-    /** compose.yaml'daki imajla aynı tutulmalı: test ile yerel ortam aynı Redis sürümünü kullanır. */
+    /** infra/compose.yaml'daki imajla aynı tutulmalı: test ile yerel ortam aynı Redis sürümünü kullanır. */
     public static final String IMAGE = "redis:8.12.2";
 
     static final int PORT = 6379;

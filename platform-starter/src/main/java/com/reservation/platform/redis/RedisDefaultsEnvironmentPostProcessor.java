@@ -31,7 +31,7 @@ import org.springframework.core.env.MapPropertySource;
  *       Redis takılınca istekler bir dakika beklerdi.
  * </ul>
  *
- * <p>Kullanıcıları ve yetkileri {@code redis/start.sh} açar.
+ * <p>Kullanıcıları ve yetkileri {@code infra/redis/start.sh} açar.
  *
  * <p><b>Parola yalnızca {@code local} profilinde</b> varsayılanlı (kullanıcının adı, compose'daki gibi). Üretimde
  * {@code SPRING_DATA_REDIS_PASSWORD} verilmezse bağlantı açılmaz.

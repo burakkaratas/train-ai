@@ -82,7 +82,7 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
 // Tek kaynak: Keycloak container'ı, docker compose'un kullandığı realm dosyasının aynısını içe aktarır.
 // Dosya kopyalanmaz, build sırasında testFixtures jar'ına classpath kaynağı olarak eklenir.
 tasks.named<ProcessResources>("processTestFixturesResources") {
-    from(layout.projectDirectory.dir("../keycloak")) {
+    from(layout.projectDirectory.dir("../infra/keycloak")) {
         include("reservation-realm.json")
         into("keycloak")
     }
@@ -90,7 +90,7 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
 
 // Tek kaynak: PostgreSQL container'ı, docker compose'un çalıştırdığı hazırlık betiğinin aynısını çalıştırır (ADR-0022).
 tasks.named<ProcessResources>("processTestFixturesResources") {
-    from(layout.projectDirectory.dir("../postgres")) {
+    from(layout.projectDirectory.dir("../infra/postgres")) {
         include("init/*.sh")
         into("postgres")
     }
@@ -98,7 +98,7 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
 
 // Tek kaynak: Redis container'ı, docker compose'un başlatma betiğinin aynısıyla açılır (ADR-0029).
 tasks.named<ProcessResources>("processTestFixturesResources") {
-    from(layout.projectDirectory.dir("../redis")) {
+    from(layout.projectDirectory.dir("../infra/redis")) {
         include("start.sh")
         into("redis")
     }

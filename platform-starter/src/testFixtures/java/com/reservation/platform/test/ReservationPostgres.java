@@ -9,7 +9,7 @@ import org.testcontainers.utility.MountableFile;
 
 /**
  * Testler için gerçek bir PostgreSQL (Testcontainers), yereldekiyle aynı hazırlıkla: docker compose'un çalıştırdığı
- * betik ({@code postgres/init/10-service-schemas.sh}) container'ın ilk açılışında burada da çalışır. Testteki roller,
+ * betik ({@code infra/postgres/init/10-service-schemas.sh}) container'ın ilk açılışında burada da çalışır. Testteki roller,
  * şemalar ve yetkiler yereldekiyle birebir aynıdır.
  *
  * <p>Servis testlerinin bunu çağırması gerekmez: {@code reservation.persistence.schema} ayarlı her Spring Boot testine
@@ -20,7 +20,7 @@ import org.testcontainers.utility.MountableFile;
  */
 public final class ReservationPostgres {
 
-    /** compose.yaml'daki imajla aynı tutulmalı: test ile yerel ortam aynı PostgreSQL sürümünü kullanır. */
+    /** infra/compose.yaml'daki imajla aynı tutulmalı: test ile yerel ortam aynı PostgreSQL sürümünü kullanır. */
     public static final String IMAGE = "postgres:18.7";
 
     public static final String DATABASE = "reservation";

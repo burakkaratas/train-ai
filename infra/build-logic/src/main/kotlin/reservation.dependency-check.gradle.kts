@@ -29,8 +29,14 @@ dependencyCheck {
     skipTestGroups = false
     formats = listOf("HTML", "JSON")
     // Yanlış alarmlar (yanlış eşleşen CPE) ve bilinçli kabul edilen açıklar tek dosyada, gerekçesi ve bitiş tarihiyle.
-    // Yedi build de aynı dosyayı okur: her build'in kökü deponun bir alt klasörü.
-    suppressionFile = rootProject.file("../gradle/dependency-check-suppressions.xml").path
+    // Yedi build de aynı dosyayı okur (infra/gradle, ADR-0039). Build'lerin derinliği farklı: servisler depo kökünün,
+    // architecture-rules infra/'nın alt klasörü. Dosya build'in kökünden yukarı doğru aranır.
+    suppressionFile =
+        generateSequence(rootDir) { it.parentFile }
+            .map { it.resolve("infra/gradle/dependency-check-suppressions.xml") }
+            .firstOrNull { it.isFile }
+            ?.path
+            ?: throw GradleException("infra/gradle/dependency-check-suppressions.xml bulunamadı ($rootDir üstünde)")
 
     nvd {
         apiKey = providers.environmentVariable("NVD_API_KEY")

@@ -198,7 +198,7 @@ public final class SameSlotHoldSimulation extends Simulation {
         return Objects.requireNonNull(session.getString(key), key);
     }
 
-    /** Geliştirme kullanıcısının (keycloak/reservation-realm.json) token'ı, kullanıcının adıyla oturuma yazılır. */
+    /** Geliştirme kullanıcısının (infra/keycloak/reservation-realm.json) token'ı, kullanıcının adıyla oturuma yazılır. */
     private ChainBuilder token(String username) {
         return exec(http("token: " + username)
                 .post(tokenUrl)

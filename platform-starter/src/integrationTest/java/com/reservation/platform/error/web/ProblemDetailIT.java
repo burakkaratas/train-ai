@@ -226,7 +226,7 @@ class ProblemDetailIT {
         assertThat((String) fromMvc.get("traceId")).matches("[0-9a-f]{32}");
     }
 
-    // --- Dil (ADR-0017). john'un profil dili en, orhan'ınki ve ayse'ninki tr (keycloak/reservation-realm.json). ---
+    // --- Dil (ADR-0017). john'un profil dili en, orhan'ınki ve ayse'ninki tr (infra/keycloak realm dosyası). ---
 
     /** Profildeki dil başlıktan önce gelir: john Türkçe istese de profili İngilizce. */
     @ParameterizedTest(name = "{0} + Accept-Language {1} -> {2}")

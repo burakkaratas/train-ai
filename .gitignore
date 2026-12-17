@@ -16,8 +16,10 @@ build/
 # kaynak paketlerini de gizler (ADR-0010).
 /bin/
 /*/bin/
+/infra/*/bin/
 /out/
 /*/out/
+/infra/*/out/
 
 # OS
 .DS_Store

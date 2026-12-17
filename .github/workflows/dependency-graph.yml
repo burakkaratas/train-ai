@@ -31,15 +31,15 @@ jobs:
       fail-fast: false
       matrix:
         # Her matris satırı ayrı bir grafik: GitHub onları iş adı ve matris değeriyle ayırır, biri ötekini ezmez.
-        project:
-          - architecture-rules
-          - platform-starter
-          - api-gateway
-          - inventory-service
-          - booking-service
-          - payment-service
-          - notification-service
-          - load-tests
+        include:
+          - { project: architecture-rules, dir: infra/architecture-rules }
+          - { project: platform-starter, dir: platform-starter }
+          - { project: api-gateway, dir: api-gateway }
+          - { project: inventory-service, dir: inventory-service }
+          - { project: booking-service, dir: booking-service }
+          - { project: payment-service, dir: payment-service }
+          - { project: notification-service, dir: notification-service }
+          - { project: load-tests, dir: infra/load-tests }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,7 +58,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'gradle/libs.versions.toml') }}
+          key: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
           restore-keys: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-
 
       - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -68,7 +68,7 @@ jobs:
           # hiçbir açıkta PR'ı kırmaz. dependency-check de aynı sınırı tarar.
           DEPENDENCY_GRAPH_RUNTIME_INCLUDE_CONFIGURATIONS: ^runtimeClasspath$
         with:
-          build-root-directory: ${{ matrix.project }}
+          build-root-directory: ${{ matrix.dir }}
           dependency-graph: generate-and-upload
           # Önbellek yukarıdaki adımdan (ADR-0020, değişiklik).
           cache-provider: external

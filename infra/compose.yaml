@@ -1,14 +1,17 @@
-# Yerel geliştirme altyapısı. Servisler bu dosyaya bağlı değildir; her biri yine tek başına build edilir.
+# Yerel geliştirme altyapısı (infra/, ADR-0039). Servisler bu dosyaya bağlı değildir; her biri yine tek başına build edilir.
 #
-#   docker compose up -d            her şeyi başlat
-#   docker compose up -d keycloak   sadece Keycloak (ve bağımlı olduğu veritabanı)
-#   docker compose up -d postgres   sadece servislerin veritabanı
-#   docker compose up -d redis      sadece servislerin Redis'i (önbellek, slot tutma)
-#   docker compose down             durdur (veriler volume'de kalır)
-#   docker compose down -v          durdur ve verileri sil (realm dosyası ve postgres/init betikleri bir sonraki
-#                                   açılışta yeniden çalışır)
+# Komutlar depo kökünden -f ile (aşağıdaki gibi) ya da infra/ klasörünün içinden -f'siz çalışır. Proje adı (name:
+# reservation) sabit: volume'ler ve container adları klasör taşınınca değişmez, eski veriler kalır.
 #
-# Şifreler sadece yerel geliştirme içindir. Değiştirmek için kökte bir .env dosyası yazın (git'e girmez).
+#   docker compose -f infra/compose.yaml up -d             her şeyi başlat
+#   docker compose -f infra/compose.yaml up -d keycloak    sadece Keycloak (ve bağımlı olduğu veritabanı)
+#   docker compose -f infra/compose.yaml up -d postgres    sadece servislerin veritabanı
+#   docker compose -f infra/compose.yaml up -d redis       sadece servislerin Redis'i (önbellek, slot tutma)
+#   docker compose -f infra/compose.yaml down              durdur (veriler volume'de kalır)
+#   docker compose -f infra/compose.yaml down -v           durdur ve verileri sil (realm dosyası ve postgres/init
+#                                                          betikleri bir sonraki açılışta yeniden çalışır)
+#
+# Şifreler sadece yerel geliştirme içindir. Değiştirmek için infra/ altına bir .env dosyası yazın (git'e girmez).
 name: reservation
 
 services:

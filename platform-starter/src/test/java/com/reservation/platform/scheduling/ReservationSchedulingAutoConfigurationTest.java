@@ -25,9 +25,10 @@ class ReservationSchedulingAutoConfigurationTest {
 
     @Test
     void aScheduledMethodRuns() {
-        context.run(started -> assertThat(started.getBean(Ticker.class).ticks.await(WAIT.toMillis(), TimeUnit.MILLISECONDS))
-                .as("iş birkaç kez çalıştı")
-                .isTrue());
+        context.run(
+                started -> assertThat(started.getBean(Ticker.class).ticks.await(WAIT.toMillis(), TimeUnit.MILLISECONDS))
+                        .as("iş birkaç kez çalıştı")
+                        .isTrue());
     }
 
     @Test

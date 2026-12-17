@@ -3,7 +3,7 @@
 // uygulamaz: durumsuzdur.
 //
 //   bağlantı, Flyway ve JPA ayarları -> platform-starter (PersistenceDefaultsEnvironmentPostProcessor)
-//   roller, şema, yetkiler           -> postgres/init/10-service-schemas.sh (docker compose ve testler aynı betik)
+//   roller, şema, yetkiler           -> infra/postgres/init/10-service-schemas.sh (docker compose ve testler aynı betik)
 //   tablolar                         -> servisin src/main/resources/db/migration/V<n>__<açıklama>.sql (Flyway)
 //   entity ve Spring Data deposu     -> servisin adapter/out/persistence paketi (ArchUnit dışarıda JPA'yı yasaklar)
 //   testlerdeki PostgreSQL           -> platform-starter testFixtures (ReservationPostgres), her Spring testine kendiliğinden
