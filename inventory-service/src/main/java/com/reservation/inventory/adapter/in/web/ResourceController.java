@@ -58,10 +58,12 @@ class ResourceController {
             responseCode = "400",
             description = "Gövde geçersiz (`PLT-VAL-0001`) ya da düzen kurallara uymuyor (`INV-VAL-0006` ..."
                     + " `INV-VAL-0011`, `INV-VAL-0017`, `INV-VAL-0019`, `INV-VAL-0020`)"
-                    + " ya da hazırlık süresi 0 ile 1440 dakika arasında değil (`INV-VAL-0025`)")
+                    + " ya da hazırlık süresi 0 ile 1440 dakika arasında değil (`INV-VAL-0025`) ya da kiralama koşulları"
+                    + " geçersiz (`INV-VAL-0027`, `INV-VAL-0028`)")
     ResponseEntity<ResourceResponse> define(@Valid @RequestBody DefineResourceRequest request, AuthenticatedUser user) {
         var resource = commands.define(
-                new DefineResourceCommand(request.name(), request.toDomain(), request.turnover()),
+                new DefineResourceCommand(
+                        request.name(), request.toDomain(), request.turnover(), request.rentalTerms()),
                 new Requester(user.id(), user.isAdmin()));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")

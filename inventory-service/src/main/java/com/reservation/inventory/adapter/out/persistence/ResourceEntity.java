@@ -1,6 +1,7 @@
 package com.reservation.inventory.adapter.out.persistence;
 
 import com.reservation.inventory.domain.ProviderId;
+import com.reservation.inventory.domain.RentalTerms;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SeatRow;
@@ -8,6 +9,7 @@ import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Persistable;
 
 /**
@@ -46,6 +49,10 @@ class ResourceEntity implements Persistable<UUID> {
     /** Hazırlık süresi, dakika (ADR-0036). Tabloda {@code check}: 0 ile 1440 arası. */
     private int turnoverMinutes;
 
+    /** Kiralama koşulları (ADR-0037); kaynak doğrudan kiralanmıyorsa {@code null}. */
+    @Embedded
+    private @Nullable RentalEmbeddable rental;
+
     @ElementCollection
     @CollectionTable(name = "resource_row", joinColumns = @JoinColumn(name = "resource_id"))
     @OrderColumn(name = "position")
@@ -62,6 +69,8 @@ class ResourceEntity implements Persistable<UUID> {
         this.ownerId = resource.ownerId().value();
         this.name = resource.name();
         this.turnoverMinutes = (int) resource.turnover().toMinutes();
+        RentalTerms terms = resource.rental();
+        this.rental = terms == null ? null : RentalEmbeddable.from(terms);
         for (Section section : resource.sections()) {
             for (SeatRow row : section.rows()) {
                 rows.add(new ResourceRowEmbeddable(section.code().value(), row.label(), (short) row.seats()));
@@ -85,7 +94,12 @@ class ResourceEntity implements Persistable<UUID> {
                 .map(entry -> new Section(new SectionCode(entry.getKey()), entry.getValue()))
                 .toList();
         return new Resource(
-                new ResourceId(id), new ProviderId(ownerId), name, sections, Duration.ofMinutes(turnoverMinutes));
+                new ResourceId(id),
+                new ProviderId(ownerId),
+                name,
+                sections,
+                Duration.ofMinutes(turnoverMinutes),
+                rental == null ? null : rental.toDomain());
     }
 
     @Override

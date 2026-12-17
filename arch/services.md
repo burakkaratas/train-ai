@@ -21,7 +21,7 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" 
 
 | Servis | Hedefte |
 |---|---|
-| **inventory-service** (eski event-service, step-04.7) | Envanter: kaynak (salon, oda, stüdyo; `Venue`'nun genellemesi, step-04.8), etkinlik (kaynakta bir aralık), üç ayırma türünün tutması: birim (koltuk), adet (ayakta bölüm, ders; step-04.10), zaman aralığı (etkinliklerin aralığı step-04.8, oda tutması step-04.9). Çakışma kuralları burada. |
+| **inventory-service** (eski event-service, step-04.7) | Envanter: kaynak (salon, oda, stüdyo; `Venue`'nun genellemesi, step-04.8), etkinlik (kaynakta bir aralık), üç ayırma türünün tutması: birim (koltuk), adet (ayakta bölüm, ders; step-04.11), zaman aralığı (etkinliklerin aralığı step-04.8, oda tutması ve kiralama koşulları step-04.9). Çakışma kuralları burada. |
 | booking-service | Rezervasyon tek bir tutmadan oluşur, türü etiket olarak taşır; kuralı bilmez. |
 | notification-service | Şablon türe göre (step-08). |
 | api-gateway, payment-service | Değişmez. |

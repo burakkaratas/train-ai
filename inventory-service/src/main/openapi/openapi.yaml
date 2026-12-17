@@ -17,6 +17,8 @@ tags:
   name: events
 - description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
   name: error-messages
+- description: "Kaynağı doğrudan tutma: bir zaman aralığı, birkaç dakikalığına"
+  name: range-holds
 - description: Teşhis uç noktaları; yalnızca yönetici
   name: internal
 - description: "Koltuk tutma: birkaç dakikalığına, hepsi ya da hiçbiri"
@@ -281,6 +283,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Kaynak yok (`INV-BUS-0006`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Kaynakta koltuk yok (`INV-BUS-0015`)
       summary: Taslak etkinlik oluşturur
       tags:
       - events
@@ -832,7 +840,8 @@ paths:
           description: "Gövde geçersiz (`PLT-VAL-0001`) ya da düzen kurallara uymuyor\
             \ (`INV-VAL-0006` ... `INV-VAL-0011`, `INV-VAL-0017`, `INV-VAL-0019`,\
             \ `INV-VAL-0020`) ya da hazırlık süresi 0 ile 1440 dakika arasında değ\
-            il (`INV-VAL-0025`)"
+            il (`INV-VAL-0025`) ya da kiralama koşulları geçersiz (`INV-VAL-0027`,\
+            \ `INV-VAL-0028`)"
         "401":
           content:
             application/problem+json:
@@ -965,6 +974,130 @@ paths:
       - CUSTOMER
       - PROVIDER
       - ADMIN
+  /api/v1/resources/{resourceId}/holds:
+    post:
+      description: |-
+        Aralık [from, to): başlangıç dahil, bitiş hariç; kaynağın adımına hizalı, süresi kaynağın en kısa ve en uzun süresi arasında. Kaynakta bu aralıkla (ve ardından hazırlık süresiyle) kesişen bir etkinlik ya da tutma varsa tutulmaz. Süre dolunca aralık kendiliğinden yeniden boşa çıkar.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: holdRange
+      parameters:
+      - in: path
+        name: resourceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HoldRangeRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RangeHoldResponse"
+          description: Tutuldu
+          headers:
+            Location:
+              description: Tutmanın adresi; bırakmak için DELETE
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Gövde geçersiz (`PLT-VAL-0001`), bitiş başlangıçtan sonra\
+            \ değil (`INV-VAL-0024`), başlangıç geçmişte (`INV-VAL-0004`), aralık\
+            \ adıma hizalı değil (`INV-VAL-0029`) ya da süre sınırların dışında (`INV-VAL-0030`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Kaynak yok (`INV-BUS-0006`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Kaynak doğrudan kiralanmıyor (`INV-BUS-0014`) ya da bu aralıkta
+            dolu (`INV-BUS-0013`)
+      summary: Kaynağı bir zaman aralığı için birkaç dakikalığına tutar
+      tags:
+      - range-holds
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/resources/{resourceId}/holds/{holdId}:
+    delete:
+      description: |-
+        Yalnızca tutan ve ADMIN bırakabilir.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: releaseRangeHold
+      parameters:
+      - in: path
+        name: resourceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: holdId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Bırakıldı
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Kaynak yok (`INV-BUS-0006`); tutma yok, süresi doldu ya da\
+            \ başkasının (`INV-BUS-0012`)"
+      summary: Aralık tutmasını bırakır; aralık hemen yeniden tutulabilir
+      tags:
+      - range-holds
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
 components:
   schemas:
     CreateEventRequest:
@@ -1003,13 +1136,18 @@ components:
           type: string
           maxLength: 200
           minLength: 1
+        rental:
+          oneOf:
+          - $ref: "#/components/schemas/RentalRequest"
+          - type: "null"
         sections:
-          type: array
+          type:
+          - array
+          - "null"
           items:
             $ref: "#/components/schemas/SectionRequest"
           maxItems: 50
           minItems: 0
-          minLength: 1
         turnoverMinutes:
           type:
           - integer
@@ -1017,7 +1155,6 @@ components:
           format: int32
       required:
       - name
-      - sections
     Entry:
       type: object
       properties:
@@ -1025,10 +1162,19 @@ components:
           type: string
           format: date-time
         eventId:
-          type: string
+          type:
+          - string
+          - "null"
           format: uuid
-        name:
+        kind:
           type: string
+          enum:
+          - EVENT
+          - HOLD
+        name:
+          type:
+          - string
+          - "null"
         occupiedUntil:
           type: string
           format: date-time
@@ -1037,8 +1183,7 @@ components:
           format: date-time
       required:
       - endsAt
-      - eventId
-      - name
+      - kind
       - occupiedUntil
       - startsAt
     ErrorMessageRequest:
@@ -1130,6 +1275,20 @@ components:
       - startsAt
       - status
       - version
+    HoldRangeRequest:
+      type: object
+      properties:
+        from:
+          type: string
+          format: date-time
+          example: 2027-01-15T14:00:00Z
+        to:
+          type: string
+          format: date-time
+          example: 2027-01-15T16:00:00Z
+      required:
+      - from
+      - to
     HoldSeatsRequest:
       type: object
       properties:
@@ -1142,6 +1301,16 @@ components:
             example: 01a281be-9e03-74ce-a504-c85c6d13e979
       required:
       - seatIds
+    MoneyRequest:
+      type: object
+      properties:
+        amount:
+          type: number
+        currency:
+          type: string
+      required:
+      - amount
+      - currency
     PriceRequest:
       type: object
       properties:
@@ -1225,6 +1394,71 @@ components:
       - errorCode
       - status
       - title
+    RangeHoldResponse:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+        from:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        price:
+          $ref: "#/components/schemas/PriceResponse"
+        resourceId:
+          type: string
+          format: uuid
+        to:
+          type: string
+          format: date-time
+      required:
+      - expiresAt
+      - from
+      - id
+      - price
+      - resourceId
+      - to
+    RentalRequest:
+      type: object
+      properties:
+        hourlyPrice:
+          $ref: "#/components/schemas/MoneyRequest"
+        incrementMinutes:
+          type: integer
+          format: int32
+        maxMinutes:
+          type: integer
+          format: int32
+        minMinutes:
+          type: integer
+          format: int32
+      required:
+      - hourlyPrice
+      - incrementMinutes
+      - maxMinutes
+      - minMinutes
+    RentalResponse:
+      type: object
+      properties:
+        hourlyPrice:
+          $ref: "#/components/schemas/PriceResponse"
+        incrementMinutes:
+          type: integer
+          format: int64
+        maxMinutes:
+          type: integer
+          format: int64
+        minMinutes:
+          type: integer
+          format: int64
+      required:
+      - hourlyPrice
+      - incrementMinutes
+      - maxMinutes
+      - minMinutes
     RescheduleEventRequest:
       type: object
       properties:
@@ -1244,6 +1478,10 @@ components:
         ownerId:
           type: string
           format: uuid
+        rental:
+          oneOf:
+          - $ref: "#/components/schemas/RentalResponse"
+          - type: "null"
         seats:
           type: integer
           format: int32

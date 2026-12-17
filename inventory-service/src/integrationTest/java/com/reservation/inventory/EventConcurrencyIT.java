@@ -103,7 +103,8 @@ class EventConcurrencyIT {
                 new DefineResourceCommand(
                         "Kaynak",
                         List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
-                        Duration.ZERO),
+                        Duration.ZERO,
+                        null),
                 PROVIDER);
         Event event = commands.create(
                 new CreateEventCommand(

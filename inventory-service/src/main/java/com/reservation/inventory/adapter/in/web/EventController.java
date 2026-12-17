@@ -96,6 +96,7 @@ class EventController {
                             + " kaynağın bölümleriyle uyuşmuyor (`INV-VAL-0012`, `INV-VAL-0013`, `INV-VAL-0018`), tutar ya da para"
                             + " birimi geçersiz (`INV-VAL-0014`, `INV-VAL-0015`, `INV-VAL-0016`, `INV-VAL-0019`)")
     @ApiResponse(responseCode = "403", description = "Kaynak başkasının (`INV-BUS-0007`)")
+    @ApiResponse(responseCode = "409", description = "Kaynakta koltuk yok (`INV-BUS-0015`)")
     @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")
     ResponseEntity<EventResponse> create(@Valid @RequestBody CreateEventRequest request, AuthenticatedUser user) {
         var event = commands.create(

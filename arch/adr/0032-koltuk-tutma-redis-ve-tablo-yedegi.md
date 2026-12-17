@@ -243,3 +243,6 @@ inventory-service'i HTTP ile çağıracak.
 **Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** tutma üç türden biri olur; bu ADR'deki
 koltuk tutma **birim** türüdür ve değişmez. Yanıta `kind` (`SEAT`) eklenecek. Aralık tutması (step-04.8) Redis
 kullanmaz, veritabanı kısıtıyla korunur; adet tutması (step-04.9) Redis Lua ve tablo yedeğiyle.
+
+**Güncelleme (step-04.9, [ADR-0037](0037-dogrudan-aralik-tutmasi.md)):** süre ayarı `inventory.seat-hold.ttl` →
+`inventory.hold.ttl`; koltuk ve aralık tutması aynı süreyi kullanır. Aralık tutması Redis'e gitmez, doluluk tablosunda.

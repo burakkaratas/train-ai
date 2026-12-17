@@ -18,7 +18,7 @@ zaman aralığının ilk yarısını kurar:
 * kaynağın **programı** okunur (`GET /api/v1/resources/{id}/schedule`).
 
 Doğrudan aralık tutması (toplantı odasını 14:00-16:00 için tutmak) ve yük testi step-04.9'da (ADR-0037), havuzdan adet
-step-04.10'da (ADR-0038).
+step-04.11'de (ADR-0039); araya step-04.10 girdi: koltuk yerine slot (ADR-0038).
 
 Kural birden çok satıra bakar ("bu aralıkla kesişen başka satır var mı?"). Tek satırın `check`'i ya da tek aggregate onu
 koruyamaz. Aynı anda gelen iki yayınlamanın ikisi de "boş" görüp yazarsa kaynakta iki seans olur. Kural nerede, nasıl
@@ -183,3 +183,7 @@ Kır ve gör (`ResourceOccupancyIT`, 5 test):
 * `btree_gist`: <https://www.postgresql.org/docs/18/btree-gist.html>
 * Güvenilir eklentiler: <https://www.postgresql.org/docs/18/sql-createextension.html>
 * İlgili: ADR-0023 (şema ve roller), ADR-0028 (satır kilidi), ADR-0031 (koltuk modeli), ADR-0034 (genel model).
+
+**Güncelleme (step-04.9, [ADR-0037](0037-dogrudan-aralik-tutmasi.md)):** doluluk tablosuna tutma satırları eklendi
+(`V7`: tutan, kiralanan aralık, fiyat, bitiş; satır ya etkinliğin ya tutmanın). Yazan her işlem önce kesişen süresi geçmiş
+tutmaları siler; program tutmaları `kind: HOLD` ile gösterir, `eventId` isteğe bağlı oldu.

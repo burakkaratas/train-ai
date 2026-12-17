@@ -125,7 +125,7 @@ class EventService implements EventCommands, EventQueries {
 
     private void occupy(Event event) {
         TimeRange range = event.occupancyOn(ResourceService.find(resources, event.resourceId()));
-        if (!occupancy.occupy(event.resourceId(), event.id(), range)) {
+        if (!occupancy.occupy(event.resourceId(), event.id(), range, clock.instant())) {
             throw new BusinessException(Reason.CONFLICT, "INV-BUS-0013", range.start(), range.end());
         }
     }

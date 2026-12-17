@@ -1,15 +1,22 @@
 package com.reservation.inventory.application.port.out;
 
 import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Occupation;
+import com.reservation.inventory.domain.RangeHold;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.TimeRange;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * Çıkış portu: kaynakların dolu aralıkları (ADR-0036). "Aynı kaynakta iki aralık kesişmez" kuralı birden çok etkinliğe
- * bakar; tek bir aggregate onu koruyamaz. Kuralı veritabanı korur ({@code EXCLUDE USING gist}): aynı anda gelen iki
- * işlemde de biri kazanır.
+ * Çıkış portu: kaynakların dolu aralıkları (ADR-0036, ADR-0037). "Aynı kaynakta iki aralık kesişmez" kuralı birden çok
+ * satıra bakar; tek bir aggregate onu koruyamaz. Kuralı veritabanı korur ({@code EXCLUDE USING gist}): aynı anda gelen
+ * iki işlemde de biri kazanır. Etkinlikler ve doğrudan tutmalar aynı kuralın içinde.
+ *
+ * <p>Süresi geçen tutma kuralı bilmez: kısıt {@code now()} kullanamaz. Bu yüzden yazan her metot önce aynı kaynakta
+ * yeni aralıkla kesişen, süresi geçmiş tutmaları siler; okuyanlar onları göstermez.
  */
 public interface ResourceOccupancy {
 
@@ -20,11 +27,26 @@ public interface ResourceOccupancy {
      *
      * <p>Çağıranın işleminde çalışır (etkinliğin durumu ile doluluğu birlikte yazılır ya da hiçbiri).
      */
-    boolean occupy(ResourceId resource, EventId event, TimeRange range);
+    boolean occupy(ResourceId resource, EventId event, TimeRange range, Instant now);
 
     /** Etkinliğin kapladığı aralığı bırakır (iptal, erteleme). Kaplamıyorsa bir şey yapmaz. */
     void release(EventId event);
 
-    /** Kaynağın {@code window} ile kesişen dolu aralıkları, başlangıca göre sıralı. */
-    List<Occupation> within(ResourceId resource, TimeRange window);
+    /**
+     * Doğrudan tutma: kaynağın {@code occupied} aralığını (kiralama ve hazırlık süresi) tutma için kaplar.
+     * {@link #occupy} gibi: kesişme varsa {@code false}. Çağıranın işleminde çalışır.
+     */
+    boolean hold(RangeHold hold, TimeRange occupied, Instant now);
+
+    /** Süresi geçmemiş tutma; yoksa, süresi geçtiyse ya da başka kaynağınsa boş. */
+    Optional<RangeHold> findHold(ResourceId resource, HoldId id, Instant now);
+
+    /** Tutmayı bırakır; aralık hemen yeniden tutulabilir. */
+    void releaseHold(HoldId id);
+
+    /** Süresi geçmiş bütün tutmaları siler; silinen satır sayısı. Kendi işleminde. */
+    int purgeExpiredHolds(Instant now);
+
+    /** Kaynağın {@code window} ile kesişen dolu aralıkları (süresi geçen tutmalar hariç), başlangıca göre sıralı. */
+    List<Occupation> within(ResourceId resource, TimeRange window, Instant now);
 }

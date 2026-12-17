@@ -17,8 +17,12 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jspecify.annotations.NullMarked;
 
@@ -46,6 +50,7 @@ import org.jspecify.annotations.NullMarked;
  * │   └── service/            use case'lerin gerçekleştirimi
  * └── adapter/
  *     ├── in/web/             REST controller'lar
+ *     ├── in/scheduling/      zamanlanmış işler (@Scheduled)
  *     └── out/...             port/out gerçekleştirimleri (persistence, http istemcisi)
  * </pre>
  *
@@ -97,6 +102,22 @@ public final class ReservationArchitectureRules {
             .resideInAPackage("..adapter.in.web..")
             .allowEmptyShould(true)
             .because("HTTP, dış dünyadan gelen bir adapter'dır (ADR-0010)");
+
+    /**
+     * Zamanlanmış işler ({@code @Scheduled}) yalnızca gelen zamanlama adapter'ında ({@code adapter.in.scheduling})
+     * durur (ADR-0037). Zamanlayıcı bir HTTP isteği gibi dışarıdan gelen bir tetiktir: iş bir giriş portunu çağırır,
+     * kural use case'te kalır. Use case'e {@code @Scheduled} yazılsaydı aynı kuralı tetiklemenin iki yolu olur ve biri
+     * işlem sınırını, yetkiyi ya da logu atlardı.
+     */
+    @ArchTest
+    public static final ArchRule SCHEDULED_JOBS_ARE_INBOUND_ADAPTERS = methods()
+            .that()
+            .areAnnotatedWith("org.springframework.scheduling.annotation.Scheduled")
+            .should()
+            .beDeclaredInClassesThat()
+            .resideInAPackage("..adapter.in.scheduling..")
+            .allowEmptyShould(true)
+            .because("zamanlayıcı dış dünyadan gelen bir tetiktir; iş giriş portunu çağırır (ADR-0037)");
 
     /**
      * JPA, Hibernate ve Spring Data yalnızca kalıcılık adapter'ında ({@code adapter.out.persistence}) kullanılır (ADR-0024).
@@ -239,6 +260,21 @@ public final class ReservationArchitectureRules {
             .allowEmptyShould(true)
             .because("locale'siz toUpperCase()/toLowerCase() JVM'in diline göre değişir; Locale.ROOT verin (ADR-0017)");
 
+    /**
+     * Web modellerinin (istek ve yanıt kayıtları) kısa adları servis içinde tekil (ADR-0037). springdoc şemayı sınıfın
+     * kısa adıyla adlandırır: iki ayrı {@code PriceRequest} (biri iç içe, biri başka bir isteğin içinde) aynı şemaya
+     * düşer, biri ötekini sessizce ezer. Sözleşmede bir istekten alan kaybolur, derleme ve testler bunu görmez.
+     */
+    @ArchTest
+    public static final ArchRule WEB_MODELS_HAVE_UNIQUE_NAMES = classes()
+            .that()
+            .resideInAPackage("..adapter.in.web..")
+            .and()
+            .areRecords()
+            .should(haveAUniqueSimpleName())
+            .allowEmptyShould(true)
+            .because("OpenAPI şeması sınıfın kısa adıyla adlandırılır; aynı ad iki şemayı birleştirir (ADR-0037)");
+
     /** Bağımlılıklar constructor ile verilir: alan enjeksiyonu test edilemez ve final alanlara izin vermez. */
     @ArchTest
     // Alanı hiç olmayan bir serviste (ör. sadece Application sınıfı) kural "hiçbir şey denetlemedi" diye kırılmasın:
@@ -249,6 +285,28 @@ public final class ReservationArchitectureRules {
     /** Loglama SLF4J üzerinden (ADR-0018): java.util.logging kullanılmaz, JUL satırı MDC alanlarını taşımaz. */
     @ArchTest
     public static final ArchRule NO_JAVA_UTIL_LOGGING = GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING;
+
+    private static ArchCondition<JavaClass> haveAUniqueSimpleName() {
+        return new ArchCondition<>("have a unique simple name") {
+            private Map<String, List<String>> byName = Map.of();
+
+            @Override
+            public void init(Collection<JavaClass> allObjectsToTest) {
+                byName = allObjectsToTest.stream()
+                        .collect(Collectors.groupingBy(
+                                JavaClass::getSimpleName, Collectors.mapping(JavaClass::getName, Collectors.toList())));
+            }
+
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                List<String> same = byName.getOrDefault(javaClass.getSimpleName(), List.of());
+                if (same.size() > 1) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, javaClass.getName() + " has the same simple name as " + same));
+                }
+            }
+        };
+    }
 
     private static ArchCondition<JavaClass> createOnlyReservationExceptions() {
         return new ArchCondition<>("create only ReservationException subtypes") {

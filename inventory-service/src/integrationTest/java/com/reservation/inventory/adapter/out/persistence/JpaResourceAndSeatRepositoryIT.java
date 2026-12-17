@@ -127,7 +127,12 @@ class JpaResourceAndSeatRepositoryIT {
 
     private Resource resource(Section... sections) {
         return new Resource(
-                ResourceId.newId(clock++), new ProviderId(ORHAN), "Kaynak", List.of(sections), Duration.ofMinutes(15));
+                ResourceId.newId(clock++),
+                new ProviderId(ORHAN),
+                "Kaynak",
+                List.of(sections),
+                Duration.ofMinutes(15),
+                null);
     }
 
     private Event event(Resource resource) {

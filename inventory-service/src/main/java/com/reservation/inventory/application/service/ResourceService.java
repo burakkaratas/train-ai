@@ -39,7 +39,12 @@ class ResourceService implements ResourceCommands, ResourceQueries {
     @Override
     public Resource define(DefineResourceCommand command, Requester requester) {
         Resource resource = Resource.define(
-                ResourceId.newId(clock.millis()), requester, command.name(), command.sections(), command.turnover());
+                ResourceId.newId(clock.millis()),
+                requester,
+                command.name(),
+                command.sections(),
+                command.turnover(),
+                command.rental());
         resources.add(resource);
         return resource;
     }
@@ -57,7 +62,7 @@ class ResourceService implements ResourceCommands, ResourceQueries {
             throw new ValidationException("INV-VAL-0026", from, to, MAX_SCHEDULE_DAYS);
         }
         find(resources, id);
-        return occupancy.within(id, new TimeRange(from, to));
+        return occupancy.within(id, new TimeRange(from, to), clock.instant());
     }
 
     /** Kaynak ya da 404. Etkinlik oluştururken de kullanılır. */

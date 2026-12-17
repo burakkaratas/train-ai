@@ -1,4 +1,5 @@
-# Yük testi (ADR-0033): aynı koltuğa aynı anda 500 tutma isteği, önce Redis açıkken, sonra Redis kapalıyken (tablo yedeği).
+# Yük testi (ADR-0033): aynı koltuğa aynı anda 500 tutma isteği, önce Redis açıkken, sonra Redis kapalıyken (tablo yedeği);
+# aynı odanın aynı saatine aynı anda 500 tutma isteği (ADR-0037, kural PostgreSQL'in dışlama kısıtında).
 # Simülasyon load-tests/ altında; çalışan bir servise istek atar. Burada servis gerçekten çalışır: compose (Keycloak,
 # PostgreSQL, Redis) ve inventory-service'in bootRun'u.
 #
@@ -22,7 +23,7 @@ concurrency:
 
 jobs:
   same-seat:
-    name: aynı koltuğa 500 istek
+    name: aynı koltuğa ve aynı saate 500 istek
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -56,6 +57,12 @@ jobs:
       - name: Redis açık
         working-directory: load-tests
         run: ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSeatHoldSimulation
+
+      # Aralık tutması Redis'e hiç gitmez (ADR-0037): Redis kapatılmadan önce koşar, sonuç Redis'ten etkilenmez.
+      - name: Aynı saate 500 istek
+        if: ${{ !cancelled() }}
+        working-directory: load-tests
+        run: ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameRangeHoldSimulation
 
       # Tablo yedeği (ADR-0032): her istek Redis'in komut süresini (1 saniye) bekler, sonra tabloya yazar. Tutmanın eşikleri
       # bu yüzden gevşek; kural aynı: tek kazanan, sıfır hata. Seyircinin eşiği ise sıkı: Redis'i beklerken veritabanı

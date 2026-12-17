@@ -43,7 +43,7 @@ class ResourceControllerWebTest {
     static final List<Section> SECTIONS =
             List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 20), new SeatRow("2", 22))));
     static final Resource RESOURCE =
-            new Resource(ID, new ProviderId(ORHAN_ID), "Ankara Arena", SECTIONS, Duration.ofMinutes(30));
+            new Resource(ID, new ProviderId(ORHAN_ID), "Ankara Arena", SECTIONS, Duration.ofMinutes(30), null);
     static final String BODY = """
             {"name":"Ankara Arena","turnoverMinutes":30,
              "sections":[{"code":"A","rows":[{"label":"1","seats":20},{"label":"2","seats":22}]}]}
@@ -77,7 +77,7 @@ class ResourceControllerWebTest {
         then(commands)
                 .should()
                 .define(
-                        new DefineResourceCommand("Ankara Arena", SECTIONS, Duration.ofMinutes(30)),
+                        new DefineResourceCommand("Ankara Arena", SECTIONS, Duration.ofMinutes(30), null),
                         Requester.user(ORHAN_ID));
     }
 
@@ -135,21 +135,30 @@ class ResourceControllerWebTest {
                 .hasStatus(201);
         then(commands)
                 .should()
-                .define(new DefineResourceCommand("Arena", SECTIONS, Duration.ZERO), Requester.user(ORHAN_ID));
+                .define(new DefineResourceCommand("Arena", SECTIONS, Duration.ZERO, null), Requester.user(ORHAN_ID));
     }
 
-    /** Program (ADR-0036): etkinlik, kendi aralığı ve kaynağın yeniden boşaldığı an. */
+    /** Program (ADR-0036, ADR-0037): türü, etkinlikse kimliği ve adı, kendi aralığı ve kaynağın yeniden boşaldığı an. */
     @Test
     void theScheduleListsTheOccupations() {
         Instant from = Instant.parse("2027-01-15T00:00:00Z");
         Instant to = Instant.parse("2027-01-16T00:00:00Z");
         EventId event = EventId.parse("019b1c3e-7a2f-7c41-9e0a-3f5d8b2a1c77");
         given(queries.schedule(ID, from, to))
-                .willReturn(List.of(new Occupation(
-                        event,
-                        "Matine",
-                        new TimeRange(Instant.parse("2027-01-15T14:00:00Z"), Instant.parse("2027-01-15T16:00:00Z")),
-                        new TimeRange(Instant.parse("2027-01-15T14:00:00Z"), Instant.parse("2027-01-15T16:30:00Z")))));
+                .willReturn(List.of(
+                        Occupation.event(
+                                event,
+                                "Matine",
+                                new TimeRange(
+                                        Instant.parse("2027-01-15T14:00:00Z"), Instant.parse("2027-01-15T16:00:00Z")),
+                                new TimeRange(
+                                        Instant.parse("2027-01-15T14:00:00Z"), Instant.parse("2027-01-15T16:30:00Z"))),
+                        Occupation.hold(
+                                new TimeRange(
+                                        Instant.parse("2027-01-15T18:00:00Z"), Instant.parse("2027-01-15T19:00:00Z")),
+                                new TimeRange(
+                                        Instant.parse("2027-01-15T18:00:00Z"),
+                                        Instant.parse("2027-01-15T19:30:00Z")))));
 
         assertThat(mvc.get().with(customer()).uri("/api/v1/resources/{id}/schedule?from={from}&to={to}", ID, from, to))
                 .hasStatus(200)
@@ -157,9 +166,11 @@ class ResourceControllerWebTest {
                 .isLenientlyEqualTo("""
                         {"resourceId":"019b1c3e-0000-7000-8000-000000000001",
                          "from":"2027-01-15T00:00:00Z","to":"2027-01-16T00:00:00Z",
-                         "entries":[{"eventId":"019b1c3e-7a2f-7c41-9e0a-3f5d8b2a1c77","name":"Matine",
+                         "entries":[{"kind":"EVENT","eventId":"019b1c3e-7a2f-7c41-9e0a-3f5d8b2a1c77","name":"Matine",
                                      "startsAt":"2027-01-15T14:00:00Z","endsAt":"2027-01-15T16:00:00Z",
-                                     "occupiedUntil":"2027-01-15T16:30:00Z"}]}
+                                     "occupiedUntil":"2027-01-15T16:30:00Z"},
+                                    {"kind":"HOLD","startsAt":"2027-01-15T18:00:00Z","endsAt":"2027-01-15T19:00:00Z",
+                                     "occupiedUntil":"2027-01-15T19:30:00Z"}]}
                         """);
     }
 

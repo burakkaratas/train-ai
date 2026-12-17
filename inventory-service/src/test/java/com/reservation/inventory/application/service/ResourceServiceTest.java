@@ -33,7 +33,8 @@ class ResourceServiceTest {
                 new DefineResourceCommand(
                         "Kaynak",
                         List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
-                        Duration.ofMinutes(45)),
+                        Duration.ofMinutes(45),
+                        null),
                 ORHAN);
 
         assertThat(service.get(defined.id())).isEqualTo(defined);

@@ -49,7 +49,8 @@ class EventTest {
             List.of(
                     new Section(new SectionCode("A"), List.of(new SeatRow("1", 10), new SeatRow("2", 10))),
                     new Section(new SectionCode("B"), List.of(new SeatRow("1", 5)))),
-            Duration.ofMinutes(30));
+            Duration.ofMinutes(30),
+            null);
 
     static final List<SectionPrice> PRICES = List.of(price("A", "750"), price("B", "300"));
 
@@ -87,8 +88,26 @@ class EventTest {
         assertThat(draft.publish(ORHAN).cancel(ORHAN).version()).isZero();
     }
 
+    /** ADR-0037: koltuksuz kaynakta (toplantı odası) koltuklu etkinlik açılmaz; sahiplik önce denetlenir. */
+    @Test
+    void aSeatedEventNeedsASeatedResource() {
+        Resource room = RangeHoldTest.ROOM;
+
+        assertRejected(
+                () -> Event.draft(
+                        EventId.newId(0), ORHAN, "Toplantı", room, NEXT_MONTH, NEXT_MONTH_END, List.of(), NOW),
+                Reason.CONFLICT,
+                "INV-BUS-0015");
+        assertRejected(
+                () -> Event.draft(
+                        EventId.newId(0), ZEYNEP, "Toplantı", room, NEXT_MONTH, NEXT_MONTH_END, List.of(), NOW),
+                Reason.ACCESS_DENIED,
+                "INV-BUS-0007");
+    }
+
     @Test
     void eventMustStartInTheFuture() {
+
         assertInvalid(
                 () -> Event.draft(
                         EventId.newId(0), ORHAN, "Konser", ARENA, NOW, NOW.plus(Duration.ofHours(2)), PRICES, NOW),

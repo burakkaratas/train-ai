@@ -90,18 +90,77 @@ class EventTableIT {
      */
     @Test
     void occupiedRangesOfAResourceDoNotOverlap() {
-        String occupy = "insert into resource_occupancy (resource_id, period) values (?, tstzrange(?::timestamptz,"
-                + " ?::timestamptz))";
-        jdbc.update(occupy, resource, "2030-06-01T10:00:00Z", "2030-06-01T12:00:00Z");
-        jdbc.update(occupy, resource, "2030-06-01T12:00:00Z", "2030-06-01T14:00:00Z");
+        hold("2030-06-01T10:00:00Z", "2030-06-01T12:00:00Z", "2030-06-01T12:00:00Z");
+        hold("2030-06-01T12:00:00Z", "2030-06-01T14:00:00Z", "2030-06-01T14:00:00Z");
 
-        assertViolation("23P01", () -> jdbc.update(occupy, resource, "2030-06-01T11:00:00Z", "2030-06-01T13:00:00Z"));
+        assertViolation("23P01", () -> hold("2030-06-01T11:00:00Z", "2030-06-01T13:00:00Z", "2030-06-01T13:00:00Z"));
+        assertViolation(
+                CHECK_VIOLATION,
+                () -> jdbc.update(
+                        "update resource_occupancy set period = tstzrange(lower(period), upper(period), '(]')"
+                                + " where resource_id = ?",
+                        resource));
+    }
+
+    /**
+     * ADR-0037: satır ya etkinliğin ya tutmanın; tutmanın alanları birlikte. Kaplanan aralık kiralananla başlar ve onu
+     * içerir (ardından hazırlık süresi).
+     */
+    @Test
+    void anOccupancyRowIsAnEventOrACompleteHold() {
         assertViolation(
                 CHECK_VIOLATION,
                 () -> jdbc.update(
                         "insert into resource_occupancy (resource_id, period)"
-                                + " values (?, tstzrange('2030-06-02T10:00:00Z', '2030-06-02T12:00:00Z', '(]'))",
+                                + " values (?, tstzrange('2030-06-02T10:00:00Z', '2030-06-02T12:00:00Z'))",
                         resource));
+        assertViolation(
+                CHECK_VIOLATION,
+                () -> jdbc.update(
+                        "insert into resource_occupancy (resource_id, period, hold_id, holder_id, booked)"
+                                + " values (?, tstzrange('2030-06-02T10:00:00Z', '2030-06-02T12:00:00Z'), ?, ?,"
+                                + " tstzrange('2030-06-02T10:00:00Z', '2030-06-02T12:00:00Z'))",
+                        resource,
+                        UUID.randomUUID(),
+                        UUID.randomUUID()));
+        assertViolation(
+                CHECK_VIOLATION,
+                () -> hold(
+                        "2030-06-02T10:00:00Z",
+                        "2030-06-02T12:00:00Z",
+                        "2030-06-02T10:00:00Z",
+                        "2030-06-02T13:00:00Z"));
+        assertViolation(
+                CHECK_VIOLATION,
+                () -> hold(
+                        "2030-06-02T10:30:00Z",
+                        "2030-06-02T12:00:00Z",
+                        "2030-06-02T10:00:00Z",
+                        "2030-06-02T11:00:00Z"));
+
+        hold("2030-06-02T10:00:00Z", "2030-06-02T12:30:00Z", "2030-06-02T12:00:00Z");
+    }
+
+    /** ADR-0037: kiralama koşulları beşi birlikte ve {@code RentalTerms} kurallarıyla. */
+    @Test
+    void rentalTermsAreChecked() {
+        String sql = "update resource set rental_hourly_amount = ?, rental_currency = ?, rental_increment_minutes = ?,"
+                + " rental_min_minutes = ?, rental_max_minutes = ? where id = ?";
+
+        jdbc.update(sql, new BigDecimal("400.00"), "TRY", 30, 60, 480, resource);
+        jdbc.update(sql, null, null, null, null, null, resource);
+
+        assertViolation(
+                CHECK_VIOLATION, () -> jdbc.update(sql, new BigDecimal("400.00"), "TRY", 30, 60, null, resource));
+        assertViolation(CHECK_VIOLATION, () -> jdbc.update(sql, new BigDecimal("400.00"), "TRY", 7, 70, 140, resource));
+        assertViolation(
+                CHECK_VIOLATION, () -> jdbc.update(sql, new BigDecimal("400.00"), "TRY", 30, 45, 480, resource));
+        assertViolation(
+                CHECK_VIOLATION, () -> jdbc.update(sql, new BigDecimal("400.00"), "TRY", 30, 480, 60, resource));
+        assertViolation(
+                CHECK_VIOLATION,
+                () -> jdbc.update(sql, new BigDecimal("400.00"), "TRY", 30, 60, 31 * 1440 + 30, resource));
+        assertViolation(CHECK_VIOLATION, () -> jdbc.update(sql, new BigDecimal("-1"), "TRY", 30, 60, 480, resource));
     }
 
     @Test
@@ -179,6 +238,26 @@ class EventTableIT {
                 section,
                 label,
                 seats);
+    }
+
+    /** Kiralanan aralık {@code from}'da başlar. */
+    private void hold(String from, String to, String bookedTo) {
+        hold(from, to, from, bookedTo);
+    }
+
+    /** Bu testin kaynağında bir tutma satırı: kaplanan aralık {@code from}-{@code to}, kiralanan {@code bookedFrom}-{@code bookedTo}. */
+    private void hold(String from, String to, String bookedFrom, String bookedTo) {
+        jdbc.update(
+                "insert into resource_occupancy (resource_id, period, hold_id, holder_id, booked, price_amount,"
+                        + " price_currency, expires_at) values (?, tstzrange(?::timestamptz, ?::timestamptz), ?, ?,"
+                        + " tstzrange(?::timestamptz, ?::timestamptz), 100, 'TRY', now() + interval '10 minutes')",
+                resource,
+                from,
+                to,
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                bookedFrom,
+                bookedTo);
     }
 
     private static void assertViolation(String sqlState, Runnable insert) {

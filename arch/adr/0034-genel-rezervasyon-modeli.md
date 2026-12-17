@@ -297,4 +297,8 @@ Otel gecesi ya da 15 dakikalık dilim bir birim olur; birim türünün Redis Lua
 **Güncelleme (step-04.8, [ADR-0036](0036-kaynak-zaman-araligi-ve-cakisma.md)):** dışlama kısıtı `event` tablosunda
 koşullu değil, ayrı bir doluluk tablosunda (`resource_occupancy`) kuruldu: step-04.9'daki doğrudan aralık tutmaları
 aynı kısıta girecek. `btree_gist`'i yönetici `extensions` şemasına kurar. step-04.8 ikiye bölündü: doğrudan aralık
-tutması step-04.9 (ADR-0037), havuzdan adet step-04.10 (ADR-0038).
+tutması step-04.9 (ADR-0037), havuzdan adet step-04.11 (ADR-0039); araya step-04.10 girdi: koltuk yerine slot (ADR-0038).
+
+**Güncelleme (step-04.9, [ADR-0037](0037-dogrudan-aralik-tutmasi.md)):** doğrudan aralık tutması kuruldu. Kaynakta
+isteğe bağlı kiralama koşulları (saatlik ücret, dilim, en kısa ve en uzun süre); koltuksuz kaynak izinli. Süresi geçen
+tutma yazarken silinir, okurken gösterilmez; platformdaki zamanlanmış iş arada temizler.

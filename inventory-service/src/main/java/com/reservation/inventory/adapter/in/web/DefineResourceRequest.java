@@ -1,5 +1,7 @@
 package com.reservation.inventory.adapter.in.web;
 
+import com.reservation.inventory.domain.Money;
+import com.reservation.inventory.domain.RentalTerms;
 import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
@@ -8,33 +10,48 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
  * {@code POST /api/v1/resources} gövdesi. Liste uzunlukları gövdenin boyutunu sınırlar (en çok 50 bölüm, bölümde 100 sıra);
- * kodların biçimi, tekrarlar, sıradaki koltuk sayısı ve kaynağın toplam koltuğu domain kuralıdır ({@code Resource}).
+ * kodların biçimi, tekrarlar, sıradaki koltuk sayısı, kaynağın toplam koltuğu ve kiralama koşulları domain kuralıdır
+ * ({@code Resource}, {@code RentalTerms}).
  *
  * <pre>{@code
  * {"name": "Ankara Arena", "turnoverMinutes": 30, "sections": [
  *   {"code": "A", "rows": [{"label": "1", "seats": 20}, {"label": "2", "seats": 22}]}]}
+ *
+ * {"name": "Toplantı Odası 3", "turnoverMinutes": 15, "rental": {
+ *   "hourlyPrice": {"amount": 400, "currency": "TRY"}, "incrementMinutes": 30, "minMinutes": 60, "maxMinutes": 480}}
  * }</pre>
  *
- * @param turnoverMinutes bir etkinlik bittikten sonra kaynağın hazırlanma süresi (ADR-0036): temizlik, set değişimi. Yoksa
- *     0. Bu sürede kaynakta başka etkinlik başlayamaz.
+ * @param turnoverMinutes bir etkinlik ya da kiralama bittikten sonra kaynağın hazırlanma süresi (ADR-0036): temizlik,
+ *     set değişimi. Yoksa 0. Bu sürede kaynakta başka etkinlik ya da kiralama başlayamaz.
+ * @param sections oturma düzeni; yoksa ya da boşsa kaynakta koltuklu etkinlik açılmaz (toplantı odası)
+ * @param rental doğrudan kiralama koşulları (ADR-0037); yoksa kaynak doğrudan kiralanmaz
  */
 record DefineResourceRequest(
         @NotBlank @Size(max = 200) String name,
         @Nullable Integer turnoverMinutes,
-        @NotEmpty @Size(max = 50) List<@Valid @NotNull SectionRequest> sections) {
+        @Nullable @Size(max = 50) List<@Valid @NotNull SectionRequest> sections,
+        @Nullable @Valid RentalRequest rental) {
 
     Duration turnover() {
         return Duration.ofMinutes(turnoverMinutes == null ? 0 : turnoverMinutes);
     }
 
     List<Section> toDomain() {
-        return sections.stream().map(SectionRequest::toDomain).toList();
+        return sections == null
+                ? List.of()
+                : sections.stream().map(SectionRequest::toDomain).toList();
+    }
+
+    @Nullable
+    RentalTerms rentalTerms() {
+        return rental == null ? null : rental.toDomain();
     }
 
     record SectionRequest(
@@ -50,4 +67,24 @@ record DefineResourceRequest(
     }
 
     record RowRequest(@NotNull String label, int seats) {}
+
+    /**
+     * Kiralama koşulları. Adım 5 dakika ile 24 saat arası ve günü tam böler; en kısa ve en uzun süre adımın katı.
+     *
+     * @param hourlyPrice saatlik ücret; kiralamanın fiyatı süre × saatlik ücret
+     */
+    record RentalRequest(
+            @NotNull @Valid MoneyRequest hourlyPrice, int incrementMinutes, int minMinutes, int maxMinutes) {
+
+        RentalTerms toDomain() {
+            return new RentalTerms(
+                    Money.of(hourlyPrice.amount(), hourlyPrice.currency()),
+                    Duration.ofMinutes(incrementMinutes),
+                    Duration.ofMinutes(minMinutes),
+                    Duration.ofMinutes(maxMinutes));
+        }
+    }
+
+    /** {@code {"amount": 400, "currency": "TRY"}}. */
+    record MoneyRequest(@NotNull BigDecimal amount, @NotNull String currency) {}
 }

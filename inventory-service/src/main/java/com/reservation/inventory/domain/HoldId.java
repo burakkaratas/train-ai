@@ -4,9 +4,9 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Bir koltuk tutmanın kimliği (ADR-0032). Tutmayı yapan bunu alır; bırakma ve step-05'te satış bu kimlikle yapılır.
- * booking-service rezervasyonu bu kimliğe bağlar. Aynı kullanıcının iki tutması (iki sekme, iki rezervasyon) ayrı
- * kimliklerdir.
+ * Bir tutmanın kimliği: koltuk tutması (ADR-0032) ya da kaynakta aralık tutması (ADR-0037). Tutmayı yapan bunu alır;
+ * bırakma ve step-05'te satış bu kimlikle yapılır. booking-service rezervasyonu bu kimliğe bağlar. Aynı kullanıcının iki
+ * tutması (iki sekme, iki rezervasyon) ayrı kimliklerdir.
  */
 public record HoldId(UUID value) {
 

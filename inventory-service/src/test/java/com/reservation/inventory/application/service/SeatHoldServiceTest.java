@@ -53,7 +53,8 @@ class SeatHoldServiceTest {
     final InMemoryEventSeatRepository eventSeats = new InMemoryEventSeatRepository(resources);
     final InMemorySeatHoldStore store = new InMemorySeatHoldStore(clock);
     final EventService eventService = new EventService(events, resources, eventSeats, occupancy, store, clock);
-    final SeatHoldService service = new SeatHoldService(events, eventSeats, store, clock, new SeatHoldProperties(TTL));
+    final SeatHoldService service =
+            new SeatHoldService(events, eventSeats, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)));
 
     Event event;
 
@@ -72,7 +73,8 @@ class SeatHoldServiceTest {
                                 List.of(
                                         new Section(A, List.of(new SeatRow("1", 3), new SeatRow("2", 2))),
                                         new Section(new SectionCode("B"), List.of(new SeatRow("1", 4)))),
-                                Duration.ZERO),
+                                Duration.ZERO,
+                                null),
                         provider);
         return eventService.create(
                 new CreateEventCommand(

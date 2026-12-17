@@ -53,7 +53,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 // Ayarı burada bağlar: config paketi uygulama katmanına bağımlı olamaz (ArchUnit HEXAGONAL_LAYERS).
-@EnableConfigurationProperties(SeatHoldProperties.class)
+@EnableConfigurationProperties(HoldProperties.class)
 class SeatHoldService implements SeatHoldCommands {
 
     private static final Logger LOG = LoggerFactory.getLogger(SeatHoldService.class);
@@ -69,7 +69,7 @@ class SeatHoldService implements SeatHoldCommands {
             EventSeatRepository eventSeats,
             SeatHoldStore store,
             Clock clock,
-            SeatHoldProperties properties) {
+            HoldProperties properties) {
         this.events = events;
         this.eventSeats = eventSeats;
         this.store = store;

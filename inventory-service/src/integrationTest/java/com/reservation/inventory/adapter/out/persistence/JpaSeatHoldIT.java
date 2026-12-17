@@ -213,7 +213,8 @@ class JpaSeatHoldIT {
                 new ProviderId(ORHAN),
                 "Kaynak",
                 List.of(new Section(A, List.of(new SeatRow("1", 3)))),
-                Duration.ZERO);
+                Duration.ZERO,
+                null);
         resources.add(resource);
         Event event = new Event(
                 EventId.newId(clock++),

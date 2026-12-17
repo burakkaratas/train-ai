@@ -89,6 +89,7 @@ public record Event(
             List<SectionPrice> prices,
             Instant now) {
         resource.requireUsableBy(requester);
+        resource.requireSeats();
         Map<SectionCode, Money> bySection = new HashMap<>();
         for (SectionPrice price : prices) {
             if (!resource.sectionCodes().contains(price.section())) {

@@ -4,39 +4,46 @@ import com.reservation.inventory.application.port.out.EventRepository;
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Occupation;
+import com.reservation.inventory.domain.RangeHold;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.TimeRange;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Bellek içi, sahte doluluk: kesişen aralığı yazmaz, {@code false} döner. Gerçek depodaki dışlama kısıtı ve aynı anda
- * gelen iki yayınlama: {@code JdbcResourceOccupancyIT}.
+ * Bellek içi, sahte doluluk: kesişen aralığı yazmaz, {@code false} döner; süresi geçen tutmayı yok sayar. Gerçek
+ * depodaki dışlama kısıtı ve aynı anda gelen iki yazma: {@code ResourceOccupancyIT}, {@code RangeHoldApiIT}.
  */
 class InMemoryResourceOccupancy implements ResourceOccupancy {
 
-    private record Entry(ResourceId resource, TimeRange range) {}
+    /** Bir dolu aralık: etkinliğin ({@code hold} yok) ya da doğrudan tutmanın. */
+    private record Entry(
+            ResourceId resource,
+            TimeRange occupied,
+            @Nullable RangeHold hold) {
+
+        boolean liveAt(Instant now) {
+            return hold == null || hold.expiresAt().isAfter(now);
+        }
+    }
 
     private final EventRepository events;
-    private final Map<EventId, Entry> entries = new ConcurrentHashMap<>();
+    private final Map<Object, Entry> entries = new ConcurrentHashMap<>();
 
     InMemoryResourceOccupancy(EventRepository events) {
         this.events = events;
     }
 
     @Override
-    public synchronized boolean occupy(ResourceId resource, EventId event, TimeRange range) {
-        boolean overlaps = entries.values().stream()
-                .anyMatch(entry ->
-                        entry.resource().equals(resource) && entry.range().overlaps(range));
-        if (overlaps || entries.containsKey(event)) {
-            return false;
-        }
-        entries.put(event, new Entry(resource, range));
-        return true;
+    public synchronized boolean occupy(ResourceId resource, EventId event, TimeRange range, Instant now) {
+        return put(event, new Entry(resource, range, null), now);
     }
 
     @Override
@@ -45,19 +52,66 @@ class InMemoryResourceOccupancy implements ResourceOccupancy {
     }
 
     @Override
-    public List<Occupation> within(ResourceId resource, TimeRange window) {
+    public synchronized boolean hold(RangeHold hold, TimeRange occupied, Instant now) {
+        return put(hold.id(), new Entry(hold.resourceId(), occupied, hold), now);
+    }
+
+    private boolean put(Object key, Entry entry, Instant now) {
+        boolean overlaps = entries.values().stream()
+                .anyMatch(other -> other.resource().equals(entry.resource())
+                        && other.liveAt(now)
+                        && other.occupied().overlaps(entry.occupied()));
+        if (overlaps || entries.containsKey(key)) {
+            return false;
+        }
+        entries.put(key, entry);
+        return true;
+    }
+
+    @Override
+    public Optional<RangeHold> findHold(ResourceId resource, HoldId id, Instant now) {
+        Entry entry = entries.get(id);
+        if (entry == null
+                || entry.hold() == null
+                || !entry.liveAt(now)
+                || !entry.resource().equals(resource)) {
+            return Optional.empty();
+        }
+        return Optional.of(entry.hold());
+    }
+
+    @Override
+    public void releaseHold(HoldId id) {
+        entries.remove(id);
+    }
+
+    @Override
+    public synchronized int purgeExpiredHolds(Instant now) {
+        List<Object> expired = entries.entrySet().stream()
+                .filter(entry -> !entry.getValue().liveAt(now))
+                .map(Map.Entry::getKey)
+                .toList();
+        expired.forEach(entries::remove);
+        return expired.size();
+    }
+
+    @Override
+    public List<Occupation> within(ResourceId resource, TimeRange window, Instant now) {
         return entries.entrySet().stream()
                 .filter(entry -> entry.getValue().resource().equals(resource)
-                        && entry.getValue().range().overlaps(window))
-                .map(entry -> {
-                    Event event = events.findById(entry.getKey()).orElseThrow();
-                    return new Occupation(
-                            event.id(),
-                            event.name(),
-                            event.schedule(),
-                            entry.getValue().range());
-                })
+                        && entry.getValue().liveAt(now)
+                        && entry.getValue().occupied().overlaps(window))
+                .map(entry -> toOccupation(entry.getKey(), entry.getValue()))
                 .sorted(Comparator.comparing(occupation -> occupation.occupied().start()))
                 .toList();
+    }
+
+    private Occupation toOccupation(Object key, Entry entry) {
+        RangeHold hold = entry.hold();
+        if (hold != null) {
+            return Occupation.hold(hold.range(), entry.occupied());
+        }
+        Event event = events.findById((EventId) key).orElseThrow();
+        return Occupation.event(event.id(), event.name(), event.schedule(), entry.occupied());
     }
 }

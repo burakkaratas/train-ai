@@ -301,4 +301,4 @@ alır (kaynakta aralıklar kesişmez: film programı); step-04.9'da bölüm numa
 
 **Güncelleme (step-04.8, [ADR-0036](0036-kaynak-zaman-araligi-ve-cakisma.md)):** salon artık kaynak (`Resource`,
 `/api/v1/resources`, tablolar `resource` ve `resource_row`); kaynağın hazırlık süresi var, etkinliğin bitişi var.
-Yayınlama koltuklardan önce kaynağı kaplar. Ayakta bölüm (adet) step-04.10'da.
+Yayınlama koltuklardan önce kaynağı kaplar. Ayakta bölüm (adet) step-04.11'de (ADR-0039).

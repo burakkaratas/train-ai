@@ -26,7 +26,7 @@ class ResourceTest {
     }
 
     private static Resource resource(Section... sections) {
-        return Resource.define(ResourceId.newId(0), ORHAN, "Kaynak", List.of(sections), Duration.ZERO);
+        return Resource.define(ResourceId.newId(0), ORHAN, "Kaynak", List.of(sections), Duration.ZERO, null);
     }
 
     @Test
@@ -40,7 +40,7 @@ class ResourceTest {
     @Test
     void theLayoutIsValidated() {
         assertInvalid(
-                () -> Resource.define(ResourceId.newId(0), ORHAN, " ", ARENA.sections(), Duration.ZERO),
+                () -> Resource.define(ResourceId.newId(0), ORHAN, " ", ARENA.sections(), Duration.ZERO, null),
                 "INV-VAL-0006");
         assertInvalid(() -> resource(), "INV-VAL-0007");
         assertInvalid(
@@ -53,14 +53,14 @@ class ResourceTest {
     @Test
     void theTurnoverIsBetweenZeroAndADay() {
         List<Section> layout = ARENA.sections();
-        assertThat(Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofHours(24))
+        assertThat(Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofHours(24), null)
                         .turnover())
                 .isEqualTo(Duration.ofHours(24));
         assertInvalid(
-                () -> Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofMinutes(-1)),
+                () -> Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofMinutes(-1), null),
                 "INV-VAL-0025");
         assertInvalid(
-                () -> Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofMinutes(24 * 60 + 1)),
+                () -> Resource.define(ResourceId.newId(0), ORHAN, "Oda", layout, Duration.ofMinutes(24 * 60 + 1), null),
                 "INV-VAL-0025");
     }
 
@@ -118,5 +118,29 @@ class ResourceTest {
 
         assertThat(new ResourceId(value)).hasToString(value.toString());
         assertThat(new SeatId(value)).hasToString(value.toString());
+    }
+    /** ADR-0037: koltuksuz kaynak kiralama koşuluyla olur; ikisi de yoksa 400. */
+    @Test
+    void aSeatlessResourceNeedsRentalTerms() {
+        Resource room = Resource.define(
+                ResourceId.newId(0), ORHAN, "Oda", List.of(), Duration.ZERO, RentalTermsTest.MEETING_ROOM);
+
+        assertThat(room.seatCount()).isZero();
+        assertThat(room.rental()).isEqualTo(RentalTermsTest.MEETING_ROOM);
+        assertThat(room.requireRentable()).isEqualTo(RentalTermsTest.MEETING_ROOM);
+        assertInvalid(
+                () -> Resource.define(ResourceId.newId(0), ORHAN, "Oda", List.of(), Duration.ZERO, null),
+                "INV-VAL-0007");
+    }
+
+    /** ADR-0037: koltuklu etkinlik koltuksuz kaynakta açılmaz; kiralama koşulu olmayan kaynak doğrudan kiralanmaz. */
+    @Test
+    void seatsAndRentalAreRequiredWhereUsed() {
+        Resource room = Resource.define(
+                ResourceId.newId(0), ORHAN, "Oda", List.of(), Duration.ZERO, RentalTermsTest.MEETING_ROOM);
+
+        assertRejected(room::requireSeats, Reason.CONFLICT, "INV-BUS-0015");
+        assertRejected(ARENA::requireRentable, Reason.CONFLICT, "INV-BUS-0014");
+        assertThatNoException().isThrownBy(ARENA::requireSeats);
     }
 }

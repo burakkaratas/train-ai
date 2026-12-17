@@ -1,0 +1,115 @@
+---
+status: "accepted"
+date: 2026-12-17
+decision-makers: [proje ekibi]
+---
+
+# Proje ilkeleri ve ADR indeksi
+
+## Bağlam ve Problem
+
+Her ADR tek bir kararı anlatır. Bazı kararlar ise bütün adımlara yayılır: sistemin ne olduğu, hangi sözcüklerin
+kullanıldığı, bir özelliğin nereye konduğu, bir adımın nasıl bittiği. Bunlar ayrı ADR'lere dağılmıştı ya da hiç
+yazılmamıştı. Yeni bir adıma başlayan kişi hepsini tek yerde görmeli. ADR'lerin indeksi de burada durur: proje ilkelerinden
+her ADR'ye buradan gidilir.
+
+## Karar
+
+Aşağıdaki ilkeler bütün adımlar için geçerlidir. Bir ilke değişirse bu belge güncellenir ve değişikliği getiren ADR
+bağlanır.
+
+### Sistem
+
+* **Genel bir rezervasyon sistemi.** Bilet sistemi olarak başladı; 2026-12-17'den beri her şey genel rezervasyona göre
+  tasarlanır. Üç ayırma türü vardır: birim, adet, zaman aralığı ([ADR-0034](0034-genel-rezervasyon-modeli.md),
+  [ADR-0035](0035-yeniden-adlandirma.md)).
+* **Rezervasyon bir slot tutar.** Koltuk ve oda yalnızca örnektir; tutulan birimin genel adı **slot**. Kodda, belgede ve
+  ADR başlıklarında koltuk yerine slot geçer (step-04.10, ADR-0038). Oda, salon, stüdyo birer **kaynaktır**
+  (`Resource`); kaynağın adı değişmez. Kiralama koşulundaki zaman ızgarası **adım**dır (`increment`), slot değil
+  ([ADR-0037](0037-dogrudan-aralik-tutmasi.md)).
+
+### Kod
+
+* **Her özellik bütün projelerde.** Yeni bir yetenek tek bir servise yazılmaz: build ayarı `build-logic`'e
+  ([ADR-0007](0007-ortak-build-mantigi-build-logic-convention-plugin.md)), çalışma zamanı davranışı `platform-starter`'a,
+  mimari kural `architecture-rules`'a ([ADR-0010](0010-hexagonal-paket-yapisi-ve-archunit.md)) girer. Gateway'in
+  veritabanı yoktur; veritabanı ve Redis özellikleri dört veritabanlı servise gelir.
+* **Dil.** Belgeler, yorumlar ve hata mesajları Türkçe (İngilizce karşılığıyla); sınıf, metot, alan, tablo ve uç nokta
+  adları İngilizce ([ADR-0017](0017-i18n-hata-mesajlari.md)).
+* **Uygulanmış göç değişmez** ([ADR-0023](0023-sema-gocleri-flyway.md)); düzeltme yeni bir göçtür.
+* **API sözleşmesi bilerek kırılır.** Kırıcı değişiklik oasdiff ile görünür, ADR'de gerekçesiyle yazılır
+  ([ADR-0015](0015-api-belgesi-openapi-springdoc.md), [ADR-0020](0020-ci-github-actions.md)).
+
+### Adımlar
+
+* **Bir adım: bir tag, bir karar, bir ADR** ([ADR-0001](0001-mimari-kararlari-madr-ile-kaydet.md)). Alternatifler
+  araştırılır, her biri kaynağıyla yazılır. Adımın rehberi `arch/steps/` altındadır, yol haritası
+  [roadmap.md](../roadmap.md).
+* **Çalıştırarak doğrula.** Her alıştırma gerçekten çalıştırılır; "kır ve gör" deneyleri kuralın neyi koruduğunu gösterir.
+  Ölçümler ve deney sonuçları ADR'nin "Doğrulama" bölümüne yazılır.
+
+## Sonuçlar
+
+* İyi: projeye yeni gelen kişi ilkeleri ve bütün kararları tek bir belgeden bulur.
+* İyi: ilke değişince tek yer güncellenir; ADR'ler kendi kararlarını anlatmaya devam eder.
+* Kötü: indeks elle güncellenir; yeni ADR eklenince bu tablo da değişmelidir
+  ([ADR-0001](0001-mimari-kararlari-madr-ile-kaydet.md)).
+
+## Adlar
+
+Proje bir bilet sistemi olarak başladı (`ticketing`, `event-service`, `ORGANIZER`, `EVT-`). step-04.7'de genel bir
+rezervasyon sistemine göre yeniden adlandırıldı ([ADR-0035](0035-yeniden-adlandirma.md)). ADR'ler o adımda yeni adlarla
+düzeltildi: bugünkü kodu anlatırlar. Bir ADR'nin yazıldığı günkü metni, kendi adımının tag'indedir:
+
+```bash
+git show step-01.15:arch/adr/0014-yetkilendirme-rol-ve-sahiplik.md
+```
+
+Eski ve yeni adların tablosu: [ADR-0034](0034-genel-rezervasyon-modeli.md) ve ADR-0035.
+
+## Durumlar
+
+`proposed` (önerildi) · `accepted` (kabul edildi) · `rejected` (reddedildi) · `deprecated` (geçerliliğini yitirdi) · `superseded` (yerini başka ADR aldı)
+
+## İndeks
+
+| No | Karar | Durum | Adım |
+|---|---|---|---|
+| [0000](0000-proje-ilkeleri-ve-indeks.md) | Proje ilkeleri ve ADR indeksi: genel rezervasyon sistemi, slot, her özellik bütün projelerde, dil, adım = tag + ADR, çalıştırarak doğrulama | accepted | step-04.9 |
+| [0001](0001-mimari-kararlari-madr-ile-kaydet.md) | Mimari kararları MADR ile kaydet | accepted | step-01.1 |
+| [0002](0002-build-araci-gradle-kotlin-dsl.md) | Build aracı olarak Gradle Kotlin DSL ve Gradle Wrapper kullan | accepted | step-01.2 |
+| [0003](0003-java-25-ve-spring-boot-4-2.md) | Platform olarak Java 25 (LTS) ve Spring Boot 4.2 kullan, sanal thread'leri aç | accepted | step-01.3 |
+| [0004](0004-surum-yonetimi-version-catalog-ve-bom.md) | Bağımlılık sürümlerini ortak bir version catalog ve Spring Boot BOM (platform) ile yönet | accepted | step-01.4 |
+| [0005](0005-mikroservisler-monorepo-bagimsiz-build.md) | Sistemi bounded context'lere göre mikroservislere böl; tek depoda bağımsız Gradle build'leri olarak tut | accepted | step-01.5 |
+| [0006](0006-test-stratejisi.md) | Integration ağırlıklı test stratejisi; JUnit 6, AssertJ, Mockito agent ve Gradle test suite'leri kullan | accepted | step-01.6 |
+| [0007](0007-ortak-build-mantigi-build-logic-convention-plugin.md) | Servislerin ortak build mantığını `build-logic` included build'indeki convention plugin'lerde topla | accepted | step-01.8 |
+| [0008](0008-kod-stili-spotless-ve-checkstyle.md) | Kod biçimini Spotless ve palantir-java-format ile otomatik uygula; formatlayıcının kapsamadığı kuralları küçük bir Checkstyle setiyle denetle | accepted | step-01.9 |
+| [0009](0009-derleme-zamani-hata-analizi-error-prone-ve-nullaway.md) | Derleme sırasında Error Prone ile hata kalıplarını, NullAway ile JSpecify null güvenliğini denetle; uyarıları hata say | accepted | step-01.10 |
+| [0010](0010-hexagonal-paket-yapisi-ve-archunit.md) | Servislerin içini hexagonal (ports & adapters) paketlere ayır; kuralları ortak bir ArchUnit kütüphanesiyle her serviste test et | accepted | step-01.11 |
+| [0011](0011-rest-api-kurallari.md) | REST API'yi yolda sürümle (`/api/v1`), kimlikleri UUID v7 yap, durumu komut uç noktalarıyla değiştir ve listeleri cursor ile sayfala | accepted | step-01.12 |
+| [0012](0012-kimlik-saglayici-keycloak-oidc.md) | Kimlik sağlayıcı olarak Keycloak (OIDC) kullan; yerelde Docker Compose ile, kendi PostgreSQL veritabanıyla ve repodaki realm dosyasından çalıştır | accepted | step-01.13 |
+| [0013](0013-jwt-dogrulama-gateway-ve-her-servis.md) | JWT'yi hem gateway'de hem her serviste yerel olarak doğrula; güvenlik kurallarını tek bir platform-starter kütüphanesinden beş servise uygula | accepted | step-01.14 |
+| [0014](0014-yetkilendirme-rol-ve-sahiplik.md) | Rolü uç noktada `@PreAuthorize` ile, sahipliği ve görünürlüğü domain'de denetle; her uç noktanın yetkisini ArchUnit ile zorunlu kıl | accepted | step-01.15 |
+| [0015](0015-api-belgesi-openapi-springdoc.md) | API belgesini springdoc ile koddan üret; sözleşmeyi dosya olarak depoda tut ve farkı testle yakala; Swagger UI'dan Keycloak'a PKCE ile gir; gateway'de toplu UI; üretimde kapat | accepted | step-01.16 |
+| [0016](0016-hata-modeli-problemdetail.md) | Hataları dört kodlu exception tipiyle fırlat, her yanıtı RFC 9457 ProblemDetail olarak platform-starter'dan yaz, traceId ekle | accepted | step-01.17 |
+| [0017](0017-i18n-hata-mesajlari.md) | Hata yanıtını kullanıcının dilinde yaz: profil, Accept-Language, varsayılan; alan mesajları da aynı katalogdan, kısıt başına kodla | accepted | step-01.18 |
+| [0018](0018-yapilandirilmis-json-loglama.md) | Logları ECS JSON yaz: Spring Boot'un yerleşik biçimi, yerelde okunur satır; satırda iz, hata kodu ve yalnızca kullanıcının UUID'si | accepted | step-01.19 |
+| [0019](0019-test-kapsami-jacoco.md) | Test kapsamını JaCoCo ile ölç: unit ve IT birlikte, her projede satır %80 ve dal %70 alt eşiği | accepted | step-01.20 |
+| [0020](0020-ci-github-actions.md) | CI: GitHub Actions'ta yedi build'in hepsi matrisle, action'lar SHA ile sabit; API sözleşmesinde kırıcı değişiklik PR'ı kırar | accepted | step-01.21 |
+| [0021](0021-dependency-security.md) | Bağımlılık güvenliği: Dependabot haftalık ve gruplu; OWASP dependency-check her gün, GitHub bağımlılık grafiği ve PR incelemesi; CVSS 7+ kırar | accepted | step-01.22 |
+| [0022](0022-postgresql-servis-basina-sema.md) | PostgreSQL: tek veritabanı, servis başına rol ve şema; bağlantı ayarları platform-starter'da, testlerde kendiliğinden Testcontainers | accepted | step-02.1 |
+| [0023](0023-sema-gocleri-flyway.md) | Şema göçleri: Flyway, uygulama açılırken, şemanın sahibi rolüyle; uygulamanın rolü yalnızca veri | accepted | step-02.2 |
+| [0024](0024-kalicilik-jpa-hibernate.md) | Kalıcılık: JPA (Hibernate 7) ve Spring Data JPA; domain'den ayrı entity, işlem sınırı use case | accepted | step-02.3 |
+| [0025](0025-sorgular-plan-ve-sorgu-sayisi.md) | Sorgular: sorgu sayısı Hibernate istatistikleriyle, plan EXPLAIN (GENERIC_PLAN) ile testte sınanır | accepted | step-02.4 |
+| [0026](0026-hata-katalogu-veritabani-katmani.md) | Hata kataloğu: veritabanı katmanı; platformun kendi migration'ı, yalnızca değişiklikler, yönetici API'si | accepted | step-02.5 |
+| [0027](0027-hata-katalogu-onbellek.md) | Hata kataloğu: servis belleğinde önbellek; tablonun tamamı tek kopyada, arka planda yenileme, ölçümler | accepted | step-02.6 |
+| [0028](0028-eszamanlilik-satir-kilidi-ve-surum.md) | Eşzamanlılık: değişiklik satırı kilitleyerek (`SELECT ... FOR UPDATE`), sürüm `@Version` ile; isteğe bağlı `ETag`/`If-Match`, yeniden deneme yok; mutasyon testi PIT ile CI'da | accepted | step-03 |
+| [0029](0029-redis-servis-basina-acl.md) | Redis: tek sunucu (Redis 8.12), servis başına ACL kullanıcısı ve anahtar öneki; Lettuce; bellek dolunca anahtar atılmaz, kalıcılık yok | accepted | step-04.1 |
+| [0030](0030-hata-katalogu-redis-l2-ve-pubsub.md) | Hata kataloğu: Redis'te paylaşılan kopya (L2), değişiklik pub/sub ile duyurulur; koşullu yazma sayaçla, L1 yenilemesi 5 dakika | accepted | step-04.2 |
+| [0031](0031-salon-koltuk-ve-fiyat-modeli.md) | Koltuk modeli: salon ayrı aggregate, koltuklar yayınlanınca `event_seat` satırı (tek `INSERT ... SELECT`), kapasite koltuk sayısından, fiyat bölüm başına; v1 bilerek kırıldı | accepted | step-04.3 |
+| [0032](0032-koltuk-tutma-redis-ve-tablo-yedegi.md) | Koltuk tutma: Redis'te tek Lua betiğiyle hepsi ya da hiçbiri, tutmanın kimliği, listede `HELD`; Redis kapalıyken tabloya koşullu `UPDATE` | accepted | step-04.4 |
+| [0033](0033-yuk-testi-gatling.md) | Yük testi: Gatling 3.16 (Java DSL) ayrı `load-tests` build'inde, çalışan servise karşı, gece ve elle; ilk koşular üç kusur buldu: bağlantı kuyruğu (`accept-count` 1000), Redis beklenirken tutulan veritabanı bağlantısı, Redis'siz açılmayan servis | accepted | step-04.5 |
+| [0034](0034-genel-rezervasyon-modeli.md) | Genel rezervasyon modeli: üç ayırma türü (birim, adet, zaman aralığı) tek envanter servisinde; aralık çakışması PostgreSQL `EXCLUDE USING gist` ile; adlar genelleşir (`reservation`, `inventory-service`, `PROVIDER`) | accepted | step-04.6 |
+| [0035](0035-yeniden-adlandirma.md) | Yeniden adlandırma: `reservation`, `inventory-service`, `PROVIDER`, `INV-`; tek mekanik değişiklik, davranış aynı; sütun `V5` ile, taşınan göçü CI tanır; ADR'ler yeni adlarla | accepted | step-04.7 |
+| [0036](0036-kaynak-zaman-araligi-ve-cakisma.md) | Kaynak ve zaman aralığı: `Venue` → `Resource`, etkinliğin bitişi, kaynağın hazırlık süresi; tek doluluk tablosu ve `EXCLUDE USING gist` (`on conflict do nothing` → 409), `btree_gist` yöneticiden `extensions` şemasına; kaynak programı; v1 bilerek kırıldı | accepted | step-04.8 |
+| [0037](0037-dogrudan-aralik-tutmasi.md) | Doğrudan aralık tutması: kaynakta isteğe bağlı kiralama koşulları (saatlik ücret, adım, en kısa ve en uzun süre), koltuksuz kaynak; tutma etkinlikle aynı doluluk tablosunda ve kısıtta; süresi geçen tutma yazarken silinir, zamanlanmış iş temizler (platformda `@EnableScheduling`, ArchUnit: `adapter.in.scheduling`); tek süre ayarı `inventory.hold.ttl` | accepted | step-04.9 |

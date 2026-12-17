@@ -50,7 +50,7 @@ Uygulama kuralları:
 * Her seçenek için en az bir **kaynak bağlantısı** verilir (resmi doküman, makale, karşılaştırma).
 * `accepted` durumdaki bir ADR'nin özü değiştirilmez. Karar değişirse yeni ADR yazılır ve eskisi
   `superseded by ADR-NNNN` olarak işaretlenir. Yazım hatası düzeltmeleri serbesttir.
-* Başlangıçta ek bir araç kullanılmaz; ADR'ler elle oluşturulur ve [indeks](README.md) elle güncellenir.
+* Başlangıçta ek bir araç kullanılmaz; ADR'ler elle oluşturulur ve [indeks](0000-proje-ilkeleri-ve-indeks.md) elle güncellenir.
 
 ### Sonuçlar
 

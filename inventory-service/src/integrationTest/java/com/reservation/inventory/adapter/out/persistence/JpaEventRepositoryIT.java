@@ -72,7 +72,8 @@ class JpaEventRepositoryIT {
             new ProviderId(ORHAN),
             "Harbiye",
             List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
-            Duration.ZERO);
+            Duration.ZERO,
+            null);
 
     /** İşlemsiz test ({@link #updateRequiresATransaction}) kaynağa gerek duymaz; yazsaydı satır geri alınmazdı. */
     @BeforeEach

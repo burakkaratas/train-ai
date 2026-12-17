@@ -75,7 +75,8 @@ class EventServiceTest {
                         List.of(
                                 new Section(new SectionCode("A"), List.of(new SeatRow("1", 3), new SeatRow("2", 2))),
                                 new Section(new SectionCode("B"), List.of(new SeatRow("1", 4)))),
-                        Duration.ofMinutes(30)),
+                        Duration.ofMinutes(30),
+                        null),
                 owner);
     }
 
@@ -341,7 +342,7 @@ class EventServiceTest {
 
         assertThat(resourceService.schedule(hall, start, start.plus(Duration.ofDays(1))))
                 .extracting(
-                        occupation -> occupation.event().start(),
+                        occupation -> occupation.booked().start(),
                         occupation -> occupation.occupied().end())
                 .containsExactly(
                         tuple(start.plus(Duration.ofHours(1)), start.plus(Duration.ofMinutes(210))),

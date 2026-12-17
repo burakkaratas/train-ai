@@ -1,0 +1,22 @@
+package com.reservation.inventory.application.port.in;
+
+import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.RangeHold;
+import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.ResourceId;
+import com.reservation.inventory.domain.TimeRange;
+
+/** Giriş portu: bir kaynağı doğrudan, bir zaman aralığı için tutmak (ADR-0037). */
+public interface RangeHoldCommands {
+
+    /**
+     * Kaynağın {@code range} aralığını birkaç dakikalığına tutar. Kaynak yoksa 404 ({@code INV-BUS-0006}), doğrudan
+     * kiralanmıyorsa 409 ({@code INV-BUS-0014}); aralık geçmişte (400, {@code INV-VAL-0004}), adıma hizalı değil
+     * ({@code INV-VAL-0029}) ya da süresi sınırların dışında ({@code INV-VAL-0030}); kaynak bu aralıkta doluysa 409
+     * ({@code INV-BUS-0013}).
+     */
+    RangeHold hold(ResourceId resource, TimeRange range, Requester requester);
+
+    /** Tutmayı bırakır. Yoksa, süresi geçtiyse ya da başkasınınsa 404 ({@code INV-BUS-0012}); yönetici her tutmayı bırakır. */
+    void release(ResourceId resource, HoldId id, Requester requester);
+}

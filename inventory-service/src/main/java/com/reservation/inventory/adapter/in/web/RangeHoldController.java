@@ -1,0 +1,90 @@
+package com.reservation.inventory.adapter.in.web;
+
+import com.reservation.inventory.application.port.in.RangeHoldCommands;
+import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.ResourceId;
+import com.reservation.platform.security.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+/**
+ * Aralık tutma REST API'si, sürüm 1 (ADR-0037). Tutma kaynağın alt kaynağıdır: {@code /resources/{id}/holds}. Okuma uç
+ * noktası yok: tutan, kimliği, fiyatı ve bitişi oluşturma yanıtında alır; aralığın dolu olduğu programda görünür.
+ */
+@Tag(name = "range-holds", description = "Kaynağı doğrudan tutma: bir zaman aralığı, birkaç dakikalığına")
+@RestController
+@RequestMapping("/api/v{version}/resources/{resourceId}/holds")
+class RangeHoldController {
+
+    private final RangeHoldCommands commands;
+
+    RangeHoldController(RangeHoldCommands commands) {
+        this.commands = commands;
+    }
+
+    @PostMapping(version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "holdRange",
+            summary = "Kaynağı bir zaman aralığı için birkaç dakikalığına tutar",
+            description =
+                    "Aralık [from, to): başlangıç dahil, bitiş hariç; kaynağın adımına hizalı, süresi kaynağın en kısa"
+                            + " ve en uzun süresi arasında. Kaynakta bu aralıkla (ve ardından hazırlık süresiyle) kesişen bir"
+                            + " etkinlik ya da tutma varsa tutulmaz. Süre dolunca aralık kendiliğinden yeniden boşa çıkar.")
+    @ApiResponse(
+            responseCode = "201",
+            description = "Tutuldu",
+            headers = @Header(name = "Location", description = "Tutmanın adresi; bırakmak için DELETE"))
+    @ApiResponse(
+            responseCode = "400",
+            description = "Gövde geçersiz (`PLT-VAL-0001`), bitiş başlangıçtan sonra değil (`INV-VAL-0024`), başlangıç"
+                    + " geçmişte (`INV-VAL-0004`), aralık adıma hizalı değil (`INV-VAL-0029`) ya da süre sınırların"
+                    + " dışında (`INV-VAL-0030`)")
+    @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Kaynak doğrudan kiralanmıyor (`INV-BUS-0014`) ya da bu aralıkta dolu (`INV-BUS-0013`)")
+    ResponseEntity<RangeHoldResponse> hold(
+            @PathVariable UUID resourceId, @Valid @RequestBody HoldRangeRequest request, AuthenticatedUser user) {
+        var hold = commands.hold(new ResourceId(resourceId), request.range(), requester(user));
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(hold.id())
+                .toUri();
+        return ResponseEntity.created(location).body(RangeHoldResponse.from(hold));
+    }
+
+    @DeleteMapping(path = "/{holdId}", version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "releaseRangeHold",
+            summary = "Aralık tutmasını bırakır; aralık hemen yeniden tutulabilir",
+            description = "Yalnızca tutan ve ADMIN bırakabilir.")
+    @ApiResponse(responseCode = "204", description = "Bırakıldı")
+    @ApiResponse(
+            responseCode = "404",
+            description = "Kaynak yok (`INV-BUS-0006`); tutma yok, süresi doldu ya da başkasının (`INV-BUS-0012`)")
+    ResponseEntity<Void> release(@PathVariable UUID resourceId, @PathVariable UUID holdId, AuthenticatedUser user) {
+        commands.release(new ResourceId(resourceId), new HoldId(holdId), requester(user));
+        return ResponseEntity.noContent().build();
+    }
+
+    private static Requester requester(AuthenticatedUser user) {
+        return new Requester(user.id(), user.isAdmin());
+    }
+}

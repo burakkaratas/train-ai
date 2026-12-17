@@ -271,3 +271,5 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
 * **Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** her ayırma türü kendi simülasyonunu
   getirir: aralık (step-04.8, aynı odaya kesişen 500 istek → bir kazanan), adet (step-04.9, 20 kişilik yere 500 istek
   → tam 20 kazanan).
+* **Güncelleme (step-04.9, [ADR-0037](0037-dogrudan-aralik-tutmasi.md)):** aralık simülasyonu
+  `SameRangeHoldSimulation`: aynı odanın aynı saatine 500 istek, tek kazanan; gecelik koşuda Redis kapatılmadan önce.
