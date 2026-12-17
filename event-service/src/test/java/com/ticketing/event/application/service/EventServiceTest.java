@@ -60,8 +60,10 @@ class EventServiceTest {
     final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     final InMemoryVenueRepository venues = new InMemoryVenueRepository();
     final VenueService venueService = new VenueService(venues, clock);
-    final EventService service =
-            new EventService(new InMemoryEventRepository(), venues, new InMemoryEventSeatRepository(venues), clock);
+    final InMemoryEventRepository events = new InMemoryEventRepository();
+    final InMemoryEventSeatRepository eventSeats = new InMemoryEventSeatRepository(venues);
+    final InMemorySeatHoldStore holds = new InMemorySeatHoldStore(clock);
+    final EventService service = new EventService(events, venues, eventSeats, holds, clock);
 
     /** Salon: A bölümü 2 sıra (3 + 2 koltuk), B bölümü 1 sıra (4). */
     Venue venue(Requester owner) {

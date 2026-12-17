@@ -16,3 +16,11 @@ dependencies {
     // Spring Data Redis ve Lettuce (Spring Boot'un varsayılan istemcisi). /actuator/health'e "redis" bileşenini de ekler.
     implementation(library("spring-boot-starter-data-redis"))
 }
+
+testing.suites.named<JvmTestSuite>("integrationTest") {
+    dependencies {
+        // Redis adapter testi (ör. event-service RedisSeatHoldStoreIT, ADR-0032): anahtarı ve süresini Redis'ten okur,
+        // ulaşılamayan bir Redis'e bağlanır, Cluster yuvasını hesaplar (Lettuce SlotHash).
+        implementation(library("spring-boot-starter-data-redis"))
+    }
+}

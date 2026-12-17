@@ -1,10 +1,14 @@
 package com.ticketing.event.domain;
 
 /**
- * Bir etkinlik koltuğunun kalıcı durumu. Geçici tutma (hold) burada değil, Redis'tedir (step-04.4): birkaç dakikalık bir
- * tutma için veritabanına yazılmaz. Satış step-05'te.
+ * Bir etkinlik koltuğunun durumu.
+ *
+ * <p>{@code AVAILABLE} ve {@code SOLD} kalıcıdır, tabloda yazılı. {@code HELD} yazılmaz, okunurken hesaplanır
+ * (ADR-0032): koltuğun Redis'te ya da (Redis kapalıyken) tabloda süresi dolmamış bir tutması varsa. Süre dolunca
+ * koltuk kimse bir şey yapmadan yeniden {@code AVAILABLE} görünür. Satış step-05'te.
  */
 public enum SeatStatus {
     AVAILABLE,
+    HELD,
     SOLD
 }

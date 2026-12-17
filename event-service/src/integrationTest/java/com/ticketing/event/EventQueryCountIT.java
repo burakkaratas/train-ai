@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ticketing.platform.test.SqlStatements;
 import com.ticketing.platform.test.TicketingKeycloak;
 import jakarta.persistence.EntityManagerFactory;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -144,5 +147,65 @@ class EventQueryCountIT {
                         row -> assertThat(row).startsWith("insert into venue_row "),
                         row -> assertThat(row).startsWith("insert into venue_row "),
                         row -> assertThat(row).startsWith("insert into venue_row "));
+    }
+
+    record Seat(String id) {}
+
+    record Seats(List<Seat> seats) {}
+
+    record Hold(String id) {}
+
+    /**
+     * Koltuk tutma (ADR-0032): etkinlik, fiyatları ve istenen koltuklar; tutmanın kendisi Redis'te, tabloya yazılmaz.
+     * Bırakma: etkinlik ve fiyatları; tutma Redis'te bulunur ve silinir.
+     */
+    @Test
+    void holdingReadsTheSeatsAndWritesNothingToTheDatabase() {
+        String id = TestEvents.create(client, token);
+        client.post()
+                .uri("/api/v1/events/{id}/publish", id)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isOk();
+        Seats seats = client.get()
+                .uri("/api/v1/events/{id}/sections/A/seats", id)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .returnResult(Seats.class)
+                .getResponseBody();
+        assertThat(seats).isNotNull();
+
+        SqlStatements sql = SqlStatements.recording(entityManagerFactory);
+        Hold hold = client.post()
+                .uri("/api/v1/events/{id}/holds", id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                        "seatIds",
+                        List.of(seats.seats().get(0).id(), seats.seats().get(1).id())))
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isCreated()
+                .returnResult(Hold.class)
+                .getResponseBody();
+        assertThat(hold).isNotNull();
+        assertThat(sql.statements())
+                .satisfiesExactly(
+                        event -> assertThat(event).contains("from event "),
+                        prices -> assertThat(prices).contains("from event_price "),
+                        found -> assertThat(found).contains("from event_seat "));
+
+        sql = SqlStatements.recording(entityManagerFactory);
+        client.delete()
+                .uri("/api/v1/events/{id}/holds/{hold}", id, hold.id())
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isNoContent();
+        assertThat(sql.statements())
+                .satisfiesExactly(
+                        event -> assertThat(event).contains("from event "),
+                        prices -> assertThat(prices).contains("from event_price "));
     }
 }

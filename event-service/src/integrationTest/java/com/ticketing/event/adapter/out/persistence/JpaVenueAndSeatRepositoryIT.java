@@ -111,7 +111,7 @@ class JpaVenueAndSeatRepositoryIT {
         seats.createFor(event);
         flushAndClear();
 
-        List<EventSeat> a = seats.findBySection(event.id(), new SectionCode("A"));
+        List<EventSeat> a = seats.findBySection(event.id(), new SectionCode("A"), STARTS_AT);
 
         assertThat(a).hasSize(20);
         assertThat(a)
@@ -120,7 +120,8 @@ class JpaVenueAndSeatRepositoryIT {
                 .endsWith("10-2");
         assertThat(a).extracting(EventSeat::status).containsOnly(SeatStatus.AVAILABLE);
         assertThat(a).extracting(seat -> seat.id().value()).doesNotHaveDuplicates();
-        assertThat(seats.findBySection(event.id(), new SectionCode("B"))).hasSize(3);
+        assertThat(seats.findBySection(event.id(), new SectionCode("B"), STARTS_AT))
+                .hasSize(3);
     }
 
     private Venue venue(Section... sections) {

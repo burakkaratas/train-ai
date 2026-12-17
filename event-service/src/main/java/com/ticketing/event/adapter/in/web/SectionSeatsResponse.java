@@ -18,7 +18,7 @@ record SectionSeatsResponse(String section, PriceResponse price, List<SeatRespon
                         .toList());
     }
 
-    /** Bir koltuk. Geçici tutma (step-04.4) burada görünmez; yalnızca kalıcı durum. */
+    /** Bir koltuk. Tutulmuş koltuk {@code HELD}; kimin tuttuğu yazılmaz (ADR-0032). */
     record SeatResponse(
             UUID id,
             @Schema(example = "12") String row,

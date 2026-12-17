@@ -1,0 +1,239 @@
+---
+status: "accepted"
+date: 2026-12-17
+decision-makers: [proje ekibi]
+---
+
+# Koltuk tutma: Redis'te tek Lua betiğiyle hepsi ya da hiçbiri, Redis kapalıyken tabloda
+
+## Bağlam ve Problem
+
+Kullanıcı koltuğu seçer, ödemeye geçer. Ödeme birkaç dakika sürer; o sırada başkası aynı koltuğu seçmemeli. Bu
+"tutma" (hold) geçicidir: kullanıcı vazgeçerse ya da tarayıcıyı kapatırsa koltuk kendiliğinden boşa çıkmalı. Satış
+step-05'te booking-service'ten gelecek; tutma event-service'te (`arch/services.md`).
+
+Popüler bir etkinlikte satış açılınca yüzlerce kişi aynı koltuklara aynı anda basar (step-04.5: aynı koltuğa 500 istek).
+
+Sorular:
+
+1. Bir istekte kaç koltuk; birkaç koltuktan biri alınmışsa ne olur?
+2. Tutmanın kimliği ne; bırakma ve satış neyle yapılır?
+3. Koltuk listesinde tutulan koltuk görünür mü?
+4. Redis kapalıyken ne olur?
+
+## Karar Etkenleri
+
+* Aynı koltuk iki kişiye tutulmamalı; aynı anda gelen istekler de dahil.
+* Süresi dolan tutma kimse bir şey yapmadan kalkmalı.
+* Yük veritabanına binmemeli: tutma çok yazılan, kısa ömürlü bir kayıttır.
+* Redis'in kapanması satışı durdurmamalı (kullanıcının seçimi).
+* Çift satış hiçbir durumda olmamalı.
+
+## Değerlendirilen Seçenekler
+
+Kapsam:
+
+* **Çoklu koltuk, hepsi ya da hiçbiri (Lua betiği)**
+* **Tek koltuk, düz `SET NX PX`**
+
+Kimlik:
+
+* **Tutmanın kendi kimliği (UUID v7)**
+* **Kullanıcının kimliği**
+
+Liste:
+
+* **Tutulan koltuk `HELD` görünür (tek `MGET`)**
+* **Liste yalnızca kalıcı durumu gösterir**
+
+Redis kapalıyken:
+
+* **503, tutma yok**
+* **Tutma tabloya yazılır**
+
+## Karar
+
+* **Bir istekte 1-10 koltuk, hepsi ya da hiçbiri.** Tek bir Lua betiği önce bütün koltuk anahtarlarına bakar; biri
+  varsa hiçbirini yazmaz, hangilerinin tutulduğunu döner. Yoksa hepsini süreyle yazar.
+* **Tutmanın kimliği var.** `POST /api/v1/events/{id}/holds` kimliği ve bitişi döner; bırakma
+  `DELETE /api/v1/events/{id}/holds/{holdId}`. Step-05'te booking-service rezervasyonu bu kimliğe bağlayacak. Yalnızca
+  tutan ve yönetici bırakır; başkasının tutması 404 (varlığı sızmaz).
+* **Listede `HELD`.** Koltuklar tablodan okunur, boş görünenler için Redis'e tek `MGET`. Kimin tuttuğu yazılmaz.
+* **Redis kapalıyken tabloda.** Aynı kural, koşullu bir `UPDATE` ile. Süre okunurken denetlenir; temizleyen zamanlayıcı
+  yok.
+* **Süre 10 dakika** (`event.seat-hold.ttl`). Uzatma yok.
+
+### Ayrıntılar
+
+**Redis'te.**
+
+```text
+event:hold:{etkinlik}:seat:{koltuk}   string: tutmanın kimliği          PX = süre
+event:hold:{etkinlik}:{tutma}         hash: holder, expiresAt, seats    aynı süre
+```
+
+Tek koltuk için `SET key value NX PX 600000` yeterdi: "yoksa yaz, 10 dakika sonra sil", tek komut, atomik. Dört koltuk
+dört komut olurdu; üçüncüde takılan istek ilk ikisini geri almak zorunda kalır, o arada o ikisini isteyen haksız yere
+geri çevrilirdi. Lua betiği Redis'te bölünmeden çalışır: araya başka komut girmez. Betik, `SET NX PX`'in çok anahtarlı
+hâlidir.
+
+```lua
+for i = 2, #KEYS do                          -- KEYS[1] tutmanın hash'i, gerisi koltuklar
+  if redis.call('EXISTS', KEYS[i]) == 1 then taken[#taken + 1] = tostring(i - 1) end
+end
+if #taken > 0 then return table.concat(taken, ',') end
+for i = 2, #KEYS do redis.call('SET', KEYS[i], ARGV[1], 'PX', ARGV[2]) end
+redis.call('HSET', KEYS[1], ...); redis.call('PEXPIRE', KEYS[1], ARGV[2])
+```
+
+* **Süslü parantez bir hash tag'dir.** Redis Cluster anahtarın yuvasını yalnızca `{...}` içinden hesaplar; bir
+  etkinliğin bütün anahtarları aynı yuvada olur. Çok anahtarlı betik ve `MGET` Cluster'da ancak böyle çalışır. Bugün
+  tek düğüm; Cluster'a geçilirse anahtar değişmez.
+* **Bırakma koşullu.** Koltuğun anahtarı hâlâ bu tutmanın kimliğini taşıyorsa silinir. Süresi dolup başkasınca tutulmuş
+  koltuğu eski tutmanın sahibi bırakamaz (Redis'in kilit kalıbındaki "değeri denetle, sonra sil"). Redis 8.4+ bunu tek
+  anahtar için bir komutla yapar (`DELEX key IFEQ value`); burada bir tutmanın birkaç anahtarı var, betik onları tek
+  adımda bırakır.
+* **Süre bitişten.** `PX` uygulamanın saatiyle hesaplanan bitişe göre; yanıttaki `expiresAt` ve tablodaki `held_until`
+  aynı anı gösterir.
+
+**Use case sırası.** Etkinlik (görünmüyorsa 404; yayında değilse ya da başladıysa 409), istek (1-10, tekrarsız: 400),
+koltukların tablodaki durumu (etkinlikte yoksa 400; satılmış ya da tabloda tutulmuşsa 409), sonra Redis. Tablo bir kez,
+istenen koltuklar için okunur.
+
+**Redis'e ulaşılamazsa.** Adapter Redis'in exception'ını yakalar ve sonuçla söyler (`Unavailable`): projede yalnızca
+platformun dört exception türü fırlatılır (ADR-0016) ve uygulama katmanı Redis'in türlerini bilmez (ADR-0029). Use case
+o zaman tabloya yazar:
+
+```sql
+update event_seat set hold_id = :hold, hold_owner = :owner, held_until = :until
+where event_id = :event and id in (:seats)
+  and status = 'AVAILABLE' and (held_until is null or held_until <= :now)
+```
+
+Yazılan satır sayısı koltuk sayısından azsa biri araya girmiştir: use case 409 fırlatır, işlem geri alınır, yazılan
+satırlar da. Aynı koltuğa aynı anda iki `UPDATE` gelirse ikincisi satır kilidinde bekler; ilki bitince PostgreSQL
+satırın yeni hâline bakar (READ COMMITTED), koşul tutmaz, yazmaz.
+
+Liste Redis'e ulaşamazsa tutmaları göstermeden döner (uyarı logu); tutulmuş bir koltuğu seçen tutarken 409 alır.
+Bırakma Redis'e ulaşamaz ve tutma tabloda da yoksa 500 (`EVT-SYS-0001`): tutma Redis'te olabilir, "bırakıldı" demek
+yalan olurdu. Platformda 503 yok (dört tür, ADR-0016); 500 ve kod.
+
+**İki yerin bedeli.** Redis'teki tutmayı tablo görmez. Ağ bölünmesinde bir kopya Redis'e ulaşır, öbürü ulaşamazsa
+aynı koltuk iki yerde tutulabilir. Redis yeniden başlarsa (kalıcılık yok, ADR-0029) içindeki tutmalar kaybolur.
+**Çift satış yine olmaz:** satış (step-05) koltuk satırını kilitleyip `AVAILABLE`'dan `SOLD`'a geçirir; ikinci satış
+satırı `SOLD` bulur. Tutma bir kilit değil, bir "kira"dır (lease): süresi dolabilir, kaybolabilir; son söz tablonundur.
+Kleppmann'ın dağıtık kilit yazısındaki "fencing" burada satır kilidi ve durum geçişidir.
+
+**Bekleme.** Redis kapalıyken her istek bağlantı denemesini bekler (komut süresi 1 saniye, ADR-0029). Devre kesici
+(circuit breaker) bunu kısaltırdı; step-07'de (Resilience4j).
+
+**Neden tabloda `HELD` durumu yok?** `status` kalıcı durumdur (`AVAILABLE`, `SOLD`). `HELD` okunurken hesaplanır:
+`held_until > now`. Yazılsaydı süresi dolan tutmayı birinin silmesi gerekirdi (zamanlayıcı). Kısıt `status`'e `HELD`
+yazılmasını reddeder; tutma sütunları üçü birlikte dolu ya da boş.
+
+**Sözleşme.** İki uç nokta eklendi (kırıcı değil). Ama koltuk yanıtındaki `status` enum'una `HELD` eklemek oasdiff'e
+göre kırıcıdır (`response-property-enum-value-added`): eski sözleşmeyle yazılmış bir istemci bu değeri beklemez,
+`switch`'i patlayabilir. Henüz istemci yok; PR açılsaydı `breaking-change` etiketi gerekirdi (ADR-0020). Değer kümesi
+büyüyecekse enum `x-extensible-enum` ile işaretlenir ve istemci bilinmeyen değere hazırlıklı yazılır ("tolerant
+reader").
+
+**Hata kodları.** `EVT-BUS-0009` (etkinlik yayında değil), `EVT-BUS-0010` (başladı), `EVT-BUS-0011` (koltuk tutulmuş ya
+da satılmış; hangileri), `EVT-BUS-0012` (tutma yok), `EVT-VAL-0021` (1-10), `EVT-VAL-0022` (tekrar), `EVT-VAL-0023`
+(etkinlikte böyle koltuk yok), `EVT-SYS-0001` (tutmalara ulaşılamıyor).
+
+### Ne nerede?
+
+| Yer | Ne |
+|---|---|
+| event-service `domain/` | `HoldId`, `SeatHold` (1-10, tekrarsız, kim bırakır), `Event.requireHoldable`, `SeatStatus.HELD` |
+| `application/` | `SeatHoldCommands`, `SeatHoldService` (sıra, tabloya düşme); `SeatHoldStore` portu; liste `HELD` |
+| `adapter/out/redis/` | `RedisSeatHoldStore`: iki Lua betiği, `HGETALL`, `MGET` |
+| `adapter/out/persistence/` | Koşullu `UPDATE`, süreye göre `HELD` |
+| `adapter/in/web/` | `SeatHoldController` |
+| `db/migration/V4__seat_hold.sql` | `hold_id`, `hold_owner`, `held_until`, kısıt, kısmi indeks |
+| build-logic `ticketing.redis` | Spring Data Redis `integrationTest`'te de: Redis adapter testleri (dört serviste) |
+
+Platformda değişiklik yok: Redis bağlantısı step-04.1'den. Booking, payment ve notification'da tutma yok; onlar step-05'te
+event-service'i HTTP ile çağıracak.
+
+### Sonuçlar
+
+* İyi: aynı koltuğa 50 istek, biri tutar (Redis'te ve tabloda ayrı ayrı test edildi).
+* İyi: tutma veritabanına yazılmaz; okuma bir sorgu (istenen koltuklar).
+* İyi: süresi dolan tutma kendiliğinden kalkar; temizlik işi yok.
+* İyi: Redis kapalıyken satış sürer.
+* Kötü: iki yol, iki kod; ikisi de test edilmeli (aynı uçtan uca test iki kez koşar).
+* Kötü: ağ bölünmesinde aynı koltuk iki yerde tutulabilir; biri satışta 409 alır.
+* Kötü: Redis kapalıyken her istek bağlantı süresini bekler (devre kesici yok).
+* Kötü: uzatma yok; ödeme 10 dakikayı aşarsa koltuk kaybedilebilir.
+* Kötü: yanıttaki enum'a `HELD` eklemek eski sözleşmeye göre kırıcı (oasdiff); istemci olsaydı duyurulmalıydı.
+
+### Doğrulama
+
+* Domain: `SeatHoldTest` (6: kurallar, kimliğin yazılışı, bitiş milisaniyede), `EventTest$Holding` (3).
+* Use case: `SeatHoldServiceTest` (18): hepsi ya da hiçbiri, satılmış (Redis ne derse desin SOLD listelenir), başka
+  etkinliğin koltuğu, taslak, iptal, başlamış, süre dolumu, bırakma (tutan, başkası, yönetici, bilinmeyen, süresi dolmuş); Redis kapalıyken tabloda aynı
+  kurallar, Redis dönünce tablodaki tutma geçerli, bırakılamayan tutma 500, liste Redis'siz.
+* Redis: `RedisSeatHoldStoreIT`: anahtarlar ve süreleri, ortadaki koltuk tutulmuşsa hiçbiri yazılmaz, bulma ve bırakma,
+  eski tutma yenisini silmez, `MGET`, tüm anahtarlar aynı Cluster yuvasında, 50 istek bir kazanan, ulaşılamayan Redis.
+* Tablo: `JpaSeatHoldIT`: tek koşullu `UPDATE`, süre dolumu, satılmış koltuk, bulma ve bırakma, iki işlem aynı koltuğa
+  (ikincisinin kilit beklediği `pg_stat_activity`'den görülür).
+* Uçtan uca: `SeatHoldApiIT` ve `SeatHoldFallbackIT` aynı akış: tut, listede `HELD`, başkası 409, başkası bırakamaz,
+  bırak; 11 koltuk 400; 20 HTTP isteği bir kazanan. Biri tutmanın Redis'te, öbürü tabloda olduğunu denetler.
+* `EventQueryCountIT`: tutma 3 SQL (etkinlik, fiyatlar, koltuklar), bırakma 2.
+
+## Seçeneklerin Artı ve Eksileri
+
+### Çoklu, hepsi ya da hiçbiri (seçilen)
+
+* İyi: gerçek kullanım (yan yana 4 koltuk) tek istek; yarım tutma yok.
+* Kötü: Lua betiği; Cluster'da hash tag şart.
+
+### Tek koltuk, `SET NX PX`
+
+* İyi: en basit, tek komut.
+* Kötü: 4 koltuk 4 istek; yarıda kalanı istemci geri almalı, o arada başkası haksız yere geri çevrilir.
+
+### Tutmanın kimliği (seçilen)
+
+* İyi: bir kullanıcının iki tutması ayrı; booking-service rezervasyonu tutmaya bağlar.
+* Kötü: istemci kimliği saklamalı.
+
+### Kullanıcının kimliği
+
+* İyi: saklanacak bir şey yok.
+* Kötü: iki sekme ayırt edilmez; birini bırakmak öbürünü de bırakır.
+
+### `HELD` görünür (seçilen)
+
+* İyi: kullanıcı tutulmuş koltuğu seçmeye çalışmaz.
+* Kötü: liste Redis'e bir gidiş daha.
+
+### Yalnızca kalıcı durum
+
+* İyi: liste Redis'e bağlı değil.
+* Kötü: kullanıcı seçer, tutarken 409 alır.
+
+### 503, tutma yok
+
+* İyi: tek yol, çift tutma riski yok.
+* Kötü: Redis kapanınca satış durur.
+
+### Tabloya yaz (seçilen)
+
+* İyi: Redis kapalıyken satış sürer; aynı kural.
+* Kötü: iki yol; ağ bölünmesinde çift tutma (satışta yakalanır); Redis kapalıyken her istek bekler.
+
+## Daha Fazla Bilgi
+
+* Redis `SET` (`NX`, `PX`): <https://redis.io/docs/latest/commands/set/>
+* Redis Lua betikleri, atomik çalışma: <https://redis.io/docs/latest/develop/programmability/eval-intro/>
+* Redis Cluster, hash tag: <https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/#hash-tags>
+* Redis, dağıtık kilit kalıbı (değeri denetle, sonra sil): <https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/>
+* Martin Kleppmann, How to do distributed locking (fencing):
+  <https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html>
+* PostgreSQL, READ COMMITTED ve eşzamanlı `UPDATE`:
+  <https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED>
+* Resilience4j, devre kesici: <https://resilience4j.readme.io/docs/circuitbreaker>
+* oasdiff, kırıcı değişiklikler: <https://github.com/oasdiff/oasdiff>
+* ADR-0016 (dört exception türü), ADR-0028 (satır kilidi), ADR-0029 (Redis ACL, kalıcılık yok), ADR-0031 (koltuk modeli)

@@ -4,12 +4,16 @@ import com.ticketing.event.application.port.in.EventCommands;
 import com.ticketing.event.application.port.in.EventQueries;
 import com.ticketing.event.application.port.out.EventRepository;
 import com.ticketing.event.application.port.out.EventSeatRepository;
+import com.ticketing.event.application.port.out.SeatHoldStore;
 import com.ticketing.event.application.port.out.VenueRepository;
 import com.ticketing.event.domain.Event;
 import com.ticketing.event.domain.EventId;
+import com.ticketing.event.domain.EventSeat;
 import com.ticketing.event.domain.EventStatus;
 import com.ticketing.event.domain.Money;
 import com.ticketing.event.domain.Requester;
+import com.ticketing.event.domain.SeatId;
+import com.ticketing.event.domain.SeatStatus;
 import com.ticketing.event.domain.SectionCode;
 import com.ticketing.platform.concurrency.ExpectedVersion;
 import com.ticketing.platform.error.BusinessException;
@@ -19,8 +23,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,15 +44,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class EventService implements EventCommands, EventQueries {
 
+    private static final Logger LOG = LoggerFactory.getLogger(EventService.class);
+
     private final EventRepository events;
     private final VenueRepository venues;
     private final EventSeatRepository eventSeats;
+    private final SeatHoldStore holds;
     private final Clock clock;
 
-    EventService(EventRepository events, VenueRepository venues, EventSeatRepository eventSeats, Clock clock) {
+    EventService(
+            EventRepository events,
+            VenueRepository venues,
+            EventSeatRepository eventSeats,
+            SeatHoldStore holds,
+            Clock clock) {
         this.events = events;
         this.venues = venues;
         this.eventSeats = eventSeats;
+        this.holds = holds;
         this.clock = clock;
     }
 
@@ -110,7 +126,33 @@ class EventService implements EventCommands, EventQueries {
         if (price == null) {
             throw new ValidationException("EVT-VAL-0013", section);
         }
-        return new SectionSeats(section, price, eventSeats.findBySection(id, section));
+        return new SectionSeats(section, price, withHolds(id, eventSeats.findBySection(id, section, clock.instant())));
+    }
+
+    /**
+     * Tablodan okunan koltuklara Redis'teki tutmaları ekler (ADR-0032): boş görünen koltuklardan Redis'te tutulmuş
+     * olanlar {@code HELD}. Tek bir {@code MGET}. Redis'e ulaşılamazsa liste tutmalar olmadan döner: liste Redis'e
+     * bağlı değil; tutulmuş bir koltuğu seçen tutarken 409 alır.
+     */
+    private List<EventSeat> withHolds(EventId id, List<EventSeat> seats) {
+        List<SeatId> available = seats.stream()
+                .filter(seat -> seat.status() == SeatStatus.AVAILABLE)
+                .map(EventSeat::id)
+                .toList();
+        if (available.isEmpty()) {
+            return seats;
+        }
+        Optional<Set<SeatId>> held = holds.heldAmong(id, available);
+        if (held.isEmpty()) {
+            LOG.warn("Seat hold store unavailable, listing seats without their holds");
+            return seats;
+        }
+        Set<SeatId> heldSeats = held.get();
+        return seats.stream()
+                .map(seat -> heldSeats.contains(seat.id())
+                        ? new EventSeat(seat.id(), seat.section(), seat.row(), seat.number(), SeatStatus.HELD)
+                        : seat)
+                .toList();
     }
 
     /**
@@ -132,7 +174,7 @@ class EventService implements EventCommands, EventQueries {
         return events.update(change.apply(current));
     }
 
-    private static Event visible(Optional<Event> found, EventId id, Requester requester) {
+    static Event visible(Optional<Event> found, EventId id, Requester requester) {
         return found.filter(event -> event.isVisibleTo(requester))
                 .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "EVT-BUS-0001", id.value()));
     }

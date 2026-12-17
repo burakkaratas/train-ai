@@ -1,0 +1,43 @@
+package com.ticketing.event.adapter.out.redis;
+
+import com.ticketing.event.application.port.out.SeatHoldStore;
+import com.ticketing.platform.redis.RedisNamespace;
+import java.time.Clock;
+import java.time.Duration;
+import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
+
+/**
+ * Ulaşılamayan bir Redis: kimsenin dinlemediği bir porta bağlanan gerçek adapter. Redis kapalıyken ne olduğunu,
+ * paylaşılan Redis container'ını durdurmadan (başka testler onu kullanıyor) sınamak için.
+ *
+ * <p>Bağlantı fabrikası içeride kalır, bean olarak dışarı verilmez: context'te ikinci bir {@code RedisConnectionFactory}
+ * olsaydı Spring Boot kendi fabrikasını kurmaz, uygulamanın bütün Redis'i bu ölü porta bağlanırdı. Spring bean'i
+ * kapatırken {@link #close()}'u kendiliğinden çağırır ({@code AutoCloseable}).
+ */
+public final class UnreachableRedis implements AutoCloseable {
+
+    private final LettuceConnectionFactory nowhere;
+
+    public UnreachableRedis() {
+        nowhere = new LettuceConnectionFactory(
+                new RedisStandaloneConfiguration("localhost", 1),
+                LettuceClientConfiguration.builder()
+                        .commandTimeout(Duration.ofMillis(500))
+                        .build());
+        nowhere.afterPropertiesSet();
+        nowhere.start();
+    }
+
+    /** Gerçek {@code RedisSeatHoldStore}, ulaşılamayan Redis'e bağlı. */
+    public SeatHoldStore seatHoldStore(RedisNamespace namespace, Clock clock) {
+        return new RedisSeatHoldStore(new StringRedisTemplate(nowhere), namespace, clock);
+    }
+
+    @Override
+    public void close() {
+        nowhere.destroy();
+    }
+}

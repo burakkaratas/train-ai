@@ -141,8 +141,8 @@ class EventController {
     @Operation(
             operationId = "listSectionSeats",
             summary = "Bir bölümün fiyatını ve koltuklarını döner",
-            description = "Koltuklar sıra ve numara sırasıyla. Durum kalıcı durumdur (AVAILABLE, SOLD); geçici tutma"
-                    + " burada görünmez.")
+            description = "Koltuklar sıra ve numara sırasıyla. Tutulmuş koltuk HELD görünür, kimin tuttuğu yazılmaz;"
+                    + " Redis'e ulaşılamazsa yalnızca tabloya yazılmış tutmalar görünür.")
     @ApiResponse(responseCode = "200", description = "Bölümün fiyatı ve koltukları")
     @ApiResponse(
             responseCode = "400",

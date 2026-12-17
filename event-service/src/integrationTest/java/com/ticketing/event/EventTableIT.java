@@ -117,6 +117,15 @@ class EventTableIT {
         assertViolation(CHECK_VIOLATION, () -> jdbc.update(sql, event, 0));
         assertViolation(
                 CHECK_VIOLATION, () -> jdbc.update("update event_seat set status = 'HELD' where event_id = ?", event));
+        // Tutma (ADR-0032): üç sütun birlikte dolu ya da birlikte boş; HELD yazılmaz, süreden hesaplanır.
+        assertViolation(
+                CHECK_VIOLATION,
+                () -> jdbc.update("update event_seat set hold_id = ? where event_id = ?", UUID.randomUUID(), event));
+        jdbc.update(
+                "update event_seat set hold_id = ?, hold_owner = ?, held_until = now() where event_id = ?",
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                event);
     }
 
     private UUID insert(String name, UUID venueId, String status) {

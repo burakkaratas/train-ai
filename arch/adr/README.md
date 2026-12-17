@@ -48,3 +48,4 @@ Neden bu yöntemi seçtiğimiz: [ADR-0001](0001-mimari-kararlari-madr-ile-kaydet
 | [0029](0029-redis-servis-basina-acl.md) | Redis: tek sunucu (Redis 8.12), servis başına ACL kullanıcısı ve anahtar öneki; Lettuce; bellek dolunca anahtar atılmaz, kalıcılık yok | accepted | step-04.1 |
 | [0030](0030-hata-katalogu-redis-l2-ve-pubsub.md) | Hata kataloğu: Redis'te paylaşılan kopya (L2), değişiklik pub/sub ile duyurulur; koşullu yazma sayaçla, L1 yenilemesi 5 dakika | accepted | step-04.2 |
 | [0031](0031-salon-koltuk-ve-fiyat-modeli.md) | Koltuk modeli: salon ayrı aggregate, koltuklar yayınlanınca `event_seat` satırı (tek `INSERT ... SELECT`), kapasite koltuk sayısından, fiyat bölüm başına; v1 bilerek kırıldı | accepted | step-04.3 |
+| [0032](0032-koltuk-tutma-redis-ve-tablo-yedegi.md) | Koltuk tutma: Redis'te tek Lua betiğiyle hepsi ya da hiçbiri, tutmanın kimliği, listede `HELD`; Redis kapalıyken tabloya koşullu `UPDATE` | accepted | step-04.4 |

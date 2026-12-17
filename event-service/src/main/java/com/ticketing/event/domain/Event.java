@@ -131,6 +131,19 @@ public record Event(
         return withStatus(EventStatus.CANCELLED);
     }
 
+    /**
+     * Bu etkinlikte şimdi koltuk tutulabilir mi (ADR-0032)? Yalnızca yayınlanmış ve henüz başlamamış etkinlikte. Taslağın
+     * koltuğu yok, iptal edilmişin satışı yok, başlamışın yeri kalmadı.
+     */
+    public void requireHoldable(Instant now) {
+        if (status != EventStatus.PUBLISHED) {
+            throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0009", status);
+        }
+        if (!startsAt.isAfter(now)) {
+            throw new BusinessException(Reason.CONFLICT, "EVT-BUS-0010");
+        }
+    }
+
     private Event withStatus(EventStatus newStatus) {
         return new Event(id, organizerId, name, venueId, startsAt, prices, newStatus, version);
     }

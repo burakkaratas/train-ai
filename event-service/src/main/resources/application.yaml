@@ -38,3 +38,8 @@ ticketing:
   # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:
     namespace: event
+
+# Koltuk tutma (ADR-0032): bu süre içinde satın alınmayan koltuk kendiliğinden yeniden boşa çıkar.
+event:
+  seat-hold:
+    ttl: 10m

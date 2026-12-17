@@ -236,4 +236,26 @@ class EventTest {
             assertThat(draft.publish(ORHAN).isVisibleTo(ZEYNEP)).isTrue();
         }
     }
+
+    /** Koltuk tutma yalnızca yayınlanmış ve başlamamış etkinlikte (ADR-0032). */
+    @Nested
+    class Holding {
+
+        @Test
+        void aPublishedEventThatHasNotStartedIsHoldable() {
+            draft().publish(ORHAN).requireHoldable(NEXT_MONTH.minusMillis(1));
+        }
+
+        @Test
+        void aDraftOrCancelledEventIsNotHoldable() {
+            assertRejected(() -> draft().requireHoldable(NOW), Reason.CONFLICT, "EVT-BUS-0009");
+            assertRejected(
+                    () -> draft().publish(ORHAN).cancel(ORHAN).requireHoldable(NOW), Reason.CONFLICT, "EVT-BUS-0009");
+        }
+
+        @Test
+        void anEventThatHasStartedIsNotHoldable() {
+            assertRejected(() -> draft().publish(ORHAN).requireHoldable(NEXT_MONTH), Reason.CONFLICT, "EVT-BUS-0010");
+        }
+    }
 }
