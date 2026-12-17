@@ -19,7 +19,7 @@ spotless = "8.12.0"
 palantir-java-format = "2.103.0"
 checkstyle = "14.5.0"
 # Derleme zamanı hata analizi (ADR-0009). Error Prone 2.43+ en az JDK 21 ister.
-errorprone = "2.53.0"
+errorprone = "2.54.0"
 errorprone-gradle-plugin = "5.2.0"
 nullaway = "0.14.4"
 # Mimari testleri (ADR-0010). Java 25 class dosyalarını 1.4.1'den beri okur.
