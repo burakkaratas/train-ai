@@ -5,13 +5,13 @@ Karar: [ADR-0005](adr/0005-mikroservisler-monorepo-bagimsiz-build.md)
 ## Bounded context'ler ve servisler
 
 Her servis bir DDD *bounded context*'tir: kendi dili (ubiquitous language), kendi verisi ve kendi sorumluluğu vardır.
-Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" inventory-service'te fiziksel bir yerdir
+Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "slot" inventory-service'te fiziksel bir yerdir
 (salon, sıra, numara), booking-service'te ise sadece bir kimlik ve fiyattır.
 
 | Servis | Bounded context | Alt alan türü | Sorumluluk | Sahip olduğu veri | Port |
 |---|---|---|---|---|---|
 | **api-gateway** | Edge | - | Tek giriş noktası, routing, rate limit, traceId üretimi | - | 8080 |
-| **inventory-service** | Etkinlik kataloğu | Destekleyici | Etkinlik, salon ve koltuk bilgisi, koltuk durumu ve geçici tutma (hold) | `event_db`: etkinlik, salon, koltuk. Redis: hold kayıtları | 8081 |
+| **inventory-service** | Etkinlik kataloğu | Destekleyici | Etkinlik, salon ve slot bilgisi, slot durumu ve geçici tutma (hold) | `event_db`: etkinlik, salon, slot. Redis: hold kayıtları | 8081 |
 | **booking-service** | Rezervasyon | **Çekirdek** | Rezervasyon yaşam döngüsü, saga koordinasyonu | `booking_db`: rezervasyon, saga durumu, outbox | 8082 |
 | **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
@@ -21,7 +21,7 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "koltuk" 
 
 | Servis | Hedefte |
 |---|---|
-| **inventory-service** (eski event-service, step-04.7) | Envanter: kaynak (salon, oda, stüdyo; `Venue`'nun genellemesi, step-04.8), etkinlik (kaynakta bir aralık), üç ayırma türünün tutması: birim (koltuk), adet (ayakta bölüm, ders; step-04.11), zaman aralığı (etkinliklerin aralığı step-04.8, oda tutması ve kiralama koşulları step-04.9). Çakışma kuralları burada. |
+| **inventory-service** (eski event-service, step-04.7) | Envanter: kaynak (salon, oda, stüdyo; `Venue`'nun genellemesi, step-04.8), etkinlik (kaynakta bir aralık), üç ayırma türünün tutması: birim (slot), adet (ayakta bölüm, ders; step-04.12), zaman aralığı (etkinliklerin aralığı step-04.8, oda tutması ve kiralama koşulları step-04.9). Çakışma kuralları burada. |
 | booking-service | Rezervasyon tek bir tutmadan oluşur, türü etiket olarak taşır; kuralı bilmez. |
 | notification-service | Şablon türe göre (step-08). |
 | api-gateway, payment-service | Değişmez. |
@@ -41,7 +41,7 @@ flowchart LR
     gw --> ev[inventory-service<br/>Etkinlik kataloğu]
     gw --> bk[booking-service<br/>Rezervasyon]
 
-    bk -- "HTTP: koltuk tut / bırak / sat<br/>(customer-supplier)" --> ev
+    bk -- "HTTP: slot tut / bırak / sat<br/>(customer-supplier)" --> ev
     bk -- "HTTP: ödeme al / iade et<br/>(anti-corruption layer)" --> pay[payment-service<br/>Ödeme]
 
     bk -. "Kafka: BookingConfirmed,<br/>BookingCancelled<br/>(published language)" .-> nt[notification-service<br/>Bildirim]

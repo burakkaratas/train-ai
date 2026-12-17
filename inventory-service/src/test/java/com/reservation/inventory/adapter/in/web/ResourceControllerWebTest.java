@@ -18,9 +18,9 @@ import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
-import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.SlotRow;
 import com.reservation.inventory.domain.TimeRange;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -41,12 +41,12 @@ class ResourceControllerWebTest {
 
     static final ResourceId ID = new ResourceId(UUID.fromString("019b1c3e-0000-7000-8000-000000000001"));
     static final List<Section> SECTIONS =
-            List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 20), new SeatRow("2", 22))));
+            List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 20), new SlotRow("2", 22))));
     static final Resource RESOURCE =
             new Resource(ID, new ProviderId(ORHAN_ID), "Ankara Arena", SECTIONS, Duration.ofMinutes(30), null);
     static final String BODY = """
             {"name":"Ankara Arena","turnoverMinutes":30,
-             "sections":[{"code":"A","rows":[{"label":"1","seats":20},{"label":"2","seats":22}]}]}
+             "sections":[{"code":"A","rows":[{"label":"1","slots":20},{"label":"2","slots":22}]}]}
             """;
 
     @Autowired
@@ -59,7 +59,7 @@ class ResourceControllerWebTest {
     ResourceQueries queries;
 
     @Test
-    void defineReturns201WithTheSeatPlan() {
+    void defineReturns201WithTheSlotPlan() {
         given(commands.define(any(), any())).willReturn(RESOURCE);
 
         assertThat(mvc.post()
@@ -71,8 +71,8 @@ class ResourceControllerWebTest {
                 .hasHeader("Location", "http://localhost/api/v1/resources/" + ID)
                 .bodyJson()
                 .isLenientlyEqualTo("""
-                        {"name":"Ankara Arena","seats":42,"turnoverMinutes":30,
-                         "sections":[{"code":"A","seats":42,"rows":[{"label":"1","seats":20},{"label":"2","seats":22}]}]}
+                        {"name":"Ankara Arena","slots":42,"turnoverMinutes":30,
+                         "sections":[{"code":"A","slots":42,"rows":[{"label":"1","slots":20},{"label":"2","slots":22}]}]}
                         """);
         then(commands)
                 .should()
@@ -100,7 +100,7 @@ class ResourceControllerWebTest {
                         .uri("/api/v1/resources")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Kaynak","sections":[{"code":"A","rows":[{"label":"1","seats":201}]}]}
+                                {"name":"Kaynak","sections":[{"code":"A","rows":[{"label":"1","slots":201}]}]}
                                 """))
                 .hasStatus(400)
                 .bodyJson()
@@ -130,7 +130,7 @@ class ResourceControllerWebTest {
                         .uri("/api/v1/resources")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Arena","sections":[{"code":"A","rows":[{"label":"1","seats":20},{"label":"2","seats":22}]}]}
+                                {"name":"Arena","sections":[{"code":"A","rows":[{"label":"1","slots":20},{"label":"2","slots":22}]}]}
                                 """))
                 .hasStatus(201);
         then(commands)

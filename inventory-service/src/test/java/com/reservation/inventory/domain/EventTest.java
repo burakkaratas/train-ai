@@ -41,14 +41,14 @@ class EventTest {
                         invalid -> assertThat(invalid.code()).isEqualTo(code));
     }
 
-    /** orhan'ın kaynağı: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 koltuk. */
+    /** orhan'ın kaynağı: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 slot. */
     static final Resource ARENA = Resource.define(
             ResourceId.newId(NOW.toEpochMilli()),
             ORHAN,
             "Ankara Arena",
             List.of(
-                    new Section(new SectionCode("A"), List.of(new SeatRow("1", 10), new SeatRow("2", 10))),
-                    new Section(new SectionCode("B"), List.of(new SeatRow("1", 5)))),
+                    new Section(new SectionCode("A"), List.of(new SlotRow("1", 10), new SlotRow("2", 10))),
+                    new Section(new SectionCode("B"), List.of(new SlotRow("1", 5)))),
             Duration.ofMinutes(30),
             null);
 
@@ -88,9 +88,9 @@ class EventTest {
         assertThat(draft.publish(ORHAN).cancel(ORHAN).version()).isZero();
     }
 
-    /** ADR-0037: koltuksuz kaynakta (toplantı odası) koltuklu etkinlik açılmaz; sahiplik önce denetlenir. */
+    /** ADR-0037: slotsuz kaynakta (toplantı odası) slotlu etkinlik açılmaz; sahiplik önce denetlenir. */
     @Test
-    void aSeatedEventNeedsASeatedResource() {
+    void aSlottedEventNeedsASlottedResource() {
         Resource room = RangeHoldTest.ROOM;
 
         assertRejected(
@@ -284,7 +284,7 @@ class EventTest {
         }
     }
 
-    /** Koltuk tutma yalnızca yayınlanmış ve başlamamış etkinlikte (ADR-0032). */
+    /** Slot tutma yalnızca yayınlanmış ve başlamamış etkinlikte (ADR-0032). */
     @Nested
     class Holding {
 

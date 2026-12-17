@@ -8,8 +8,8 @@ decision-makers: [proje ekibi]
 
 ## Bağlam ve Problem
 
-ADR-0032 koltuk tutmanın aynı koltuğa aynı anda gelen yüzlerce isteğe dayanacağını söyledi. Testleri bunu 20 HTTP ve
-50 Redis isteğiyle gösteriyor (`SeatHoldApiIT`, `RedisSeatHoldStoreIT`). 500 eşzamanlı istekte iki şey değişir:
+ADR-0032 slot tutmanın aynı slota aynı anda gelen yüzlerce isteğe dayanacağını söyledi. Testleri bunu 20 HTTP ve
+50 Redis isteğiyle gösteriyor (`SlotHoldApiIT`, `RedisSlotHoldStoreIT`). 500 eşzamanlı istekte iki şey değişir:
 
 * Doğruluk yine tutmalı: tek kazanan, sıfır 5xx.
 * Bir sınıra çarpılır: bağlantı kuyruğu, veritabanı havuzu, Redis'in komut süresi. Sınıra çarpan servis, ilgisiz
@@ -67,19 +67,19 @@ Seçilen seçenekler:
 ```text
 build-logic/src/main/kotlin/reservation.load-test.gradle.kts   Gatling eklentisi, Java 25, Spotless/Checkstyle/Error Prone,
                                                              -Ploadtest.* → sistem özelliği
-load-tests/src/gatling/java/.../SameSeatHoldSimulation.java  hazırlık → ısınma → yarış + seyirci
+load-tests/src/gatling/java/.../SameSlotHoldSimulation.java  hazırlık → ısınma → yarış + seyirci
 .github/workflows/load-test.yml                              compose, bootRun, Redis açık ve kapalı iki koşu
 ```
 
-**Simülasyon** (`SameSeatHoldSimulation`). Bölümler art arda çalışır:
+**Simülasyon** (`SameSlotHoldSimulation`). Bölümler art arda çalışır:
 
-1. **Hazırlık** (1 kullanıcı): Keycloak'tan token'lar (`reservation-dev-cli`), iki koltuklu bir salon, yayınlanmış bir
+1. **Hazırlık** (1 kullanıcı): Keycloak'tan token'lar (`reservation-dev-cli`), iki slotlu bir salon, yayınlanmış bir
    etkinlik. Her koşu kendi etkinliğini kurar, önceki koşunun tutması sonucu bozmaz.
-2. **Isınma** (saniyede 50 istek, 10 saniye): aynı istek ikinci koltuğa. Yeni açılmış servisin JIT'i soğuktur. Yarış
+2. **Isınma** (saniyede 50 istek, 10 saniye): aynı istek ikinci slota. Yeni açılmış servisin JIT'i soğuktur. Yarış
    soğuk sunucuda ölçülünce p95 yaklaşık 500 ms daha kötü çıkıyordu (1405 ms yerine 720-917 ms). Üretimde satış
    açıldığında servis çoktan ısınmıştır.
-3. **Yarış** (500 kullanıcı, hepsi aynı anda): aynı koltuğu tutmaya çalışır. Yanıt ya 201 ya da `INV-BUS-0011` ile
-   409 olmalı. 201 alan, koltuğu bölüm listesinde `HELD` görür. Bu ayrı adlı bir istektir: tam bir kez çalışması,
+3. **Yarış** (500 kullanıcı, hepsi aynı anda): aynı slotu tutmaya çalışır. Yanıt ya 201 ya da `INV-BUS-0011` ile
+   409 olmalı. 201 alan, slotu bölüm listesinde `HELD` görür. Bu ayrı adlı bir istektir: tam bir kez çalışması,
    tek kazanan demektir.
 4. **Seyirci** (50 kullanıcı, yarışla birlikte, 300 ms sonra): etkinliği okur, Redis'e hiç gitmez. Yarış sürerken
    yavaşlarsa tutma istekleri paylaşılan bir kaynağı (veritabanı bağlantısı) elinde tutuyordur.
@@ -115,15 +115,15 @@ etme hızı. JIT soğukken acceptor yavaş, kuyruk taşıyor.
   (5.4'ten beri 4096).
 * Ölçüm: aynı soğuk servise aynı yük, kuyruk 1000 olunca sıfır ret.
 
-**2. Redis kapalıyken veritabanı havuzu park etti.** `SeatHoldService` sınıf düzeyinde `@Transactional`'dı. Redis'e
+**2. Redis kapalıyken veritabanı havuzu park etti.** `SlotHoldService` sınıf düzeyinde `@Transactional`'dı. Redis'e
 ulaşılamayınca her tutma isteği 1 saniyelik komut süresini (ADR-0029), veritabanı bağlantısını elinde tutarak bekledi.
 Havuzun bütün bağlantıları park etti, servisin veritabanına giden **her** isteği takıldı. Redis'e giden istek sayısı her
 senaryoda havuz boyutuna eşitti: havuz 10 iken 10, 30 iken 30. Geri kalanlar bağlantı bekledi; bağlantı bulunca da tabloda
-koltuğu tutulmuş gördü ve 409 aldı.
+slotu tutulmuş gördü ve 409 aldı.
 
 * Düzeltme: tutma ve bırakma işlemsiz. Okumalar depoların kendi kısa salt okunur işlemlerinde. Yedek yazma
   (`holdInDatabase`) kendi işleminde ve hepsi ya da hiçbiri kuralı oraya taşındı: koşulu tutan satır sayısı eksikse
-  depo kendi işlemini geri alır. Bölüm listesi (`EventService.seats`, Redis'ten `MGET`) de işlem dışında.
+  depo kendi işlemini geri alır. Bölüm listesi (`EventService.slots`, Redis'ten `MGET`) de işlem dışında.
 * Ölçüm, Redis kapalıyken (seyirci p95, aynı eşiklerle):
 
   | | Seyirci p95 | Tutma p95 |
@@ -154,11 +154,11 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
 | Ne | Nerede |
 |---|---|
 | Gatling eklentisi, `-Ploadtest.*` | build-logic `reservation.load-test` |
-| Simülasyon | `load-tests/src/gatling/java/com/reservation/loadtest/inventory/SameSeatHoldSimulation.java` |
+| Simülasyon | `load-tests/src/gatling/java/com/reservation/loadtest/inventory/SameSlotHoldSimulation.java` |
 | Gecelik koşu | `.github/workflows/load-test.yml` |
 | Bağlantı kuyruğu | platform-starter `server/ServerDefaultsEnvironmentPostProcessor` |
 | Redis'siz açılış | platform-starter `redis/RetryingSubscriptionStarter`, `ReservationErrorMessageAutoConfiguration` |
-| İşlemsiz tutma | inventory-service `SeatHoldService`, `EventService.seats`, `JpaEventSeatRepository` |
+| İşlemsiz tutma | inventory-service `SlotHoldService`, `EventService.slots`, `JpaEventSlotRepository` |
 
 ### Sonuçlar
 
@@ -174,15 +174,15 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
 
 ### Doğrulama
 
-* `SameSeatHoldSimulation` doğrulamaları: `gatlingRun` tutmazsa kırılır.
+* `SameSlotHoldSimulation` doğrulamaları: `gatlingRun` tutmazsa kırılır.
 * Yük testinin kendisi bozularak denendi:
   * Lua betiğindeki `EXISTS` denetimi kaldırıldı: 500 isteğin 500'ü kazandı, "kazanan 1" doğrulaması kırıldı.
   * Eski işlem sınırı geri getirildi: Redis kapalıyken seyirci p95'i 1225 ms çıktı, 700 ms eşiği kırıldı.
   * Kuyruk 100 iken (ısınma eklenmeden önce) soğuk serviste 165 istek reddedildi, "başarısız istek 0" doğrulaması
     kırıldı.
-* `SeatHoldApiIT`, `SeatHoldFallbackIT`: `noDatabaseConnectionIsHeldWhileTheStoreIsCalled`. `SeatHoldStoreWatch` her
+* `SlotHoldApiIT`, `SlotHoldFallbackIT`: `noDatabaseConnectionIsHeldWhileTheStoreIsCalled`. `SlotHoldStoreWatch` her
   depo çağrısında açık işlem olup olmadığını ve havuzdaki kullanımda bağlantı sayısını kaydeder.
-* `JpaSeatHoldIT.aPartlyWrittenHoldIsRolledBack`: gerçek işlemle; eksik yazılan tutma depoda geri alınır.
+* `JpaSlotHoldIT.aPartlyWrittenHoldIsRolledBack`: gerçek işlemle; eksik yazılan tutma depoda geri alınır.
 * `StartsWithoutRedisIT` (dört serviste, `AbstractStartsWithoutRedisIT`): Redis'e ulaşılamazken servis açılır.
 * `RetryingSubscriptionStarterTest` (4): gerçek container ulaşılamayan Redis'le, yeniden deneme, durdurma.
 * `ServerDefaultsEnvironmentPostProcessorTest` (2).
@@ -251,7 +251,7 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
 
 * İyi, çünkü gerileme PR'da yakalanır.
 * Kötü, çünkü PR süresine birkaç dakika ekler; runner gürültüsü eşikleri PR'da kırar. Doğruluğu PR'da zaten
-  `SeatHoldApiIT` ve `SeatHoldFallbackIT` sınıyor.
+  `SlotHoldApiIT` ve `SlotHoldFallbackIT` sınıyor.
 
 ### Yalnızca yerelde
 
@@ -259,7 +259,7 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
 
 ## Ek Bilgiler
 
-* ADR-0029: Redis komut süresi 1 saniye. ADR-0030 (duyuru aboneliği) ve ADR-0032 (koltuk tutma, tablo yedeği): bu ADR
+* ADR-0029: Redis komut süresi 1 saniye. ADR-0030 (duyuru aboneliği) ve ADR-0032 (slot tutma, tablo yedeği): bu ADR
   ikisini de düzeltir, birer "Güncelleme" notu eklendi.
 * Tomcat `acceptCount`: [HTTP Connector](https://tomcat.apache.org/tomcat-11.0-doc/config/http.html). Linux
   kuyruğu: [listen(2)](https://man7.org/linux/man-pages/man2/listen.2.html) (`somaxconn`, 5.4'ten beri 4096),

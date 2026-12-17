@@ -16,7 +16,7 @@
 # Parolalar ortamdan: INVENTORY_REDIS_PASSWORD, BOOKING_REDIS_PASSWORD, ..., REDIS_ADMIN_PASSWORD. Yoksa yerel varsayılan:
 # kullanıcının adı (inventory, admin). Parolada boşluk olamaz (ACL dosyasının biçimi).
 #
-# Bellek (ADR-0029): Redis'te koltuk tutmaları (step-04.4) duracak; biri sessizce silinirse aynı koltuk iki kişiye
+# Bellek (ADR-0029): Redis'te slot tutmaları (step-04.4) duracak; biri sessizce silinirse aynı slot iki kişiye
 # verilebilir. Bu yüzden:
 #   * maxmemory-policy noeviction: bellek dolunca Redis anahtar atmaz, yeni yazmayı hatayla reddeder.
 #   * Kalıcılık yok (save "", appendonly no): yeniden başlayınca Redis boş açılır. Tutmalar dakikalık, önbellek yeniden

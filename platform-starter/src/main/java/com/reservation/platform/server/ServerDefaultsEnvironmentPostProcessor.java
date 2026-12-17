@@ -12,7 +12,7 @@ import org.springframework.core.env.MapPropertySource;
  * <p><b>{@code server.tomcat.accept-count}: 100 yerine {@value #ACCEPT_COUNT}.</b> Bu sayı, uygulamanın henüz kabul
  * etmediği bağlantıların işletim sistemindeki kuyruğudur (listen backlog). Sanal thread'lerle (ADR-0003) istek başına
  * thread sınırı yok; sınır bağlantının kabul edilme hızı. Yeni açılmış (JIT'i soğuk) bir servise aynı anda 500 bağlantı
- * gelince kuyruk taştı: Windows'ta 124-165 istek "connection refused" aldı (load-tests, SameSeatHoldSimulation).
+ * gelince kuyruk taştı: Windows'ta 124-165 istek "connection refused" aldı (load-tests, SameSlotHoldSimulation).
  * Linux taşan bağlantıyı reddetmez, SYN'i düşürür; istemci yaklaşık bir saniye sonra yeniden dener, aynı istek o kadar
  * gecikir. Kuyruk büyüyünce ikisi de kalkar. Linux kuyruğu {@code net.core.somaxconn} ile sınırlar (5.4'ten beri 4096).
  *

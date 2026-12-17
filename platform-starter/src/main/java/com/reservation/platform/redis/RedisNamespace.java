@@ -5,7 +5,7 @@ package com.reservation.platform.redis;
  * erişimi reddeder ({@code NOPERM}). Parçalar {@code :} ile ayrılır, Redis'teki yaygın biçim:
  *
  * <pre>{@code
- * namespace.key("hold", seatId)   // "inventory:hold:0193..."
+ * namespace.key("hold", slotId)   // "inventory:hold:0193..."
  * namespace.channel("errors")     // "inventory:errors"
  * }</pre>
  *

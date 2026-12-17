@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Kaynağın API görünümü: oturma planı. {@code seats} toplam koltuk, yani kaynakta açılan etkinliğin kapasitesi.
+ * Kaynağın API görünümü: oturma planı. {@code slots} toplam slot, yani kaynakta açılan etkinliğin kapasitesi.
  * {@code turnoverMinutes}: etkinlik ya da kiralamadan sonraki hazırlık süresi (ADR-0036). {@code rental}: doğrudan
  * kiralama koşulları (ADR-0037); kaynak doğrudan kiralanmıyorsa yok.
  */
@@ -15,7 +15,7 @@ record ResourceResponse(
         UUID id,
         UUID ownerId,
         String name,
-        int seats,
+        int slots,
         long turnoverMinutes,
         List<SectionResponse> sections,
         @Nullable RentalResponse rental) {
@@ -25,14 +25,14 @@ record ResourceResponse(
                 resource.id().value(),
                 resource.ownerId().value(),
                 resource.name(),
-                resource.seatCount(),
+                resource.slotCount(),
                 resource.turnover().toMinutes(),
                 resource.sections().stream()
                         .map(section -> new SectionResponse(
                                 section.code().value(),
-                                section.seatCount(),
+                                section.slotCount(),
                                 section.rows().stream()
-                                        .map(row -> new RowResponse(row.label(), row.seats()))
+                                        .map(row -> new RowResponse(row.label(), row.slots()))
                                         .toList()))
                         .toList(),
                 rental(resource.rental()));
@@ -48,9 +48,9 @@ record ResourceResponse(
                         terms.maximum().toMinutes());
     }
 
-    record SectionResponse(String code, int seats, List<RowResponse> rows) {}
+    record SectionResponse(String code, int slots, List<RowResponse> rows) {}
 
-    record RowResponse(String label, int seats) {}
+    record RowResponse(String label, int slots) {}
 
     record RentalResponse(PriceResponse hourlyPrice, long incrementMinutes, long minMinutes, long maxMinutes) {}
 }

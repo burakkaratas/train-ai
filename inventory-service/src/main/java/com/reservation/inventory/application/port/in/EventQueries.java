@@ -2,7 +2,7 @@ package com.reservation.inventory.application.port.in;
 
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
-import com.reservation.inventory.domain.EventSeat;
+import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.SectionCode;
@@ -29,13 +29,13 @@ public interface EventQueries {
     EventPage list(@Nullable EventId after, int limit, Requester requester);
 
     /**
-     * Görebildiği etkinliğin bir bölümündeki koltuklar (ADR-0031). Etkinlik görünmüyorsa 404 ({@code INV-BUS-0001});
-     * taslaksa koltukları henüz yok, 409 ({@code INV-BUS-0008}). Kaynakta olmayan bölüm 400 ({@code INV-VAL-0013}).
+     * Görebildiği etkinliğin bir bölümündeki slotlar (ADR-0031). Etkinlik görünmüyorsa 404 ({@code INV-BUS-0001});
+     * taslaksa slotları henüz yok, 409 ({@code INV-BUS-0008}). Kaynakta olmayan bölüm 400 ({@code INV-VAL-0013}).
      */
-    SectionSeats seats(EventId id, SectionCode section, Requester requester);
+    SectionSlots slots(EventId id, SectionCode section, Requester requester);
 
-    /** Bir bölümün bu etkinlikteki fiyatı ve koltukları, sıra ve numara sırasıyla. */
-    record SectionSeats(SectionCode section, Money price, List<EventSeat> seats) {}
+    /** Bir bölümün bu etkinlikteki fiyatı ve slotları, sıra ve numara sırasıyla. */
+    record SectionSlots(SectionCode section, Money price, List<EventSlot> slots) {}
 
     /**
      * Bir sayfa etkinlik.

@@ -20,9 +20,9 @@ import org.jspecify.annotations.Nullable;
  * <ul>
  *   <li>Ad boş olamaz; bölüm ya da kiralama koşulları var (ikisi birden de olur: salon hem seans hem özel kiralama
  *       yapar; toplantı odasının bölümü yoktur); bölüm kodları ve bir bölümdeki sıra adları tekrar etmez.
- *   <li>Kaynakta en fazla {@value #MAX_SEATS} koltuk, bir sırada en fazla {@value SeatRow#MAX_SEATS}.
+ *   <li>Kaynakta en fazla {@value #MAX_SLOTS} slot, bir sırada en fazla {@value SlotRow#MAX_SLOTS}.
  *   <li><b>Değişmez.</b> Oturma düzeni oluşturulduktan sonra değişmez; değişirse yeni kaynak tanımlanır. Etkinliğin
- *       koltukları yayınlanırken kaynaktan kopyalanır; kaynak değişseydi satılmış koltuklar boşlukta kalabilirdi.
+ *       slotları yayınlanırken kaynaktan kopyalanır; kaynak değişseydi satılmış slotlar boşlukta kalabilirdi.
  *   <li><b>Hazırlık süresi</b> 0 ile {@value #MAX_TURNOVER_HOURS} saat arası: bir etkinlik bittikten sonra kaynak bu süre
  *       boyunca dolu sayılır (sinema salonunda temizlik, toplantı odasında düzen). Kesişme bu süreyle denetlenir;
  *       etkinlik ve doğrudan kiralama için aynı.
@@ -30,7 +30,7 @@ import org.jspecify.annotations.Nullable;
  *       Kaynağı herkes görür (oturma planı).
  * </ul>
  *
- * <p>Kapasite saklanmaz, koltuk sayısından türer ({@link #seatCount()}): iki değer çelişemez.
+ * <p>Kapasite saklanmaz, slot sayısından türer ({@link #slotCount()}): iki değer çelişemez.
  */
 public record Resource(
         ResourceId id,
@@ -40,8 +40,8 @@ public record Resource(
         Duration turnover,
         @Nullable RentalTerms rental) {
 
-    /** Bir kaynaktaki en fazla koltuk: bir etkinliğin koltukları tek bir {@code INSERT} ile oluşur. */
-    public static final int MAX_SEATS = 20_000;
+    /** Bir kaynaktaki en fazla slot: bir etkinliğin slotları tek bir {@code INSERT} ile oluşur. */
+    public static final int MAX_SLOTS = 20_000;
 
     /** En uzun hazırlık süresi: bir gün. */
     public static final int MAX_TURNOVER_HOURS = 24;
@@ -65,9 +65,9 @@ public record Resource(
                 throw new ValidationException("INV-VAL-0008", section.code());
             }
         }
-        int seats = sections.stream().mapToInt(Section::seatCount).sum();
-        if (seats > MAX_SEATS) {
-            throw new ValidationException("INV-VAL-0011", seats, MAX_SEATS);
+        int slots = sections.stream().mapToInt(Section::slotCount).sum();
+        if (slots > MAX_SLOTS) {
+            throw new ValidationException("INV-VAL-0011", slots, MAX_SLOTS);
         }
         if (turnover.isNegative() || turnover.compareTo(MAX_TURNOVER) > 0) {
             throw new ValidationException("INV-VAL-0025", turnover.toMinutes(), MAX_TURNOVER.toMinutes());
@@ -93,15 +93,15 @@ public record Resource(
         return rental;
     }
 
-    /** Koltuklu etkinlik açılabilir mi? Bölümü olmayan kaynakta (toplantı odası) 409 ({@code INV-BUS-0015}). */
-    public void requireSeats() {
+    /** Slotlu etkinlik açılabilir mi? Bölümü olmayan kaynakta (toplantı odası) 409 ({@code INV-BUS-0015}). */
+    public void requireSlots() {
         if (sections.isEmpty()) {
             throw new BusinessException(Reason.CONFLICT, "INV-BUS-0015", id.value());
         }
     }
 
-    public int seatCount() {
-        return sections.stream().mapToInt(Section::seatCount).sum();
+    public int slotCount() {
+        return sections.stream().mapToInt(Section::slotCount).sum();
     }
 
     /** Bölüm kodları, kaynaktaki sırasıyla. */

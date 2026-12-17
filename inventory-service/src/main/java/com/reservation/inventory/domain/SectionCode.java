@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /**
  * Kaynağın bir bölümü: {@code A}, {@code BALKON}, {@code VIP-1}. Büyük harf, rakam ve tire; en çok 16 karakter. Kod
- * koltuğun adının bir parçasıdır ({@code A / 12 / 7}) ve Redis anahtarına girer (step-04.4); boşluk ve iki nokta
+ * slotun adının bir parçasıdır ({@code A / 12 / 7}) ve Redis anahtarına girer (step-04.4); boşluk ve iki nokta
  * içermez.
  */
 public record SectionCode(String value) implements Comparable<SectionCode> {

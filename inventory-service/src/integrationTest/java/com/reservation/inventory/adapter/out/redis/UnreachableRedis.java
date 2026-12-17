@@ -1,6 +1,6 @@
 package com.reservation.inventory.adapter.out.redis;
 
-import com.reservation.inventory.application.port.out.SeatHoldStore;
+import com.reservation.inventory.application.port.out.SlotHoldStore;
 import com.reservation.platform.redis.RedisNamespace;
 import java.time.Clock;
 import java.time.Duration;
@@ -31,9 +31,9 @@ public final class UnreachableRedis implements AutoCloseable {
         nowhere.start();
     }
 
-    /** Gerçek {@code RedisSeatHoldStore}, ulaşılamayan Redis'e bağlı. */
-    public SeatHoldStore seatHoldStore(RedisNamespace namespace, Clock clock) {
-        return new RedisSeatHoldStore(new StringRedisTemplate(nowhere), namespace, clock);
+    /** Gerçek {@code RedisSlotHoldStore}, ulaşılamayan Redis'e bağlı. */
+    public SlotHoldStore slotHoldStore(RedisNamespace namespace, Clock clock) {
+        return new RedisSlotHoldStore(new StringRedisTemplate(nowhere), namespace, clock);
     }
 
     @Override

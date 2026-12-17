@@ -81,7 +81,7 @@ class OwnershipIT {
                 .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("ayse")))
                 .exchange()
                 .expectBody()
-                .jsonPath("$.seats")
+                .jsonPath("$.slots")
                 .isEqualTo(25);
     }
 

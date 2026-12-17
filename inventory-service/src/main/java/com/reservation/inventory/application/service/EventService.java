@@ -3,19 +3,19 @@ package com.reservation.inventory.application.service;
 import com.reservation.inventory.application.port.in.EventCommands;
 import com.reservation.inventory.application.port.in.EventQueries;
 import com.reservation.inventory.application.port.out.EventRepository;
-import com.reservation.inventory.application.port.out.EventSeatRepository;
+import com.reservation.inventory.application.port.out.EventSlotRepository;
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
 import com.reservation.inventory.application.port.out.ResourceRepository;
-import com.reservation.inventory.application.port.out.SeatHoldStore;
+import com.reservation.inventory.application.port.out.SlotHoldStore;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
-import com.reservation.inventory.domain.EventSeat;
+import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
-import com.reservation.inventory.domain.SeatId;
-import com.reservation.inventory.domain.SeatStatus;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.SlotId;
+import com.reservation.inventory.domain.SlotStatus;
 import com.reservation.inventory.domain.TimeRange;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
@@ -51,21 +51,21 @@ class EventService implements EventCommands, EventQueries {
 
     private final EventRepository events;
     private final ResourceRepository resources;
-    private final EventSeatRepository eventSeats;
+    private final EventSlotRepository eventSlots;
     private final ResourceOccupancy occupancy;
-    private final SeatHoldStore holds;
+    private final SlotHoldStore holds;
     private final Clock clock;
 
     EventService(
             EventRepository events,
             ResourceRepository resources,
-            EventSeatRepository eventSeats,
+            EventSlotRepository eventSlots,
             ResourceOccupancy occupancy,
-            SeatHoldStore holds,
+            SlotHoldStore holds,
             Clock clock) {
         this.events = events;
         this.resources = resources;
-        this.eventSeats = eventSeats;
+        this.eventSlots = eventSlots;
         this.occupancy = occupancy;
         this.holds = holds;
         this.clock = clock;
@@ -88,14 +88,14 @@ class EventService implements EventCommands, EventQueries {
     }
 
     /**
-     * Önce kaynak kaplanır, sonra koltuklar oluşur (ADR-0036). Çakışmada 409 fırlar, işlem geri alınır: etkinlik taslak
-     * kalır, koltuk oluşmaz.
+     * Önce kaynak kaplanır, sonra slotlar oluşur (ADR-0036). Çakışmada 409 fırlar, işlem geri alınır: etkinlik taslak
+     * kalır, slot oluşmaz.
      */
     @Override
     public Event publish(EventId id, ExpectedVersion expected, Requester requester) {
         Event published = update(id, expected, requester, event -> event.publish(requester));
         occupy(published);
-        eventSeats.createFor(published);
+        eventSlots.createFor(published);
         return published;
     }
 
@@ -150,11 +150,11 @@ class EventService implements EventCommands, EventQueries {
 
     /**
      * İşlem dışında (ADR-0033): Redis'teki tutmalar ({@link #withHolds}) beklenirken veritabanı bağlantısı tutulmaz.
-     * Etkinlik ve koltuklar depoların kendi kısa okuma işlemlerinde okunur.
+     * Etkinlik ve slotlar depoların kendi kısa okuma işlemlerinde okunur.
      */
     @Override
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public SectionSeats seats(EventId id, SectionCode section, Requester requester) {
+    public SectionSlots slots(EventId id, SectionCode section, Requester requester) {
         Event event = visible(events.findById(id), id, requester);
         if (event.status() == EventStatus.DRAFT) {
             throw new BusinessException(Reason.CONFLICT, "INV-BUS-0008");
@@ -163,32 +163,32 @@ class EventService implements EventCommands, EventQueries {
         if (price == null) {
             throw new ValidationException("INV-VAL-0013", section);
         }
-        return new SectionSeats(section, price, withHolds(id, eventSeats.findBySection(id, section, clock.instant())));
+        return new SectionSlots(section, price, withHolds(id, eventSlots.findBySection(id, section, clock.instant())));
     }
 
     /**
-     * Tablodan okunan koltuklara Redis'teki tutmaları ekler (ADR-0032): boş görünen koltuklardan Redis'te tutulmuş
+     * Tablodan okunan slotlara Redis'teki tutmaları ekler (ADR-0032): boş görünen slotlardan Redis'te tutulmuş
      * olanlar {@code HELD}. Tek bir {@code MGET}. Redis'e ulaşılamazsa liste tutmalar olmadan döner: liste Redis'e
-     * bağlı değil; tutulmuş bir koltuğu seçen tutarken 409 alır.
+     * bağlı değil; tutulmuş bir slotu seçen tutarken 409 alır.
      */
-    private List<EventSeat> withHolds(EventId id, List<EventSeat> seats) {
-        List<SeatId> available = seats.stream()
-                .filter(seat -> seat.status() == SeatStatus.AVAILABLE)
-                .map(EventSeat::id)
+    private List<EventSlot> withHolds(EventId id, List<EventSlot> slots) {
+        List<SlotId> available = slots.stream()
+                .filter(slot -> slot.status() == SlotStatus.AVAILABLE)
+                .map(EventSlot::id)
                 .toList();
         if (available.isEmpty()) {
-            return seats;
+            return slots;
         }
-        Optional<Set<SeatId>> held = holds.heldAmong(id, available);
+        Optional<Set<SlotId>> held = holds.heldAmong(id, available);
         if (held.isEmpty()) {
-            LOG.warn("Seat hold store unavailable, listing seats without their holds");
-            return seats;
+            LOG.warn("Slot hold store unavailable, listing slots without their holds");
+            return slots;
         }
-        Set<SeatId> heldSeats = held.get();
-        return seats.stream()
-                .map(seat -> heldSeats.contains(seat.id())
-                        ? new EventSeat(seat.id(), seat.section(), seat.row(), seat.number(), SeatStatus.HELD)
-                        : seat)
+        Set<SlotId> heldSlots = held.get();
+        return slots.stream()
+                .map(slot -> heldSlots.contains(slot.id())
+                        ? new EventSlot(slot.id(), slot.section(), slot.row(), slot.number(), SlotStatus.HELD)
+                        : slot)
                 .toList();
     }
 

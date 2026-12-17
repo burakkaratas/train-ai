@@ -1,10 +1,10 @@
-# Yük testi (ADR-0033): aynı koltuğa aynı anda 500 tutma isteği, önce Redis açıkken, sonra Redis kapalıyken (tablo yedeği);
+# Yük testi (ADR-0033): aynı slota aynı anda 500 tutma isteği, önce Redis açıkken, sonra Redis kapalıyken (tablo yedeği);
 # aynı odanın aynı saatine aynı anda 500 tutma isteği (ADR-0037, kural PostgreSQL'in dışlama kısıtında).
 # Simülasyon load-tests/ altında; çalışan bir servise istek atar. Burada servis gerçekten çalışır: compose (Keycloak,
 # PostgreSQL, Redis) ve inventory-service'in bootRun'u.
 #
 # Neden her PR'da değil: koşu birkaç dakika sürer ve paylaşılan runner'da süre ölçümü gürültülüdür. Doğruluğu (tek
-# kazanan) PR'da SeatHoldApiIT ve SeatHoldFallbackIT 20 HTTP isteğiyle zaten sınıyor; burada aynı kural 500 istekle ve
+# kazanan) PR'da SlotHoldApiIT ve SlotHoldFallbackIT 20 HTTP isteğiyle zaten sınıyor; burada aynı kural 500 istekle ve
 # gecikme eşikleriyle. Gecelik koşu, gün içinde giren gerilemeyi ertesi sabah gösterir.
 name: load-test
 
@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  same-seat:
-    name: aynı koltuğa ve aynı saate 500 istek
+  same-slot:
+    name: aynı slota ve aynı saate 500 istek
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -56,7 +56,7 @@ jobs:
 
       - name: Redis açık
         working-directory: load-tests
-        run: ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSeatHoldSimulation
+        run: ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation
 
       # Aralık tutması Redis'e hiç gitmez (ADR-0037): Redis kapatılmadan önce koşar, sonuç Redis'ten etkilenmez.
       - name: Aynı saate 500 istek
@@ -72,7 +72,7 @@ jobs:
         working-directory: load-tests
         run: |
           docker compose -f ../compose.yaml stop redis
-          ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSeatHoldSimulation \
+          ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation \
             -Ploadtest.p95Millis=3000 -Ploadtest.maxMillis=5000 -Ploadtest.bystanderP95Millis=700
 
       - name: Raporlar

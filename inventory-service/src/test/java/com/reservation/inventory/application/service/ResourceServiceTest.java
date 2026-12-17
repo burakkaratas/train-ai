@@ -8,9 +8,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
-import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.SlotRow;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.time.Clock;
 import java.time.Duration;
@@ -32,7 +32,7 @@ class ResourceServiceTest {
         Resource defined = service.define(
                 new DefineResourceCommand(
                         "Kaynak",
-                        List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
+                        List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 10)))),
                         Duration.ofMinutes(45),
                         null),
                 ORHAN);

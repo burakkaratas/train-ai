@@ -19,7 +19,7 @@ dependencies {
 
 testing.suites.named<JvmTestSuite>("integrationTest") {
     dependencies {
-        // Redis adapter testi (ör. inventory-service RedisSeatHoldStoreIT, ADR-0032): anahtarı ve süresini Redis'ten okur,
+        // Redis adapter testi (ör. inventory-service RedisSlotHoldStoreIT, ADR-0032): anahtarı ve süresini Redis'ten okur,
         // ulaşılamayan bir Redis'e bağlanır, Cluster yuvasını hesaplar (Lettuce SlotHash).
         implementation(library("spring-boot-starter-data-redis"))
     }

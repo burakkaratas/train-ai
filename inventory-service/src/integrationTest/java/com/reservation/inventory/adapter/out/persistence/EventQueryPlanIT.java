@@ -75,7 +75,7 @@ class EventQueryPlanIT {
 
     @AfterAll
     void emptyTheTable() {
-        // Yalnızca bu testin satırları: başka testlerin etkinliklerinin fiyatları ve koltukları var (yabancı anahtar).
+        // Yalnızca bu testin satırları: başka testlerin etkinliklerinin fiyatları ve slotları var (yabancı anahtar).
         jdbc.update("delete from event where resource_id = ?", RESOURCE);
         jdbc.update("delete from resource where id = ?", RESOURCE);
         ReservationPostgres.analyze(schema, "event");

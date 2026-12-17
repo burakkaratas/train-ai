@@ -13,7 +13,7 @@ Her özellik testiyle birlikte gelecek ([roadmap](../roadmap.md)). Ama hangi tes
 * Mikroservislerde hataların önemli kısmı bileşenlerin birleştiği yerlerde çıkar: SQL eşlemesi, JSON biçimi,
   Kafka serileştirmesi, HTTP istemcisi, transaction sınırları. Bunlar mock'larla test edilirse
   testler geçer ama sistem çalışmaz.
-* Öte yandan koltuk kuralları ve saga durum geçişleri gibi saf iş mantığı hızlı unit testlerle sınanmalıdır.
+* Öte yandan slot kuralları ve saga durum geçişleri gibi saf iş mantığı hızlı unit testlerle sınanmalıdır.
 * Yavaş testler (Spring context, Testcontainers) hızlı testlerle aynı görevde çalışırsa geliştirici döngüsü yavaşlar.
 * Spring Boot 4 test altyapısı değişti: modüler test starter'ları, `@MockBean` kaldırıldı, `TestRestTemplate` deprecated oldu.
   Boot 4.2 BOM'u JUnit 6.1.3 getiriyor.

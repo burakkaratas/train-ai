@@ -59,7 +59,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  *
  * <p>Controller HTTP'yi çevirir, iş kuralı içermez: istek DTO'su -> komut, domain nesnesi -> yanıt DTO'su.
  */
-@Tag(name = "events", description = "Etkinlikler: oluşturma, yayınlama, erteleme, iptal, listeleme ve koltuklar")
+@Tag(name = "events", description = "Etkinlikler: oluşturma, yayınlama, erteleme, iptal, listeleme ve slotlar")
 @RestController
 @RequestMapping("/api/v{version}/events")
 class EventController {
@@ -96,7 +96,7 @@ class EventController {
                             + " kaynağın bölümleriyle uyuşmuyor (`INV-VAL-0012`, `INV-VAL-0013`, `INV-VAL-0018`), tutar ya da para"
                             + " birimi geçersiz (`INV-VAL-0014`, `INV-VAL-0015`, `INV-VAL-0016`, `INV-VAL-0019`)")
     @ApiResponse(responseCode = "403", description = "Kaynak başkasının (`INV-BUS-0007`)")
-    @ApiResponse(responseCode = "409", description = "Kaynakta koltuk yok (`INV-BUS-0015`)")
+    @ApiResponse(responseCode = "409", description = "Kaynakta slot yok (`INV-BUS-0015`)")
     @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")
     ResponseEntity<EventResponse> create(@Valid @RequestBody CreateEventRequest request, AuthenticatedUser user) {
         var event = commands.create(
@@ -143,21 +143,21 @@ class EventController {
         return EventPageResponse.from(page);
     }
 
-    @GetMapping(path = "/{id}/sections/{section}/seats", version = "1")
+    @GetMapping(path = "/{id}/sections/{section}/slots", version = "1")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(
-            operationId = "listSectionSeats",
-            summary = "Bir bölümün fiyatını ve koltuklarını döner",
-            description = "Koltuklar sıra ve numara sırasıyla. Tutulmuş koltuk HELD görünür, kimin tuttuğu yazılmaz;"
+            operationId = "listSectionSlots",
+            summary = "Bir bölümün fiyatını ve slotlarını döner",
+            description = "Slotlar sıra ve numara sırasıyla. Tutulmuş slot HELD görünür, kimin tuttuğu yazılmaz;"
                     + " Redis'e ulaşılamazsa yalnızca tabloya yazılmış tutmalar görünür.")
-    @ApiResponse(responseCode = "200", description = "Bölümün fiyatı ve koltukları")
+    @ApiResponse(responseCode = "200", description = "Bölümün fiyatı ve slotları")
     @ApiResponse(
             responseCode = "400",
             description = "Kaynakta böyle bir bölüm yok (`INV-VAL-0013`) ya da kod geçersiz (`INV-VAL-0019`)")
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)")
-    @ApiResponse(responseCode = "409", description = "Etkinlik taslak; koltuklar yayınlanınca oluşur (`INV-BUS-0008`)")
-    SectionSeatsResponse seats(@PathVariable UUID id, @PathVariable String section, AuthenticatedUser user) {
-        return SectionSeatsResponse.from(queries.seats(new EventId(id), new SectionCode(section), requester(user)));
+    @ApiResponse(responseCode = "409", description = "Etkinlik taslak; slotlar yayınlanınca oluşur (`INV-BUS-0008`)")
+    SectionSlotsResponse slots(@PathVariable UUID id, @PathVariable String section, AuthenticatedUser user) {
+        return SectionSlotsResponse.from(queries.slots(new EventId(id), new SectionCode(section), requester(user)));
     }
 
     @PostMapping(path = "/{id}/publish", version = "1")
@@ -165,7 +165,7 @@ class EventController {
     @Operation(
             operationId = "publishEvent",
             summary = "Taslağı yayınlar; etkinlik herkese görünür olur",
-            description = "Etkinliğin koltukları kaynağın düzeninden bu anda oluşur, hepsi AVAILABLE.")
+            description = "Etkinliğin slotları kaynağın düzeninden bu anda oluşur, hepsi AVAILABLE.")
     @ApiResponse(responseCode = "200", description = "Yayınlandı", headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)")
     @ApiResponse(

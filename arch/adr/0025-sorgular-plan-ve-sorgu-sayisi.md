@@ -13,7 +13,7 @@ sorguların doğru satırları döndürdüğünü gösteriyor, ama iki şeyi gö
 
 * **Kaç SQL gittiği.** ORM'lerin en bilinen performans hatası N+1'dir: liste tek sorguyla okunur, sonra her satır için bir
   sorgu daha atılır. Sonuç doğrudur, testler geçer; yavaşlık ancak veri büyüyünce görünür. Bugün etkinliğe bağlı veri
-  (koltuk, kategori) yok, bu yüzden N+1 yok. İleride gelecek; geldiğinde yakalanmalı.
+  (slot, kategori) yok, bu yüzden N+1 yok. İleride gelecek; geldiğinde yakalanmalı.
 * **Veritabanının sorguyu nasıl çalıştırdığı.** Sayfa sorgusu indeksten okumalı. Tablo baştan sona taranıyorsa
   (`Seq Scan`) ya da sonuç ayrıca sıralanıyorsa (`Sort`), sorgu 100 satırda da 10 milyon satırda da doğru sonuç verir.
   Ama hızı tablonun boyuyla düşer.

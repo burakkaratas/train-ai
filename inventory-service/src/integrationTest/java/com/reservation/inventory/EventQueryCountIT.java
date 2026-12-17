@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 /**
  * Bir HTTP isteği veritabanına kaç SQL gönderiyor (ADR-0025)? Uçtan uca sayılır: controller, use case, adapter.
  * N+1 sorunu burada görünür: listedeki her etkinlik için ayrı bir sorgu atılsaydı sorgu sayısı sayfa boyutuyla artardı.
- * Etkinliğe bağlı veri (fiyatlar, koltuklar, ADR-0031) tek tek yüklenseydi bu test yakalardı.
+ * Etkinliğe bağlı veri (fiyatlar, slotlar, ADR-0031) tek tek yüklenseydi bu test yakalardı.
  *
  * <p>Sayı sunucu thread'inde çalışan SQL'i de kapsar: Hibernate'in istatistikleri ve SQL kaydı JVM'de tektir
  * ({@link SqlStatements}).
@@ -78,8 +78,8 @@ class EventQueryCountIT {
      * <ul>
      *   <li>Oluşturma: kaynağı okur (kaynak, sıraları), etkinliği ve bölüm başına fiyatı yazar.
      *   <li>Yayınlama: bir kez kilitleyerek okur (ADR-0028), fiyatları okur, bir kez yazar; kaynağı okur (hazırlık
-     *       süresi, ADR-0036; sıraları da gelir, kaynak tek parça okunur); koltuklar tek bir {@code INSERT ... SELECT}
-     *       (25 koltuk, bir cümle). Kaynağı kaplayan {@code INSERT} burada yok: {@code JdbcClient} ile gider,
+     *       süresi, ADR-0036; sıraları da gelir, kaynak tek parça okunur); slotlar tek bir {@code INSERT ... SELECT}
+     *       (25 slot, bir cümle). Kaynağı kaplayan {@code INSERT} burada yok: {@code JdbcClient} ile gider,
      *       Hibernate'in kaydedicisi yalnızca kendi cümlelerini görür.
      *   <li>Okuma: etkinlik ve fiyatları.
      * </ul>
@@ -112,7 +112,7 @@ class EventQueryCountIT {
                         update -> assertThat(update).startsWith("update event "),
                         resourceRow -> assertThat(resourceRow).contains("from resource "),
                         rows -> assertThat(rows).contains("from resource_row "),
-                        seats -> assertThat(seats).startsWith("insert into event_seat "));
+                        slots -> assertThat(slots).startsWith("insert into event_slot "));
 
         sql = SqlStatements.recording(entityManagerFactory);
         client.get()
@@ -125,22 +125,22 @@ class EventQueryCountIT {
 
         sql = SqlStatements.recording(entityManagerFactory);
         client.get()
-                .uri("/api/v1/events/{id}/sections/A/seats", id)
+                .uri("/api/v1/events/{id}/sections/A/slots", id)
                 .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
                 .isOk();
         assertThat(sql.statements())
-                .as("20 koltuk, tek sorgu")
+                .as("20 slot, tek sorgu")
                 .satisfiesExactly(
                         event -> assertThat(event).contains("from event "),
                         prices -> assertThat(prices).contains("from event_price "),
-                        seats -> assertThat(seats).contains("from event_seat "));
+                        slots -> assertThat(slots).contains("from event_slot "));
     }
 
-    /** Kaynak: bir satır kaynağa, sıra başına bir satır; koltuk başına satır yok (25 koltuk, 3 sıra). */
+    /** Kaynak: bir satır kaynağa, sıra başına bir satır; slot başına satır yok (25 slot, 3 sıra). */
     @Test
-    void definingAResourceWritesOneRowPerSeatRow() {
+    void definingAResourceWritesOneRowPerSlotRow() {
         SqlStatements sql = SqlStatements.recording(entityManagerFactory);
 
         TestEvents.resource(client, token);
@@ -153,18 +153,18 @@ class EventQueryCountIT {
                         row -> assertThat(row).startsWith("insert into resource_row "));
     }
 
-    record Seat(String id) {}
+    record Slot(String id) {}
 
-    record Seats(List<Seat> seats) {}
+    record Slots(List<Slot> slots) {}
 
     record Hold(String id) {}
 
     /**
-     * Koltuk tutma (ADR-0032): etkinlik, fiyatları ve istenen koltuklar; tutmanın kendisi Redis'te, tabloya yazılmaz.
+     * Slot tutma (ADR-0032): etkinlik, fiyatları ve istenen slotlar; tutmanın kendisi Redis'te, tabloya yazılmaz.
      * Bırakma: etkinlik ve fiyatları; tutma Redis'te bulunur ve silinir.
      */
     @Test
-    void holdingReadsTheSeatsAndWritesNothingToTheDatabase() {
+    void holdingReadsTheSlotsAndWritesNothingToTheDatabase() {
         String id = TestEvents.create(client, token);
         client.post()
                 .uri("/api/v1/events/{id}/publish", id)
@@ -172,21 +172,21 @@ class EventQueryCountIT {
                 .exchange()
                 .expectStatus()
                 .isOk();
-        Seats seats = client.get()
-                .uri("/api/v1/events/{id}/sections/A/seats", id)
+        Slots slots = client.get()
+                .uri("/api/v1/events/{id}/sections/A/slots", id)
                 .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
-                .returnResult(Seats.class)
+                .returnResult(Slots.class)
                 .getResponseBody();
-        assertThat(seats).isNotNull();
+        assertThat(slots).isNotNull();
 
         SqlStatements sql = SqlStatements.recording(entityManagerFactory);
         Hold hold = client.post()
                 .uri("/api/v1/events/{id}/holds", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
-                        "seatIds",
-                        List.of(seats.seats().get(0).id(), seats.seats().get(1).id())))
+                        "slotIds",
+                        List.of(slots.slots().get(0).id(), slots.slots().get(1).id())))
                 .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
@@ -198,7 +198,7 @@ class EventQueryCountIT {
                 .satisfiesExactly(
                         event -> assertThat(event).contains("from event "),
                         prices -> assertThat(prices).contains("from event_price "),
-                        found -> assertThat(found).contains("from event_seat "));
+                        found -> assertThat(found).contains("from event_slot "));
 
         sql = SqlStatements.recording(entityManagerFactory);
         client.delete()

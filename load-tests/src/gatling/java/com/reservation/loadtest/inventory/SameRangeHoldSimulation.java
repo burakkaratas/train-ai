@@ -26,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Aynı odanın aynı saatine aynı anda {@value #DEFAULT_USERS} istek (ADR-0037): yalnızca biri tutar, geri kalanı 409 alır.
- * Koltuk tutmasının ({@link SameSeatHoldSimulation}) aralık karşılığı; kural Redis'te değil, PostgreSQL'in dışlama
+ * Slot tutmasının ({@link SameSlotHoldSimulation}) aralık karşılığı; kural Redis'te değil, PostgreSQL'in dışlama
  * kısıtında. Soru: tablo bu yarışı kaldırır mı, yoksa aralık tutması da Redis'e mi taşınmalı (ADR-0034)?
  *
  * <ol>
@@ -41,7 +41,7 @@ import org.jspecify.annotations.Nullable;
  *       istekleri bağlantıları uzun tutarsa seyirci de bekler.
  * </ol>
  *
- * <p>Ayarlar {@link SameSeatHoldSimulation} ile aynı ({@code loadtest.baseUrl}, {@code loadtest.tokenUrl},
+ * <p>Ayarlar {@link SameSlotHoldSimulation} ile aynı ({@code loadtest.baseUrl}, {@code loadtest.tokenUrl},
  * {@code loadtest.users}, {@code loadtest.warmupRate}, {@code loadtest.warmupSeconds}, {@code loadtest.p95Millis},
  * {@code loadtest.maxMillis}, {@code loadtest.bystanders}, {@code loadtest.bystanderP95Millis}).
  */
@@ -61,8 +61,8 @@ public final class SameRangeHoldSimulation extends Simulation {
             "incrementMinutes":30,"minMinutes":30,"maxMinutes":480}}""".formatted(name);
     }
 
-    private final String baseUrl = System.getProperty("loadtest.baseUrl", SameSeatHoldSimulation.DEFAULT_BASE_URL);
-    private final String tokenUrl = System.getProperty("loadtest.tokenUrl", SameSeatHoldSimulation.DEFAULT_TOKEN_URL);
+    private final String baseUrl = System.getProperty("loadtest.baseUrl", SameSlotHoldSimulation.DEFAULT_BASE_URL);
+    private final String tokenUrl = System.getProperty("loadtest.tokenUrl", SameSlotHoldSimulation.DEFAULT_TOKEN_URL);
     private final int users = Integer.getInteger("loadtest.users", DEFAULT_USERS);
     private final int warmupRate = Integer.getInteger("loadtest.warmupRate", 50);
     private final int warmupSeconds = Integer.getInteger("loadtest.warmupSeconds", 10);

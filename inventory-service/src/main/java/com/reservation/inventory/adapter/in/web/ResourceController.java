@@ -29,7 +29,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * Kaynak REST API'si, sürüm 1 (ADR-0031). Kaynağı sağlayıcı tanımlar; oturma planını herkes görür. Kaynak değişmez:
  * güncelleme ve silme uç noktası yok, düzen değişirse yeni kaynak tanımlanır.
  */
-@Tag(name = "resources", description = "Kaynaklar: oturma düzeni (bölüm, sıra, koltuk) ve program")
+@Tag(name = "resources", description = "Kaynaklar: oturma düzeni (bölüm, sıra, slot) ve program")
 @RestController
 @RequestMapping("/api/v{version}/resources")
 class ResourceController {
@@ -49,7 +49,7 @@ class ResourceController {
             summary = "Kaynak tanımlar",
             description =
                     "Sahibi token'daki kullanıcıdır; kaynakta yalnızca sahibi ve ADMIN etkinlik açar. En çok 20.000"
-                            + " koltuk, bir sırada en çok 200.")
+                            + " slot, bir sırada en çok 200.")
     @ApiResponse(
             responseCode = "201",
             description = "Tanımlandı",

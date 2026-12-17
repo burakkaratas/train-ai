@@ -11,10 +11,10 @@ decision-makers: [proje ekibi]
 step-04'te iki şey Redis'e taşınıyor:
 
 * Hata kataloğunun servisler arası önbelleği (L2) ve değişikliğin her kopyaya duyurulması (pub/sub). step-04.2'de.
-* Koltuk tutma: kullanıcı koltuğu seçince birkaç dakikalığına başkasına verilmez (`SET NX PX`). step-04.4'te.
+* Slot tutma: kullanıcı slotu seçince birkaç dakikalığına başkasına verilmez (`SET NX PX`). step-04.4'te.
 
 Bu alt adım (step-04.1) yalnızca altyapıyı kuruyor; Redis'i henüz hiçbir iş kodu kullanmıyor. Bu yüzden step-04 beş alt
-adıma bölündü: 04.1 altyapı, 04.2 katalog L2 ve pub/sub, 04.3 koltuk modeli, 04.4 koltuk tutma, 04.5 Gatling yük
+adıma bölündü: 04.1 altyapı, 04.2 katalog L2 ve pub/sub, 04.3 slot modeli, 04.4 slot tutma, 04.5 Gatling yük
 testi.
 
 Dört soru var:
@@ -24,13 +24,13 @@ Dört soru var:
 2. **Dört servis tek Redis'te birbirinden nasıl ayrılır?** PostgreSQL'de servis başına rol ve şema seçmiştik
    (ADR-0022).
 3. **Bellek dolunca ve Redis yeniden başlayınca ne olur?** Redis'te biri yeniden okunabilen (katalog), öbürü
-   kaybolursa zarar veren (koltuk tutma) iki tür veri duracak.
+   kaybolursa zarar veren (slot tutma) iki tür veri duracak.
 4. **Redis hangi projelere girer?**
 
 ## Karar Etkenleri
 
 * Bir servis başka servisin verisini okuyamamalı, silememeli; yanlışlıkla da (önek hatası, `FLUSHALL`).
-* Koltuk tutması sessizce kaybolmamalı: kaybolan tutma, aynı koltuğun iki kişiye satılması demek.
+* Slot tutması sessizce kaybolmamalı: kaybolan tutma, aynı slotun iki kişiye satılması demek.
 * Testler yereldekiyle aynı Redis'e, aynı kullanıcılara ve aynı ayarlara karşı koşmalı (ADR-0022'deki gibi tek betik).
 * Servis kod yazmamalı: bağlantı ayarları platform-starter'da, bağımlılık build-logic'te.
 * Redis takılırsa istek uzun süre beklememeli.
@@ -106,10 +106,10 @@ user inventory on >... resetkeys ~inventory:* resetchannels &inventory:* +@all -
 **Bellek ve kalıcılık.**
 
 * `maxmemory 256mb`, `maxmemory-policy noeviction`. `volatile-lru` gibi bir politika bellek dolunca süresi olan
-  anahtarlardan birini atar; bu bir koltuk tutması olabilir. `noeviction`'da yazma hata verir; hata görünür, koltuk
+  anahtarlardan birini atar; bu bir slot tutması olabilir. `noeviction`'da yazma hata verir; hata görünür, slot
   iki kez satılmaz.
-* `save ""`, `appendonly no`: diske hiç yazılmaz. Yeniden başlayınca tutmalar kaybolur. Bunun etkisi: o anda koltuğu
-  tutan kullanıcı tutmayı kaybeder ve koltuğu yeniden seçmesi gerekir; koltuk satılmış olmaz (satış veritabanında,
+* `save ""`, `appendonly no`: diske hiç yazılmaz. Yeniden başlayınca tutmalar kaybolur. Bunun etkisi: o anda slotu
+  tutan kullanıcı tutmayı kaybeder ve slotu yeniden seçmesi gerekir; slot satılmış olmaz (satış veritabanında,
   step-05). Katalog önbelleği veritabanından yeniden okunur.
 * Bu yüzden her anahtar süreyle yazılır: süresiz bir anahtar `noeviction`'da belleği kalıcı olarak doldurur.
 
@@ -132,7 +132,7 @@ reservation:
 
 * Önek aynı zamanda ACL kullanıcısının adı: küçük harf, rakam ve alt çizgi. `:` ya da `*` içeren bir önek ACL kalıbını
   bozardı; uygulama açılmaz (`PLT-SYS-0003`).
-* Anahtar ve kanal adlarını `RedisNamespace` kurar: `namespace.key("hold", seatId)` → `inventory:hold:<id>`. Ad kodda elle
+* Anahtar ve kanal adlarını `RedisNamespace` kurar: `namespace.key("hold", slotId)` → `inventory:hold:<id>`. Ad kodda elle
   yazılmaz.
 
 **Mimari kural.** Spring Data Redis ve Lettuce yalnızca `adapter.out.redis` paketinde kullanılabilir
@@ -157,10 +157,10 @@ ADR-0022'deki PostgreSQL gibi).
 ### Sonuçlar
 
 * İyi: bir servisin hatası başka servisin anahtarlarını silemez; `FLUSHALL` da çalışmaz.
-* İyi: koltuk tutması bellek baskısında sessizce kaybolmaz; hata görünür.
+* İyi: slot tutması bellek baskısında sessizce kaybolmaz; hata görünür.
 * İyi: test ve yerel ortam aynı kullanıcılar ve ayarlarla.
 * İyi: Redis takılırsa istek en çok 1 saniye bekler.
-* Kötü: Redis yeniden başlayınca o andaki tutmalar kaybolur; kullanıcı koltuğu yeniden seçer.
+* Kötü: Redis yeniden başlayınca o andaki tutmalar kaybolur; kullanıcı slotu yeniden seçer.
 * Kötü: bellek dolarsa yazma hata verir; tutma alınamaz. Bunun ölçümü step-06'da (bellek kullanımı alarmı).
 * Kötü: AGPLv3. Redis'i değiştirip dağıtmak gerekirse kaynak açılmalı; Valkey'e geçiş protokol aynı olduğu için kolay.
 * Kötü: Spring Data Redis'in `select` ve paylaşılan bağlantı gibi kısıtları var; numara ayrımı zaten seçilmedi.
@@ -245,7 +245,7 @@ ADR-0022'deki PostgreSQL gibi).
 ### `volatile-lru`
 
 * İyi: önbellek için doğal: bellek dolunca eski kopya atılır.
-* Kötü: bir koltuk tutması da atılabilir; koltuk iki kişiye verilir.
+* Kötü: bir slot tutması da atılabilir; slot iki kişiye verilir.
 
 ### Dört servis (seçilen)
 
@@ -261,7 +261,7 @@ ADR-0022'deki PostgreSQL gibi).
 
 * **İlgili kararlar:** ADR-0022 (PostgreSQL, servis başına rol ve şema: aynı yaklaşım), ADR-0027 (L1 önbellek; L2
   step-04.2'de), ADR-0010 (mimari kurallar), ADR-0003 (sanal thread'ler). Sonraki: step-04.2 (katalog L2 ve pub/sub),
-  step-04.4 (koltuk tutma), step-12 (gateway rate limit).
+  step-04.4 (slot tutma), step-12 (gateway rate limit).
 * **Kaynaklar:**
   * [Redis: ACL](https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/)
   * [Redis: Key eviction (`maxmemory-policy`)](https://redis.io/docs/latest/develop/reference/eviction/)

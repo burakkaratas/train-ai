@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * Bir kaynağın bir zaman aralığı için birkaç dakikalığına tutulması (ADR-0037): toplantı odası 14:00-16:00. Etkinlik
- * yok; müşteri kaynağın kendisini tutar. Koltuk tutması gibi geçici: süresi dolunca kendiliğinden kalkar, satış
+ * yok; müşteri kaynağın kendisini tutar. Slot tutması gibi geçici: süresi dolunca kendiliğinden kalkar, satış
  * (step-05) tutmayı kalıcı yapar.
  *
  * @param range kiralanan aralık; kaynağı kapladığı aralık buna kaynağın hazırlık süresi eklenerek bulunur
@@ -30,7 +30,7 @@ public record RangeHold(
 
     /**
      * Yeni bir tutma. Sıra: kaynak kiralanıyor mu (409), aralık gelecekte mi (400), adıma ve süreye uyuyor mu (400).
-     * Bitiş milisaniyeye kesilir (koltuk tutmasıyla aynı). Aralığın boş olup olmadığını veritabanı söyler.
+     * Bitiş milisaniyeye kesilir (slot tutmasıyla aynı). Aralığın boş olup olmadığını veritabanı söyler.
      */
     public static RangeHold place(
             HoldId id, Resource resource, Requester requester, TimeRange range, Instant now, Duration ttl) {

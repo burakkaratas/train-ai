@@ -24,7 +24,8 @@ bağlanır.
   tasarlanır. Üç ayırma türü vardır: birim, adet, zaman aralığı ([ADR-0034](0034-genel-rezervasyon-modeli.md),
   [ADR-0035](0035-yeniden-adlandirma.md)).
 * **Rezervasyon bir slot tutar.** Koltuk ve oda yalnızca örnektir; tutulan birimin genel adı **slot**. Kodda, belgede ve
-  ADR başlıklarında koltuk yerine slot geçer (step-04.10, ADR-0038). Oda, salon, stüdyo birer **kaynaktır**
+  ADR başlıklarında koltuk yerine slot geçer (step-04.10, [ADR-0038](0038-slot-tutulan-birimin-adi.md)). Birim, adet ve
+  aralık ayırma türleridir; üçü de slot tutar. Oda, salon, stüdyo birer **kaynaktır**
   (`Resource`); kaynağın adı değişmez. Kiralama koşulundaki zaman ızgarası **adım**dır (`increment`), slot değil
   ([ADR-0037](0037-dogrudan-aralik-tutmasi.md)).
 
@@ -106,10 +107,11 @@ Eski ve yeni adların tablosu: [ADR-0034](0034-genel-rezervasyon-modeli.md) ve A
 | [0028](0028-eszamanlilik-satir-kilidi-ve-surum.md) | Eşzamanlılık: değişiklik satırı kilitleyerek (`SELECT ... FOR UPDATE`), sürüm `@Version` ile; isteğe bağlı `ETag`/`If-Match`, yeniden deneme yok; mutasyon testi PIT ile CI'da | accepted | step-03 |
 | [0029](0029-redis-servis-basina-acl.md) | Redis: tek sunucu (Redis 8.12), servis başına ACL kullanıcısı ve anahtar öneki; Lettuce; bellek dolunca anahtar atılmaz, kalıcılık yok | accepted | step-04.1 |
 | [0030](0030-hata-katalogu-redis-l2-ve-pubsub.md) | Hata kataloğu: Redis'te paylaşılan kopya (L2), değişiklik pub/sub ile duyurulur; koşullu yazma sayaçla, L1 yenilemesi 5 dakika | accepted | step-04.2 |
-| [0031](0031-salon-koltuk-ve-fiyat-modeli.md) | Koltuk modeli: salon ayrı aggregate, koltuklar yayınlanınca `event_seat` satırı (tek `INSERT ... SELECT`), kapasite koltuk sayısından, fiyat bölüm başına; v1 bilerek kırıldı | accepted | step-04.3 |
-| [0032](0032-koltuk-tutma-redis-ve-tablo-yedegi.md) | Koltuk tutma: Redis'te tek Lua betiğiyle hepsi ya da hiçbiri, tutmanın kimliği, listede `HELD`; Redis kapalıyken tabloya koşullu `UPDATE` | accepted | step-04.4 |
+| [0031](0031-salon-koltuk-ve-fiyat-modeli.md) | Slot modeli: salon ayrı aggregate, slotlar yayınlanınca `event_slot` satırı (tek `INSERT ... SELECT`), kapasite slot sayısından, fiyat bölüm başına; v1 bilerek kırıldı | accepted | step-04.3 |
+| [0032](0032-koltuk-tutma-redis-ve-tablo-yedegi.md) | Slot tutma: Redis'te tek Lua betiğiyle hepsi ya da hiçbiri, tutmanın kimliği, listede `HELD`; Redis kapalıyken tabloya koşullu `UPDATE` | accepted | step-04.4 |
 | [0033](0033-yuk-testi-gatling.md) | Yük testi: Gatling 3.16 (Java DSL) ayrı `load-tests` build'inde, çalışan servise karşı, gece ve elle; ilk koşular üç kusur buldu: bağlantı kuyruğu (`accept-count` 1000), Redis beklenirken tutulan veritabanı bağlantısı, Redis'siz açılmayan servis | accepted | step-04.5 |
 | [0034](0034-genel-rezervasyon-modeli.md) | Genel rezervasyon modeli: üç ayırma türü (birim, adet, zaman aralığı) tek envanter servisinde; aralık çakışması PostgreSQL `EXCLUDE USING gist` ile; adlar genelleşir (`reservation`, `inventory-service`, `PROVIDER`) | accepted | step-04.6 |
 | [0035](0035-yeniden-adlandirma.md) | Yeniden adlandırma: `reservation`, `inventory-service`, `PROVIDER`, `INV-`; tek mekanik değişiklik, davranış aynı; sütun `V5` ile, taşınan göçü CI tanır; ADR'ler yeni adlarla | accepted | step-04.7 |
 | [0036](0036-kaynak-zaman-araligi-ve-cakisma.md) | Kaynak ve zaman aralığı: `Venue` → `Resource`, etkinliğin bitişi, kaynağın hazırlık süresi; tek doluluk tablosu ve `EXCLUDE USING gist` (`on conflict do nothing` → 409), `btree_gist` yöneticiden `extensions` şemasına; kaynak programı; v1 bilerek kırıldı | accepted | step-04.8 |
-| [0037](0037-dogrudan-aralik-tutmasi.md) | Doğrudan aralık tutması: kaynakta isteğe bağlı kiralama koşulları (saatlik ücret, adım, en kısa ve en uzun süre), koltuksuz kaynak; tutma etkinlikle aynı doluluk tablosunda ve kısıtta; süresi geçen tutma yazarken silinir, zamanlanmış iş temizler (platformda `@EnableScheduling`, ArchUnit: `adapter.in.scheduling`); tek süre ayarı `inventory.hold.ttl` | accepted | step-04.9 |
+| [0037](0037-dogrudan-aralik-tutmasi.md) | Doğrudan aralık tutması: kaynakta isteğe bağlı kiralama koşulları (saatlik ücret, adım, en kısa ve en uzun süre), slotsuz kaynak; tutma etkinlikle aynı doluluk tablosunda ve kısıtta; süresi geçen tutma yazarken silinir, zamanlanmış iş temizler (platformda `@EnableScheduling`, ArchUnit: `adapter.in.scheduling`); tek süre ayarı `inventory.hold.ttl` | accepted | step-04.9 |
+| [0038](0038-slot-tutulan-birimin-adi.md) | Slot: rezervasyonun tuttuğu birimin genel adı; koltuk yerine slot (kod, API, tablolar `V8`, Redis anahtarları, belgeler, ADR başlıkları), kaynak adı kalır; tek mekanik değişiklik | accepted | step-04.10 |

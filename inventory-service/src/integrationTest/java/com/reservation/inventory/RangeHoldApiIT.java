@@ -67,7 +67,7 @@ class RangeHoldApiIT {
         requests.shutdownNow();
     }
 
-    /** 30 dakikalık adım, 1-8 saat, saati 400 TRY, 15 dakika hazırlık; koltuk yok. */
+    /** 30 dakikalık adım, 1-8 saat, saati 400 TRY, 15 dakika hazırlık; slot yok. */
     private static Map<String, Object> roomBody(List<Map<String, Object>> sections) {
         return Map.of(
                 "name",
@@ -203,11 +203,11 @@ class RangeHoldApiIT {
         holdId(room, 16.5, 17.5, john);
     }
 
-    /** Etkinlik ile tutma aynı kısıtta: kiralanabilir, koltuklu kaynakta yayınlanmış etkinlik tutmayı engeller. */
+    /** Etkinlik ile tutma aynı kısıtta: kiralanabilir, slotlu kaynakta yayınlanmış etkinlik tutmayı engeller. */
     @Test
     void aPublishedEventBlocksAHold() {
         UUID studio =
-                define(roomBody(List.of(Map.of("code", "A", "rows", List.of(Map.of("label", "1", "seats", 10))))));
+                define(roomBody(List.of(Map.of("code", "A", "rows", List.of(Map.of("label", "1", "slots", 10))))));
         Map<String, Object> event = new HashMap<>(TestEvents.body("Atölye", studio, at(10)));
         event.put("prices", List.of(Map.of("section", "A", "amount", new BigDecimal("100"), "currency", "TRY")));
         var created = client.post()
@@ -269,7 +269,7 @@ class RangeHoldApiIT {
         holdId(room, 9, 10, john);
     }
 
-    /** Koltuksuz kaynakta etkinlik açılmaz; kiralama koşulu olmayan kaynak tutulmaz; kural dışı aralık 400. */
+    /** Slotsuz kaynakta etkinlik açılmaz; kiralama koşulu olmayan kaynak tutulmaz; kural dışı aralık 400. */
     @Test
     void theResourceKindDecidesWhatIsAllowed() {
         UUID room = room();

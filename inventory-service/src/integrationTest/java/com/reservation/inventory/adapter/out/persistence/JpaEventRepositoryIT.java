@@ -11,9 +11,9 @@ import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
-import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.SlotRow;
 import com.reservation.platform.test.SqlStatements;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
@@ -71,7 +71,7 @@ class JpaEventRepositoryIT {
             ResourceId.newId(clock++),
             new ProviderId(ORHAN),
             "Harbiye",
-            List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
+            List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 10)))),
             Duration.ZERO,
             null);
 
@@ -220,7 +220,7 @@ class JpaEventRepositoryIT {
     void listsWhatTheViewerMaySeeInIdOrder() {
         // Başka testlerin (EventApiIT) kalıcı satırları listeye karışmasın. Silme de testin işlemindedir, sonunda geri
         // alınır: başka testin verisi kaybolmaz.
-        for (String table : new String[] {"resource_occupancy", "event_seat", "event_price", "event"}) {
+        for (String table : new String[] {"resource_occupancy", "event_slot", "event_price", "event"}) {
             entityManager
                     .getEntityManager()
                     .createNativeQuery("delete from " + table)

@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
-import com.reservation.inventory.application.service.SeatHoldServiceTest.MovableClock;
+import com.reservation.inventory.application.service.SlotHoldServiceTest.MovableClock;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Money;
@@ -21,9 +21,9 @@ import com.reservation.inventory.domain.RentalTerms;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
-import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.SlotRow;
 import com.reservation.inventory.domain.TimeRange;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.math.BigDecimal;
@@ -51,7 +51,7 @@ class RangeHoldServiceTest {
     final RangeHoldService service =
             new RangeHoldService(resources, occupancy, clock, new HoldProperties(TTL, Duration.ofMinutes(5)));
 
-    /** Koltuksuz oda: 30 dakikalık adım, 1-8 saat, saati 400 TRY, 15 dakika hazırlık. */
+    /** Slotsuz oda: 30 dakikalık adım, 1-8 saat, saati 400 TRY, 15 dakika hazırlık. */
     final Resource room = resourceService.define(
             new DefineResourceCommand(
                     "Toplantı odası",
@@ -151,27 +151,27 @@ class RangeHoldServiceTest {
         Resource hall = resourceService.define(
                 new DefineResourceCommand(
                         "Salon",
-                        List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
+                        List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 10)))),
                         Duration.ZERO,
                         null),
                 ORHAN);
         assertRejected(() -> service.hold(hall.id(), at(9, 10), AYSE), Reason.CONFLICT, "INV-BUS-0014");
     }
 
-    /** Etkinlik ile tutma aynı kuralın içinde: kiralanabilir, koltuklu bir kaynakta yayınlanmış etkinlik tutmayı engeller. */
+    /** Etkinlik ile tutma aynı kuralın içinde: kiralanabilir, slotlu bir kaynakta yayınlanmış etkinlik tutmayı engeller. */
     @Test
     void anEventAndAHoldDoNotOverlap() {
         EventService eventService = new EventService(
                 events,
                 resources,
-                new InMemoryEventSeatRepository(resources),
+                new InMemoryEventSlotRepository(resources),
                 occupancy,
-                new InMemorySeatHoldStore(clock),
+                new InMemorySlotHoldStore(clock),
                 clock);
         Resource studio = resourceService.define(
                 new DefineResourceCommand(
                         "Stüdyo",
-                        List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
+                        List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 10)))),
                         Duration.ZERO,
                         room.rental()),
                 ORHAN);

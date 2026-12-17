@@ -2,7 +2,7 @@
 //
 // Gatling simülasyonları src/gatling/java altında durur ve ÇALIŞAN bir sisteme istek atar: uygulamayı açmaz.
 //   docker compose up -d && (cd inventory-service && ./gradlew bootRun)
-//   ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSeatHoldSimulation
+//   ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation
 //   ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameRangeHoldSimulation   (ADR-0037)
 //   build/reports/gatling/<simülasyon>-<zaman>/index.html
 //

@@ -23,7 +23,7 @@ class RangeHoldTest {
 
     static final Duration TTL = Duration.ofMinutes(10);
 
-    /** Koltuksuz, 15 dakika hazırlık süreli toplantı odası. */
+    /** Slotsuz, 15 dakika hazırlık süreli toplantı odası. */
     static final Resource ROOM = Resource.define(
             ResourceId.newId(0), ORHAN, "Toplantı odası", List.of(), Duration.ofMinutes(15), MEETING_ROOM);
 

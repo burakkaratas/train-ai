@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 /** Kaynağın kuralları (ADR-0031): düzen, sınırlar, sahiplik. */
 class ResourceTest {
 
-    private static Section section(String code, SeatRow... rows) {
+    private static Section section(String code, SlotRow... rows) {
         return new Section(new SectionCode(code), List.of(rows));
     }
 
@@ -30,9 +30,9 @@ class ResourceTest {
     }
 
     @Test
-    void theCapacityIsTheSeatCount() {
-        assertThat(ARENA.seatCount()).isEqualTo(25);
-        assertThat(ARENA.sections().getFirst().seatCount()).isEqualTo(20);
+    void theCapacityIsTheSlotCount() {
+        assertThat(ARENA.slotCount()).isEqualTo(25);
+        assertThat(ARENA.sections().getFirst().slotCount()).isEqualTo(20);
         assertThat(ARENA.sectionCodes()).containsExactly(new SectionCode("A"), new SectionCode("B"));
         assertThat(ARENA.ownerId()).isEqualTo(ORHAN.asProvider());
     }
@@ -44,8 +44,8 @@ class ResourceTest {
                 "INV-VAL-0006");
         assertInvalid(() -> resource(), "INV-VAL-0007");
         assertInvalid(
-                () -> resource(section("A", new SeatRow("1", 1)), section("A", new SeatRow("1", 1))), "INV-VAL-0008");
-        assertInvalid(() -> section("A", new SeatRow("1", 1), new SeatRow("1", 2)), "INV-VAL-0009");
+                () -> resource(section("A", new SlotRow("1", 1)), section("A", new SlotRow("1", 1))), "INV-VAL-0008");
+        assertInvalid(() -> section("A", new SlotRow("1", 1), new SlotRow("1", 2)), "INV-VAL-0009");
         assertInvalid(() -> new Section(new SectionCode("A"), List.of()), "INV-VAL-0017");
     }
 
@@ -64,26 +64,26 @@ class ResourceTest {
                 "INV-VAL-0025");
     }
 
-    /** Sınırlar tam değerde: 1 ve 200 koltuklu sıra geçerli, 0 ve 201 değil. */
+    /** Sınırlar tam değerde: 1 ve 200 slotlu sıra geçerli, 0 ve 201 değil. */
     @Test
-    void aRowHasBetweenOneAndTwoHundredSeats() {
-        assertThat(new SeatRow("1", 1).seats()).isEqualTo(1);
-        assertThat(new SeatRow("1", SeatRow.MAX_SEATS).seats()).isEqualTo(200);
-        assertInvalid(() -> new SeatRow("1", 0), "INV-VAL-0010");
-        assertInvalid(() -> new SeatRow("1", SeatRow.MAX_SEATS + 1), "INV-VAL-0010");
+    void aRowHasBetweenOneAndTwoHundredSlots() {
+        assertThat(new SlotRow("1", 1).slots()).isEqualTo(1);
+        assertThat(new SlotRow("1", SlotRow.MAX_SLOTS).slots()).isEqualTo(200);
+        assertInvalid(() -> new SlotRow("1", 0), "INV-VAL-0010");
+        assertInvalid(() -> new SlotRow("1", SlotRow.MAX_SLOTS + 1), "INV-VAL-0010");
     }
 
-    /** 100 sıra x 200 koltuk = 20.000 geçerli; bir koltuk daha fazlası değil. */
+    /** 100 sıra x 200 slot = 20.000 geçerli; bir slot daha fazlası değil. */
     @Test
-    void aResourceHasAtMostTwentyThousandSeats() {
-        List<SeatRow> rows = new ArrayList<>();
+    void aResourceHasAtMostTwentyThousandSlots() {
+        List<SlotRow> rows = new ArrayList<>();
         for (int row = 1; row <= 100; row++) {
-            rows.add(new SeatRow(String.valueOf(row), SeatRow.MAX_SEATS));
+            rows.add(new SlotRow(String.valueOf(row), SlotRow.MAX_SLOTS));
         }
         Section full = new Section(new SectionCode("A"), rows);
 
-        assertThat(resource(full).seatCount()).isEqualTo(Resource.MAX_SEATS);
-        assertInvalid(() -> resource(full, section("B", new SeatRow("1", 1))), "INV-VAL-0011");
+        assertThat(resource(full).slotCount()).isEqualTo(Resource.MAX_SLOTS);
+        assertInvalid(() -> resource(full, section("B", new SlotRow("1", 1))), "INV-VAL-0011");
     }
 
     @Test
@@ -93,8 +93,8 @@ class ResourceTest {
         assertInvalid(() -> new SectionCode("A:B"), "INV-VAL-0019");
         assertInvalid(() -> new SectionCode("-A"), "INV-VAL-0019");
         assertInvalid(() -> new SectionCode(String.join("", Collections.nCopies(17, "A"))), "INV-VAL-0019");
-        assertInvalid(() -> new SeatRow("1 A", 1), "INV-VAL-0020");
-        assertInvalid(() -> new SeatRow("123456789", 1), "INV-VAL-0020");
+        assertInvalid(() -> new SlotRow("1 A", 1), "INV-VAL-0020");
+        assertInvalid(() -> new SlotRow("123456789", 1), "INV-VAL-0020");
     }
 
     /** Yanıttaki fiyatlar bölüm koduna göre sıralı (EventResponse). */
@@ -117,15 +117,15 @@ class ResourceTest {
         UUID value = UUID.fromString("0193f000-0000-7000-8000-000000000001");
 
         assertThat(new ResourceId(value)).hasToString(value.toString());
-        assertThat(new SeatId(value)).hasToString(value.toString());
+        assertThat(new SlotId(value)).hasToString(value.toString());
     }
-    /** ADR-0037: koltuksuz kaynak kiralama koşuluyla olur; ikisi de yoksa 400. */
+    /** ADR-0037: slotsuz kaynak kiralama koşuluyla olur; ikisi de yoksa 400. */
     @Test
-    void aSeatlessResourceNeedsRentalTerms() {
+    void aSlotlessResourceNeedsRentalTerms() {
         Resource room = Resource.define(
                 ResourceId.newId(0), ORHAN, "Oda", List.of(), Duration.ZERO, RentalTermsTest.MEETING_ROOM);
 
-        assertThat(room.seatCount()).isZero();
+        assertThat(room.slotCount()).isZero();
         assertThat(room.rental()).isEqualTo(RentalTermsTest.MEETING_ROOM);
         assertThat(room.requireRentable()).isEqualTo(RentalTermsTest.MEETING_ROOM);
         assertInvalid(
@@ -133,14 +133,14 @@ class ResourceTest {
                 "INV-VAL-0007");
     }
 
-    /** ADR-0037: koltuklu etkinlik koltuksuz kaynakta açılmaz; kiralama koşulu olmayan kaynak doğrudan kiralanmaz. */
+    /** ADR-0037: slotlu etkinlik slotsuz kaynakta açılmaz; kiralama koşulu olmayan kaynak doğrudan kiralanmaz. */
     @Test
-    void seatsAndRentalAreRequiredWhereUsed() {
+    void slotsAndRentalAreRequiredWhereUsed() {
         Resource room = Resource.define(
                 ResourceId.newId(0), ORHAN, "Oda", List.of(), Duration.ZERO, RentalTermsTest.MEETING_ROOM);
 
-        assertRejected(room::requireSeats, Reason.CONFLICT, "INV-BUS-0015");
+        assertRejected(room::requireSlots, Reason.CONFLICT, "INV-BUS-0015");
         assertRejected(ARENA::requireRentable, Reason.CONFLICT, "INV-BUS-0014");
-        assertThatNoException().isThrownBy(ARENA::requireSeats);
+        assertThatNoException().isThrownBy(ARENA::requireSlots);
     }
 }

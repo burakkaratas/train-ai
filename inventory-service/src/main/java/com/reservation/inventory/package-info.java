@@ -1,5 +1,5 @@
 /**
- * inventory-service: etkinlik ve koltuk yönetimi.
+ * inventory-service: etkinlik ve slot yönetimi.
  *
  * <p>YENİ (Spring Framework 7 / Boot 4): Null güvenliği için JSpecify standardı.
  * {@code @NullMarked} "bu paketteki her tip, aksi belirtilmedikçe null olamaz" demektir.

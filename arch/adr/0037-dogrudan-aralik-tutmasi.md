@@ -10,16 +10,16 @@ decision-makers: [proje ekibi]
 
 ADR-0036 zaman aralığının ilk yarısını kurdu: kaynak, etkinliğin sonu, tek doluluk tablosu ve dışlama kısıtı. Bu adım
 ikinci yarısını kurar: müşteri **kaynağın kendisini** bir aralık için tutar (toplantı odası 14:00-16:00, stüdyo, kort).
-Etkinlik yok. Koltuk tutması gibi geçicidir (ADR-0032): birkaç dakika içinde satışa (step-05) dönmezse kendiliğinden
+Etkinlik yok. Slot tutması gibi geçicidir (ADR-0032): birkaç dakika içinde satışa (step-05) dönmezse kendiliğinden
 kalkar.
 
 Sorular:
 
 * Hangi kaynak doğrudan kiralanır, hangi aralıklar istenebilir, fiyat nasıl hesaplanır?
-* Koltuğu olmayan kaynak (toplantı odası) tanımlanabilir mi?
-* Tutma nerede durur: Redis'te mi (koltuk tutması gibi), doluluk tablosunda mı?
+* Slotu olmayan kaynak (toplantı odası) tanımlanabilir mi?
+* Tutma nerede durur: Redis'te mi (slot tutması gibi), doluluk tablosunda mı?
 * Süresi geçen tutma aralığı nasıl boşaltır? Dışlama kısıtı `now()` kullanamaz.
-* Süre ayarı koltuk tutmasından ayrı mı?
+* Süre ayarı slot tutmasından ayrı mı?
 
 ## Karar Etkenleri
 
@@ -38,7 +38,7 @@ Kiralama modeli:
 * **Sabit paketler** (kaynakta tanımlı "1 saat 400 TRY, yarım gün 1500 TRY")
 * **Serbest aralık, sabit fiyat** (her aralık aynı ücret)
 
-Koltuksuz kaynak:
+Slotsuz kaynak:
 
 * **İzinli; bölüm ya da kiralama koşulundan en az biri şart**
 * **Her kaynakta en az bir bölüm** (oda için uydurma bir "1 kişilik" bölüm)
@@ -54,12 +54,12 @@ Süresi geçen tutmanın temizliği:
 
 Süre ayarı:
 
-* **Tek ayar: `inventory.hold.ttl`** (koltuk ve aralık tutması aynı süre)
+* **Tek ayar: `inventory.hold.ttl`** (slot ve aralık tutması aynı süre)
 * **İki ayar** (`inventory.seat-hold.ttl`, `inventory.range-hold.ttl`)
 
 ## Karar
 
-Seçilenler: **saatlik ücret ve adım**; **koltuksuz kaynak izinli, bölüm ya da kiralama koşulu şart**; **yazarken sil ve
+Seçilenler: **saatlik ücret ve adım**; **slotsuz kaynak izinli, bölüm ya da kiralama koşulu şart**; **yazarken sil ve
 zamanlanmış temizlik**; **tek ayar `inventory.hold.ttl`**.
 
 ```http
@@ -81,18 +81,18 @@ DELETE /api/v1/resources/{id}/holds/{holdId}  204 (tutan ya da ADMIN)
   * **En kısa ve en uzun süre** adımın katı, `adım ≤ en kısa ≤ en uzun ≤ 31 gün` (`INV-VAL-0028`).
   * **Aralık** adıma hizalı (`INV-VAL-0029`), süresi sınırların içinde (`INV-VAL-0030`), gelecekte (`INV-VAL-0004`).
   * **Fiyat** süre × saatlik ücret, para biriminin kuruşuna yarım yukarı yuvarlanır (`JPY` tam sayıya).
-* **Koltuksuz kaynak** izinli, kiralama koşulu varsa. İkisi de yoksa 400 (`INV-VAL-0007`). Koltuksuz kaynakta etkinlik
+* **Slotsuz kaynak** izinli, kiralama koşulu varsa. İkisi de yoksa 400 (`INV-VAL-0007`). Slotsuz kaynakta etkinlik
   açılmaz: 409 (`INV-BUS-0015`). Kiralama koşulu olmayan kaynak tutulmaz: 409 (`INV-BUS-0014`). İkisi birden olan
-  kaynak (stüdyo: koltuklu atölye de olur, saatlik kiralama da) iki yolu da açar; etkinlik ile tutma aynı kısıtla
+  kaynak (stüdyo: slotlu atölye de olur, saatlik kiralama da) iki yolu da açar; etkinlik ile tutma aynı kısıtla
   birbirini dışlar.
 * **Tutma doluluk tablosunda**, etkinlikle aynı tabloda ve aynı dışlama kısıtında. Satır ya etkinliğin ya tutmanındır
   (`resource_occupancy_event_or_hold`). Tutma satırı tutanı, kiralanan aralığı (`booked`), fiyatı ve bitişi taşır.
   Kaplanan aralık (`period`) kiralanana hazırlık süresi eklenmiş hâlidir (`resource_occupancy_booked_within`).
 * **Kesişme** etkinlikteki gibi: `insert ... on conflict do nothing`, 0 satır 409 (`INV-BUS-0013`, kaplanan aralıkla).
-* **Bırakma** tutan ya da ADMIN; başkası için tutma "yok" (404 `INV-BUS-0012`, koltuk tutmasıyla aynı).
+* **Bırakma** tutan ya da ADMIN; başkası için tutma "yok" (404 `INV-BUS-0012`, slot tutmasıyla aynı).
 * **Program** (`GET .../schedule`) tutmayı `kind: HOLD` ile gösterir; tutanın kim olduğu görünmez. Süresi geçen tutma
   görünmez.
-* **Süre** `inventory.hold.ttl` (10 dakika), koltuk ve aralık tutması için tek ayar. `inventory.seat-hold.ttl` yeniden
+* **Süre** `inventory.hold.ttl` (10 dakika), slot ve aralık tutması için tek ayar. `inventory.seat-hold.ttl` yeniden
   adlandırıldı (henüz dağıtım yok).
 
 ### Ayrıntılar
@@ -104,19 +104,19 @@ yaygın durumu tek satırla karşılar, paket indirimleri step-05'teki fiyatland
 bağımsızdır; 1 saatle 8 saati aynı fiyata satar.
 
 **Neden "adım" (`increment`), "slot" değil?** Takvim uygulamaları zaman ızgarasına sık sık "slot" der. Ama bu
-sistemde slot, rezervasyonun tuttuğu birimin adı olacak (koltuk → slot, step-04.10, ADR-0038). Aynı sözcük iki şeyi
+sistemde slot, rezervasyonun tuttuğu birimin adıdır (step-04.10'da koltuk → slot, ADR-0038). Aynı sözcük iki şeyi
 adlandırmasın diye ızgara `incrementMinutes`.
 
 **Hizalama UTC'ye göre.** Adım günü tam böldüğünden hizalama her gün aynıdır, gece yarısından (UTC) başlar. Tam saat
 farkıyla çalışan saat dilimlerinde (Türkiye UTC+3) yerel saatler de hizalıdır. Yarım saatlik farkta (Hindistan UTC+5:30) 60
 dakikalık adım yerelde :30'a düşer; kaynağın saat dilimi gerekince eklenir (şimdilik tek ülke).
 
-**Neden koltuksuz kaynağa izin?** Toplantı odasının koltuğu satılmaz; uydurma "1 kişilik" bölüm koltuk listesinde,
+**Neden slotsuz kaynağa izin?** Toplantı odasının slotu satılmaz; uydurma "1 kişilik" bölüm slot listesinde,
 etkinlik açmada ve programda yanlış bir şey söylerdi. Ayrı kaynak türü (`Room`, `Hall`) ise aynı kaynağın iki yolu
 birden açmasını (stüdyo) engellerdi. Kural, kaynağın ne yapabildiğini alanlarından söyler: bölüm varsa etkinlik,
 kiralama koşulu varsa tutma.
 
-**Neden tablo, Redis değil?** Koltuk tutması Redis'te (ADR-0032), çünkü kural tek anahtara bakar: "bu koltuk boş mu?"
+**Neden tablo, Redis değil?** Slot tutması Redis'te (ADR-0032), çünkü kural tek anahtara bakar: "bu slot boş mu?"
 Aralıkta kural "kesişen başka aralık var mı?"; Redis'te sıralı küme ve Lua ile kurulabilirdi, ama etkinlikler tabloda.
 Kural iki yerde olsaydı tutma ile etkinlik arasındaki kesişmeyi ikisi birlikte korumalıydı; iki ayrı sistem arasında
 atomik bir denetim yok. Tek tabloda kısıt ikisini birden görür. Yük testi tablonun yettiğini gösterdi: 500 eşzamanlı istekte p95 909 ms (Doğrulama).
@@ -183,7 +183,7 @@ koşulu değişmez olsa da fiyatın kaynağı tutmadır; ileride fiyat kurallar�
 | Elle: 14:00-16:00, 15:00-17:00, 16:00-17:00, 16:30-17:30 | 201 (800 TRY), 409 (`INV-BUS-0013`, 15:00-17:15), 409 (16:00-17:15), 201 (400 TRY) |
 | Elle: 18:10-19:10, 18:00-18:30 | 400 `INV-VAL-0029`, 400 `INV-VAL-0030` |
 | Elle: tutmanın süresi elle geçirildi, aynı saat yeniden | 201: süresi geçen satır aynı işlemde silindi |
-| Elle: koltuksuz odada etkinlik | 409 `INV-BUS-0015` |
+| Elle: slotsuz odada etkinlik | 409 `INV-BUS-0015` |
 | Yük testi (yerel, `SameRangeHoldSimulation`) | 500 eşzamanlı istek: 1 kazanan, 499 × 409, 0 hata; p95 909 ms, en uzun 949 ms; seyirci p95 641 ms; ısınmada 500 ayrı saat 201 |
 
 Kır ve gör:
@@ -205,4 +205,4 @@ Kır ve gör:
 * Spring, zamanlanmış görevler: <https://docs.spring.io/spring-framework/reference/integration/scheduling.html>
 * Spring Boot, görev yürütme ve zamanlama: <https://docs.spring.io/spring-boot/reference/features/task-execution-and-scheduling.html>
 * ShedLock (tek kopyada çalışan zamanlanmış iş): <https://github.com/lukas-krecan/ShedLock>
-* İlgili: ADR-0031 (kaynak değişmez), ADR-0032 (koltuk tutması), ADR-0034 (genel model), ADR-0036 (doluluk tablosu).
+* İlgili: ADR-0031 (kaynak değişmez), ADR-0032 (slot tutması), ADR-0034 (genel model), ADR-0036 (doluluk tablosu).

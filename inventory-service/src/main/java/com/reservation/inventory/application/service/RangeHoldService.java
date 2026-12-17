@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Doğrudan aralık tutması (ADR-0037): kaynağın kendisi, bir zaman aralığı için. Kural etkinliklerle aynı tabloda ve aynı
  * kısıtta ({@link ResourceOccupancy}): tutma ile etkinlik de, iki tutma da kesişmez.
  *
- * <p><b>Neden Redis değil?</b> Koltuk tutması Redis'te (ADR-0032), çünkü 500 kişi aynı koltuğa basar ve kural tek bir
+ * <p><b>Neden Redis değil?</b> Slot tutması Redis'te (ADR-0032), çünkü 500 kişi aynı slota basar ve kural tek bir
  * anahtara bakar. Aralıkta kural "kesişen başka aralık var mı?": Redis'te sıralı küme ve Lua ile kurulabilirdi, ama
  * etkinlikler tabloda; iki yerde aynı kural senkron tutulmalıydı. Yük testi tablonun yettiğini gösterirse Redis
  * gerekmez (ADR-0034).
@@ -68,7 +68,7 @@ class RangeHoldService implements RangeHoldCommands, ExpiredHolds {
         ResourceService.find(resources, resourceId);
         RangeHold hold = occupancy
                 .findHold(resourceId, id, now)
-                // Başkasının tutması da "yok": var olduğunu bile öğrenmez (koltuk tutmasıyla aynı).
+                // Başkasının tutması da "yok": var olduğunu bile öğrenmez (slot tutmasıyla aynı).
                 .filter(found -> found.isReleasableBy(requester))
                 .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "INV-BUS-0012", id.value()));
         occupancy.releaseHold(hold.id());

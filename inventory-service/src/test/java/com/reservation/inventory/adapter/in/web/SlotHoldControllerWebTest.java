@@ -1,0 +1,116 @@
+package com.reservation.inventory.adapter.in.web;
+
+import static com.reservation.inventory.adapter.in.web.EventControllerWebTest.customer;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+import com.reservation.inventory.application.port.in.SlotHoldCommands;
+import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.SlotHold;
+import com.reservation.inventory.domain.SlotId;
+import com.reservation.platform.error.BusinessException;
+import com.reservation.platform.error.BusinessException.Reason;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+
+/** Slot tutma API'sinin HTTP çevirisi (ADR-0032). Kurallar: {@code SlotHoldTest}, {@code SlotHoldServiceTest}. */
+@WebMvcTest(SlotHoldController.class)
+class SlotHoldControllerWebTest {
+
+    /** {@code customer()} isteğinin kullanıcısı. */
+    static final UUID CUSTOMER_ID = UUID.fromString("44444444-4444-4444-8444-444444444444");
+
+    static final EventId EVENT = new EventId(UUID.fromString("019b1c3e-0000-7000-8000-000000000010"));
+    static final HoldId HOLD = new HoldId(UUID.fromString("019b1c3e-0000-7000-8000-000000000020"));
+    static final SlotId SLOT_1 = new SlotId(UUID.fromString("019b1c3e-0000-7000-8000-000000000031"));
+    static final SlotId SLOT_2 = new SlotId(UUID.fromString("019b1c3e-0000-7000-8000-000000000032"));
+    static final Instant EXPIRES = Instant.parse("2026-12-14T10:10:00Z");
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @MockitoBean
+    SlotHoldCommands commands;
+
+    @Test
+    void holdReturns201WithTheHoldAndItsAddress() {
+        given(commands.hold(any(), any(), any()))
+                .willReturn(new SlotHold(HOLD, EVENT, CUSTOMER_ID, List.of(SLOT_1, SLOT_2), EXPIRES));
+
+        assertThat(mvc.post()
+                        .with(customer())
+                        .uri("/api/v1/events/{id}/holds", EVENT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"slotIds\":[\"%s\",\"%s\"]}".formatted(SLOT_1, SLOT_2)))
+                .hasStatus(201)
+                .hasHeader("Location", "http://localhost/api/v1/events/%s/holds/%s".formatted(EVENT, HOLD))
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"id":"%s","eventId":"%s","slotIds":["%s","%s"],"expiresAt":"2026-12-14T10:10:00Z"}
+                        """.formatted(HOLD, EVENT, SLOT_1, SLOT_2));
+        then(commands).should().hold(EVENT, List.of(SLOT_1, SLOT_2), Requester.user(CUSTOMER_ID));
+    }
+
+    @Test
+    void theSlotsMustBeGiven() {
+        assertThat(mvc.post()
+                        .with(customer())
+                        .uri("/api/v1/events/{id}/holds", EVENT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .hasStatus(400)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("PLT-VAL-0001");
+        verifyNoInteractions(commands);
+    }
+
+    @Test
+    void aTakenSlotIs409() {
+        given(commands.hold(any(), any(), any()))
+                .willThrow(new BusinessException(Reason.CONFLICT, "INV-BUS-0011", SLOT_1));
+
+        assertThat(mvc.post()
+                        .with(customer())
+                        .uri("/api/v1/events/{id}/holds", EVENT)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"slotIds\":[\"%s\"]}".formatted(SLOT_1)))
+                .hasStatus(409)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("INV-BUS-0011");
+    }
+
+    @Test
+    void releaseReturns204() {
+        assertThat(mvc.delete().with(customer()).uri("/api/v1/events/{id}/holds/{hold}", EVENT, HOLD))
+                .hasStatus(204);
+        then(commands).should().release(EVENT, HOLD, Requester.user(CUSTOMER_ID));
+    }
+
+    @Test
+    void releasingSomeoneElsesHoldIs404() {
+        willThrow(new BusinessException(Reason.NOT_FOUND, "INV-BUS-0012", HOLD.value()))
+                .given(commands)
+                .release(any(), any(), any());
+
+        assertThat(mvc.delete().with(customer()).uri("/api/v1/events/{id}/holds/{hold}", EVENT, HOLD))
+                .hasStatus(404)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("INV-BUS-0012");
+    }
+}

@@ -4,9 +4,9 @@ import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.RentalTerms;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
-import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.SlotRow;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
@@ -72,8 +72,8 @@ class ResourceEntity implements Persistable<UUID> {
         RentalTerms terms = resource.rental();
         this.rental = terms == null ? null : RentalEmbeddable.from(terms);
         for (Section section : resource.sections()) {
-            for (SeatRow row : section.rows()) {
-                rows.add(new ResourceRowEmbeddable(section.code().value(), row.label(), (short) row.seats()));
+            for (SlotRow row : section.rows()) {
+                rows.add(new ResourceRowEmbeddable(section.code().value(), row.label(), (short) row.slots()));
             }
         }
         this.isNew = true;
@@ -84,11 +84,11 @@ class ResourceEntity implements Persistable<UUID> {
     }
 
     Resource toDomain() {
-        Map<String, List<SeatRow>> bySection = new LinkedHashMap<>();
+        Map<String, List<SlotRow>> bySection = new LinkedHashMap<>();
         for (ResourceRowEmbeddable row : rows) {
             bySection
                     .computeIfAbsent(row.section(), section -> new ArrayList<>())
-                    .add(new SeatRow(row.label(), row.seats()));
+                    .add(new SlotRow(row.label(), row.slots()));
         }
         List<Section> sections = bySection.entrySet().stream()
                 .map(entry -> new Section(new SectionCode(entry.getKey()), entry.getValue()))

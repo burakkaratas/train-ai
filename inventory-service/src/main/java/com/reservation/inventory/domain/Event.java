@@ -18,7 +18,7 @@ import java.util.Objects;
  *   <li>Ad boş olamaz.
  *   <li><b>Kaynak ve fiyat (ADR-0031):</b> etkinlik bir kaynakta açılır; kaynağın her bölümüne bir fiyat verilir, kaynakta
  *       olmayan bölüme verilmez. Fiyatların hepsi aynı para biriminde. Sağlayıcı yalnızca kendi kaynağını kullanır.
- *       Kapasite saklanmaz: kaynağın koltuk sayısıdır.
+ *       Kapasite saklanmaz: kaynağın slot sayısıdır.
  *   <li>Başlangıç zamanı gelecekte olmalıdır (oluşturma ve erteleme). Bitiş başlangıçtan sonradır; erteleme süreyi korur,
  *       bitiş de aynı kadar kayar.
  *   <li><b>Kaynakta çakışma yok (ADR-0036):</b> yayınlanmış etkinlik kaynağı {@link #occupancyOn} aralığı için kaplar;
@@ -89,7 +89,7 @@ public record Event(
             List<SectionPrice> prices,
             Instant now) {
         resource.requireUsableBy(requester);
-        resource.requireSeats();
+        resource.requireSlots();
         Map<SectionCode, Money> bySection = new HashMap<>();
         for (SectionPrice price : prices) {
             if (!resource.sectionCodes().contains(price.section())) {
@@ -158,8 +158,8 @@ public record Event(
     }
 
     /**
-     * Bu etkinlikte şimdi koltuk tutulabilir mi (ADR-0032)? Yalnızca yayınlanmış ve henüz başlamamış etkinlikte. Taslağın
-     * koltuğu yok, iptal edilmişin satışı yok, başlamışın yeri kalmadı.
+     * Bu etkinlikte şimdi slot tutulabilir mi (ADR-0032)? Yalnızca yayınlanmış ve henüz başlamamış etkinlikte. Taslağın
+     * slotu yok, iptal edilmişin satışı yok, başlamışın yeri kalmadı.
      */
     public void requireHoldable(Instant now) {
         if (status != EventStatus.PUBLISHED) {

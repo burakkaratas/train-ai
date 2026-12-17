@@ -18,7 +18,7 @@ zaman aralığının ilk yarısını kurar:
 * kaynağın **programı** okunur (`GET /api/v1/resources/{id}/schedule`).
 
 Doğrudan aralık tutması (toplantı odasını 14:00-16:00 için tutmak) ve yük testi step-04.9'da (ADR-0037), havuzdan adet
-step-04.11'de (ADR-0039); araya step-04.10 girdi: koltuk yerine slot (ADR-0038).
+step-04.12'de (ADR-0040); araya step-04.10 (koltuk yerine slot, ADR-0038) ve step-04.11 (altyapı klasörü, ADR-0039) girdi.
 
 Kural birden çok satıra bakar ("bu aralıkla kesişen başka satır var mı?"). Tek satırın `check`'i ya da tek aggregate onu
 koruyamaz. Aynı anda gelen iki yayınlamanın ikisi de "boş" görüp yazarsa kaynakta iki seans olur. Kural nerede, nasıl
@@ -65,7 +65,7 @@ create table resource_occupancy (
 ```
 
 * **Yayınlama** etkinliği kaplar: `insert ... on conflict do nothing`. Kesişen satır varsa 0 satır yazılır, use case
-  409 (`INV-BUS-0013`) fırlatır, işlem geri alınır: etkinlik taslak kalır, koltuk oluşmaz.
+  409 (`INV-BUS-0013`) fırlatır, işlem geri alınır: etkinlik taslak kalır, slot oluşmaz.
 * **Erteleme** (yayınlanmış): eski aralık silinir, yenisi yazılır; ikisi aynı işlemde. Yeni aralık başka bir etkinlikle
   kesişirse 409 ve geri alma: eski aralık geri gelir. Etkinliğin eski aralığı yenisiyle kesişebilir (bir saat ileri
   almak): önce silindiği için kendisiyle çakışmaz. Süre korunur, bitiş de kayar.
@@ -135,8 +135,8 @@ her etkinlikte tekrarlanır ve unutulurdu; sabit süre (her etkinlik 2 saat) top
 ayıramazdı. Yalnızca bitiş (hazırlık yok) seçilseydi sağlayıcı boşluğu elle bırakır, unutursa iki seans arka arkaya
 yayınlanırdı.
 
-**Yayınlama sırası.** Önce durum (`DRAFT` → `PUBLISHED`), sonra doluluk, sonra koltuklar; üçü aynı işlemde. Doluluk
-koltuklardan önce: çakışmada 20.000 koltuk boşuna yazılmaz.
+**Yayınlama sırası.** Önce durum (`DRAFT` → `PUBLISHED`), sonra doluluk, sonra slotlar; üçü aynı işlemde. Doluluk
+slotlardan önce: çakışmada 20.000 slot boşuna yazılmaz.
 
 ## Sonuçlar
 
@@ -182,7 +182,7 @@ Kır ve gör (`ResourceOccupancyIT`, 5 test):
   <https://www.postgresql.org/docs/18/sql-insert.html#SQL-ON-CONFLICT>
 * `btree_gist`: <https://www.postgresql.org/docs/18/btree-gist.html>
 * Güvenilir eklentiler: <https://www.postgresql.org/docs/18/sql-createextension.html>
-* İlgili: ADR-0023 (şema ve roller), ADR-0028 (satır kilidi), ADR-0031 (koltuk modeli), ADR-0034 (genel model).
+* İlgili: ADR-0023 (şema ve roller), ADR-0028 (satır kilidi), ADR-0031 (slot modeli), ADR-0034 (genel model).
 
 **Güncelleme (step-04.9, [ADR-0037](0037-dogrudan-aralik-tutmasi.md)):** doluluk tablosuna tutma satırları eklendi
 (`V7`: tutan, kiralanan aralık, fiyat, bitiş; satır ya etkinliğin ya tutmanın). Yazan her işlem önce kesişen süresi geçmiş

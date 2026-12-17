@@ -11,7 +11,7 @@ import java.util.UUID;
 /**
  * Bir etkinliğin API görünümü. Domain nesnesi doğrudan JSON'a çevrilmez.
  *
- * @param prices bölüm başına fiyat, bölüm koduna göre sıralı (ADR-0031). Kapasite yok: kaynağın koltuk sayısı
+ * @param prices bölüm başına fiyat, bölüm koduna göre sıralı (ADR-0031). Kapasite yok: kaynağın slot sayısı
  *     ({@code GET /api/v1/resources/{resourceId}}).
  * @param version tek etkinlik yanıtlarında {@code ETag} başlığının değeri (ADR-0028). Listede başlık yok; istemci
  *     sürümü buradan okur ve {@code If-Match: "<version>"} olarak gönderir.

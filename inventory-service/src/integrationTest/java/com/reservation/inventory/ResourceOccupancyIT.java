@@ -68,7 +68,7 @@ class ResourceOccupancyIT {
         requests.shutdownNow();
     }
 
-    /** Aynı saatte iki etkinlik: ilk yayınlanan kazanır, ikincisi 409 alır ve taslak kalır; koltuğu oluşmaz. */
+    /** Aynı saatte iki etkinlik: ilk yayınlanan kazanır, ikincisi 409 alır ve taslak kalır; slotu oluşmaz. */
     @Test
     void theSecondOverlappingEventIsRejectedAndStaysADraft() {
         UUID hall = TestEvents.resource(client, orhan);
@@ -86,7 +86,7 @@ class ResourceOccupancyIT {
         assertThat(jdbc.queryForObject("select status from event where id = ?::uuid", String.class, second))
                 .isEqualTo("DRAFT");
         assertThat(jdbc.queryForObject(
-                        "select count(*) from event_seat where event_id = ?::uuid", Integer.class, second))
+                        "select count(*) from event_slot where event_id = ?::uuid", Integer.class, second))
                 .isZero();
     }
 

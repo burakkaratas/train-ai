@@ -10,9 +10,10 @@ arch/
 ├── services.md      # servis haritası: bounded context'ler, context map, portlar
 ├── testing.md       # test stratejisi: test türleri, kurallar, araçlar
 ├── adr/             # Mimari Karar Kayıtları (Architecture Decision Records)
-│   ├── README.md    # ADR indeksi ve durumları
+│   ├── README.md    # nasıl ADR eklenir; indeks ADR-0000'da
 │   ├── template.md  # MADR şablonu (Türkçe)
-│   └── NNNN-*.md    # kararlar
+│   └── NNNN-*.md    # kararlar (0000: proje ilkeleri ve indeks)
+├── ai/              # Çalışma yöntemleri, Konsey
 └── steps/           # her adımın öğretici anlatımı
 ```
 

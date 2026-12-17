@@ -49,7 +49,7 @@ class EventTableIT {
     void deleteRows() {
         String events = "(select id from event where resource_id = ?)";
         jdbc.update("delete from resource_occupancy where resource_id = ?", resource);
-        jdbc.update("delete from event_seat where event_id in " + events, resource);
+        jdbc.update("delete from event_slot where event_id in " + events, resource);
         jdbc.update("delete from event_price where event_id in " + events, resource);
         jdbc.update("delete from event where resource_id = ?", resource);
         jdbc.update("delete from resource_row where resource_id = ?", resource);
@@ -168,7 +168,7 @@ class EventTableIT {
         assertViolation(FOREIGN_KEY_VIOLATION, () -> insert("Konser", UUID.randomUUID(), "DRAFT"));
     }
 
-    /** Sıra: bölüm kodu ve sıra adı biçimi, koltuk sayısı 1-200. */
+    /** Sıra: bölüm kodu ve sıra adı biçimi, slot sayısı 1-200. */
     @Test
     void resourceRowsAreChecked() {
         row(0, "A", "1", 200);
@@ -188,28 +188,28 @@ class EventTableIT {
         assertViolation(CHECK_VIOLATION, () -> jdbc.update(sql, event, "B", BigDecimal.ONE, "try"));
     }
 
-    /** Koltuğun kimliği veritabanında üretilir (UUID v7), durumu AVAILABLE başlar; bilinmeyen durum reddedilir. */
+    /** Slotun kimliği veritabanında üretilir (UUID v7), durumu AVAILABLE başlar; bilinmeyen durum reddedilir. */
     @Test
-    void seatsGetAnIdAndStartAvailable() {
+    void slotsGetAnIdAndStartAvailable() {
         UUID event = insert("Konser", resource, "PUBLISHED");
-        String sql = "insert into event_seat (event_id, section, row_position, row_label, number)"
+        String sql = "insert into event_slot (event_id, section, row_position, row_label, number)"
                 + " values (?, 'A', 0, '1', ?)";
         jdbc.update(sql, event, 1);
 
-        assertThat(jdbc.queryForObject("select status from event_seat where event_id = ?", String.class, event))
+        assertThat(jdbc.queryForObject("select status from event_slot where event_id = ?", String.class, event))
                 .isEqualTo("AVAILABLE");
         assertThat(jdbc.queryForObject(
-                        "select uuid_extract_version(id) from event_seat where event_id = ?", Integer.class, event))
+                        "select uuid_extract_version(id) from event_slot where event_id = ?", Integer.class, event))
                 .isEqualTo(7);
         assertViolation(CHECK_VIOLATION, () -> jdbc.update(sql, event, 0));
         assertViolation(
-                CHECK_VIOLATION, () -> jdbc.update("update event_seat set status = 'HELD' where event_id = ?", event));
+                CHECK_VIOLATION, () -> jdbc.update("update event_slot set status = 'HELD' where event_id = ?", event));
         // Tutma (ADR-0032): üç sütun birlikte dolu ya da birlikte boş; HELD yazılmaz, süreden hesaplanır.
         assertViolation(
                 CHECK_VIOLATION,
-                () -> jdbc.update("update event_seat set hold_id = ? where event_id = ?", UUID.randomUUID(), event));
+                () -> jdbc.update("update event_slot set hold_id = ? where event_id = ?", UUID.randomUUID(), event));
         jdbc.update(
-                "update event_seat set hold_id = ?, hold_owner = ?, held_until = now() where event_id = ?",
+                "update event_slot set hold_id = ?, hold_owner = ?, held_until = now() where event_id = ?",
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 event);
@@ -230,14 +230,14 @@ class EventTableIT {
         return id;
     }
 
-    private void row(int position, String section, String label, int seats) {
+    private void row(int position, String section, String label, int slots) {
         jdbc.update(
-                "insert into resource_row (resource_id, position, section, label, seats) values (?, ?, ?, ?, ?)",
+                "insert into resource_row (resource_id, position, section, label, slots) values (?, ?, ?, ?, ?)",
                 resource,
                 position,
                 section,
                 label,
-                seats);
+                slots);
     }
 
     /** Kiralanan aralık {@code from}'da başlar. */

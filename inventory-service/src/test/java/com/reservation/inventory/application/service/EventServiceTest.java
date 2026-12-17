@@ -6,21 +6,21 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
 import com.reservation.inventory.application.port.in.EventQueries.EventPage;
-import com.reservation.inventory.application.port.in.EventQueries.SectionSeats;
+import com.reservation.inventory.application.port.in.EventQueries.SectionSlots;
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
-import com.reservation.inventory.domain.EventSeat;
+import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
-import com.reservation.inventory.domain.SeatRow;
-import com.reservation.inventory.domain.SeatStatus;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SectionPrice;
+import com.reservation.inventory.domain.SlotRow;
+import com.reservation.inventory.domain.SlotStatus;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -63,18 +63,18 @@ class EventServiceTest {
     final InMemoryEventRepository events = new InMemoryEventRepository();
     final InMemoryResourceOccupancy occupancy = new InMemoryResourceOccupancy(events);
     final ResourceService resourceService = new ResourceService(resources, occupancy, clock);
-    final InMemoryEventSeatRepository eventSeats = new InMemoryEventSeatRepository(resources);
-    final InMemorySeatHoldStore holds = new InMemorySeatHoldStore(clock);
-    final EventService service = new EventService(events, resources, eventSeats, occupancy, holds, clock);
+    final InMemoryEventSlotRepository eventSlots = new InMemoryEventSlotRepository(resources);
+    final InMemorySlotHoldStore holds = new InMemorySlotHoldStore(clock);
+    final EventService service = new EventService(events, resources, eventSlots, occupancy, holds, clock);
 
-    /** Kaynak: A bölümü 2 sıra (3 + 2 koltuk), B bölümü 1 sıra (4). */
+    /** Kaynak: A bölümü 2 sıra (3 + 2 slot), B bölümü 1 sıra (4). */
     Resource resource(Requester owner) {
         return resourceService.define(
                 new DefineResourceCommand(
                         "Ankara Arena",
                         List.of(
-                                new Section(new SectionCode("A"), List.of(new SeatRow("1", 3), new SeatRow("2", 2))),
-                                new Section(new SectionCode("B"), List.of(new SeatRow("1", 4)))),
+                                new Section(new SectionCode("A"), List.of(new SlotRow("1", 3), new SlotRow("2", 2))),
+                                new Section(new SectionCode("B"), List.of(new SlotRow("1", 4)))),
                         Duration.ofMinutes(30),
                         null),
                 owner);
@@ -224,30 +224,30 @@ class EventServiceTest {
         assertThat(service.list(null, 2, ORHAN).items()).hasSize(2);
     }
 
-    /** ADR-0031: koltuklar yayınlanınca kaynağın düzeninden oluşur, bölüm bölüm okunur. */
+    /** ADR-0031: slotlar yayınlanınca kaynağın düzeninden oluşur, bölüm bölüm okunur. */
     @Test
-    void publishingCreatesTheSeatsFromTheResource() {
+    void publishingCreatesTheSlotsFromTheResource() {
         EventId id = create("Konser", ORHAN).id();
-        assertRejected(() -> service.seats(id, new SectionCode("A"), ORHAN), Reason.CONFLICT, "INV-BUS-0008");
+        assertRejected(() -> service.slots(id, new SectionCode("A"), ORHAN), Reason.CONFLICT, "INV-BUS-0008");
 
         service.publish(id, ANY, ORHAN);
-        SectionSeats a = service.seats(id, new SectionCode("A"), AYSE);
+        SectionSlots a = service.slots(id, new SectionCode("A"), AYSE);
 
         assertThat(a.price()).isEqualTo(Money.of(new BigDecimal("100"), "TRY"));
-        assertThat(a.seats())
-                .extracting(seat -> seat.row() + "-" + seat.number())
+        assertThat(a.slots())
+                .extracting(slot -> slot.row() + "-" + slot.number())
                 .containsExactly("1-1", "1-2", "1-3", "2-1", "2-2");
-        assertThat(a.seats()).extracting(EventSeat::status).containsOnly(SeatStatus.AVAILABLE);
-        assertThat(service.seats(id, new SectionCode("B"), AYSE).seats()).hasSize(4);
+        assertThat(a.slots()).extracting(EventSlot::status).containsOnly(SlotStatus.AVAILABLE);
+        assertThat(service.slots(id, new SectionCode("B"), AYSE).slots()).hasSize(4);
     }
 
     @Test
-    void seatsOfAnUnknownSectionOrAnInvisibleEventAreNotListed() {
+    void slotsOfAnUnknownSectionOrAnInvisibleEventAreNotListed() {
         EventId id = create("Konser", ORHAN).id();
-        assertRejected(() -> service.seats(id, new SectionCode("A"), ZEYNEP), Reason.NOT_FOUND, "INV-BUS-0001");
+        assertRejected(() -> service.slots(id, new SectionCode("A"), ZEYNEP), Reason.NOT_FOUND, "INV-BUS-0001");
 
         service.publish(id, ANY, ORHAN);
-        assertThatThrownBy(() -> service.seats(id, new SectionCode("C"), AYSE))
+        assertThatThrownBy(() -> service.slots(id, new SectionCode("C"), AYSE))
                 .isInstanceOfSatisfying(
                         ValidationException.class,
                         invalid -> assertThat(invalid.code()).isEqualTo("INV-VAL-0013"));

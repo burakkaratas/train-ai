@@ -10,7 +10,7 @@ decision-makers: [proje ekibi]
 
 Bilet rezervasyon sistemi; etkinlik kataloğu, rezervasyon, ödeme ve bildirim gibi farklı sorumluluklar içerir.
 Bu sorumlulukların farklı ölçeklenme ihtiyaçları ve farklı hata davranışları vardır. Örneğin satış açıldığında
-koltuk sorgusu ve tutma işlemi patlar, ödeme sağlayıcısı ise yavaşlayabilir veya çökebilir.
+slot sorgusu ve tutma işlemi patlar, ödeme sağlayıcısı ise yavaşlayabilir veya çökebilir.
 
 Bu öğreticinin amacı; servisler arası iletişimi (HTTP Interface, Kafka), dağıtık tutarlılığı (saga, outbox),
 dayanıklılığı (resilience) ve dağıtık gözlemlenebilirliği öğrenmektir. Bu konular ancak birden fazla süreç

@@ -115,15 +115,15 @@ class EventApiIT {
     }
 
     /**
-     * Koltuklar yayınlanınca kaynağın düzeninden oluşur (ADR-0031): taslakta yok (409), yayından sonra bölüm bölüm, sıra ve
-     * numara sırasıyla, fiyatıyla. Kaynağı ve koltukları müşteri de görür.
+     * Slotlar yayınlanınca kaynağın düzeninden oluşur (ADR-0031): taslakta yok (409), yayından sonra bölüm bölüm, sıra ve
+     * numara sırasıyla, fiyatıyla. Kaynağı ve slotları müşteri de görür.
      */
     @Test
-    void seatsAreCreatedWhenTheEventIsPublished() {
+    void slotsAreCreatedWhenTheEventIsPublished() {
         String id = TestEvents.create(client, token);
         String ayse = ReservationKeycloak.accessToken("ayse");
         client.get()
-                .uri("/api/v1/events/{id}/sections/A/seats", id)
+                .uri("/api/v1/events/{id}/sections/A/slots", id)
                 .headers(headers -> headers.setBearerAuth(token))
                 .exchange()
                 .expectStatus()
@@ -140,28 +140,28 @@ class EventApiIT {
                 .isOk();
 
         client.get()
-                .uri("/api/v1/events/{id}/sections/A/seats", id)
+                .uri("/api/v1/events/{id}/sections/A/slots", id)
                 .headers(headers -> headers.setBearerAuth(ayse))
                 .exchange()
                 .expectBody()
                 .jsonPath("$.price.amount")
                 .isEqualTo(750.0)
-                .jsonPath("$.seats.length()")
+                .jsonPath("$.slots.length()")
                 .isEqualTo(20)
-                .jsonPath("$.seats[0].row")
+                .jsonPath("$.slots[0].row")
                 .isEqualTo("1")
-                .jsonPath("$.seats[19].row")
+                .jsonPath("$.slots[19].row")
                 .isEqualTo("2")
-                .jsonPath("$.seats[19].number")
+                .jsonPath("$.slots[19].number")
                 .isEqualTo(10)
-                .jsonPath("$.seats[*].status")
+                .jsonPath("$.slots[*].status")
                 .value(statuses -> assertThat(statuses.toString()).doesNotContain("SOLD"));
         client.get()
-                .uri("/api/v1/events/{id}/sections/B/seats", id)
+                .uri("/api/v1/events/{id}/sections/B/slots", id)
                 .headers(headers -> headers.setBearerAuth(ayse))
                 .exchange()
                 .expectBody()
-                .jsonPath("$.seats.length()")
+                .jsonPath("$.slots.length()")
                 .isEqualTo(5);
     }
 }

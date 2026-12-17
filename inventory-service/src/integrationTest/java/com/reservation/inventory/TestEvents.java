@@ -15,7 +15,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 /**
  * IT'lerin ortak hazırlığı, HTTP üzerinden (ADR-0031): etkinlik bir kaynakta açılır, kaynağın her bölümüne fiyat verilir.
  *
- * <p>Test kaynağı: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 koltuk.
+ * <p>Test kaynağı: A bölümü 2 sıra (10 + 10), B bölümü 1 sıra (5); 25 slot.
  */
 final class TestEvents {
 
@@ -32,8 +32,8 @@ final class TestEvents {
 
     private TestEvents() {}
 
-    private static Map<String, Object> row(String label, int seats) {
-        return Map.of("label", label, "seats", seats);
+    private static Map<String, Object> row(String label, int slots) {
+        return Map.of("label", label, "slots", slots);
     }
 
     /** {@code token}'ın sahibi olduğu yeni bir test kaynağı. */

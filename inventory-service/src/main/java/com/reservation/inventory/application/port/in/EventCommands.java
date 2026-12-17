@@ -34,7 +34,7 @@ public interface EventCommands {
     Event create(CreateEventCommand command, Requester requester);
 
     /**
-     * Yayınlanan etkinliğin koltukları kaynağından oluşur (ADR-0031). Etkinlik kaynağı kaplar (ADR-0036): aynı kaynakta
+     * Yayınlanan etkinliğin slotları kaynağından oluşur (ADR-0031). Etkinlik kaynağı kaplar (ADR-0036): aynı kaynakta
      * kesişen yayınlanmış etkinlik varsa 409 ({@code INV-BUS-0013}), etkinlik taslak kalır.
      */
     Event publish(EventId id, ExpectedVersion expected, Requester requester);

@@ -3,7 +3,7 @@
 #   docker compose up -d            her şeyi başlat
 #   docker compose up -d keycloak   sadece Keycloak (ve bağımlı olduğu veritabanı)
 #   docker compose up -d postgres   sadece servislerin veritabanı
-#   docker compose up -d redis      sadece servislerin Redis'i (önbellek, koltuk tutma)
+#   docker compose up -d redis      sadece servislerin Redis'i (önbellek, slot tutma)
 #   docker compose down             durdur (veriler volume'de kalır)
 #   docker compose down -v          durdur ve verileri sil (realm dosyası ve postgres/init betikleri bir sonraki
 #                                   açılışta yeniden çalışır)

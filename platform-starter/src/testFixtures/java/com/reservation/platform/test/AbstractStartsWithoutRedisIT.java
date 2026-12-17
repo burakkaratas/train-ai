@@ -19,7 +19,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  * class StartsWithoutRedisIT extends AbstractStartsWithoutRedisIT {}
  * }</pre>
  *
- * <p>Redis kapalıyken hata yanıtları ve koltuk tutma tabloyla çalışır (ADR-0030, ADR-0032), ama servis açılırken hata
+ * <p>Redis kapalıyken hata yanıtları ve slot tutma tabloyla çalışır (ADR-0030, ADR-0032), ama servis açılırken hata
  * kataloğunun duyuru aboneliği kurulamıyor, Spring uygulamayı kapatıyordu. Yük testinde Redis durdurulup servis yeniden
  * başlatılınca görüldü. Şimdi abonelik arka planda yeniden denenir; servis istek alır, sağlık durumu Redis yüzünden
  * {@code DOWN} (503) döner.

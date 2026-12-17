@@ -115,7 +115,7 @@ public abstract class AbstractRedisIsolationIT {
                 .isEqualTo(Status.UP);
     }
 
-    /** Sunucunun ayarları (redis/start.sh): koltuk tutması sessizce kaybolmaz; yeniden başlayınca Redis boş açılır. */
+    /** Sunucunun ayarları (redis/start.sh): slot tutması sessizce kaybolmaz; yeniden başlayınca Redis boş açılır. */
     @Test
     void serverNeverEvictsNorPersists() {
         RedisClient client = RedisClient.create(RedisURI.builder()

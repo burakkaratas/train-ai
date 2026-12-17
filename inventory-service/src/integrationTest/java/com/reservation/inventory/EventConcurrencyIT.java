@@ -13,10 +13,10 @@ import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
-import com.reservation.inventory.domain.SeatRow;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SectionPrice;
+import com.reservation.inventory.domain.SlotRow;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.test.ReservationKeycloak;
 import java.math.BigDecimal;
@@ -102,7 +102,7 @@ class EventConcurrencyIT {
         Resource resource = resources.define(
                 new DefineResourceCommand(
                         "Kaynak",
-                        List.of(new Section(new SectionCode("A"), List.of(new SeatRow("1", 10)))),
+                        List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 10)))),
                         Duration.ZERO,
                         null),
                 PROVIDER);

@@ -175,7 +175,7 @@ Mutasyon testi:
 * İyi: istemci isterse okuduğu hâli korur (`If-Match`); bilmeyen istemci eskisi gibi çalışır.
 * İyi: sürüm her yanıtta; kilidi atlayan bir yol da eski hâli yazamaz.
 * İyi: testlerin hata yakaladığı ölçülür; yaşayan mutasyon raporda satırıyla görünür.
-* Kötü: kilit yük altında bekletir. Aynı etkinliğe saniyede çok sayıda değişiklik beklenmiyor; booking'deki koltuk
+* Kötü: kilit yük altında bekletir. Aynı etkinliğe saniyede çok sayıda değişiklik beklenmiyor; booking'deki slot
   stoğu gibi sıcak satırlar için step-04 ve sonrasında ayrı karar gerekir.
 * Kötü: `If-Match` isteğe bağlı olduğu için istemci göndermezse ekrandaki eski hâl korunmaz. Zorunlu yapmak
   istemcileri kırar; ileride `428` ile zorunlu hâle getirilebilir.
@@ -282,7 +282,7 @@ Mutasyon testi:
 ## Ek Bilgiler
 
 * **İlgili kararlar:** ADR-0024 (kalıcılık, işlem sınırı use case), ADR-0014 (görünürlük), ADR-0016 (hata modeli),
-  ADR-0015 (API sözleşmesi), ADR-0019 (kapsam). Sonraki: step-04 (Redis; koltuk stoğu gibi sıcak satırlar).
+  ADR-0015 (API sözleşmesi), ADR-0019 (kapsam). Sonraki: step-04 (Redis; slot stoğu gibi sıcak satırlar).
 * **Kaynaklar:**
   * [PostgreSQL: Explicit Locking (row-level locks, `FOR NO KEY UPDATE`)](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS)
   * [PostgreSQL: `lock_timeout`](https://www.postgresql.org/docs/current/runtime-config-client.html#GUC-LOCK-TIMEOUT)

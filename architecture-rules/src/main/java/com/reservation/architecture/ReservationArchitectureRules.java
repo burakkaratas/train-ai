@@ -141,7 +141,7 @@ public final class ReservationArchitectureRules {
 
     /**
      * Redis (Spring Data Redis, Lettuce) yalnızca Redis adapter'ında ({@code adapter.out.redis}) kullanılır (ADR-0029).
-     * Anahtar adları, süreler ve Redis'in hataları adapter'da kalır; use case yalnızca portu bilir ("koltuğu tut").
+     * Anahtar adları, süreler ve Redis'in hataları adapter'da kalır; use case yalnızca portu bilir ("slotu tut").
      */
     @ArchTest
     public static final ArchRule REDIS_STAYS_IN_ITS_ADAPTER = noClasses()

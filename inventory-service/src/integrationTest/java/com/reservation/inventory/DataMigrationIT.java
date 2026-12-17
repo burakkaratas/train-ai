@@ -18,7 +18,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * {@code V3__venue_and_seats.sql} (ADR-0031), {@code V5__rename_organizer_to_provider.sql} (ADR-0035) ve
- * {@code V6__resource_and_occupancy.sql} (ADR-0036) var olan veriyi taşır. Servisin şeması zaten en son sürümde; bu test
+ * {@code V6__resource_and_occupancy.sql} (ADR-0036) ve {@code V8__seat_to_slot.sql} (ADR-0038) var olan veriyi taşır. Servisin şeması zaten en son sürümde; bu test
  * kendi boş PostgreSQL'ini açar, göçleri V2'ye kadar çalıştırır, step-04.2'deki biçimde etkinlikler ekler, sonra
  * sınanan göçe kadar çalıştırır. Yalnızca servisin göçleri ({@code db/migration}) ve yöneticinin kurduğu eklenti; platformun
  * tablosu ve rolleri burada gerekmez.
@@ -142,6 +142,33 @@ class DataMigrationIT {
         assertThat(count("select count(*) from information_schema.tables where table_name like 'venue%'"))
                 .isZero();
         assertThat(count("select count(*) from pg_constraint where conname ~ 'venue|organizer'"))
+                .isZero();
+    }
+
+    /**
+     * {@code V8}: koltuk slot olur (ADR-0038). Yayınlanmış etkinliğin satırları ve sıranın sayısı yerinde kalır; eski ad
+     * ne tabloda ne sütunda ne kısıtta ne indekste kalır.
+     */
+    @Test
+    void seatsBecomeSlotsWithTheirData() {
+        UUID published = insertOldEvent("İzmir Arena", 30, "PUBLISHED");
+
+        flyway("latest").migrate();
+
+        assertThat(count("select count(*) from event_slot where event_id = ?", published))
+                .isEqualTo(30);
+        assertThat(count(
+                        "select coalesce(sum(r.slots), 0) from resource_row r join event e"
+                                + " on e.resource_id = r.resource_id where e.id = ?",
+                        published))
+                .isEqualTo(30);
+        assertThat(count("select count(*) from information_schema.tables where table_name like '%seat%'"))
+                .isZero();
+        assertThat(count("select count(*) from information_schema.columns where column_name like '%seat%'"))
+                .isZero();
+        assertThat(count("select count(*) from pg_constraint where conname ~ 'seat'"))
+                .isZero();
+        assertThat(count("select count(*) from pg_indexes where indexname ~ 'seat'"))
                 .isZero();
     }
 

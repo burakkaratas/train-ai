@@ -11,19 +11,19 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import com.reservation.inventory.application.port.in.EventCommands;
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
 import com.reservation.inventory.application.port.in.EventQueries;
-import com.reservation.inventory.application.port.in.EventQueries.SectionSeats;
+import com.reservation.inventory.application.port.in.EventQueries.SectionSlots;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
-import com.reservation.inventory.domain.EventSeat;
+import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.ResourceId;
-import com.reservation.inventory.domain.SeatId;
-import com.reservation.inventory.domain.SeatStatus;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SectionPrice;
+import com.reservation.inventory.domain.SlotId;
+import com.reservation.inventory.domain.SlotStatus;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -133,20 +133,20 @@ class EventControllerWebTest {
 
     /** Fiyat {@code 750.00} olarak yazılır: sayı, kuruşuyla. */
     @Test
-    void sectionSeatsCarryThePriceOnce() {
-        given(queries.seats(eq(ID), eq(new SectionCode("A")), any()))
-                .willReturn(new SectionSeats(
+    void sectionSlotsCarryThePriceOnce() {
+        given(queries.slots(eq(ID), eq(new SectionCode("A")), any()))
+                .willReturn(new SectionSlots(
                         new SectionCode("A"),
                         Money.of(new BigDecimal("750"), "TRY"),
-                        List.of(new EventSeat(
-                                new SeatId(ORHAN_ID), new SectionCode("A"), "12", 7, SeatStatus.AVAILABLE))));
+                        List.of(new EventSlot(
+                                new SlotId(ORHAN_ID), new SectionCode("A"), "12", 7, SlotStatus.AVAILABLE))));
 
-        assertThat(mvc.get().with(customer()).uri("/api/v1/events/{id}/sections/A/seats", ID))
+        assertThat(mvc.get().with(customer()).uri("/api/v1/events/{id}/sections/A/slots", ID))
                 .hasStatusOk()
                 .bodyJson()
                 .isLenientlyEqualTo("""
                         {"section":"A","price":{"amount":750.00,"currency":"TRY"},
-                         "seats":[{"id":"11111111-1111-4111-8111-111111111111","row":"12","number":7,"status":"AVAILABLE"}]}
+                         "slots":[{"id":"11111111-1111-4111-8111-111111111111","row":"12","number":7,"status":"AVAILABLE"}]}
                         """);
     }
 

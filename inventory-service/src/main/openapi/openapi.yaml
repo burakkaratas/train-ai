@@ -11,18 +11,18 @@ security:
   - openid
 - bearer: []
 tags:
-- description: "Kaynaklar: oturma düzeni (bölüm, sıra, koltuk) ve program"
-  name: resources
-- description: "Etkinlikler: oluşturma, yayınlama, erteleme, iptal, listeleme ve koltuklar"
+- description: "Etkinlikler: oluşturma, yayınlama, erteleme, iptal, listeleme ve slotlar"
   name: events
+- description: "Kaynaklar: oturma düzeni (bölüm, sıra, slot) ve program"
+  name: resources
 - description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
   name: error-messages
 - description: "Kaynağı doğrudan tutma: bir zaman aralığı, birkaç dakikalığına"
   name: range-holds
+- description: "Slot tutma: birkaç dakikalığına, hepsi ya da hiçbiri"
+  name: holds
 - description: Teşhis uç noktaları; yalnızca yönetici
   name: internal
-- description: "Koltuk tutma: birkaç dakikalığına, hepsi ya da hiçbiri"
-  name: holds
 paths:
   /api/v1/admin/error-messages:
     get:
@@ -288,7 +288,7 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Kaynakta koltuk yok (`INV-BUS-0015`)
+          description: Kaynakta slot yok (`INV-BUS-0015`)
       summary: Taslak etkinlik oluşturur
       tags:
       - events
@@ -298,10 +298,10 @@ paths:
   /api/v1/events/{eventId}/holds:
     post:
       description: |-
-        Hepsi ya da hiçbiri: koltuklardan biri tutulmuş ya da satılmışsa hiçbiri tutulmaz. En çok 10 koltuk. Süre dolunca koltuklar kendiliğinden yeniden boşa çıkar.
+        Hepsi ya da hiçbiri: slotlardan biri tutulmuş ya da satılmışsa hiçbiri tutulmaz. En çok 10 slot. Süre dolunca slotlar kendiliğinden yeniden boşa çıkar.
 
         **Yetki:** CUSTOMER, PROVIDER, ADMIN
-      operationId: holdSeats
+      operationId: holdSlots
       parameters:
       - in: path
         name: eventId
@@ -313,14 +313,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/HoldSeatsRequest"
+              $ref: "#/components/schemas/HoldSlotsRequest"
         required: true
       responses:
         "201":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SeatHoldResponse"
+                $ref: "#/components/schemas/SlotHoldResponse"
           description: Tutuldu
           headers:
             Location:
@@ -331,9 +331,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "Gövde geçersiz (`PLT-VAL-0001`), koltuk sayısı 1-10 değil\
-            \ (`INV-VAL-0021`), aynı koltuk iki kez (`INV-VAL-0022`) ya da etkinlikte\
-            \ böyle bir koltuk yok (`INV-VAL-0023`)"
+          description: "Gövde geçersiz (`PLT-VAL-0001`), slot sayısı 1-10 değil (`INV-VAL-0021`),\
+            \ aynı slot iki kez (`INV-VAL-0022`) ya da etkinlikte böyle bir slot yok\
+            \ (`INV-VAL-0023`)"
         "401":
           content:
             application/problem+json:
@@ -360,8 +360,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`);
-            koltuklardan biri tutulmuş ya da satılmış (`INV-BUS-0011`)
-      summary: Koltukları birkaç dakikalığına tutar
+            slotlardan biri tutulmuş ya da satılmış (`INV-BUS-0011`)
+      summary: Slotları birkaç dakikalığına tutar
       tags:
       - holds
       x-required-roles:
@@ -419,7 +419,7 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Redis'e ulaşılamıyor, tutma tabloda da yok; olup olmadığı\
             \ bilinmiyor (`INV-SYS-0001`)"
-      summary: Tutmayı bırakır; koltuklar hemen yeniden tutulabilir
+      summary: Tutmayı bırakır; slotlar hemen yeniden tutulabilir
       tags:
       - holds
       x-required-roles:
@@ -553,7 +553,7 @@ paths:
   /api/v1/events/{id}/publish:
     post:
       description: |-
-        Etkinliğin koltukları kaynağın düzeninden bu anda oluşur, hepsi AVAILABLE.
+        Etkinliğin slotları kaynağın düzeninden bu anda oluşur, hepsi AVAILABLE.
 
         **Yetki:** PROVIDER, ADMIN
       operationId: publishEvent
@@ -712,13 +712,13 @@ paths:
       x-required-roles:
       - PROVIDER
       - ADMIN
-  /api/v1/events/{id}/sections/{section}/seats:
+  /api/v1/events/{id}/sections/{section}/slots:
     get:
       description: |-
-        Koltuklar sıra ve numara sırasıyla. Tutulmuş koltuk HELD görünür, kimin tuttuğu yazılmaz; Redis'e ulaşılamazsa yalnızca tabloya yazılmış tutmalar görünür.
+        Slotlar sıra ve numara sırasıyla. Tutulmuş slot HELD görünür, kimin tuttuğu yazılmaz; Redis'e ulaşılamazsa yalnızca tabloya yazılmış tutmalar görünür.
 
         **Yetki:** CUSTOMER, PROVIDER, ADMIN
-      operationId: listSectionSeats
+      operationId: listSectionSlots
       parameters:
       - in: path
         name: id
@@ -736,8 +736,8 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/SectionSeatsResponse"
-          description: Bölümün fiyatı ve koltukları
+                $ref: "#/components/schemas/SectionSlotsResponse"
+          description: Bölümün fiyatı ve slotları
         "400":
           content:
             application/problem+json:
@@ -770,8 +770,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Etkinlik taslak; koltuklar yayınlanınca oluşur (`INV-BUS-0008`)
-      summary: Bir bölümün fiyatını ve koltuklarını döner
+          description: Etkinlik taslak; slotlar yayınlanınca oluşur (`INV-BUS-0008`)
+      summary: Bir bölümün fiyatını ve slotlarını döner
       tags:
       - events
       x-required-roles:
@@ -811,7 +811,7 @@ paths:
   /api/v1/resources:
     post:
       description: |-
-        Sahibi token'daki kullanıcıdır; kaynakta yalnızca sahibi ve ADMIN etkinlik açar. En çok 20.000 koltuk, bir sırada en çok 200.
+        Sahibi token'daki kullanıcıdır; kaynakta yalnızca sahibi ve ADMIN etkinlik açar. En çok 20.000 slot, bir sırada en çok 200.
 
         **Yetki:** PROVIDER, ADMIN
       operationId: defineResource
@@ -1289,18 +1289,18 @@ components:
       required:
       - from
       - to
-    HoldSeatsRequest:
+    HoldSlotsRequest:
       type: object
       properties:
-        seatIds:
+        slotIds:
           type: array
-          description: "Tutulacak koltuklar, en çok 10"
+          description: "Tutulacak slotlar, en çok 10"
           items:
             type: string
             format: uuid
             example: 01a281be-9e03-74ce-a504-c85c6d13e979
       required:
-      - seatIds
+      - slotIds
     MoneyRequest:
       type: object
       properties:
@@ -1482,13 +1482,13 @@ components:
           oneOf:
           - $ref: "#/components/schemas/RentalResponse"
           - type: "null"
-        seats:
-          type: integer
-          format: int32
         sections:
           type: array
           items:
             $ref: "#/components/schemas/SectionResponse"
+        slots:
+          type: integer
+          format: int32
         turnoverMinutes:
           type: integer
           format: int64
@@ -1496,31 +1496,31 @@ components:
       - id
       - name
       - ownerId
-      - seats
       - sections
+      - slots
       - turnoverMinutes
     RowRequest:
       type: object
       properties:
         label:
           type: string
-        seats:
+        slots:
           type: integer
           format: int32
       required:
       - label
-      - seats
+      - slots
     RowResponse:
       type: object
       properties:
         label:
           type: string
-        seats:
+        slots:
           type: integer
           format: int32
       required:
       - label
-      - seats
+      - slots
     ScheduleResponse:
       type: object
       properties:
@@ -1542,52 +1542,6 @@ components:
       - from
       - resourceId
       - to
-    SeatHoldResponse:
-      type: object
-      properties:
-        eventId:
-          type: string
-          format: uuid
-        expiresAt:
-          type: string
-          format: date-time
-        id:
-          type: string
-          format: uuid
-        seatIds:
-          type: array
-          items:
-            type: string
-            format: uuid
-      required:
-      - eventId
-      - expiresAt
-      - id
-      - seatIds
-    SeatResponse:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-        number:
-          type: integer
-          format: int32
-          example: 7
-        row:
-          type: string
-          example: "12"
-        status:
-          type: string
-          enum:
-          - AVAILABLE
-          - HELD
-          - SOLD
-      required:
-      - id
-      - number
-      - row
-      - status
     SectionPriceResponse:
       type: object
       properties:
@@ -1623,28 +1577,74 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RowResponse"
-        seats:
+        slots:
           type: integer
           format: int32
       required:
       - code
       - rows
-      - seats
-    SectionSeatsResponse:
+      - slots
+    SectionSlotsResponse:
       type: object
       properties:
         price:
           $ref: "#/components/schemas/PriceResponse"
-        seats:
-          type: array
-          items:
-            $ref: "#/components/schemas/SeatResponse"
         section:
           type: string
+        slots:
+          type: array
+          items:
+            $ref: "#/components/schemas/SlotResponse"
       required:
       - price
-      - seats
       - section
+      - slots
+    SlotHoldResponse:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        slotIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+      required:
+      - eventId
+      - expiresAt
+      - id
+      - slotIds
+    SlotResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int32
+          example: 7
+        row:
+          type: string
+          example: "12"
+        status:
+          type: string
+          enum:
+          - AVAILABLE
+          - HELD
+          - SOLD
+      required:
+      - id
+      - number
+      - row
+      - status
     ThreadInfo:
       type: object
       properties:
