@@ -75,6 +75,25 @@ class OpenApiDocumentationIT {
                 .exists();
     }
 
+    /** ADR-0047: tekrarlanabilir işlemde zorunlu başlık, 409 ve 422; anahtarın kendisi gövde parametresi değil. */
+    @Test
+    void idempotentOperationsRequireTheKeyHeader() {
+        docs().jsonPath("$.paths['/api/v1/errors/idempotent'].post.parameters[0].name")
+                .isEqualTo("Idempotency-Key")
+                .jsonPath("$.paths['/api/v1/errors/idempotent'].post.parameters[0].in")
+                .isEqualTo("header")
+                .jsonPath("$.paths['/api/v1/errors/idempotent'].post.parameters[0].required")
+                .isEqualTo(true)
+                .jsonPath("$.paths['/api/v1/errors/idempotent'].post.parameters.length()")
+                .isEqualTo(1)
+                .jsonPath("$.paths['/api/v1/errors/idempotent'].post.requestBody")
+                .doesNotExist()
+                .jsonPath("$.paths['/api/v1/errors/idempotent'].post.responses.409")
+                .exists()
+                .jsonPath("$.paths['/api/v1/errors/idempotent'].post.responses.422")
+                .exists();
+    }
+
     private RestTestClient.BodyContentSpec docs() {
         return client.get().uri("/v3/api-docs").exchange().expectStatus().isOk().expectBody();
     }

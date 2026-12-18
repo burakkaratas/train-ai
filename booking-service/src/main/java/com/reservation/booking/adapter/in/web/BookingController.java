@@ -4,6 +4,9 @@ import com.reservation.booking.application.port.in.BookingCommands;
 import com.reservation.booking.application.port.in.BookingCommands.Placement;
 import com.reservation.booking.application.port.in.BookingQueries;
 import com.reservation.booking.domain.BookingId;
+import com.reservation.platform.idempotency.IdempotencyKey;
+import com.reservation.platform.idempotency.IdempotentRequests;
+import com.reservation.platform.idempotency.IdempotentRequests.Outcome;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -28,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
- * Rezervasyon REST API'si, sürüm 1 (ADR-0046). Müşteri yalnızca kendi rezervasyonlarını görür; başkasınınki "yok".
+ * Rezervasyon REST API'si, sürüm 1 (ADR-0046, ödeme ADR-0047). Müşteri yalnızca kendi rezervasyonlarını görür; başkasınınki "yok".
  */
 @Tag(name = "bookings", description = "Rezervasyon: inventory'deki bir tutmaya bağlı, ödeme bekleyen kayıt")
 @RestController
@@ -36,14 +39,22 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 class BookingController {
 
     private final BookingCommands commands;
+    /** Yanıt tekrarlanan bir isteğin: iş yeniden yapılmadı. */
+    static final String REPLAYED = "Idempotent-Replayed";
+
     private final BookingQueries queries;
+    private final IdempotentRequests idempotent;
     private final Clock clock;
 
-    BookingController(BookingCommands commands, BookingQueries queries, Clock clock) {
+    BookingController(BookingCommands commands, BookingQueries queries, IdempotentRequests idempotent, Clock clock) {
         this.commands = commands;
         this.queries = queries;
+        this.idempotent = idempotent;
         this.clock = clock;
     }
+
+    /** Ödeme isteğinin özeti: yol ve gövde birlikte; aynı anahtar başka bir rezervasyona kullanılırsa 422. */
+    record PaymentAttempt(UUID bookingId, String paymentMethod) {}
 
     @PostMapping(version = "1")
     @PreAuthorize("hasRole('CUSTOMER')")
@@ -81,6 +92,52 @@ class BookingController {
                 .buildAndExpand(body.id())
                 .toUri();
         return ResponseEntity.created(location).body(body);
+    }
+
+    @PostMapping(path = "/{id}/payment", version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "payBooking",
+            summary = "Rezervasyonu öder",
+            description = "Önce para alınır (payment), sonra tutma satılır (inventory). Para alınıp satış reddedilirse"
+                    + " (tutma bu arada düştü, etkinlik iptal edildi) para hemen iade edilir; rezervasyon FAILED döner."
+                    + " Aynı Idempotency-Key ile tekrarlanan istek parayı yeniden almaz, aynı sonucu döner"
+                    + " (`Idempotent-Replayed: true`). 502 alan istemci aynı anahtarla yeniden dener.")
+    @ApiResponse(responseCode = "200", description = "Ödendi (CONFIRMED) ya da para iade edildi (FAILED)")
+    @ApiResponse(
+            responseCode = "400",
+            description = "Gövde geçersiz (`PLT-VAL-0001`), Idempotency-Key yok ya da geçersiz (`PLT-VAL-0011`)")
+    @ApiResponse(responseCode = "404", description = "Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Rezervasyon ödeme beklemiyor: ödendi, düştü (`BKG-BUS-0004`); başka bir ödemesi sürüyor"
+                    + " (`BKG-BUS-0007`)")
+    @ApiResponse(
+            responseCode = "422",
+            description = "Ödeme reddedildi (`BKG-BUS-0005`); rezervasyon ödeme bekler, başka bir yöntemle ve yeni bir"
+                    + " anahtarla denenebilir")
+    @ApiResponse(
+            responseCode = "502",
+            description = "Ödeme sağlayıcısına ulaşılamıyor (`BKG-API-0001`); payment ya da inventory'ye ulaşılamıyor"
+                    + " (`PLT-API-0001`) ya da beklenmeyen bir hata döndü (`PLT-API-0002`). Aynı anahtarla yeniden"
+                    + " denemek güvenli.")
+    ResponseEntity<BookingResponse> pay(
+            @PathVariable UUID id,
+            @Valid @RequestBody PayBookingRequest request,
+            IdempotencyKey key,
+            AuthenticatedUser user) {
+        Outcome<BookingId> outcome = idempotent.run(
+                "booking-payment:" + user.id(),
+                key,
+                new PaymentAttempt(id, request.paymentMethod()),
+                BookingId.class,
+                () -> commands.pay(new BookingId(id), user.id(), request.paymentMethod(), key.value())
+                        .id());
+        BookingResponse body = BookingResponse.from(queries.get(outcome.value(), user.id()), clock.instant());
+        if (outcome.replayed()) {
+            return ResponseEntity.ok().header(REPLAYED, "true").body(body);
+        }
+        return ResponseEntity.ok(body);
     }
 
     @GetMapping(path = "/{id}", version = "1")

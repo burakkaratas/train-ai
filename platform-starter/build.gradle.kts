@@ -107,10 +107,14 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
 }
 
 // ADR-0028: kütüphanenin domain'i yok; mutasyon testi buradaki saf mantığa bakar: sürüm karşılaştırması (If-Match) ve
-// hata kataloğu (mesaj seçimi, önbellek). JdbcErrorMessageStore veritabanı, Redis* sınıfları Redis ister (ADR-0030);
+// hata kataloğu (mesaj seçimi, önbellek), Idempotency-Key biçimi (ADR-0047). JdbcErrorMessageStore veritabanı, Redis* sınıfları Redis ister (ADR-0030);
 // IT'lerde sınanırlar, PIT IT koşmaz.
 pitest {
-    targetClasses = setOf("com.reservation.platform.concurrency.*", "com.reservation.platform.error.catalog.*")
+    targetClasses = setOf(
+        "com.reservation.platform.concurrency.*",
+        "com.reservation.platform.error.catalog.*",
+        "com.reservation.platform.idempotency.IdempotencyKey",
+    )
     excludedClasses = setOf(
         "com.reservation.platform.concurrency.web.*",
         "com.reservation.platform.error.catalog.JdbcErrorMessageStore",
@@ -121,5 +125,6 @@ pitest {
         "com.reservation.platform.concurrency.*",
         "com.reservation.platform.error.catalog.*",
         "com.reservation.platform.error.admin.*",
+        "com.reservation.platform.idempotency.*",
     )
 }

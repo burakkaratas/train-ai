@@ -17,10 +17,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.service.registry.ImportHttpServices;
 
 /**
- * {@link InventoryHolds} portunun gerçekleştirimi: inventory'nin teklif uç noktaları (ADR-0046).
+ * {@link InventoryHolds} portunun gerçekleştirimi: inventory'nin teklif (ADR-0046) ve satış (ADR-0047) uç noktaları.
  *
  * <p><b>Hata çevirisi.</b> inventory'nin kodu booking'in kullanıcısına gitmez (ADR-0041); booking kendi kararını verir.
- * Yalnızca bilinen kodlar çevrilir: tutma, etkinlik ya da kaynak yok (404) ve etkinlik satışta değil (409). Başka bir
+ * Yalnızca bilinen kodlar çevrilir: tutma, etkinlik ya da kaynak yok (404), etkinlik satışta değil (409) ve satışta yer kalmadı (409). Başka bir
  * hata (ör. yanlış bir yol yüzünden 404 {@code PLT-...}) "tutma yok" sayılmaz, 502 kalır: booking'in bir hatası
  * müşteriye "tutmanız yok" diye görünmesin.
  */
@@ -33,6 +33,9 @@ class HttpInventoryHolds implements InventoryHolds {
 
     /** Etkinlik yayında değil (iptal edildi). */
     private static final String NOT_SELLABLE = "INV-BUS-0019";
+
+    /** Satışta: slotlardan biri bu arada satıldı (slot), bölümde yer kalmadı (adet). */
+    private static final Set<String> SOLD_OUT = Set.of("INV-BUS-0011", "INV-BUS-0020");
 
     private final InventoryClient client;
 
@@ -60,6 +63,21 @@ class HttpInventoryHolds implements InventoryHolds {
                 quote.expiresAt());
     }
 
+    @Override
+    public void confirm(HoldRef hold, UUID holderId) {
+        InventoryClient.Confirmation body = new InventoryClient.Confirmation(holderId);
+        try {
+            switch (hold) {
+                case HoldRef.Slot slot -> client.confirmSlotHold(slot.eventId(), slot.holdId(), body);
+                case HoldRef.Quantity quantity ->
+                    client.confirmQuantityHold(quantity.eventId(), quantity.section(), quantity.holdId(), body);
+                case HoldRef.Range range -> client.confirmRangeHold(range.resourceId(), range.holdId(), body);
+            }
+        } catch (ApiCallException failed) {
+            throw translate(failed, hold);
+        }
+    }
+
     private static ReservationException translate(ApiCallException failed, HoldRef hold) {
         RemoteError remote = failed.remote();
         @Nullable String code = remote == null ? null : remote.errorCode();
@@ -72,6 +90,9 @@ class HttpInventoryHolds implements InventoryHolds {
         }
         if (remote.status() == 409 && NOT_SELLABLE.equals(code)) {
             return new BusinessException(Reason.CONFLICT, "BKG-BUS-0002", hold.holdId());
+        }
+        if (remote.status() == 409 && SOLD_OUT.contains(code)) {
+            return new BusinessException(Reason.CONFLICT, "BKG-BUS-0006", hold.holdId());
         }
         return failed;
     }

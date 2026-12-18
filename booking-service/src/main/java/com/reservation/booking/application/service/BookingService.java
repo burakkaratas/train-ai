@@ -4,6 +4,8 @@ import com.reservation.booking.application.port.in.BookingCommands;
 import com.reservation.booking.application.port.in.BookingQueries;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
+import com.reservation.booking.application.port.out.Payments;
+import com.reservation.booking.application.port.out.Payments.Charge;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
@@ -11,6 +13,7 @@ import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -31,11 +34,13 @@ class BookingService implements BookingCommands, BookingQueries {
 
     private final BookingRepository bookings;
     private final InventoryHolds inventory;
+    private final Payments payments;
     private final Clock clock;
 
-    BookingService(BookingRepository bookings, InventoryHolds inventory, Clock clock) {
+    BookingService(BookingRepository bookings, InventoryHolds inventory, Payments payments, Clock clock) {
         this.bookings = bookings;
         this.inventory = inventory;
+        this.payments = payments;
         this.clock = clock;
     }
 
@@ -53,6 +58,48 @@ class BookingService implements BookingCommands, BookingQueries {
         }
         Booking winner = bookings.findByHold(hold.holdId()).orElseThrow(() -> Booking.holdNotFound(hold));
         return new Placement(sameRequest(winner, hold, customerId), false);
+    }
+
+    /**
+     * Önce para, sonra satış (ADR-0047): müşteri ödeyemezse tutma satılmaz. Satış para alındıktan sonra reddedilirse
+     * (tutma bu arada düştü, etkinlik iptal edildi) para hemen iade edilir; rezervasyon {@code FAILED}.
+     *
+     * <p><b>Yeniden deneme güvenli.</b> payment'a giden anahtar rezervasyondan ve müşterinin anahtarından türetilir
+     * ({@link #paymentKey}): aynı istek yeniden denenince payment aynı ödemeyi döner, para ikinci kez alınmaz; inventory'nin
+     * onayı da tekrarlanabilir (ADR-0042). İkisinin arasında bir hata (502) bırakırsa müşteri aynı anahtarla yeniden dener.
+     */
+    @Override
+    public Booking pay(BookingId id, UUID customerId, String paymentMethod, String requestKey) {
+        Booking booking = get(id, customerId);
+        booking.requirePayable(clock.instant());
+        Charge charge = payments.charge(booking, paymentMethod, paymentKey(id, requestKey));
+        if (!charge.captured()) {
+            throw new BusinessException(Reason.RULE_VIOLATION, "BKG-BUS-0005", id.value(), charge.declineReason());
+        }
+        Booking paid;
+        try {
+            inventory.confirm(booking.hold(), customerId);
+            paid = booking.confirmed(charge.paymentId());
+        } catch (BusinessException rejected) {
+            // inventory satamaz: para tutulmaz. İade de tekrarlanabilir; ulaşılamazsa 502 ve yeniden deneme.
+            payments.refund(charge.paymentId());
+            paid = booking.failed(charge.paymentId());
+        }
+        if (bookings.update(paid)) {
+            return paid;
+        }
+        // Aynı anda başka bir istek yazdı (yalnızca aynı ödemeyle olabilir: payment ikinci ödemeyi açmaz).
+        return get(id, customerId);
+    }
+
+    /**
+     * payment'a giden Idempotency-Key: rezervasyonun ve müşterinin anahtarının özeti (UUID v3). Müşterinin anahtarı
+     * doğrudan gitseydi iki müşterinin aynı anahtarı payment'ta çakışırdı (payment anahtarı çağıran servisle saklar,
+     * müşteriyle değil); uzunluğu da sabit kalır.
+     */
+    static String paymentKey(BookingId id, String requestKey) {
+        return UUID.nameUUIDFromBytes((id.value() + ":" + requestKey).getBytes(StandardCharsets.UTF_8))
+                .toString();
     }
 
     @Override

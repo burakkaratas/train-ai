@@ -1,0 +1,86 @@
+package com.reservation.payment.adapter.out.provider;
+
+import com.reservation.payment.application.port.out.PaymentProvider;
+import com.reservation.payment.domain.Money;
+import com.reservation.payment.domain.PaymentId;
+import com.reservation.platform.error.ApiCallException;
+import com.reservation.platform.error.PlatformErrorCodes;
+import com.reservation.platform.error.SystemException;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+/**
+ * Süreç içinde sahte bir ödeme sağlayıcısı (ADR-0047). Sonucu ödeme yöntemi seçer, sağlayıcıların test kartları gibi:
+ *
+ * <ul>
+ *   <li>{@code card-declined}: reddedilir ({@code CARD_DECLINED});
+ *   <li>{@code card-insufficient}: reddedilir ({@code INSUFFICIENT_FUNDS});
+ *   <li>{@code card-unavailable}: sağlayıcıya ulaşılamaz, 502 ({@code PAY-API-0001});
+ *   <li>başka her yöntem: para alınır.
+ * </ul>
+ *
+ * <p>Gerçek sağlayıcı gibi ödeme kimliğini tekrarlanabilirlik anahtarı sayar: aynı kimlikle ikinci çağrı aynı işlemi
+ * döner, ikinci kez para almaz. Gerçek bir sağlayıcı (HTTP Interface ile) aynı portun arkasına girer; use case değişmez.
+ */
+@Component
+@EnableConfigurationProperties(SimulatedProviderProperties.class)
+class SimulatedPaymentProvider implements PaymentProvider {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SimulatedPaymentProvider.class);
+
+    static final String DECLINED = "card-declined";
+    static final String INSUFFICIENT = "card-insufficient";
+    static final String UNAVAILABLE = "card-unavailable";
+
+    private final SimulatedProviderProperties properties;
+    private final Map<PaymentId, Charge> charges = new ConcurrentHashMap<>();
+    private final Set<String> refunds = ConcurrentHashMap.newKeySet();
+
+    SimulatedPaymentProvider(SimulatedProviderProperties properties) {
+        this.properties = properties;
+    }
+
+    @Override
+    public Charge charge(PaymentId payment, Money amount, String method) {
+        pause();
+        if (UNAVAILABLE.equals(method)) {
+            throw unreachable();
+        }
+        Charge charge = charges.computeIfAbsent(payment, id -> switch (method) {
+            case DECLINED -> new Declined("CARD_DECLINED");
+            case INSUFFICIENT -> new Declined("INSUFFICIENT_FUNDS");
+            default -> new Captured("sim_" + id.value());
+        });
+        LOG.info("Sahte sağlayıcı: ödeme {} {} {} -> {}", payment, amount.amount(), amount.currency(), charge);
+        return charge;
+    }
+
+    @Override
+    public void refund(String reference, Money amount) {
+        pause();
+        if (refunds.add(reference)) {
+            LOG.info("Sahte sağlayıcı: iade {} {} {}", reference, amount.amount(), amount.currency());
+        }
+    }
+
+    private void pause() {
+        if (properties.latency().isZero()) {
+            return;
+        }
+        try {
+            Thread.sleep(properties.latency());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new SystemException(PlatformErrorCodes.UNEXPECTED, interrupted);
+        }
+    }
+
+    private static ApiCallException unreachable() {
+        return new ApiCallException("PAY-API-0001", (Throwable) null);
+    }
+}

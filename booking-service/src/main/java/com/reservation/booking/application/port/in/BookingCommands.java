@@ -1,10 +1,11 @@
 package com.reservation.booking.application.port.in;
 
 import com.reservation.booking.domain.Booking;
+import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.HoldRef;
 import java.util.UUID;
 
-/** Giriş portu: rezervasyon açma (ADR-0046). */
+/** Giriş portu: rezervasyon açma (ADR-0046) ve ödeme (ADR-0047). */
 public interface BookingCommands {
 
     /**
@@ -20,6 +21,22 @@ public interface BookingCommands {
      * </ul>
      */
     Placement place(HoldRef hold, UUID customerId);
+
+    /**
+     * Rezervasyonu öder (ADR-0047): payment'tan parayı alır, sonra inventory'de tutmayı satar.
+     *
+     * <ul>
+     *   <li>Rezervasyon yok ya da başkasınınsa 404 ({@code BKG-BUS-0003}); ödeme beklemiyorsa (ödendi, düştü) 409
+     *       ({@code BKG-BUS-0004}).
+     *   <li>Ödeme reddedilirse 422 ({@code BKG-BUS-0005}); rezervasyon ödeme bekler, başka bir yöntemle denenebilir.
+     *   <li>Para alındı ve satıldı: {@code CONFIRMED}. Para alındı ama inventory satamadı: para iade edilir,
+     *       {@code FAILED}.
+     *   <li>payment ya da inventory'ye ulaşılamazsa 502; aynı {@code requestKey} ile yeniden denemek güvenlidir.
+     * </ul>
+     *
+     * @param requestKey müşterinin isteğinin anahtarı (Idempotency-Key); payment'a giden anahtar ondan türetilir
+     */
+    Booking pay(BookingId id, UUID customerId, String paymentMethod, String requestKey);
 
     /**
      * Açılan ya da bulunan rezervasyon.

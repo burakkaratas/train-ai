@@ -1,0 +1,31 @@
+package com.reservation.booking.application.port.out;
+
+import com.reservation.booking.domain.Booking;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+/** Çıkış portu: payment-service'teki ödemeler (ADR-0047). */
+public interface Payments {
+
+    /**
+     * Rezervasyonun parasını alır. Aynı {@code idempotencyKey} ile tekrarlanan çağrı parayı yeniden almaz, aynı ödemeyi
+     * alır: payment'a ulaşılamayıp yeniden denenen çağrı güvenlidir. Rezervasyonun başka bir anahtarla sürmekte olan ya
+     * da alınmış ödemesi varsa 409 ({@code BKG-BUS-0007}); sağlayıcıya ulaşılamazsa 502 ({@code BKG-API-0001}).
+     */
+    Charge charge(Booking booking, String paymentMethod, String idempotencyKey);
+
+    /** Alınmış parayı geri verir; tekrarlanabilir. */
+    void refund(UUID paymentId);
+
+    /**
+     * Ödemenin sonucu.
+     *
+     * @param declineReason reddedildiyse sağlayıcının nedeni; para alındıysa yok
+     */
+    record Charge(UUID paymentId, @Nullable String declineReason) {
+
+        public boolean captured() {
+            return declineReason == null;
+        }
+    }
+}

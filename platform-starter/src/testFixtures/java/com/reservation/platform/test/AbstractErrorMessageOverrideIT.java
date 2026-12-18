@@ -65,13 +65,13 @@ public abstract class AbstractErrorMessageOverrideIT {
         store.changed();
     }
 
-    /** Platformun migration'ı servisinkilerden ayrı geçmişte: başlangıç satırı (0) ve tablonun migration'ı (1). */
+    /** Platformun migration'ı servisinkilerden ayrı geçmişte: başlangıç satırı (0), hata mesajı tablosu (1) ve tekrarlanabilir istek tablosu (2, ADR-0047). */
     @Test
     void platformMigrationsHaveTheirOwnHistory() {
         assertThat(jdbc.queryForList(
                         "select version from platform_schema_history where success order by installed_rank",
                         String.class))
-                .containsExactly("0", "1");
+                .containsExactly("0", "1", "2");
     }
 
     @Test

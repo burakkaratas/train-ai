@@ -4,6 +4,7 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -24,7 +25,10 @@ record BookingResponse(
         PriceResponse price,
         BookingStatus status,
         Instant expiresAt,
-        Instant createdAt) {
+        Instant createdAt,
+
+        @Schema(description = "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda") @Nullable
+        UUID paymentId) {
 
     static BookingResponse from(Booking booking, Instant now) {
         HoldRef hold = booking.hold();
@@ -42,6 +46,7 @@ record BookingResponse(
                 PriceResponse.from(booking.price()),
                 booking.statusAt(now),
                 booking.expiresAt(),
-                booking.createdAt());
+                booking.createdAt(),
+                booking.paymentId());
     }
 }

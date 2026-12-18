@@ -40,9 +40,47 @@ class BookingTest {
 
         assertThat(booking.statusAt(EXPIRES.minusNanos(1))).isEqualTo(BookingStatus.PENDING_PAYMENT);
         assertThat(booking.statusAt(EXPIRES)).isEqualTo(BookingStatus.EXPIRED);
-        Booking expired =
-                new Booking(booking.id(), CUSTOMER, HOLD, PRICE, BookingStatus.EXPIRED, EXPIRES, booking.createdAt());
+        Booking expired = new Booking(
+                booking.id(), CUSTOMER, HOLD, PRICE, BookingStatus.EXPIRED, EXPIRES, booking.createdAt(), null);
         assertThat(expired.statusAt(NOW)).isEqualTo(BookingStatus.EXPIRED);
+    }
+
+    @Test
+    void aPendingBookingIsPayableUntilItsHoldExpires() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+
+        booking.requirePayable(EXPIRES.minusNanos(1));
+        notPayable(booking, EXPIRES, BookingStatus.EXPIRED);
+    }
+
+    @Test
+    void aPaidBookingKeepsItsPaymentAndIsNotPaidAgain() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+        UUID payment = UUID.randomUUID();
+
+        Booking confirmed = booking.confirmed(payment);
+        Booking failed = booking.failed(payment);
+
+        assertThat(confirmed.status()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(confirmed.paymentId()).isEqualTo(payment);
+        assertThat(confirmed.statusAt(EXPIRES.plusSeconds(1))).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(confirmed)
+                .usingRecursiveComparison()
+                .ignoringFields("status", "paymentId")
+                .isEqualTo(booking);
+        assertThat(failed.status()).isEqualTo(BookingStatus.FAILED);
+        assertThat(failed.paymentId()).isEqualTo(payment);
+        assertThat(booking.paymentId()).isNull();
+        notPayable(confirmed, NOW, BookingStatus.CONFIRMED);
+        notPayable(failed, NOW, BookingStatus.FAILED);
+    }
+
+    private static void notPayable(Booking booking, Instant at, BookingStatus status) {
+        assertThatThrownBy(() -> booking.requirePayable(at)).isInstanceOfSatisfying(BusinessException.class, e -> {
+            assertThat(e.code()).isEqualTo("BKG-BUS-0004");
+            assertThat(e.reason()).isEqualTo(BusinessException.Reason.CONFLICT);
+            assertThat(e.args()).containsExactly(booking.id().value(), status);
+        });
     }
 
     @Test

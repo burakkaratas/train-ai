@@ -46,17 +46,53 @@ class HttpInventoryHoldsTest {
     }
 
     @Test
+    void eachKindIsSoldAtItsOwnAddressOnBehalfOfTheHolder() {
+        UUID hold = UUID.randomUUID();
+        UUID resource = UUID.randomUUID();
+
+        holds.confirm(new HoldRef.Slot(EVENT, hold), HOLDER);
+        holds.confirm(new HoldRef.Quantity(EVENT, "SAHA", hold), HOLDER);
+        holds.confirm(new HoldRef.Range(resource, hold), HOLDER);
+
+        assertThat(client.calls)
+                .containsExactly(
+                        "confirm slot " + EVENT + " " + hold + " " + HOLDER,
+                        "confirm quantity " + EVENT + " SAHA " + hold + " " + HOLDER,
+                        "confirm range " + resource + " " + hold + " " + HOLDER);
+    }
+
+    /** Satışın reddi de aynı çeviriden geçer: booking parayı iade edip edemeyeceğine buna bakarak karar verir. */
+    @Test
+    void aRejectedSaleBecomesABookingDecision() {
+        client.failure = new ApiCallException(
+                PlatformErrorCodes.DOWNSTREAM_REJECTED, new RemoteError("inventory", 404, "INV-BUS-0012", null));
+
+        assertThatThrownBy(() -> holds.confirm(new HoldRef.Range(UUID.randomUUID(), UUID.randomUUID()), HOLDER))
+                .isInstanceOfSatisfying(
+                        BusinessException.class,
+                        failed -> assertThat(failed.code()).isEqualTo("BKG-BUS-0001"));
+
+        ApiCallException unreachable =
+                new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+        client.failure = unreachable;
+        assertThatThrownBy(() -> holds.confirm(new HoldRef.Slot(EVENT, UUID.randomUUID()), HOLDER))
+                .isSameAs(unreachable);
+    }
+
+    @Test
     void knownInventoryCodesBecomeBookingDecisions() {
         for (String code : new String[] {"INV-BUS-0001", "INV-BUS-0006", "INV-BUS-0012"}) {
             rejected(404, code, Reason.NOT_FOUND, "BKG-BUS-0001");
         }
         rejected(409, "INV-BUS-0019", Reason.CONFLICT, "BKG-BUS-0002");
+        rejected(409, "INV-BUS-0011", Reason.CONFLICT, "BKG-BUS-0006");
+        rejected(409, "INV-BUS-0020", Reason.CONFLICT, "BKG-BUS-0006");
     }
 
     @Test
     void anythingElseStaysABadGateway() {
         passedOn(new RemoteError("inventory", 404, "PLT-API-0404", null));
-        passedOn(new RemoteError("inventory", 409, "INV-BUS-0011", null));
+        passedOn(new RemoteError("inventory", 409, "INV-BUS-0099", null));
         passedOn(new RemoteError("inventory", 200, "INV-BUS-0019", null));
         passedOn(new RemoteError("inventory", 500, "INV-BUS-0012", null));
         passedOn(new RemoteError("inventory", 404, null, null));
@@ -105,6 +141,30 @@ class HttpInventoryHoldsTest {
         @Override
         public Quote rangeHold(UUID resourceId, UUID holdId, UUID holderId) {
             return answer("range " + resourceId + " " + holdId + " " + holderId, holdId, holderId);
+        }
+
+        @Override
+        public Sale confirmSlotHold(UUID eventId, UUID holdId, Confirmation body) {
+            return sold("confirm slot " + eventId + " " + holdId + " " + body.holderId(), holdId);
+        }
+
+        @Override
+        public Sale confirmQuantityHold(UUID eventId, String section, UUID holdId, Confirmation body) {
+            return sold("confirm quantity " + eventId + " " + section + " " + holdId + " " + body.holderId(), holdId);
+        }
+
+        @Override
+        public Sale confirmRangeHold(UUID resourceId, UUID holdId, Confirmation body) {
+            return sold("confirm range " + resourceId + " " + holdId + " " + body.holderId(), holdId);
+        }
+
+        private Sale sold(String call, UUID holdId) {
+            calls.add(call);
+            ApiCallException thrown = failure;
+            if (thrown != null) {
+                throw thrown;
+            }
+            return new Sale(holdId, new Price(new BigDecimal("750.00"), "TRY"), EXPIRES);
         }
 
         private Quote answer(String call, UUID holdId, UUID holderId) {

@@ -4,6 +4,12 @@ spring:
   threads:
     virtual:
       enabled: true
+  mvc:
+    apiversion:
+      # Yerleşik API sürümleme (ADR-0011), öbür servislerle aynı: sürüm yolun 1. segmentinde, /api/v1/...
+      use:
+        path-segment: 1
+      supported: 1
 
 server:
   port: 8083
@@ -23,3 +29,8 @@ reservation:
   # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:
     namespace: payment
+
+# Sahte ödeme sağlayıcısı (ADR-0047). Gecikme, çağıranın zaman aşımını denemek için büyütülür.
+payment:
+  simulator:
+    latency: 0ms

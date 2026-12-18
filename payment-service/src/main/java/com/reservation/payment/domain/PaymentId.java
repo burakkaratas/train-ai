@@ -1,0 +1,21 @@
+package com.reservation.payment.domain;
+
+import java.util.Objects;
+import java.util.UUID;
+
+/** Bir ödemenin kimliği: UUID v7 ({@link UuidV7}), zamana göre sıralı. */
+public record PaymentId(UUID value) {
+
+    public PaymentId {
+        Objects.requireNonNull(value, "value");
+    }
+
+    public static PaymentId newId(long epochMillis) {
+        return new PaymentId(UuidV7.generate(epochMillis));
+    }
+
+    @Override
+    public String toString() {
+        return value.toString();
+    }
+}

@@ -25,15 +25,16 @@ import org.springframework.stereotype.Repository;
  *
  * <p><b>Neden JPA değil?</b> Yazma tek bir {@code insert ... on conflict (hold_id) do nothing}: aynı tutmanın iki
  * isteğinden biri yazar, öbürü 0 satır görür. JPA'da aynı iş kısıt ihlaliyle ({@code DataIntegrityViolationException})
- * öğrenilirdi; ihlal işlemi bozar, akış hatayla yönetilirdi. Rezervasyonun şimdilik güncellemesi de yok; satırı
- * değiştiren ödeme (step-05.5) geldiğinde seçim yeniden tartılır (ADR-0024).
+ * öğrenilirdi; ihlal işlemi bozar, akış hatayla yönetilirdi. Ödeme (ADR-0047) satırı bir kez değiştirir: koşullu
+ * {@code update ... where status = 'PENDING_PAYMENT'}, yarışı yine satır sayısıyla öğrenir; JPA'ya geçmek için
+ * neden yok.
  */
 @Repository
 class JdbcBookingRepository implements BookingRepository {
 
     private static final String COLUMNS = """
             id, customer_id, kind, hold_id, event_id, section, resource_id, price_amount, price_currency, status,
-            expires_at, created_at""";
+            expires_at, created_at, payment_id""";
 
     private final JdbcClient jdbc;
 
@@ -45,7 +46,7 @@ class JdbcBookingRepository implements BookingRepository {
     public boolean insert(Booking booking) {
         return jdbc.sql("insert into booking (" + COLUMNS + """
                         ) values (:id, :customer, :kind, :hold, :event, :section, :resource, :amount, :currency,
-                                  :status, :expiresAt, :createdAt)
+                                  :status, :expiresAt, :createdAt, :payment)
                         on conflict (hold_id) do nothing""")
                         .param("id", booking.id().value())
                         .param("customer", booking.customerId())
@@ -59,6 +60,19 @@ class JdbcBookingRepository implements BookingRepository {
                         .param("status", booking.status().name())
                         .param("expiresAt", utc(booking.expiresAt()))
                         .param("createdAt", utc(booking.createdAt()))
+                        .param("payment", booking.paymentId())
+                        .update()
+                == 1;
+    }
+
+    @Override
+    public boolean update(Booking paid) {
+        return jdbc.sql("""
+                        update booking set status = :status, payment_id = :payment
+                         where id = :id and status = 'PENDING_PAYMENT'""")
+                        .param("status", paid.status().name())
+                        .param("payment", paid.paymentId())
+                        .param("id", paid.id().value())
                         .update()
                 == 1;
     }
@@ -125,7 +139,8 @@ class JdbcBookingRepository implements BookingRepository {
                         Objects.requireNonNull(rs.getString("price_currency"))),
                 BookingStatus.valueOf(Objects.requireNonNull(rs.getString("status"))),
                 instant(rs, "expires_at"),
-                instant(rs, "created_at"));
+                instant(rs, "created_at"),
+                rs.getObject("payment_id", UUID.class));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

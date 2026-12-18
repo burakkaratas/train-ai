@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Bir rezervasyon (ADR-0046): müşterinin inventory'deki bir tutmasına bağlı, ödeme bekleyen kayıt. Bir tutmanın en çok
@@ -14,6 +15,8 @@ import java.util.UUID;
  * @param customerId rezervasyonu yapan ve tutmayı yapan kullanıcı (token'daki {@code sub})
  * @param price inventory'nin teklifindeki fiyat; satış da aynı fiyatı yazar
  * @param expiresAt tutmanın bitişi; ödeme bu ana kadar
+ * @param paymentId payment-service'teki ödeme: rezervasyon ödendiyse ({@code CONFIRMED}) ya da ödenip satılamadıysa
+ *     ({@code FAILED})
  */
 public record Booking(
         BookingId id,
@@ -22,7 +25,8 @@ public record Booking(
         Money price,
         BookingStatus status,
         Instant expiresAt,
-        Instant createdAt) {
+        Instant createdAt,
+        @Nullable UUID paymentId) {
 
     public Booking {
         Objects.requireNonNull(id, "id");
@@ -49,7 +53,8 @@ public record Booking(
                 quote.price(),
                 BookingStatus.PENDING_PAYMENT,
                 quote.expiresAt(),
-                now.truncatedTo(ChronoUnit.MICROS));
+                now.truncatedTo(ChronoUnit.MICROS),
+                null);
     }
 
     /** Okunduğu andaki durum: ödeme bekleyen rezervasyonun tutması düştüyse {@link BookingStatus#EXPIRED}. */
@@ -58,6 +63,32 @@ public record Booking(
             return BookingStatus.EXPIRED;
         }
         return status;
+    }
+
+    /**
+     * Ödenebilir mi (ADR-0047): yalnızca ödeme bekleyen ve tutması düşmemiş rezervasyon. Değilse 409
+     * ({@code BKG-BUS-0004}); para alınmaz.
+     */
+    public void requirePayable(Instant now) {
+        BookingStatus current = statusAt(now);
+        if (current != BookingStatus.PENDING_PAYMENT) {
+            throw new BusinessException(Reason.CONFLICT, "BKG-BUS-0004", id.value(), current);
+        }
+    }
+
+    /** Para alındı, inventory sattı. */
+    public Booking confirmed(UUID payment) {
+        return paid(BookingStatus.CONFIRMED, payment);
+    }
+
+    /** Para alındı ama inventory satamadı; para iade edildi. */
+    public Booking failed(UUID payment) {
+        return paid(BookingStatus.FAILED, payment);
+    }
+
+    private Booking paid(BookingStatus next, UUID payment) {
+        Objects.requireNonNull(payment, "payment");
+        return new Booking(id, customerId, hold, price, next, expiresAt, createdAt, payment);
     }
 
     /** Bu müşterinin bu tutma için açtığı rezervasyon mu: tekrarlanan istek ancak öyleyse aynı rezervasyonu alır. */

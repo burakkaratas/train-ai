@@ -5,6 +5,7 @@ import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.SystemException;
 import com.reservation.platform.error.ValidationException;
+import com.reservation.platform.idempotency.IdempotencyKey;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
@@ -86,6 +87,12 @@ class ErrorScenarioController {
     ResponseEntity<String> conditional(ExpectedVersion expected) {
         expected.check(3);
         return ResponseEntity.ok().eTag(ExpectedVersion.etag(4)).body("changed");
+    }
+
+    /** Tekrarlanabilir istek (ADR-0047): başlıktan okunan anahtar geri döner. */
+    @PostMapping("/idempotent")
+    String idempotent(IdempotencyKey key) {
+        return key.value();
     }
 
     record Sample(@NotBlank String name, @Positive int capacity) {}

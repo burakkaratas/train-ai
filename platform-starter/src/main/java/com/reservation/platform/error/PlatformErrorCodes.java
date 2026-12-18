@@ -26,12 +26,19 @@ public final class PlatformErrorCodes {
     /** Hata mesajı değişikliği: parametre sayısı dosyadaki mesajınkinden farklı. */
     public static final String MESSAGE_ARGUMENTS_MISMATCH = "PLT-VAL-0010";
 
+    /** Tekrarlanabilir istek (ADR-0047): {@code Idempotency-Key} başlığı yok ya da 1-255 görünür ASCII değil. */
+    public static final String IDEMPOTENCY_KEY_INVALID = "PLT-VAL-0011";
+
     /** Hata kataloğunda böyle bir anahtar yok (404). */
     public static final String CATALOG_KEY_UNKNOWN = "PLT-BUS-0001";
     /** Koşullu istek: {@code If-Match} kaynağın güncel sürümüyle uyuşmuyor (412, ADR-0028). */
     public static final String VERSION_STALE = "PLT-BUS-0002";
     /** Kaynak aynı anda başka bir istekle değiştiriliyor: kilit beklemesi zaman aşımı ya da sürüm çakışması (409). */
     public static final String CONCURRENT_MODIFICATION = "PLT-BUS-0003";
+    /** Aynı {@code Idempotency-Key} başka gövdeli bir istekle kullanılmış (422, ADR-0047). */
+    public static final String IDEMPOTENCY_KEY_REUSED = "PLT-BUS-0004";
+    /** Aynı {@code Idempotency-Key} ile ilk istek hâlâ sürüyor (409, ADR-0047). */
+    public static final String IDEMPOTENT_REQUEST_IN_PROGRESS = "PLT-BUS-0005";
 
     /** Token yok, geçersiz ya da süresi dolmuş (401). */
     public static final String AUTHENTICATION_REQUIRED = "PLT-SEC-0001";

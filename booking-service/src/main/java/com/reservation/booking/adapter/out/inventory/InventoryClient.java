@@ -6,12 +6,14 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.security.oauth2.client.annotation.ClientRegistrationId;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.service.annotation.GetExchange;
 import org.springframework.web.service.annotation.HttpExchange;
+import org.springframework.web.service.annotation.PostExchange;
 
 /**
- * inventory-service'in teklif uç noktaları (ADR-0046), HTTP Interface ile (ADR-0041). Adres
+ * inventory-service'in teklif (ADR-0046) ve satış (ADR-0042, ADR-0047) uç noktaları, HTTP Interface ile (ADR-0041). Adres
  * {@code spring.http.serviceclient.inventory.base-url}; token, zaman aşımı ve hata çevirisi platformdan.
  */
 @HttpExchange("/api/v1")
@@ -30,6 +32,25 @@ interface InventoryClient {
 
     @GetExchange("/resources/{resourceId}/holds/{holdId}")
     Quote rangeHold(@PathVariable UUID resourceId, @PathVariable UUID holdId, @RequestParam UUID holderId);
+
+    @PostExchange("/events/{eventId}/holds/{holdId}/confirm")
+    Sale confirmSlotHold(@PathVariable UUID eventId, @PathVariable UUID holdId, @RequestBody Confirmation body);
+
+    @PostExchange("/events/{eventId}/sections/{section}/holds/{holdId}/confirm")
+    Sale confirmQuantityHold(
+            @PathVariable UUID eventId,
+            @PathVariable String section,
+            @PathVariable UUID holdId,
+            @RequestBody Confirmation body);
+
+    @PostExchange("/resources/{resourceId}/holds/{holdId}/confirm")
+    Sale confirmRangeHold(@PathVariable UUID resourceId, @PathVariable UUID holdId, @RequestBody Confirmation body);
+
+    /** inventory'nin {@code ConfirmHoldRequest}'i: kimin adına satıldığı. */
+    record Confirmation(UUID holderId) {}
+
+    /** inventory'nin satış yanıtlarının (slot, adet, aralık) ortak alanları; booking yalnızca satıldığını bilir. */
+    record Sale(UUID holdId, Price price, Instant soldAt) {}
 
     /** inventory'nin {@code HoldQuoteResponse}'u; yalnızca booking'in kullandığı alanlar. */
     record Quote(UUID holdId, UUID holderId, Price price, Instant expiresAt) {}

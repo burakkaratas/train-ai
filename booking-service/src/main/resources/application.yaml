@@ -16,6 +16,10 @@ spring:
       # SPRING_HTTP_SERVICECLIENT_INVENTORY_BASE_URL ortamdan.
       inventory:
         base-url: http://localhost:8081
+      # payment-service (ADR-0047): rezervasyonun parası oradan alınır. Üretimde
+      # SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL ortamdan.
+      payment:
+        base-url: http://localhost:8083
 
 server:
   port: 8082

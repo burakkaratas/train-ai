@@ -6,13 +6,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.reservation.booking.application.port.in.BookingCommands.Placement;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
+import com.reservation.booking.application.port.out.Payments;
+import com.reservation.booking.application.port.out.Payments.Charge;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
+import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
+import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
+import com.reservation.platform.error.PlatformErrorCodes;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -25,7 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 class BookingServiceTest {
@@ -37,7 +44,8 @@ class BookingServiceTest {
 
     final Bookings bookings = new Bookings();
     final Inventory inventory = new Inventory();
-    final BookingService service = new BookingService(bookings, inventory, Clock.fixed(NOW, ZoneOffset.UTC));
+    final FakePayments payments = new FakePayments();
+    final BookingService service = new BookingService(bookings, inventory, payments, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void aHoldIsBookedAtItsQuote() {
@@ -125,6 +133,113 @@ class BookingServiceTest {
         assertThat(service.list(null, 3, AYSE).next()).isNull();
     }
 
+    @Nested
+    class Pay {
+
+        final Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
+
+        Booking pay(String key) {
+            return service.pay(booking.id(), AYSE, "card", key);
+        }
+
+        @Test
+        void theMoneyIsTakenThenTheHoldIsSold() {
+            Booking paid = pay("k1");
+
+            assertThat(paid.status()).isEqualTo(BookingStatus.CONFIRMED);
+            assertThat(paid.paymentId()).isEqualTo(payments.lastPayment);
+            assertThat(bookings.findById(booking.id())).contains(paid);
+            assertThat(payments.calls).containsExactly("charge " + booking.id() + " card 750.00 TRY");
+            assertThat(inventory.sold).containsExactly(booking.hold().holdId());
+            assertThat(payments.refunded).isEmpty();
+        }
+
+        /** payment'a giden anahtar: aynı istek aynı anahtar, başka rezervasyon ya da istek başka anahtar. */
+        @Test
+        void thePaymentKeyIsDerivedFromTheBookingAndTheRequest() {
+            pay("k1");
+
+            assertThat(payments.keys).containsExactly(BookingService.paymentKey(booking.id(), "k1"));
+            assertThat(BookingService.paymentKey(booking.id(), "k1"))
+                    .isEqualTo(BookingService.paymentKey(booking.id(), "k1"))
+                    .isNotEqualTo(BookingService.paymentKey(booking.id(), "k2"))
+                    .isNotEqualTo(BookingService.paymentKey(BookingId.newId(NOW.toEpochMilli()), "k1"))
+                    .hasSize(36);
+        }
+
+        @Test
+        void aDeclinedPaymentLeavesTheBookingPending() {
+            payments.decline = "INSUFFICIENT_FUNDS";
+
+            assertThatThrownBy(() -> pay("k1")).isInstanceOfSatisfying(BusinessException.class, e -> {
+                assertThat(e.code()).isEqualTo("BKG-BUS-0005");
+                assertThat(e.reason()).isEqualTo(BusinessException.Reason.RULE_VIOLATION);
+                assertThat(e.args()).containsExactly(booking.id().value(), "INSUFFICIENT_FUNDS");
+            });
+            assertThat(bookings.findById(booking.id())).contains(booking);
+            assertThat(inventory.sold).isEmpty();
+        }
+
+        /** Para alındı ama inventory satmadı: para hemen iade edilir, rezervasyon FAILED. */
+        @Test
+        void aRejectedSaleIsRefunded() {
+            inventory.rejectSale = () -> Booking.holdNotFound(booking.hold());
+
+            Booking failed = pay("k1");
+
+            assertThat(failed.status()).isEqualTo(BookingStatus.FAILED);
+            assertThat(failed.paymentId()).isEqualTo(payments.lastPayment);
+            assertThat(payments.refunded).containsExactly(payments.lastPayment);
+            assertThat(bookings.findById(booking.id())).contains(failed);
+        }
+
+        /** inventory'ye ulaşılamadı: hiçbir şey yazılmaz, iade de yapılmaz; aynı anahtarla yeniden denenir. */
+        @Test
+        void anUnreachableInventoryLeavesItForARetry() {
+            ApiCallException unreachable =
+                    new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+            inventory.unreachable = unreachable;
+
+            assertThatThrownBy(() -> pay("k1")).isSameAs(unreachable);
+            assertThat(payments.refunded).isEmpty();
+            assertThat(bookings.findById(booking.id())).contains(booking);
+
+            inventory.unreachable = null;
+            assertThat(pay("k1").status()).isEqualTo(BookingStatus.CONFIRMED);
+            assertThat(payments.keys).containsOnly(BookingService.paymentKey(booking.id(), "k1"));
+        }
+
+        @Test
+        void aPaidBookingIsNotPaidAgain() {
+            pay("k1");
+
+            assertThatThrownBy(() -> pay("k2"))
+                    .isInstanceOfSatisfying(
+                            BusinessException.class, e -> assertThat(e.code()).isEqualTo("BKG-BUS-0004"));
+            assertThat(payments.calls).hasSize(1);
+        }
+
+        @Test
+        void onlyTheCustomerPays() {
+            notFound(() -> service.pay(booking.id(), JOHN, "card", "k1"), "BKG-BUS-0003");
+            assertThat(payments.calls).isEmpty();
+        }
+
+        /** Yazmadan önce aynı ödemeyle başka bir istek yazdı: onun yazdığı döner. */
+        @Test
+        void theConcurrentWriterIsReturned() {
+            // Öbür istek satışın reddini görmüş: FAILED yazdı. Bu istek kendi sonucunu (CONFIRMED) değil, yazılanı
+            // döner.
+            bookings.beforeUpdate = () -> bookings.rows.put(booking.id(), booking.failed(payments.lastPayment));
+
+            Booking paid = pay("k1");
+
+            assertThat(paid.status()).isEqualTo(BookingStatus.FAILED);
+            assertThat(bookings.findById(booking.id())).contains(paid);
+            assertThat(paid.paymentId()).isEqualTo(payments.lastPayment);
+        }
+    }
+
     private static void notFound(Runnable call, String code) {
         assertThatThrownBy(call::run)
                 .isInstanceOfSatisfying(
@@ -140,6 +255,9 @@ class BookingServiceTest {
         @Nullable
         Booking racing;
 
+        @Nullable
+        Runnable beforeUpdate;
+
         @Override
         public boolean insert(Booking booking) {
             Booking winner = racing;
@@ -152,6 +270,21 @@ class BookingServiceTest {
                 return false;
             }
             rows.put(booking.id(), booking);
+            return true;
+        }
+
+        @Override
+        public boolean update(Booking paid) {
+            Runnable hook = beforeUpdate;
+            if (hook != null) {
+                beforeUpdate = null;
+                hook.run();
+            }
+            Booking current = rows.get(paid.id());
+            if (current == null || current.status() != BookingStatus.PENDING_PAYMENT) {
+                return false;
+            }
+            rows.put(paid.id(), paid);
             return true;
         }
 
@@ -183,6 +316,13 @@ class BookingServiceTest {
 
         final Map<UUID, UUID> holders = new LinkedHashMap<>();
         final List<UUID> asked = new ArrayList<>();
+        final List<UUID> sold = new ArrayList<>();
+
+        @Nullable
+        Supplier<BusinessException> rejectSale;
+
+        @Nullable
+        ApiCallException unreachable;
 
         HoldRef held(UUID holder) {
             HoldRef hold = new HoldRef.Slot(UUID.randomUUID(), UUID.randomUUID());
@@ -197,6 +337,46 @@ class BookingServiceTest {
                 throw Booking.holdNotFound(hold);
             }
             return new HoldQuote(hold.holdId(), holderId, PRICE, NOW.plus(Duration.ofMinutes(10)));
+        }
+
+        @Override
+        public void confirm(HoldRef hold, UUID holderId) {
+            ApiCallException down = unreachable;
+            if (down != null) {
+                throw down;
+            }
+            Supplier<BusinessException> rejection = rejectSale;
+            if (rejection != null) {
+                throw rejection.get();
+            }
+            sold.add(hold.holdId());
+        }
+    }
+
+    /** Sahte payment: anahtarları ve çağrıları yazar; {@link #decline} doluysa reddeder. */
+    static class FakePayments implements Payments {
+
+        final List<String> calls = new ArrayList<>();
+        final List<String> keys = new ArrayList<>();
+        final List<UUID> refunded = new ArrayList<>();
+        final Map<String, UUID> byKey = new LinkedHashMap<>();
+        UUID lastPayment = UUID.randomUUID();
+
+        @Nullable
+        String decline;
+
+        @Override
+        public Charge charge(Booking booking, String paymentMethod, String idempotencyKey) {
+            calls.add("charge " + booking.id() + " " + paymentMethod + " "
+                    + booking.price().amount() + " " + booking.price().currency());
+            keys.add(idempotencyKey);
+            lastPayment = byKey.computeIfAbsent(idempotencyKey, key -> UUID.randomUUID());
+            return new Charge(lastPayment, decline);
+        }
+
+        @Override
+        public void refund(UUID paymentId) {
+            refunded.add(paymentId);
         }
     }
 }

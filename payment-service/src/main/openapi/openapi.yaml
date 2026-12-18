@@ -11,6 +11,8 @@ security:
   - openid
 - bearer: []
 tags:
+- description: "Ödeme: rezervasyonun parasının alınması ve iadesi"
+  name: payments
 - description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
   name: error-messages
 paths:
@@ -158,8 +160,250 @@ paths:
       - error-messages
       x-required-roles:
       - ADMIN
+  /api/v1/payments:
+    post:
+      description: |-
+        Sonuç CAPTURED ya da DECLINED; ikisi de 201. Aynı Idempotency-Key ve aynı gövdeyle tekrarlanan istek parayı yeniden almaz, aynı ödemeyi döner (200, `Idempotent-Replayed: true`).
+
+        **Yetki:** SERVICE
+      operationId: createPayment
+      parameters:
+      - description: "İsteğin anahtarı: istemci her yeni istek için yeni bir değer\
+          \ üretir (UUID) ve yeniden denerken aynısını gönderir. Aynı anahtarla gelen\
+          \ istek işi yeniden yapmaz, ilk isteğin sonucunu alır. 1-255 görünür ASCII\
+          \ karakter; 24 saat hatırlanır."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          example: 5f0c9a2e-8f3b-4c4e-9a51-0b6f3d2a7c11
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+          description: "Tekrarlanan istek: ilk isteğin ödemesi, güncel durumuyla"
+          headers:
+            Idempotent-Replayed:
+              description: '`true`'
+              style: simple
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+          description: "Ödeme yapıldı: para alındı ya da reddedildi"
+          headers:
+            Location:
+              description: Ödemenin adresi
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Gövde geçersiz (`PLT-VAL-0001`), para birimi ISO 4217'de yok\
+            \ (`PAY-VAL-0001`), Idempotency-Key yok ya da geçersiz (`PLT-VAL-0011`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis değil (`PLT-SEC-0002`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Rezervasyonun sürmekte olan ya da alınmış bir ödemesi var\
+            \ (`PAY-BUS-0001`); ya da aynı Idempotency-Key ile ilk istek sürüyor,\
+            \ biraz sonra aynı anahtarla yeniden deneyin (`PLT-BUS-0005`)"
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Idempotency-Key başka gövdeli bir istekle kullanılmış (`PLT-BUS-0004`)
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Ödeme sağlayıcısına ulaşılamıyor; para alınmadı, aynı anahtarla\
+            \ yeniden denenebilir (`PAY-API-0001`)"
+      summary: Rezervasyonun parasını alır
+      tags:
+      - payments
+      x-required-roles:
+      - SERVICE
+  /api/v1/payments/{id}:
+    get:
+      description: '**Yetki:** SERVICE'
+      operationId: getPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+          description: Ödeme
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis değil (`PLT-SEC-0002`)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Ödeme yok (`PAY-BUS-0002`)
+      summary: Ödemeyi döner
+      tags:
+      - payments
+      x-required-roles:
+      - SERVICE
+  /api/v1/payments/{id}/refund:
+    post:
+      description: |-
+        Durumla tekrarlanabilir: iade edilmiş ödemeye tekrarlanan istek aynı ödemeyi döner, para ikinci kez geri verilmez. Anahtar gerekmez.
+
+        **Yetki:** SERVICE
+      operationId: refundPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentResponse"
+          description: İade edildi ya da zaten edilmişti
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis değil (`PLT-SEC-0002`)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Ödeme yok (`PAY-BUS-0002`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Para alınmamış: reddedilmiş ya da başarısız (`PAY-BUS-0003`)"
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Ödeme sağlayıcısına ulaşılamıyor; ödeme alınmış kalır, yeniden\
+            \ denenebilir (`PAY-API-0001`)"
+      summary: Alınmış parayı geri verir
+      tags:
+      - payments
+      x-required-roles:
+      - SERVICE
 components:
   schemas:
+    AmountRequest:
+      type: object
+      properties:
+        amount:
+          type: number
+          example: 750.0
+          exclusiveMinimum: 0
+        currency:
+          type: string
+          example: TRY
+          pattern: "[A-Z]{3}"
+      required:
+      - amount
+      - currency
+    AmountResponse:
+      type: object
+      properties:
+        amount:
+          type: number
+          example: 750.0
+        currency:
+          type: string
+          example: TRY
+      required:
+      - amount
+      - currency
+    CreatePaymentRequest:
+      type: object
+      properties:
+        amount:
+          $ref: "#/components/schemas/AmountRequest"
+          description: Alınacak tutar
+        bookingId:
+          type: string
+          format: uuid
+          description: Ödenen rezervasyon
+        customerId:
+          type: string
+          format: uuid
+          description: Parayı ödeyen müşteri
+        method:
+          type: string
+          description: "Ödeme yöntemi. Sahte sağlayıcıda `card-declined` ve `card-insufficient`\
+            \ reddedilir, `card-unavailable` sağlayıcıya ulaşamaz; gerisi alınır."
+          example: card
+          pattern: "[a-z0-9-]{1,32}"
+      required:
+      - amount
+      - bookingId
+      - customerId
+      - method
     ErrorMessageRequest:
       type: object
       properties:
@@ -190,6 +434,51 @@ components:
       - message
       - updatedAt
       - updatedBy
+    PaymentResponse:
+      type: object
+      properties:
+        amount:
+          $ref: "#/components/schemas/AmountResponse"
+        bookingId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        customerId:
+          type: string
+          format: uuid
+        declineReason:
+          type:
+          - string
+          - "null"
+          description: "Reddin nedeni: yalnızca DECLINED"
+          example: INSUFFICIENT_FUNDS
+        id:
+          type: string
+          format: uuid
+        method:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING
+          - CAPTURED
+          - DECLINED
+          - FAILED
+          - REFUNDED
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - bookingId
+      - createdAt
+      - customerId
+      - id
+      - method
+      - status
+      - updatedAt
     ProblemDetail:
       type: object
       description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\

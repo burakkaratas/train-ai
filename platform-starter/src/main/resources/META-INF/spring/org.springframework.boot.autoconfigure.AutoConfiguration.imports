@@ -8,3 +8,5 @@ com.reservation.platform.concurrency.web.ReservationConcurrencyAutoConfiguration
 com.reservation.platform.redis.ReservationRedisAutoConfiguration
 com.reservation.platform.scheduling.ReservationSchedulingAutoConfiguration
 com.reservation.platform.client.ReservationServiceClientAutoConfiguration
+com.reservation.platform.idempotency.ReservationIdempotencyAutoConfiguration
+com.reservation.platform.idempotency.web.ReservationIdempotencyWebAutoConfiguration

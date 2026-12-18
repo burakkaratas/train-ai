@@ -1,6 +1,7 @@
 package com.reservation.platform.openapi;
 
 import com.reservation.platform.concurrency.ExpectedVersion;
+import com.reservation.platform.idempotency.IdempotencyKey;
 import com.reservation.platform.security.AuthenticatedService;
 import com.reservation.platform.security.AuthenticatedUser;
 import com.reservation.platform.security.ReservationSecurityAutoConfiguration;
@@ -45,6 +46,7 @@ import org.springframework.security.web.SecurityFilterChain;
  *   <li>Record'larda zorunlu alanlar ve {@code @NotBlank} ({@link RecordContractModelConverter}); hata yanıtlarının
  *       gövdesi RFC 9457 ProblemDetail ({@link ProblemResponseCustomizer}, {@link ProblemSchema}, ADR-0016).
  *   <li>Koşullu istek alan işlemlerde {@code If-Match} ve 412 ({@link ConditionalRequestOperationCustomizer}, ADR-0028).
+ *   <li>Tekrarlanabilir işlemlerde zorunlu {@code Idempotency-Key}, 409 ve 422 ({@link IdempotentRequestOperationCustomizer}, ADR-0047).
  * </ul>
  *
  * <p>Belge ve arayüz token istemez: Swagger UI giriş yapılmadan önce belgeyi okuyabilmeli. İş uç noktaları yine token
@@ -69,6 +71,8 @@ public final class ReservationOpenApiAutoConfiguration {
         // Aynı nedenle: If-Match başlığından doldurulur (ADR-0028); başlığı ConditionalRequestOperationCustomizer
         // yazar.
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(ExpectedVersion.class);
+        // Idempotency-Key başlığından doldurulur (ADR-0047); başlığı IdempotentRequestOperationCustomizer yazar.
+        SpringDocUtils.getConfig().addRequestWrapperToIgnore(IdempotencyKey.class);
     }
 
     @Bean
@@ -139,6 +143,11 @@ public final class ReservationOpenApiAutoConfiguration {
     @Bean
     ConditionalRequestOperationCustomizer reservationConditionalRequestOperationCustomizer() {
         return new ConditionalRequestOperationCustomizer();
+    }
+
+    @Bean
+    IdempotentRequestOperationCustomizer reservationIdempotentRequestOperationCustomizer() {
+        return new IdempotentRequestOperationCustomizer();
     }
 
     @Bean

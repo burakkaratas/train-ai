@@ -13,4 +13,12 @@ public interface InventoryHolds {
      * ulaşılamaması çağırana kalır (502).
      */
     HoldQuote quote(HoldRef hold, UUID holderId);
+
+    /**
+     * Tutmayı satar (ADR-0042, ADR-0047). Tekrarlanabilir: satılmış tutmayı yeniden onaylamak aynı satışı alır.
+     * Satılamazsa {@code BusinessException}: tutma yok, süresi doldu ya da başkasının (404, {@code BKG-BUS-0001});
+     * etkinlik satışta değil (409, {@code BKG-BUS-0002}); yer kalmadı (409, {@code BKG-BUS-0006}). inventory'ye
+     * ulaşılamazsa ya da başka bir hatası çağırana kalır (502).
+     */
+    void confirm(HoldRef hold, UUID holderId);
 }
