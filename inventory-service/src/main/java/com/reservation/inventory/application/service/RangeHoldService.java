@@ -4,6 +4,7 @@ import com.reservation.inventory.application.port.in.RangeHoldCommands;
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
 import com.reservation.inventory.application.port.out.ResourceRepository;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.RangeHold;
 import com.reservation.inventory.domain.RangeSale;
 import com.reservation.inventory.domain.Requester;
@@ -100,6 +101,18 @@ class RangeHoldService implements RangeHoldCommands {
             case LOST -> throw notFound(id);
         }
         return soldTo(occupancy.findSale(id).orElseThrow(() -> notFound(id)), resourceId, holderId);
+    }
+
+    /** Onaydaki sıra, yazmadan (ADR-0046): kaynak, tutma, tutan. Fiyat tutmada; müşteri o fiyatı gördü. */
+    @Override
+    public HoldQuote quote(ResourceId resourceId, HoldId id, UUID holderId) {
+        Instant now = clock.instant();
+        ResourceService.find(resources, resourceId);
+        RangeHold hold = occupancy
+                .findHold(resourceId, id, now)
+                .filter(found -> found.holderId().equals(holderId))
+                .orElseThrow(() -> notFound(id));
+        return new HoldQuote(hold.id(), hold.holderId(), hold.price(), hold.expiresAt());
     }
 
     /** Satış bu kaynağın ve bu müşterinin değilse "yok": başkasının satışı sızmaz. */

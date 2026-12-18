@@ -16,10 +16,12 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -83,6 +85,24 @@ class RangeHoldController {
     ResponseEntity<Void> release(@PathVariable UUID resourceId, @PathVariable UUID holdId, AuthenticatedUser user) {
         commands.release(new ResourceId(resourceId), new HoldId(holdId), requester(user));
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(path = "/{holdId}", version = "1")
+    @PreAuthorize("hasRole('SERVICE')")
+    @Operation(
+            operationId = "quoteRangeHold",
+            summary = "Aralık tutmasının teklifi: tutan, fiyat, bitiş",
+            description = "Yalnızca servisler (booking-service, rezervasyonu açarken). Onayla aynı denetimler, bir şey"
+                    + " yazmadan (ADR-0046). Fiyat tutma anındaki fiyat.")
+    @ApiResponse(responseCode = "200", description = "Tutma geçerli; fiyatı ve bitişi")
+    @ApiResponse(responseCode = "400", description = "`holderId` eksik ya da geçersiz (`PLT-VAL-0001`)")
+    @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
+    @ApiResponse(
+            responseCode = "404",
+            description = "Kaynak yok (`INV-BUS-0006`); tutma yok, süresi doldu, satıldı ya da tutan başkası"
+                    + " (`INV-BUS-0012`)")
+    HoldQuoteResponse quote(@PathVariable UUID resourceId, @PathVariable UUID holdId, @RequestParam UUID holderId) {
+        return HoldQuoteResponse.from(commands.quote(new ResourceId(resourceId), new HoldId(holdId), holderId));
     }
 
     @PostMapping(path = "/{holdId}/confirm", version = "1")

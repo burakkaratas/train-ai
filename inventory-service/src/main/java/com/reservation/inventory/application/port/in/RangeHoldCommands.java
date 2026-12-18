@@ -1,6 +1,7 @@
 package com.reservation.inventory.application.port.in;
 
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.RangeHold;
 import com.reservation.inventory.domain.RangeSale;
 import com.reservation.inventory.domain.Requester;
@@ -31,4 +32,15 @@ public interface RangeHoldCommands {
      * @param soldBy onayı yapan servis ({@code azp})
      */
     RangeSale confirm(ResourceId resource, HoldId id, UUID holderId, String soldBy);
+
+    /**
+     * Tutmanın teklifi (ADR-0046); yalnızca servisler çağırır (booking-service, rezervasyonu açarken). Satış onayıyla
+     * aynı denetimler, bir şey yazmadan:
+     *
+     * <ul>
+     *   <li>Kaynak yoksa 404 ({@code INV-BUS-0006}).
+     *   <li>Tutma yoksa, süresi dolduysa, satıldıysa ya da {@code holderId} tutan değilse 404 ({@code INV-BUS-0012}).
+     * </ul>
+     */
+    HoldQuote quote(ResourceId resource, HoldId id, UUID holderId);
 }

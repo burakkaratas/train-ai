@@ -320,6 +320,45 @@ class RangeHoldApiIT {
                 .isEqualTo("INV-BUS-0012");
     }
 
+    /** Teklif (ADR-0046): fiyat tutmanınki; başkasının adına, süresi dolmuş ve satılmış tutma "yok". */
+    @Test
+    void theBookingServiceQuotesARange() {
+        UUID room = room();
+        String hold = holdId(room, 14, 16, ayse);
+        String other = holdId(room, 18, 19, ayse);
+        UUID holder = ReservationKeycloak.subject(ayse);
+
+        quote(room, hold, holder, booking)
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.price.amount")
+                .isEqualTo(800.0)
+                .jsonPath("$.holderId")
+                .isEqualTo(holder.toString());
+        quote(room, hold, holder, ayse).expectStatus().isForbidden();
+        quote(room, hold, ReservationKeycloak.subject(john), booking)
+                .expectStatus()
+                .isNotFound();
+        expire(other);
+        quote(room, other, holder, booking).expectStatus().isNotFound();
+
+        confirm(room, hold, holder, booking).expectStatus().isOk();
+        quote(room, hold, holder, booking)
+                .expectStatus()
+                .isNotFound()
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("INV-BUS-0012");
+    }
+
+    private RestTestClient.ResponseSpec quote(UUID resource, String holdId, UUID holder, String token) {
+        return client.get()
+                .uri("/api/v1/resources/{id}/holds/{hold}?holderId={holder}", resource, holdId, holder)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange();
+    }
+
     private RestTestClient.ResponseSpec confirm(UUID resource, String holdId, UUID holder, String token) {
         return client.post()
                 .uri("/api/v1/resources/{id}/holds/{hold}/confirm", resource, holdId)

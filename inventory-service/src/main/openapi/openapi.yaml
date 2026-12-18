@@ -428,6 +428,82 @@ paths:
       - CUSTOMER
       - PROVIDER
       - ADMIN
+    get:
+      description: |-
+        Yalnızca servisler (booking-service, rezervasyonu açarken). Onayla aynı denetimler, bir şey yazmadan (ADR-0046). Satılmış tutma artık tutma değil.
+
+        **Yetki:** SERVICE
+      operationId: quoteSlotHold
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: holdId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: holderId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldQuoteResponse"
+          description: Tutma geçerli; fiyatı ve bitişi
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: '`holderId` eksik ya da geçersiz (`PLT-VAL-0001`)'
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis değil (`PLT-SEC-0002`)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Etkinlik yok (`INV-BUS-0001`); tutma yok, süresi doldu, satı\
+            ldı ya da tutan başkası (`INV-BUS-0012`)"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik yayında değil (`INV-BUS-0019`)
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Redis'e ulaşılamıyor, tutma tabloda da yok; olup olmadığı\
+            \ bilinmiyor (`INV-SYS-0001`)"
+      summary: "Tutmanın teklifi: tutan, fiyat, bitiş"
+      tags:
+      - holds
+      x-required-roles:
+      - SERVICE
   /api/v1/events/{eventId}/holds/{holdId}/confirm:
     post:
       description: |-
@@ -720,6 +796,88 @@ paths:
       - CUSTOMER
       - PROVIDER
       - ADMIN
+    get:
+      description: |-
+        Yalnızca servisler (booking-service, rezervasyonu açarken). Onayla aynı denetimler, bir şey yazmadan (ADR-0046). Fiyat bölüm fiyatı × adet.
+
+        **Yetki:** SERVICE
+      operationId: quoteQuantityHold
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: section
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: holdId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: holderId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldQuoteResponse"
+          description: Tutma geçerli; fiyatı ve bitişi
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "`holderId` eksik ya da geçersiz (`PLT-VAL-0001`), bölüm kodu\
+            \ geçersiz (`INV-VAL-0019`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis değil (`PLT-SEC-0002`)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Etkinlik yok (`INV-BUS-0001`); tutma yok, süresi doldu, satı\
+            ldı ya da tutan başkası (`INV-BUS-0012`)"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik yayında değil (`INV-BUS-0019`)
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Redis'e ulaşılamıyor, tutma tabloda da yok; olup olmadığı\
+            \ bilinmiyor (`INV-SYS-0001`)"
+      summary: "Adet tutmasının teklifi: tutan, fiyat, bitiş"
+      tags:
+      - quantity-holds
+      x-required-roles:
+      - SERVICE
   /api/v1/events/{eventId}/sections/{section}/holds/{holdId}/confirm:
     post:
       description: |-
@@ -1476,6 +1634,69 @@ paths:
       - CUSTOMER
       - PROVIDER
       - ADMIN
+    get:
+      description: |-
+        Yalnızca servisler (booking-service, rezervasyonu açarken). Onayla aynı denetimler, bir şey yazmadan (ADR-0046). Fiyat tutma anındaki fiyat.
+
+        **Yetki:** SERVICE
+      operationId: quoteRangeHold
+      parameters:
+      - in: path
+        name: resourceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: holdId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: holderId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HoldQuoteResponse"
+          description: Tutma geçerli; fiyatı ve bitişi
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: '`holderId` eksik ya da geçersiz (`PLT-VAL-0001`)'
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis değil (`PLT-SEC-0002`)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Kaynak yok (`INV-BUS-0006`); tutma yok, süresi doldu, satı\
+            ldı ya da tutan başkası (`INV-BUS-0012`)"
+      summary: "Aralık tutmasının teklifi: tutan, fiyat, bitiş"
+      tags:
+      - range-holds
+      x-required-roles:
+      - SERVICE
   /api/v1/resources/{resourceId}/holds/{holdId}/confirm:
     post:
       description: |-
@@ -1753,6 +1974,25 @@ components:
           example: 4
       required:
       - quantity
+    HoldQuoteResponse:
+      type: object
+      properties:
+        expiresAt:
+          type: string
+          format: date-time
+        holdId:
+          type: string
+          format: uuid
+        holderId:
+          type: string
+          format: uuid
+        price:
+          $ref: "#/components/schemas/PriceResponse"
+      required:
+      - expiresAt
+      - holdId
+      - holderId
+      - price
     HoldRangeRequest:
       type: object
       properties:

@@ -1,0 +1,110 @@
+package com.reservation.booking.adapter.in.web;
+
+import com.reservation.booking.application.port.in.BookingCommands;
+import com.reservation.booking.application.port.in.BookingCommands.Placement;
+import com.reservation.booking.application.port.in.BookingQueries;
+import com.reservation.booking.domain.BookingId;
+import com.reservation.platform.security.AuthenticatedUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import java.net.URI;
+import java.time.Clock;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+/**
+ * Rezervasyon REST API'si, sürüm 1 (ADR-0046). Müşteri yalnızca kendi rezervasyonlarını görür; başkasınınki "yok".
+ */
+@Tag(name = "bookings", description = "Rezervasyon: inventory'deki bir tutmaya bağlı, ödeme bekleyen kayıt")
+@RestController
+@RequestMapping("/api/v{version}/bookings")
+class BookingController {
+
+    private final BookingCommands commands;
+    private final BookingQueries queries;
+    private final Clock clock;
+
+    BookingController(BookingCommands commands, BookingQueries queries, Clock clock) {
+        this.commands = commands;
+        this.queries = queries;
+        this.clock = clock;
+    }
+
+    @PostMapping(version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "placeBooking",
+            summary = "Bir tutmaya rezervasyon açar",
+            description = "Müşteri önce inventory'de slot, adet ya da aralık tutar, sonra tutmanın adresiyle gelir."
+                    + " Fiyat ve bitiş inventory'nin teklifinden. Aynı tutma için tekrarlanan istek aynı"
+                    + " rezervasyonu alır (200).")
+    @ApiResponse(
+            responseCode = "201",
+            description = "Açıldı",
+            headers = @Header(name = "Location", description = "Rezervasyonun adresi"))
+    @ApiResponse(responseCode = "200", description = "Bu tutmanın rezervasyonu zaten vardı (aynı gövde)")
+    @ApiResponse(
+            responseCode = "400",
+            description = "Gövde geçersiz (`PLT-VAL-0001`) ya da okunamadı, ör. bilinmeyen tür (`PLT-VAL-0002`); türün"
+                    + " alanları eksik ya da fazla (`BKG-VAL-0001`), bölüm kodu geçersiz (`BKG-VAL-0002`)")
+    @ApiResponse(
+            responseCode = "404",
+            description = "Tutma yok, süresi doldu, satıldı ya da sizin değil (`BKG-BUS-0001`)")
+    @ApiResponse(responseCode = "409", description = "Etkinlik satışta değil (`BKG-BUS-0002`)")
+    @ApiResponse(
+            responseCode = "502",
+            description =
+                    "inventory'ye ulaşılamıyor (`PLT-API-0001`) ya da beklenmeyen bir hata döndü (`PLT-API-0002`)")
+    ResponseEntity<BookingResponse> place(@Valid @RequestBody PlaceBookingRequest request, AuthenticatedUser user) {
+        Placement placement = commands.place(request.hold(), user.id());
+        BookingResponse body = BookingResponse.from(placement.booking(), clock.instant());
+        if (!placement.created()) {
+            return ResponseEntity.ok(body);
+        }
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}")
+                .buildAndExpand(body.id())
+                .toUri();
+        return ResponseEntity.created(location).body(body);
+    }
+
+    @GetMapping(path = "/{id}", version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(operationId = "getBooking", summary = "Kendi rezervasyonunu döner")
+    @ApiResponse(responseCode = "200", description = "Rezervasyon")
+    @ApiResponse(responseCode = "404", description = "Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)")
+    BookingResponse get(@PathVariable UUID id, AuthenticatedUser user) {
+        return BookingResponse.from(queries.get(new BookingId(id), user.id()), clock.instant());
+    }
+
+    @GetMapping(version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "listBookings",
+            summary = "Kendi rezervasyonlarını sayfa sayfa listeler",
+            description = "Eskiden yeniye. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.")
+    @ApiResponse(responseCode = "200", description = "Bir sayfa rezervasyon")
+    @ApiResponse(responseCode = "400", description = "limit 1 ile 100 arasında değil (`PLT-VAL-0001`)")
+    BookingPageResponse list(
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
+            @RequestParam(required = false) @Nullable UUID after,
+            AuthenticatedUser user) {
+        var page = queries.list(after == null ? null : new BookingId(after), limit, user.id());
+        return BookingPageResponse.from(page, clock.instant());
+    }
+}

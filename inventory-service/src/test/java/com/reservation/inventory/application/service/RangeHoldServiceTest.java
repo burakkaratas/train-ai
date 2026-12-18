@@ -14,6 +14,7 @@ import com.reservation.inventory.application.port.in.ResourceCommands.DefineReso
 import com.reservation.inventory.application.service.SlotHoldServiceTest.MovableClock;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Occupation.Kind;
 import com.reservation.inventory.domain.RangeHold;
@@ -260,5 +261,25 @@ class RangeHoldServiceTest {
                 () -> service.confirm(new ResourceId(UUID.randomUUID()), hold.id(), AYSE.userId(), "booking-service"),
                 Reason.NOT_FOUND,
                 "INV-BUS-0006");
+    }
+
+    /** Teklif (ADR-0046): tutmanın fiyatı, yazmadan; başkasının, süresi dolmuş ve satılmış tutma "yok". */
+    @Test
+    void aRangeHoldIsQuotedAtItsPrice() {
+        RangeHold hold = service.hold(room.id(), at(14, 16), AYSE);
+        RangeHold expiring = service.hold(room.id(), at(18, 19), AYSE);
+
+        assertThat(service.quote(room.id(), hold.id(), AYSE.userId()))
+                .isEqualTo(new HoldQuote(hold.id(), AYSE.userId(), hold.price(), hold.expiresAt()));
+        assertThat(occupancy.findSale(hold.id())).isEmpty();
+        assertRejected(() -> service.quote(room.id(), hold.id(), ZEYNEP.userId()), Reason.NOT_FOUND, "INV-BUS-0012");
+        assertRejected(
+                () -> service.quote(new ResourceId(UUID.randomUUID()), hold.id(), AYSE.userId()),
+                Reason.NOT_FOUND,
+                "INV-BUS-0006");
+        service.confirm(room.id(), hold.id(), AYSE.userId(), "booking-service");
+        assertRejected(() -> service.quote(room.id(), hold.id(), AYSE.userId()), Reason.NOT_FOUND, "INV-BUS-0012");
+        clock.moveTo(NOW.plus(TTL));
+        assertRejected(() -> service.quote(room.id(), expiring.id(), AYSE.userId()), Reason.NOT_FOUND, "INV-BUS-0012");
     }
 }

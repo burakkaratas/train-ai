@@ -1,0 +1,17 @@
+package com.reservation.booking.application.port.in;
+
+import com.reservation.booking.domain.Booking;
+import com.reservation.booking.domain.BookingId;
+import com.reservation.booking.domain.BookingPage;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+/** Giriş portu: müşterinin kendi rezervasyonları. Başkasının rezervasyonu "yok" (ADR-0014). */
+public interface BookingQueries {
+
+    /** Rezervasyon yoksa ya da başkasınınsa 404 ({@code BKG-BUS-0003}). */
+    Booking get(BookingId id, UUID customerId);
+
+    /** Müşterinin rezervasyonları, eskiden yeniye; {@code after}'dan sonrakiler. */
+    BookingPage list(@Nullable BookingId after, int limit, UUID customerId);
+}

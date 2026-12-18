@@ -13,6 +13,9 @@ security:
 tags:
 - description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
   name: error-messages
+- description: "Rezervasyon: inventory'deki bir tutmaya bağlı, ödeme bekleyen kayı\
+    t"
+  name: bookings
 paths:
   /api/v1/admin/error-messages:
     get:
@@ -158,8 +161,253 @@ paths:
       - error-messages
       x-required-roles:
       - ADMIN
+  /api/v1/bookings:
+    get:
+      description: |-
+        Eskiden yeniye. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: listBookings
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - in: query
+        name: after
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingPageResponse"
+          description: Bir sayfa rezervasyon
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: limit 1 ile 100 arasında değil (`PLT-VAL-0001`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: Kendi rezervasyonlarını sayfa sayfa listeler
+      tags:
+      - bookings
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+    post:
+      description: |-
+        Müşteri önce inventory'de slot, adet ya da aralık tutar, sonra tutmanın adresiyle gelir. Fiyat ve bitiş inventory'nin teklifinden. Aynı tutma için tekrarlanan istek aynı rezervasyonu alır (200).
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: placeBooking
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlaceBookingRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+          description: Bu tutmanın rezervasyonu zaten vardı (aynı gövde)
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+          description: Açıldı
+          headers:
+            Location:
+              description: Rezervasyonun adresi
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Gövde geçersiz (`PLT-VAL-0001`) ya da okunamadı, ör. bilinmeyen\
+            \ tür (`PLT-VAL-0002`); türün alanları eksik ya da fazla (`BKG-VAL-0001`),\
+            \ bölüm kodu geçersiz (`BKG-VAL-0002`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Tutma yok, süresi doldu, satıldı ya da sizin değil (`BKG-BUS-0001`)"
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik satışta değil (`BKG-BUS-0002`)
+        "502":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: inventory'ye ulaşılamıyor (`PLT-API-0001`) ya da beklenmeyen
+            bir hata döndü (`PLT-API-0002`)
+      summary: Bir tutmaya rezervasyon açar
+      tags:
+      - bookings
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/bookings/{id}:
+    get:
+      description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN"
+      operationId: getBooking
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+          description: Rezervasyon
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)
+      summary: Kendi rezervasyonunu döner
+      tags:
+      - bookings
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
 components:
   schemas:
+    BookingPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingResponse"
+        next:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - items
+    BookingResponse:
+      type: object
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        eventId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        holdId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - SLOT
+          - QUANTITY
+          - RANGE
+        price:
+          $ref: "#/components/schemas/PriceResponse"
+        resourceId:
+          type:
+          - string
+          - "null"
+          format: uuid
+        section:
+          type:
+          - string
+          - "null"
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - EXPIRED
+      required:
+      - createdAt
+      - expiresAt
+      - holdId
+      - id
+      - kind
+      - price
+      - status
     ErrorMessageRequest:
       type: object
       properties:
@@ -190,6 +438,53 @@ components:
       - message
       - updatedAt
       - updatedBy
+    PlaceBookingRequest:
+      type: object
+      properties:
+        eventId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "Etkinlik: slot ve adet tutmalarında"
+        holdId:
+          type: string
+          format: uuid
+          description: inventory'deki tutmanın kimliği
+        kind:
+          type: string
+          description: Ayırma türü
+          enum:
+          - SLOT
+          - QUANTITY
+          - RANGE
+        resourceId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "Kaynak: aralık tutmalarında"
+        section:
+          type:
+          - string
+          - "null"
+          description: "Ayakta bölümün kodu: adet tutmalarında"
+          example: SAHA
+      required:
+      - holdId
+      - kind
+    PriceResponse:
+      type: object
+      properties:
+        amount:
+          type: number
+          example: 750.0
+        currency:
+          type: string
+          example: TRY
+      required:
+      - amount
+      - currency
     ProblemDetail:
       type: object
       description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\

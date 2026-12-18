@@ -1,0 +1,47 @@
+package com.reservation.booking.adapter.in.web;
+
+import com.reservation.booking.domain.Booking;
+import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.HoldKind;
+import com.reservation.booking.domain.HoldRef;
+import java.time.Instant;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Bir rezervasyon. Müşterinin kimliği yazılmaz: istemci zaten kendisi.
+ *
+ * @param status okunduğu andaki durum: ödeme bekleyen rezervasyonun tutması düştüyse {@code EXPIRED}
+ * @param expiresAt ödeme bu ana kadar; sonra tutma düşer
+ */
+record BookingResponse(
+        UUID id,
+        HoldKind kind,
+        UUID holdId,
+        @Nullable UUID eventId,
+        @Nullable String section,
+        @Nullable UUID resourceId,
+        PriceResponse price,
+        BookingStatus status,
+        Instant expiresAt,
+        Instant createdAt) {
+
+    static BookingResponse from(Booking booking, Instant now) {
+        HoldRef hold = booking.hold();
+        return new BookingResponse(
+                booking.id().value(),
+                hold.kind(),
+                hold.holdId(),
+                switch (hold) {
+                    case HoldRef.Slot slot -> slot.eventId();
+                    case HoldRef.Quantity quantity -> quantity.eventId();
+                    case HoldRef.Range range -> null;
+                },
+                hold instanceof HoldRef.Quantity quantity ? quantity.section() : null,
+                hold instanceof HoldRef.Range range ? range.resourceId() : null,
+                PriceResponse.from(booking.price()),
+                booking.statusAt(now),
+                booking.expiresAt(),
+                booking.createdAt());
+    }
+}

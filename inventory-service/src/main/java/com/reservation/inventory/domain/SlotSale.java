@@ -34,6 +34,21 @@ public record SlotSale(
      * Etkinlikte olmayan slot tutmaya giremez (tutma bunu denetler), burada bulunamazsa {@code INV-VAL-0023}.
      */
     public static SlotSale of(SlotHold hold, Event event, List<EventSlot> found, String soldBy, Instant now) {
+        return new SlotSale(
+                hold.id(),
+                hold.eventId(),
+                hold.holderId(),
+                hold.slots(),
+                priceOf(hold, event, found),
+                soldBy,
+                now.truncatedTo(ChronoUnit.MICROS));
+    }
+
+    /**
+     * Tutmanın fiyatı: slotların bölüm fiyatlarının toplamı. Satış da teklif de (ADR-0046) bununla hesaplar.
+     * {@code found} tutmanın slotlarının tablodaki hâli; birinin eksikliği {@code INV-VAL-0023}.
+     */
+    public static Money priceOf(SlotHold hold, Event event, List<EventSlot> found) {
         Map<SlotId, EventSlot> byId = found.stream().collect(Collectors.toMap(EventSlot::id, Function.identity()));
         List<Money> prices = hold.slots().stream()
                 .map(id -> {
@@ -45,14 +60,6 @@ public record SlotSale(
                 })
                 .toList();
         // Tutmada en az bir slot vardır (SlotHold denetler).
-        Money total = prices.stream().skip(1).reduce(prices.getFirst(), Money::plus);
-        return new SlotSale(
-                hold.id(),
-                hold.eventId(),
-                hold.holderId(),
-                hold.slots(),
-                total,
-                soldBy,
-                now.truncatedTo(ChronoUnit.MICROS));
+        return prices.stream().skip(1).reduce(prices.getFirst(), Money::plus);
     }
 }

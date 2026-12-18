@@ -13,6 +13,8 @@ import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.HoldQuote;
+import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
@@ -142,6 +144,23 @@ class SlotHoldService implements SlotHoldCommands {
             case LOST -> throw taken(hold.slots());
         }
         return soldTo(eventSlots.findSale(id).orElseThrow(() -> notFound(id)), eventId, holderId);
+    }
+
+    /**
+     * Onaydaki sıra, yazmadan (ADR-0046): etkinlik, tutma (Redis, yoksa tablo), tutan, etkinliğin durumu, fiyat.
+     * Satılmış tutma artık tutma değil: 404.
+     */
+    @Override
+    public HoldQuote quote(EventId eventId, HoldId id, UUID holderId) {
+        Instant now = clock.instant();
+        Event event = events.findById(eventId)
+                .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "INV-BUS-0001", eventId.value()));
+        SlotHold hold = held(eventId, id, now)
+                .filter(found -> found.holderId().equals(holderId))
+                .orElseThrow(() -> notFound(id));
+        event.requireSellable();
+        Money price = SlotSale.priceOf(hold, event, eventSlots.findByIds(eventId, hold.slots(), now));
+        return new HoldQuote(hold.id(), hold.holderId(), price, hold.expiresAt());
     }
 
     /**

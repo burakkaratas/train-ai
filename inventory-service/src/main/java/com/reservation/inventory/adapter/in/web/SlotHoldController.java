@@ -16,16 +16,19 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
- * Slot tutma REST API'si, sürüm 1 (ADR-0032). Tutma etkinliğin alt kaynağıdır: {@code /events/{id}/holds}. Okuma uç
- * noktası yok: tutan, kimliği ve bitişi oluşturma yanıtında alır; slotların durumu bölüm listesinde görünür.
+ * Slot tutma REST API'si, sürüm 1 (ADR-0032). Tutma etkinliğin alt kaynağıdır: {@code /events/{id}/holds}. Müşteri için
+ * okuma uç noktası yok: tutan, kimliği ve bitişi oluşturma yanıtında alır; slotların durumu bölüm listesinde görünür.
+ * Servisler için teklif var (ADR-0046): booking-service rezervasyonu açarken tutmayı doğrular.
  */
 @Tag(name = "holds", description = "Slot tutma: birkaç dakikalığına, hepsi ya da hiçbiri")
 @RestController
@@ -84,6 +87,28 @@ class SlotHoldController {
     ResponseEntity<Void> release(@PathVariable UUID eventId, @PathVariable UUID holdId, AuthenticatedUser user) {
         commands.release(new EventId(eventId), new HoldId(holdId), requester(user));
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping(path = "/{holdId}", version = "1")
+    @PreAuthorize("hasRole('SERVICE')")
+    @Operation(
+            operationId = "quoteSlotHold",
+            summary = "Tutmanın teklifi: tutan, fiyat, bitiş",
+            description = "Yalnızca servisler (booking-service, rezervasyonu açarken). Onayla aynı denetimler, bir şey"
+                    + " yazmadan (ADR-0046). Satılmış tutma artık tutma değil.")
+    @ApiResponse(responseCode = "200", description = "Tutma geçerli; fiyatı ve bitişi")
+    @ApiResponse(responseCode = "400", description = "`holderId` eksik ya da geçersiz (`PLT-VAL-0001`)")
+    @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
+    @ApiResponse(
+            responseCode = "404",
+            description = "Etkinlik yok (`INV-BUS-0001`); tutma yok, süresi doldu, satıldı ya da tutan başkası"
+                    + " (`INV-BUS-0012`)")
+    @ApiResponse(responseCode = "409", description = "Etkinlik yayında değil (`INV-BUS-0019`)")
+    @ApiResponse(
+            responseCode = "500",
+            description = "Redis'e ulaşılamıyor, tutma tabloda da yok; olup olmadığı bilinmiyor (`INV-SYS-0001`)")
+    HoldQuoteResponse quote(@PathVariable UUID eventId, @PathVariable UUID holdId, @RequestParam UUID holderId) {
+        return HoldQuoteResponse.from(commands.quote(new EventId(eventId), new HoldId(holdId), holderId));
     }
 
     @PostMapping(path = "/{holdId}/confirm", version = "1")

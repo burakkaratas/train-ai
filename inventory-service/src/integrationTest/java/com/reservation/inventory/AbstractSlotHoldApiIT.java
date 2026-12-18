@@ -244,6 +244,49 @@ abstract class AbstractSlotHoldApiIT {
         assertThat(statusesOfA().getFirst()).isEqualTo("HELD");
     }
 
+    /**
+     * Teklif (ADR-0046): booking tutmayı yazmadan doğrular; fiyat satıştakiyle aynı (A 750 TRY × 2), bitiş tutmanın
+     * bitişi. Kullanıcı soramaz; başkasının adına sorulan ve satılmış tutma "yok".
+     */
+    @Test
+    void theBookingServiceQuotesTheHold() {
+        Hold hold = hold(ayse, slotsOfA().subList(0, 2).stream().map(Slot::id).toList());
+        UUID holder = ReservationKeycloak.subject(ayse);
+
+        quote(booking, hold.id(), holder)
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.holdId")
+                .isEqualTo(hold.id())
+                .jsonPath("$.holderId")
+                .isEqualTo(holder.toString())
+                .jsonPath("$.price.amount")
+                .isEqualTo(1500.0)
+                .jsonPath("$.price.currency")
+                .isEqualTo("TRY")
+                .jsonPath("$.expiresAt")
+                .isEqualTo(hold.expiresAt().toString());
+        quote(ayse, hold.id(), holder).expectStatus().isForbidden();
+        quote(booking, hold.id(), ReservationKeycloak.subject(john))
+                .expectStatus()
+                .isNotFound()
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("INV-BUS-0012");
+        assertThat(statusesOfA().subList(0, 2)).containsExactly("HELD", "HELD");
+
+        confirm(booking, hold.id(), holder).expectStatus().isOk();
+        quote(booking, hold.id(), holder).expectStatus().isNotFound();
+    }
+
+    RestTestClient.ResponseSpec quote(String token, String holdId, UUID holder) {
+        return client.get()
+                .uri("/api/v1/events/{id}/holds/{hold}?holderId={holder}", event, holdId, holder)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange();
+    }
+
     RestTestClient.ResponseSpec confirm(String token, String holdId, UUID holder) {
         return client.post()
                 .uri("/api/v1/events/{id}/holds/{hold}/confirm", event, holdId)

@@ -72,10 +72,11 @@ class ApiDocsAggregationIT {
                 .expectStatus()
                 .isOk()
                 .expectBody()
-                .jsonPath("$.urls[0].name")
-                .isEqualTo("inventory-service")
-                .jsonPath("$.urls[0].url")
-                .isEqualTo("/v3/api-docs/inventory-service")
+                // springdoc listeyi ada göre sıralar: sıra değil, ad ve adres denetlenir.
+                .jsonPath("$.urls[?(@.name == 'inventory-service')].url")
+                .isEqualTo(List.of("/v3/api-docs/inventory-service"))
+                .jsonPath("$.urls[?(@.name == 'booking-service')].url")
+                .isEqualTo(List.of("/v3/api-docs/booking-service"))
                 .jsonPath("$['urls.primaryName']")
                 .isEqualTo("inventory-service");
     }

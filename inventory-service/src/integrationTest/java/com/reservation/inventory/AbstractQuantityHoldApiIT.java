@@ -290,6 +290,35 @@ abstract class AbstractQuantityHoldApiIT {
                 .isOne();
     }
 
+    /** Teklif (ADR-0046): bölüm fiyatı × adet (300 TRY × 4), yazmadan; başkasının adına ve satılmış tutma "yok". */
+    @Test
+    void theBookingServiceQuotesAHold() {
+        Hold hold = hold(ayse, 4);
+        UUID holder = ReservationKeycloak.subject(ayse);
+
+        quote(booking, hold.id(), holder)
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.price.amount")
+                .isEqualTo(1200.0)
+                .jsonPath("$.expiresAt")
+                .isEqualTo(hold.expiresAt().toString());
+        expectError(quote(ayse, hold.id(), holder), 403, "PLT-SEC-0002");
+        expectError(quote(booking, hold.id(), ReservationKeycloak.subject(john)), 404, "INV-BUS-0012");
+        assertThat(soldInPool()).isZero();
+
+        confirm(booking, hold.id(), holder).expectStatus().isOk();
+        expectError(quote(booking, hold.id(), holder), 404, "INV-BUS-0012");
+    }
+
+    RestTestClient.ResponseSpec quote(String token, String holdId, UUID holder) {
+        return client.get()
+                .uri("/api/v1/events/{id}/sections/SAHA/holds/{hold}?holderId={holder}", event, holdId, holder)
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange();
+    }
+
     RestTestClient.ResponseSpec confirm(String token, String holdId, UUID holder) {
         return client.post()
                 .uri("/api/v1/events/{id}/sections/SAHA/holds/{hold}/confirm", event, holdId)

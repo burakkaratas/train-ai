@@ -39,7 +39,8 @@ import org.junit.jupiter.api.Test;
  * <ol>
  *   <li>Her kod {@code SERVİS-TİP-NUMARA} biçiminde.
  *   <li>Fırlatılan sınıf koddaki tiple uyuşuyor: {@code new BusinessException(..., "INV-VAL-0001")} hatadır.
- *   <li>Kodda kullanılan her kodun her dilde mesajı var.
+ *   <li>Kodda kullanılan her kodun her dilde mesajı var; başka servisin yalnızca okunan kodu hariç
+ *       ({@link #remotePrefixes()}), o da fırlatılamaz.
  *   <li>Katalogdaki her kod kodda kullanılıyor: ölü mesaj birikmez.
  *   <li>Servisin bütün kodları tek bir önekle başlıyor ({@code INV}); öneki başka servis kullanamaz.
  *   <li>Mesajlar MessageFormat olarak okunabiliyor ve kesme işareti iki kez yazılmış ({@code token''ı}).
@@ -83,6 +84,15 @@ public abstract class AbstractErrorCatalogTest {
         return "messages";
     }
 
+    /**
+     * Bu servisin yalnızca okuduğu, başka servislerin kod önekleri (ADR-0046): booking, inventory'nin {@code INV-BUS-0012}
+     * kodunu {@code RemoteError}'dan okuyup kendi koduna çevirir. Bu kodların mesajı karşı servisin kataloğundadır;
+     * burada mesaj istenmez, ama fırlatılamazlar.
+     */
+    protected Set<String> remotePrefixes() {
+        return Set.of();
+    }
+
     /** Katalogda kod olmayan anahtarlar (platform'un yanıt başlıkları). */
     protected boolean isCode(String key) {
         return !key.startsWith("problem.title.");
@@ -119,8 +129,32 @@ public abstract class AbstractErrorCatalogTest {
             Set<String> known = new TreeSet<>(ownCatalog(locale).keySet());
             known.addAll(platformCatalog(locale).keySet());
             assertThat(usages())
+                    .filteredOn(usage -> !remotePrefixes().contains(usage.code().substring(0, 3)))
                     .filteredOn(usage -> !known.contains(usage.code()))
                     .as("katalogda mesajı olmayan kodlar: %s", catalog(locale))
+                    .isEmpty();
+        }
+    }
+
+    /** Başka bir servisin kodu yalnızca okunur: onu fırlatmak, karşı servisin kararını kendi kararı gibi söylemektir. */
+    @Test
+    void remoteCodesAreOnlyRead() {
+        assertThat(remotePrefixes()).as("PLT platformun kodudur, uzak değil").doesNotContain("PLT");
+        List<String> thrownRemote = new ArrayList<>();
+        forEachSource((file, text) -> {
+            Matcher thrown = THROWN.matcher(text);
+            while (thrown.find()) {
+                if (remotePrefixes().contains(thrown.group(3).substring(0, 3))) {
+                    thrownRemote.add(location(file, text, thrown.start()) + ": " + thrown.group(3));
+                }
+            }
+        });
+        assertThat(thrownRemote).as("başka servisin kodu fırlatılmış").isEmpty();
+        for (Locale locale : locales()) {
+            assertThat(ownCatalog(locale).keySet())
+                    .filteredOn(this::isCode)
+                    .filteredOn(key -> remotePrefixes().contains(key.substring(0, 3)))
+                    .as("başka servisin kodu katalogda: %s", catalog(locale))
                     .isEmpty();
         }
     }

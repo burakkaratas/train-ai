@@ -4,6 +4,18 @@ spring:
   threads:
     virtual:
       enabled: true
+  mvc:
+    apiversion:
+      # Yerleşik API sürümleme (ADR-0011), inventory-service ile aynı: sürüm yolun 1. segmentinde, /api/v1/...
+      use:
+        path-segment: 1
+      supported: 1
+  http:
+    serviceclient:
+      # inventory-service (ADR-0041, ADR-0046): rezervasyon tutmanın teklifini oradan alır. Üretimde
+      # SPRING_HTTP_SERVICECLIENT_INVENTORY_BASE_URL ortamdan.
+      inventory:
+        base-url: http://localhost:8081
 
 server:
   port: 8082

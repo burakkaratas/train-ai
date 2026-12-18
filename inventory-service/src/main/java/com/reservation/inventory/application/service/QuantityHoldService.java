@@ -13,6 +13,7 @@ import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
 import com.reservation.inventory.domain.QuantitySale;
@@ -149,6 +150,22 @@ class QuantityHoldService implements QuantityHoldCommands {
             case LOST -> throw new BusinessException(Reason.CONFLICT, "INV-BUS-0020", hold.quantity(), section);
         }
         return soldTo(pools.findSale(id).orElseThrow(() -> notFound(id)), eventId, section, holderId);
+    }
+
+    /**
+     * Onaydaki sıra, yazmadan (ADR-0046): etkinlik, tutma (Redis, yoksa tablo), tutan, etkinliğin durumu, fiyat.
+     * Satılmış tutma artık tutma değil: 404.
+     */
+    @Override
+    public HoldQuote quote(EventId eventId, SectionCode section, HoldId id, UUID holderId) {
+        Instant now = clock.instant();
+        Event event = events.findById(eventId)
+                .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "INV-BUS-0001", eventId.value()));
+        QuantityHold hold = held(eventId, section, id, now)
+                .filter(found -> found.holderId().equals(holderId))
+                .orElseThrow(() -> notFound(id));
+        event.requireSellable();
+        return new HoldQuote(hold.id(), hold.holderId(), QuantitySale.priceOf(hold, event), hold.expiresAt());
     }
 
     /**

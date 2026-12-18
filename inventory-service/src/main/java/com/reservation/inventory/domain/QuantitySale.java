@@ -34,8 +34,13 @@ public record QuantitySale(
                 hold.section(),
                 hold.holderId(),
                 hold.quantity(),
-                event.priceOf(hold.section()).times(hold.quantity()),
+                priceOf(hold, event),
                 soldBy,
                 now.truncatedTo(ChronoUnit.MICROS));
+    }
+
+    /** Tutmanın fiyatı: bölüm fiyatı × adet. Satış da teklif de (ADR-0046) bununla hesaplar. */
+    public static Money priceOf(QuantityHold hold, Event event) {
+        return event.priceOf(hold.section()).times(hold.quantity());
     }
 }

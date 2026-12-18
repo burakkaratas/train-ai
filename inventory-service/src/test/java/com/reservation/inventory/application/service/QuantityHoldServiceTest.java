@@ -18,6 +18,7 @@ import com.reservation.inventory.application.service.SlotHoldServiceTest.Movable
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
@@ -359,6 +360,69 @@ class QuantityHoldServiceTest {
             assertRejected(() -> service.release(event.id(), SAHA, hold.id(), AYSE), Reason.NOT_FOUND, "INV-BUS-0012");
             assertThat(service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING))
                     .isEqualTo(sale);
+        }
+    }
+
+    /** Teklif (ADR-0046): onaydaki denetimler, yazmadan. */
+    @Nested
+    class Quote {
+
+        @Test
+        void theHoldIsQuotedAtTheSectionPriceWithoutSellingIt() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+
+            assertThat(service.quote(event.id(), SAHA, hold.id(), AYSE.userId()))
+                    .isEqualTo(new HoldQuote(
+                            hold.id(), AYSE.userId(), Money.of(new BigDecimal("200"), "TRY"), hold.expiresAt()));
+            assertThat(available()).isEqualTo(3);
+            assertThat(pools.findSale(hold.id())).isEmpty();
+        }
+
+        @Test
+        void someoneElsesExpiredOrSoldHoldIsNotFound() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+            QuantityHold expiring = service.hold(event.id(), SAHA, 1, AYSE);
+
+            assertRejected(
+                    () -> service.quote(event.id(), SAHA, hold.id(), ZEYNEP.userId()),
+                    Reason.NOT_FOUND,
+                    "INV-BUS-0012");
+            service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), Confirm.BOOKING);
+            assertRejected(
+                    () -> service.quote(event.id(), SAHA, hold.id(), AYSE.userId()), Reason.NOT_FOUND, "INV-BUS-0012");
+            clock.moveTo(NOW.plus(TTL));
+            assertRejected(
+                    () -> service.quote(event.id(), SAHA, expiring.id(), AYSE.userId()),
+                    Reason.NOT_FOUND,
+                    "INV-BUS-0012");
+        }
+
+        @Test
+        void anUnknownOrCancelledEventIsRejected() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+
+            assertRejected(
+                    () -> service.quote(new EventId(UUID.randomUUID()), SAHA, hold.id(), AYSE.userId()),
+                    Reason.NOT_FOUND,
+                    "INV-BUS-0001");
+            eventService.cancel(event.id(), ANY, ORHAN);
+            assertRejected(
+                    () -> service.quote(event.id(), SAHA, hold.id(), AYSE.userId()), Reason.CONFLICT, "INV-BUS-0019");
+        }
+
+        @Test
+        void aHoldInTheUnreachableStoreIsUnknown() {
+            QuantityHold inRedis = service.hold(event.id(), SAHA, 2, AYSE);
+            store.down();
+            QuantityHold inDatabase = service.hold(event.id(), SAHA, 1, AYSE);
+
+            assertThat(service.quote(event.id(), SAHA, inDatabase.id(), AYSE.userId())
+                            .holdId())
+                    .isEqualTo(inDatabase.id());
+            assertThatThrownBy(() -> service.quote(event.id(), SAHA, inRedis.id(), AYSE.userId()))
+                    .isInstanceOfSatisfying(
+                            SystemException.class,
+                            failed -> assertThat(failed.code()).isEqualTo("INV-SYS-0001"));
         }
     }
 
