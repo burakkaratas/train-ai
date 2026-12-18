@@ -33,6 +33,12 @@ public interface SlotHoldStore {
     void release(SlotHold hold);
 
     /**
+     * Etkinliğin bütün slot tutmalarını siler (iptal, ADR-0043). Depoya ulaşılamazsa bir şey yapmaz; tutmalar süreleri
+     * dolunca kendiliğinden kalkar.
+     */
+    void releaseAll(EventId event);
+
+    /**
      * Verilen slotlardan şu an tutulmuş olanlar. Boş {@code Optional}: depoya ulaşılamadı, hangilerinin tutulduğu
      * bilinmiyor.
      */

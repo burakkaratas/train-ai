@@ -30,6 +30,12 @@ public interface QuantityHoldStore {
      */
     void release(QuantityHold hold);
 
+    /**
+     * Etkinliğin bütün bölümlerindeki adet tutmalarını ve sayaçlarını siler (iptal, ADR-0043). Depoya ulaşılamazsa bir
+     * şey yapmaz; tutmalar süreleri dolunca kendiliğinden kalkar.
+     */
+    void releaseAll(EventId event);
+
     /** Bölümde şu an Redis'te tutulan yer sayısı. Boş: depoya ulaşılamadı. */
     OptionalInt held(EventId event, SectionCode section);
 

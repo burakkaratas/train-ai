@@ -171,6 +171,7 @@ class RangeHoldServiceTest {
                 new InMemoryEventPoolRepository(resources),
                 occupancy,
                 new InMemorySlotHoldStore(clock),
+                event -> {},
                 clock);
         Resource studio = resourceService.define(
                 new DefineResourceCommand(

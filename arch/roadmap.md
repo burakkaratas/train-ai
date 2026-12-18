@@ -118,20 +118,22 @@ step-04 beş alt adıma bölündü (2026-12-16); genel rezervasyon modeli için 
 step-05 yedi alt adıma bölündü (2026-12-17): önce servisler arası çağrının altyapısı, sonra satış onayı, booking ve
 payment, en son sözleşme, imaj ve kalite araçları. 2026-12-18'de üç adım araya girdi (on alt adım): booking'den önce
 uygulama olayları, payment'tan sonra Quartz cluster, imajdan önce ortam profilleri; kararları önerilmiş ADR olarak
-yazıldı (`proposed`), adımında ölçülüp kabul edilir.
+yazıldı (`proposed`), adımında ölçülüp kabul edilir. Aynı gün imajdan sonra Kubernetes deploy eklendi (on bir alt
+adım).
 
 | Tag | ADR | İçerik |
 |---|---|---|
 | `step-05.1` | 0041 Servisler arası çağrı | Her servise Keycloak'ta kendi adıyla gizli istemci (client credentials) ve `SERVICE` rolü (hiyerarşi dışında: kullanıcı servis uç noktasına, servis kullanıcı uç noktasına giremez); platformda HTTP Interface: `@ClientRegistrationId(ServiceClients.REGISTRATION_ID)` servisin token'ıyla çağırır, token saklanır, istek dışında da çalışır; zaman aşımı 1 / 2 saniye; karşı servisin hatası `ApiCallException` (502 `PLT-API-0002`), kodu `RemoteError`'da korunur; `AuthenticatedService` (`azp`); `AbstractServiceCallIT` beş serviste |
 | `step-05.2` | 0042 Satış onayı | inventory-service satış onayı, üç türde: `POST .../holds/{holdId}/confirm`, yalnızca `SERVICE`, gövdede `holderId`. Slot `SOLD`, havuzda `sold + n`, aralık süresiz (programda `SOLD`); ortak `sale` tablosu, birincil anahtar tutmanın kimliği: tekrarlanan onay aynı satışı döner, aynı anda gelen onaylar tek satış; fiyat onay anında sabitlenir. Redis kapalıyken tablodaki tutma satılır; platform `AuthenticatedService`'i API belgesinde gizler |
-| `step-05.3` | 0043 Uygulama olayları (önerildi) | Spring `ApplicationEventPublisher`, olay giden port arkasında; dinleyici `adapter.in.event`'te, `@TransactionalEventListener(AFTER_COMMIT)`; ilk kullanım: iptal edilen etkinliğin Redis tutmaları bırakılır |
+| `step-05.3` | 0043 Uygulama olayları | Spring `ApplicationEventPublisher` use case'te doğrudan, dinleyici `adapter.in.event`'te (ArchUnit), `@TransactionalEventListener(AFTER_COMMIT)`: iptal edilen etkinliğin Redis'teki tutmaları commit'ten sonra silinir (`SCAN` + `UNLINK`), geri alınan iptalde kalır; platform reddedilen istekleri Spring Security olaylarından loglar (method security için `AuthorizationEventPublisher`); satış, yayınlama, Quartz planı ve hata kataloğu bilerek olaysız |
 | `step-05.4` | | booking-service: rezervasyon = tutma + müşteri + fiyat + durum; inventory'yi HTTP Interface ile çağırır |
 | `step-05.5` | | payment-service ve `Idempotency-Key` |
 | `step-05.6` | 0044 Quartz cluster (önerildi) | Quartz, JDBC JobStore, `isClustered`; `qrtz_*` tabloları Flyway ile servisin şemasında; tekrarlayan iş tek kopyada, booking süre aşımı tek seferlik kalıcı tetik |
 | `step-05.7` | 0045 Ortam profilleri (önerildi) | `dev`, `test`, `prod`; profilsiz çalışma `prod` kadar sıkı; `local` → `dev`; sırlar ortamdan (`configtree:`); üretimde API belgesi kapalı |
 | `step-05.8` | | Spring Cloud Contract (HTTP) |
 | `step-05.9` | | Konteyner imajı, Trivy, smoke test |
-| `step-05.10` | | SonarQube |
+| `step-05.10` | | Kubernetes deploy: yerel cluster, probe'lar, sırlar dosya olarak (`configtree:`), birden fazla kopya |
+| `step-05.11` | | SonarQube |
 
 ## Sonraki adımlar
 

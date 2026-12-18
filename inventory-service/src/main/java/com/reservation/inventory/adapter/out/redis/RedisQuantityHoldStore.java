@@ -194,6 +194,20 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
         return hold.id() + ":" + hold.quantity();
     }
 
+    /** Bütün bölümlerin tutmaları, sıralı kümeleri ve sayaçları: hepsi {@code hold:{etkinlik}:pool:} altında. */
+    @Override
+    public void releaseAll(EventId event) {
+        try {
+            long removed = RedisKeyScan.unlinkMatching(redis, namespace.key("hold", tag(event), "pool", "*"));
+            LOG.info("Released {} quantity hold keys of cancelled event {}", removed, event.value());
+        } catch (DataAccessException redisDown) {
+            LOG.warn(
+                    "Quantity holds of event {} not released, they expire on their own: {}",
+                    event.value(),
+                    redisDown.getMessage());
+        }
+    }
+
     private String setKey(EventId event, SectionCode section) {
         return namespace.key("hold", tag(event), "pool", section.value(), "holds");
     }

@@ -94,6 +94,14 @@ class SlotHoldStoreWatch {
         }
 
         @Override
+        public void releaseAll(EventId event) {
+            observer.observe(() -> {
+                store.releaseAll(event);
+                return null;
+            });
+        }
+
+        @Override
         public Optional<Set<SlotId>> heldAmong(EventId event, Collection<SlotId> slots) {
             return observer.observe(() -> store.heldAmong(event, slots));
         }
@@ -115,6 +123,14 @@ class SlotHoldStoreWatch {
         public void release(QuantityHold hold) {
             observer.observe(() -> {
                 store.release(hold);
+                return null;
+            });
+        }
+
+        @Override
+        public void releaseAll(EventId event) {
+            observer.observe(() -> {
+                store.releaseAll(event);
                 return null;
             });
         }

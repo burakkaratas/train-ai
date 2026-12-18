@@ -65,6 +65,13 @@ class InMemoryQuantityHoldStore implements QuantityHoldStore {
     }
 
     @Override
+    public void releaseAll(EventId event) {
+        if (available) {
+            holds.values().removeIf(hold -> hold.eventId().equals(event));
+        }
+    }
+
+    @Override
     public OptionalInt held(EventId event, SectionCode section) {
         return available ? OptionalInt.of(heldIn(event, section)) : OptionalInt.empty();
     }

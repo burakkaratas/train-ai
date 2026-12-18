@@ -70,6 +70,13 @@ class InMemorySlotHoldStore implements SlotHoldStore {
     }
 
     @Override
+    public void releaseAll(EventId event) {
+        if (available) {
+            holds.values().removeIf(hold -> hold.eventId().equals(event));
+        }
+    }
+
+    @Override
     public Optional<Set<SlotId>> heldAmong(EventId event, Collection<SlotId> slots) {
         if (!available) {
             return Optional.empty();

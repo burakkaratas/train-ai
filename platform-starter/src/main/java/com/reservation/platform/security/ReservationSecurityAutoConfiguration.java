@@ -11,10 +11,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.web.OAuth2ResourceServerWebSecurityAutoConfiguration;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
 import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
+import org.springframework.security.authorization.AuthorizationEventPublisher;
+import org.springframework.security.authorization.SpringAuthorizationEventPublisher;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -103,6 +106,22 @@ public final class ReservationSecurityAutoConfiguration {
                 .role(Roles.PROVIDER)
                 .implies(Roles.CUSTOMER)
                 .build();
+    }
+
+    /**
+     * Yetki reddi bir uygulama olayı olarak yayınlanır (ADR-0043). Filtre zinciri yayıncısız da yayınlar; method
+     * security ({@code @PreAuthorize}) yalnızca bu bean varsa yayınlar. Spring'in yayıncısı yalnızca retleri yayınlar,
+     * izinler her istekte olurdu.
+     */
+    @Bean
+    AuthorizationEventPublisher reservationAuthorizationEventPublisher(ApplicationEventPublisher publisher) {
+        return new SpringAuthorizationEventPublisher(publisher);
+    }
+
+    /** Reddedilen istekleri loglar (ADR-0043). */
+    @Bean
+    SecurityEventLogger reservationSecurityEventLogger() {
+        return new SecurityEventLogger();
     }
 
     /** Controller metotlarına {@link AuthenticatedUser} parametresi. */

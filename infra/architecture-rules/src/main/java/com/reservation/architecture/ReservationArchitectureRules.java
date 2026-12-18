@@ -51,6 +51,7 @@ import org.jspecify.annotations.NullMarked;
  * └── adapter/
  *     ├── in/web/             REST controller'lar
  *     ├── in/scheduling/      zamanlanmış işler (@Scheduled)
+ *     ├── in/event/           uygulama olaylarının dinleyicileri (@TransactionalEventListener)
  *     └── out/...             port/out gerçekleştirimleri (persistence, http istemcisi)
  * </pre>
  *
@@ -118,6 +119,24 @@ public final class ReservationArchitectureRules {
             .resideInAPackage("..adapter.in.scheduling..")
             .allowEmptyShould(true)
             .because("zamanlayıcı dış dünyadan gelen bir tetiktir; iş giriş portunu çağırır (ADR-0037)");
+
+    /**
+     * Olay dinleyicileri ({@code @EventListener}, {@code @TransactionalEventListener}) yalnızca gelen olay adapter'ında
+     * ({@code adapter.in.event}) durur (ADR-0043). Olay, zamanlayıcı gibi use case'in dışından gelen bir tetiktir:
+     * dinleyici bir giriş portunu çağırır, kural use case'te kalır. Use case'e dinleyici yazılsaydı bir use case
+     * ötekini görünmez bir yoldan çağırır, işlem sınırı ve evresi (commit'ten önce mi sonra mı) okunmazdı.
+     */
+    @ArchTest
+    public static final ArchRule EVENT_LISTENERS_ARE_INBOUND_ADAPTERS = methods()
+            .that()
+            .areAnnotatedWith("org.springframework.context.event.EventListener")
+            .or()
+            .areAnnotatedWith("org.springframework.transaction.event.TransactionalEventListener")
+            .should()
+            .beDeclaredInClassesThat()
+            .resideInAPackage("..adapter.in.event..")
+            .allowEmptyShould(true)
+            .because("olay use case'in dışından gelen bir tetiktir; dinleyici giriş portunu çağırır (ADR-0043)");
 
     /**
      * JPA, Hibernate ve Spring Data yalnızca kalıcılık adapter'ında ({@code adapter.out.persistence}) kullanılır (ADR-0024).

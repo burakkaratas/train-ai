@@ -60,8 +60,8 @@ class QuantityHoldServiceTest {
     final InMemoryEventSlotRepository eventSlots = new InMemoryEventSlotRepository(resources);
     final InMemoryEventPoolRepository pools = new InMemoryEventPoolRepository(resources);
     final InMemoryQuantityHoldStore store = new InMemoryQuantityHoldStore(clock);
-    final EventService eventService =
-            new EventService(events, resources, eventSlots, pools, occupancy, new InMemorySlotHoldStore(clock), clock);
+    final EventService eventService = new EventService(
+            events, resources, eventSlots, pools, occupancy, new InMemorySlotHoldStore(clock), event -> {}, clock);
     final QuantityHoldService service =
             new QuantityHoldService(events, pools, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)));
 

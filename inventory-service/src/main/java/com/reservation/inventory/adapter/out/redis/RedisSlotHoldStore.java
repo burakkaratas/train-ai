@@ -167,6 +167,25 @@ class RedisSlotHoldStore implements SlotHoldStore {
         }
     }
 
+    /**
+     * İki kalıp: slotların işaretleri ({@code hold:{etkinlik}:slot:*}) ve tutmaların kendisi
+     * ({@code hold:{etkinlik}:<tutma>}). Tutmanın kimliği bir UUID, onaltılık bir rakamla başlar; adet tutmalarının
+     * anahtarları ({@code hold:{etkinlik}:pool:...}) bu kalıba girmez, onları kendi deposu siler.
+     */
+    @Override
+    public void releaseAll(EventId event) {
+        try {
+            long removed = RedisKeyScan.unlinkMatching(redis, namespace.key("hold", tag(event), "slot", "*"))
+                    + RedisKeyScan.unlinkMatching(redis, namespace.key("hold", tag(event), "[0-9a-f]*"));
+            LOG.info("Released {} slot hold keys of cancelled event {}", removed, event.value());
+        } catch (DataAccessException redisDown) {
+            LOG.warn(
+                    "Slot holds of event {} not released, they expire on their own: {}",
+                    event.value(),
+                    redisDown.getMessage());
+        }
+    }
+
     @Override
     public Optional<Set<SlotId>> heldAmong(EventId event, Collection<SlotId> slots) {
         List<SlotId> asked = List.copyOf(slots);

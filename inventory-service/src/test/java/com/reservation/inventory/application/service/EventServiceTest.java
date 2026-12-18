@@ -9,6 +9,7 @@ import com.reservation.inventory.application.port.in.EventQueries.EventPage;
 import com.reservation.inventory.application.port.in.EventQueries.SectionSlots;
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
 import com.reservation.inventory.domain.Event;
+import com.reservation.inventory.domain.EventCancelled;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.EventStatus;
@@ -30,6 +31,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -65,8 +67,18 @@ class EventServiceTest {
     final ResourceService resourceService = new ResourceService(resources, occupancy, clock);
     final InMemoryEventSlotRepository eventSlots = new InMemoryEventSlotRepository(resources);
     final InMemorySlotHoldStore holds = new InMemorySlotHoldStore(clock);
+    /** Yayınlanan uygulama olayları (ADR-0043): {@code ApplicationEventPublisher} tek metotlu, sahte sınıf gerekmez. */
+    final List<Object> applicationEvents = new ArrayList<>();
+
     final EventService service = new EventService(
-            events, resources, eventSlots, new InMemoryEventPoolRepository(resources), occupancy, holds, clock);
+            events,
+            resources,
+            eventSlots,
+            new InMemoryEventPoolRepository(resources),
+            occupancy,
+            holds,
+            applicationEvents::add,
+            clock);
 
     /** Kaynak: A bölümü 2 sıra (3 + 2 slot), B bölümü 1 sıra (4). */
     Resource resource(Requester owner) {
@@ -136,6 +148,7 @@ class EventServiceTest {
                 "PLT-BUS-0002");
         assertThat(service.get(id, ORHAN).status()).isEqualTo(EventStatus.PUBLISHED);
         assertThat(service.get(id, ORHAN).version()).isEqualTo(1);
+        assertThat(applicationEvents).isEmpty();
     }
 
     /** Sıra: önce görünürlük. Başkasının taslağında sürüm denetlenmez; 412 taslağın varlığını sızdırırdı. */
@@ -156,6 +169,7 @@ class EventServiceTest {
 
         assertThat(cancelled.status()).isEqualTo(EventStatus.CANCELLED);
         assertThat(service.get(id, ORHAN)).isEqualTo(cancelled);
+        assertThat(applicationEvents).containsExactly(new EventCancelled(id));
     }
 
     @Test
@@ -175,6 +189,7 @@ class EventServiceTest {
 
         assertThat(service.get(id, ZEYNEP).status()).isEqualTo(EventStatus.PUBLISHED);
         assertRejected(() -> service.cancel(id, ANY, ZEYNEP), Reason.ACCESS_DENIED, "INV-BUS-0004");
+        assertThat(applicationEvents).isEmpty();
     }
 
     @Test

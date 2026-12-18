@@ -9,6 +9,7 @@ import com.reservation.inventory.application.port.out.ResourceOccupancy;
 import com.reservation.inventory.application.port.out.ResourceRepository;
 import com.reservation.inventory.application.port.out.SlotHoldStore;
 import com.reservation.inventory.domain.Event;
+import com.reservation.inventory.domain.EventCancelled;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.EventStatus;
@@ -31,6 +32,7 @@ import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,7 @@ class EventService implements EventCommands, EventQueries {
     private final EventPoolRepository pools;
     private final ResourceOccupancy occupancy;
     private final SlotHoldStore holds;
+    private final ApplicationEventPublisher publisher;
     private final Clock clock;
 
     EventService(
@@ -65,6 +68,7 @@ class EventService implements EventCommands, EventQueries {
             EventPoolRepository pools,
             ResourceOccupancy occupancy,
             SlotHoldStore holds,
+            ApplicationEventPublisher publisher,
             Clock clock) {
         this.events = events;
         this.resources = resources;
@@ -72,6 +76,7 @@ class EventService implements EventCommands, EventQueries {
         this.pools = pools;
         this.occupancy = occupancy;
         this.holds = holds;
+        this.publisher = publisher;
         this.clock = clock;
     }
 
@@ -120,11 +125,16 @@ class EventService implements EventCommands, EventQueries {
         return rescheduled;
     }
 
-    /** İptal edilen etkinlik kaynağı bırakır: aynı aralıkta başka bir etkinlik yayınlanabilir. */
+    /**
+     * İptal edilen etkinlik kaynağı bırakır: aynı aralıkta başka bir etkinlik yayınlanabilir. Kaynak aynı işlemde
+     * bırakılır (kuralın parçası); Redis'teki tutmalar ise {@link EventCancelled} olayıyla, işlem commit edildikten
+     * sonra silinir (ADR-0043): Redis işlemin içinde beklenmez, iptal geri alınırsa tutmalar yerinde kalır.
+     */
     @Override
     public Event cancel(EventId id, ExpectedVersion expected, Requester requester) {
         Event cancelled = update(id, expected, requester, event -> event.cancel(requester));
         occupancy.release(id);
+        publisher.publishEvent(new EventCancelled(id));
         return cancelled;
     }
 
