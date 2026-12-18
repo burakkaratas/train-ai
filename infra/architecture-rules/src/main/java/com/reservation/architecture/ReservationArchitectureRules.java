@@ -442,8 +442,8 @@ public final class ReservationArchitectureRules {
     public static void configurationHoldsNoSecrets(JavaClasses classes) {
         List<String> secrets = ConfigurationSecrets.find(Thread.currentThread().getContextClassLoader());
         if (!secrets.isEmpty()) {
-            throw new AssertionError("Yapılandırmada sır yazılı; ortamdan verin (ADR-0045):\n  "
-                    + String.join("\n  ", secrets));
+            throw new AssertionError(
+                    "Yapılandırmada sır yazılı; ortamdan verin (ADR-0045):\n  " + String.join("\n  ", secrets));
         }
     }
 

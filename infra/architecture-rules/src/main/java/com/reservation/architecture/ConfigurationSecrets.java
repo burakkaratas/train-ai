@@ -68,7 +68,8 @@ final class ConfigurationSecrets {
         Set<Path> files = new LinkedHashSet<>();
         for (Path directory : directories) {
             try (Stream<Path> entries = Files.list(directory)) {
-                entries.filter(entry -> FILE.matcher(entry.getFileName().toString()).matches())
+                entries.filter(entry ->
+                                FILE.matcher(entry.getFileName().toString()).matches())
                         .sorted()
                         .forEach(files::add);
             } catch (IOException exception) {
@@ -108,8 +109,7 @@ final class ConfigurationSecrets {
 
     private static String unquote(String value) {
         boolean quoted = value.length() >= 2
-                && ((value.startsWith("\"") && value.endsWith("\""))
-                        || (value.startsWith("'") && value.endsWith("'")));
+                && ((value.startsWith("\"") && value.endsWith("\"")) || (value.startsWith("'") && value.endsWith("'")));
         return quoted ? value.substring(1, value.length() - 1) : value;
     }
 

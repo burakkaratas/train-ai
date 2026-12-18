@@ -78,11 +78,9 @@ public final class SameQuantityHoldSimulation extends Simulation {
             .exec(http("kaynak")
                     .post("/api/v1/resources")
                     .header("Authorization", "Bearer #{orhan}")
-                    .body(StringBody(
-                            """
+                    .body(StringBody("""
                             {"name":"Yük Testi Alanı","sections":[{"code":"SAHA","capacity":%s},\
-                            {"code":"ISINMA","capacity":50000}]}"""
-                                    .formatted(String.valueOf(places))))
+                            {"code":"ISINMA","capacity":50000}]}""".formatted(String.valueOf(places))))
                     .asJson()
                     .check(status().is(201), jmesPath("id").saveAs("resourceId")))
             .exec(http("etkinlik")
@@ -92,8 +90,7 @@ public final class SameQuantityHoldSimulation extends Simulation {
                             """
                             {"name":"Yük Testi","resourceId":"%s","startsAt":"%s","endsAt":"%s",\
                             "prices":[{"section":"SAHA","amount":300,"currency":"TRY"},\
-                            {"section":"ISINMA","amount":1,"currency":"TRY"}]}"""
-                                    .formatted(session.getString("resourceId"), aMonthFromNow(0), aMonthFromNow(2))))
+                            {"section":"ISINMA","amount":1,"currency":"TRY"}]}""".formatted(session.getString("resourceId"), aMonthFromNow(0), aMonthFromNow(2))))
                     .asJson()
                     .check(status().is(201), jmesPath("id").saveAs("eventId")))
             .exec(http("yayınla")
