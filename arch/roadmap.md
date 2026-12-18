@@ -116,17 +116,22 @@ step-04 beş alt adıma bölündü (2026-12-16); genel rezervasyon modeli için 
 ## step-05: Servisler arası iş akışı
 
 step-05 yedi alt adıma bölündü (2026-12-17): önce servisler arası çağrının altyapısı, sonra satış onayı, booking ve
-payment, en son sözleşme, imaj ve kalite araçları.
+payment, en son sözleşme, imaj ve kalite araçları. 2026-12-18'de üç adım araya girdi (on alt adım): booking'den önce
+uygulama olayları, payment'tan sonra Quartz cluster, imajdan önce ortam profilleri; kararları önerilmiş ADR olarak
+yazıldı (`proposed`), adımında ölçülüp kabul edilir.
 
 | Tag | ADR | İçerik |
 |---|---|---|
 | `step-05.1` | 0041 Servisler arası çağrı | Her servise Keycloak'ta kendi adıyla gizli istemci (client credentials) ve `SERVICE` rolü (hiyerarşi dışında: kullanıcı servis uç noktasına, servis kullanıcı uç noktasına giremez); platformda HTTP Interface: `@ClientRegistrationId(ServiceClients.REGISTRATION_ID)` servisin token'ıyla çağırır, token saklanır, istek dışında da çalışır; zaman aşımı 1 / 2 saniye; karşı servisin hatası `ApiCallException` (502 `PLT-API-0002`), kodu `RemoteError`'da korunur; `AuthenticatedService` (`azp`); `AbstractServiceCallIT` beş serviste |
 | `step-05.2` | 0042 Satış onayı | inventory-service satış onayı, üç türde: `POST .../holds/{holdId}/confirm`, yalnızca `SERVICE`, gövdede `holderId`. Slot `SOLD`, havuzda `sold + n`, aralık süresiz (programda `SOLD`); ortak `sale` tablosu, birincil anahtar tutmanın kimliği: tekrarlanan onay aynı satışı döner, aynı anda gelen onaylar tek satış; fiyat onay anında sabitlenir. Redis kapalıyken tablodaki tutma satılır; platform `AuthenticatedService`'i API belgesinde gizler |
-| `step-05.3` | | booking-service: rezervasyon = tutma + müşteri + fiyat + durum; inventory'yi HTTP Interface ile çağırır |
-| `step-05.4` | | payment-service ve `Idempotency-Key` |
-| `step-05.5` | | Spring Cloud Contract (HTTP) |
-| `step-05.6` | | Konteyner imajı, Trivy, smoke test |
-| `step-05.7` | | SonarQube |
+| `step-05.3` | 0043 Uygulama olayları (önerildi) | Spring `ApplicationEventPublisher`, olay giden port arkasında; dinleyici `adapter.in.event`'te, `@TransactionalEventListener(AFTER_COMMIT)`; ilk kullanım: iptal edilen etkinliğin Redis tutmaları bırakılır |
+| `step-05.4` | | booking-service: rezervasyon = tutma + müşteri + fiyat + durum; inventory'yi HTTP Interface ile çağırır |
+| `step-05.5` | | payment-service ve `Idempotency-Key` |
+| `step-05.6` | 0044 Quartz cluster (önerildi) | Quartz, JDBC JobStore, `isClustered`; `qrtz_*` tabloları Flyway ile servisin şemasında; tekrarlayan iş tek kopyada, booking süre aşımı tek seferlik kalıcı tetik |
+| `step-05.7` | 0045 Ortam profilleri (önerildi) | `dev`, `test`, `prod`; profilsiz çalışma `prod` kadar sıkı; `local` → `dev`; sırlar ortamdan (`configtree:`); üretimde API belgesi kapalı |
+| `step-05.8` | | Spring Cloud Contract (HTTP) |
+| `step-05.9` | | Konteyner imajı, Trivy, smoke test |
+| `step-05.10` | | SonarQube |
 
 ## Sonraki adımlar
 
@@ -162,7 +167,7 @@ Kararlar 2026-12-14'te alındı; ayrıntılar ve alternatifler ADR-0012, ADR-001
 * **Bilinen sorunlar:**
   * `@Valid` doğrulaması `@PreAuthorize`'dan önce çalışır. Yetkisiz kullanıcı geçersiz gövdeyle 403 yerine 400 alır
     ve doğrulama kurallarını öğrenir (step-01.16'da görüldü; kurallar zaten belgede açık).
-  * Belgeyi üretimde kapatmak dağıtımın işi; ilk dağıtımda (step-05) bu ayar eklenmeli.
+  * Belgeyi üretimde kapatmak dağıtımın işi; ortam profilleriyle (step-05.7, ADR-0045) `prod`'da kapanır.
   * palantir-java-format, build-logic değişikliğinden sonra arada bir `NoClassDefFoundError` ile çöküyor. Kök neden
     bilinmiyor (ADR-0015, Ek bilgiler). Görülürse `./gradlew --no-daemon` ile tekrar çalıştırın.
 * Güvenlik kuralları `platform-starter`'da bir kez yazılır ve beş servise auto-configuration ile gelir (ADR-0013).
