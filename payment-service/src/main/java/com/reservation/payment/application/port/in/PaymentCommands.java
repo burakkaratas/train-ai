@@ -19,4 +19,13 @@ public interface PaymentCommands {
      * ({@code PAY-BUS-0002}), alınmamışsa 409 ({@code PAY-BUS-0003}).
      */
     Payment refund(PaymentId id);
+
+    /**
+     * Takılı ödemeleri kapatır (ADR-0044, ADR-0047): sağlayıcıya gidip yanıtı yazılamamış ({@code PENDING} kalmış)
+     * ödemenin sonucunu sağlayıcıya sorar. Sağlayıcı işlemi gördüyse sonucu ({@code CAPTURED} ya da {@code DECLINED}),
+     * görmediyse {@code FAILED} yazılır. Tekrarlanabilir: kapanmış ödemeye dokunulmaz.
+     *
+     * @return kapatılan ödeme sayısı
+     */
+    int settleStalePayments();
 }

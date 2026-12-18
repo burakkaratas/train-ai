@@ -9,6 +9,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param retention bir anahtar bu süre boyunca hatırlanır; sonra aynı anahtarla gelen istek yeni bir istektir. İstemcinin
  *     yeniden deneme penceresinden uzun olmalı.
+ * @param purgeInterval süresi geçen satırları silen işin aralığı (ADR-0044); iş cluster'da tek kopyada çalışır
  */
 @ConfigurationProperties("reservation.idempotency")
-public record IdempotencyProperties(@DefaultValue("24h") Duration retention) {}
+public record IdempotencyProperties(
+        @DefaultValue("24h") Duration retention, @DefaultValue("1h") Duration purgeInterval) {}

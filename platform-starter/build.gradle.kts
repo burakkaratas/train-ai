@@ -33,6 +33,9 @@ dependencies {
     // ADR-0029: Redis bağlantısının varsayılanları ve anahtar adları. Spring Data Redis'i Redis kullanan servis getirir
     // (build-logic reservation.redis); gateway'e girmez.
     compileOnly(libs.spring.boot.starter.data.redis)
+    // ADR-0044: Quartz'ın varsayılanları, iş tanımı yardımcıları ve platformun kendi işi (idempotent_request temizliği).
+    // Quartz'ı veritabanı olan servis getirir (build-logic reservation.persistence); gateway'e girmez.
+    compileOnly(libs.spring.boot.starter.quartz)
 
     testImplementation(libs.spring.boot.starter.webmvc)
     // Katalog birim testleri DataAccessException'ı tanımalı. Starter değil: Boot'un DataSource auto-configuration'ı
@@ -40,6 +43,8 @@ dependencies {
     testImplementation(libs.spring.jdbc)
     testImplementation(libs.caffeine)
     testImplementation(libs.spring.boot.starter.data.redis)
+    // ADR-0044: iş tanımı yardımcılarının birim testi.
+    testImplementation(libs.spring.boot.starter.quartz)
     testImplementation(libs.spring.boot.starter.actuator)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)
@@ -65,6 +70,11 @@ dependencies {
     testFixturesCompileOnly(libs.spring.boot.starter.data.redis)
     // Redis sağlık denetimi (DataRedisHealthIndicator) Actuator'ın sağlık API'sine dayanır; servislerde Actuator var.
     testFixturesCompileOnly(libs.spring.boot.starter.actuator)
+    // ADR-0044: ortak Quartz testleri (AbstractQuartzClusterIT, temizlik işi). Quartz'ı, JDBC'yi ve Flyway'i veritabanı olan
+    // servis getirir (build-logic reservation.persistence); gateway'in testlerine girmez.
+    testFixturesCompileOnly(libs.spring.boot.starter.quartz)
+    testFixturesCompileOnly(libs.spring.boot.starter.jdbc)
+    testFixturesCompileOnly(libs.spring.boot.starter.flyway)
     testFixturesApi(libs.spring.boot.starter.webmvc.test)
     testFixturesApi(libs.spring.boot.resttestclient)
     testFixturesImplementation(libs.jspecify)

@@ -34,3 +34,8 @@ reservation:
 payment:
   simulator:
     latency: 0ms
+  # Takılı ödeme (ADR-0044): stale-after kadar PENDING kalan ödemenin sonucu sağlayıcıya sorulur; iş check-interval
+  # aralıkla, cluster'da tek kopyada çalışır. stale-after bir isteğin sağlayıcıyı bekleyebileceği süreden çok uzun olmalı.
+  pending:
+    stale-after: 1m
+    check-interval: 1m

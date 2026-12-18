@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.platform.error.BusinessException;
+import com.reservation.platform.error.SystemException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,6 +44,20 @@ class BookingTest {
         Booking expired = new Booking(
                 booking.id(), CUSTOMER, HOLD, PRICE, BookingStatus.EXPIRED, EXPIRES, booking.createdAt(), null);
         assertThat(expired.statusAt(NOW)).isEqualTo(BookingStatus.EXPIRED);
+    }
+
+    /** Süre aşımı işi (ADR-0044) yalnızca ödeme bekleyen rezervasyonu düşürür; ödemesi olmaz. */
+    @Test
+    void onlyAPendingBookingIsWrittenExpired() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+
+        Booking expired = booking.expired();
+
+        assertThat(expired.status()).isEqualTo(BookingStatus.EXPIRED);
+        assertThat(expired.paymentId()).isNull();
+        assertThat(expired).usingRecursiveComparison().ignoringFields("status").isEqualTo(booking);
+        assertThatThrownBy(expired::expired).isInstanceOf(SystemException.class);
+        assertThatThrownBy(() -> booking.confirmed(UUID.randomUUID()).expired()).isInstanceOf(SystemException.class);
     }
 
     @Test

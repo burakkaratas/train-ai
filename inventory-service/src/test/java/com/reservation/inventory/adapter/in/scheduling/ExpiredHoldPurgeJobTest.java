@@ -6,7 +6,10 @@ import com.reservation.inventory.application.port.in.ExpiredHolds;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
-/** Zamanlanmış iş yalnızca use case'i çağırır; zamanlama ayarı {@code RangeHoldApiIT}'te. */
+/**
+ * Zamanlanmış iş yalnızca use case'i çağırır; zamanlama ayarı {@code RangeHoldApiIT}'te, cluster'da tek kopyada
+ * çalışması {@code QuartzClusterIT}'te.
+ */
 class ExpiredHoldPurgeJobTest {
 
     @Test

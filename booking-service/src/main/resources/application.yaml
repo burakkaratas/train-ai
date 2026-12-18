@@ -39,3 +39,10 @@ reservation:
   # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:
     namespace: booking
+
+# Süre aşımı (ADR-0044): ödeme gelmeyen rezervasyon tutmanın bitişinden grace sonra kapanır (Quartz işi, cluster'da tek
+# kopyada). Ödeme sürüyorsa ya da payment/inventory'ye ulaşılamazsa iş retry sonra yeniden çalışır.
+booking:
+  expiry:
+    grace: 1m
+    retry: 1m

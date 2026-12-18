@@ -14,8 +14,13 @@ import com.reservation.payment.domain.PaymentStatus;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,18 +32,33 @@ import org.springframework.stereotype.Service;
  *
  * <p><b>İşlem yok.</b> Sağlayıcı beklenirken veritabanı bağlantısı tutulmaz (ADR-0033 ile aynı ders); her yazma kendi
  * işleminde.
+ *
+ * <p><b>Takılı ödeme.</b> Servis {@code PENDING} yazıp sağlayıcının yanıtını yazamadan durursa (çökme, dağıtım) ödeme
+ * {@code PENDING} kalır ve rezervasyonun yeni ödemesini engeller (kısmi tekil indeks). {@link #settleStalePayments}
+ * {@code payment.pending.stale-after} (varsayılan bir dakika) kadar eskiyen {@code PENDING} ödemenin sonucunu
+ * sağlayıcıya sorar (ADR-0044, Quartz işi). Süre, bir isteğin sağlayıcıyı beklediği en uzun süreden çok uzun olmalı:
+ * sürmekte olan bir ödeme "takılı" sayılmasın.
  */
 @Service
 class PaymentService implements PaymentCommands, PaymentQueries {
 
+    /** Bir turda en çok kaç takılı ödeme kapatılır; kalanı sonraki turda. */
+    static final int BATCH = 100;
+
     private final PaymentRepository payments;
     private final PaymentProvider provider;
     private final Clock clock;
+    private final Duration staleAfter;
 
-    PaymentService(PaymentRepository payments, PaymentProvider provider, Clock clock) {
+    PaymentService(
+            PaymentRepository payments,
+            PaymentProvider provider,
+            Clock clock,
+            @Value("${payment.pending.stale-after:1m}") Duration staleAfter) {
         this.payments = payments;
         this.provider = provider;
         this.clock = clock;
+        this.staleAfter = staleAfter;
     }
 
     @Override
@@ -56,10 +76,7 @@ class PaymentService implements PaymentCommands, PaymentQueries {
             payments.update(pending.failed(clock.instant()), PaymentStatus.PENDING);
             throw unreachable;
         }
-        Payment done = switch (charge) {
-            case Captured captured -> pending.captured(captured.reference(), clock.instant());
-            case Declined declined -> pending.declined(declined.reason(), clock.instant());
-        };
+        Payment done = settled(pending, charge, clock.instant());
         payments.update(done, PaymentStatus.PENDING);
         return done;
     }
@@ -89,8 +106,35 @@ class PaymentService implements PaymentCommands, PaymentQueries {
     }
 
     @Override
+    public int settleStalePayments() {
+        int closed = 0;
+        for (Payment pending : payments.findPendingCreatedBefore(clock.instant().minus(staleAfter), BATCH)) {
+            Optional<Charge> charge = provider.lookup(pending.id());
+            Instant now = clock.instant();
+            Payment done = charge.map(seen -> settled(pending, seen, now)).orElseGet(() -> pending.failed(now));
+            // Bu arada ödemeyi isteğin kendisi kapattıysa (koşullu güncelleme) ona dokunulmaz.
+            if (payments.update(done, PaymentStatus.PENDING)) {
+                closed++;
+            }
+        }
+        return closed;
+    }
+
+    private static Payment settled(Payment pending, Charge charge, Instant now) {
+        return switch (charge) {
+            case Captured captured -> pending.captured(captured.reference(), now);
+            case Declined declined -> pending.declined(declined.reason(), now);
+        };
+    }
+
+    @Override
     public Payment get(PaymentId id) {
         return payments.findById(id)
                 .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "PAY-BUS-0002", id.value()));
+    }
+
+    @Override
+    public List<Payment> listByBooking(UUID bookingId) {
+        return payments.findByBooking(bookingId);
     }
 }

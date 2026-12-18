@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.booking.application.port.in.BookingCommands.Placement;
+import com.reservation.booking.application.port.out.BookingExpiries;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
 import com.reservation.booking.application.port.out.Payments;
+import com.reservation.booking.application.port.out.Payments.ActivePayment;
 import com.reservation.booking.application.port.out.Payments.Charge;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
@@ -22,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,8 +47,13 @@ class BookingServiceTest {
 
     final Bookings bookings = new Bookings();
     final Inventory inventory = new Inventory();
+    static final BookingExpiryProperties EXPIRY =
+            new BookingExpiryProperties(Duration.ofMinutes(1), Duration.ofMinutes(2));
+
     final FakePayments payments = new FakePayments();
-    final BookingService service = new BookingService(bookings, inventory, payments, Clock.fixed(NOW, ZoneOffset.UTC));
+    final Expiries expiries = new Expiries();
+    final MovableClock clock = new MovableClock();
+    final BookingService service = new BookingService(bookings, inventory, payments, expiries, EXPIRY, clock);
 
     @Test
     void aHoldIsBookedAtItsQuote() {
@@ -240,6 +248,148 @@ class BookingServiceTest {
         }
     }
 
+    /** Süre aşımı (ADR-0044). */
+    @Nested
+    class Expire {
+
+        final Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
+        final Instant due = booking.expiresAt().plus(EXPIRY.grace());
+
+        Booking stored() {
+            return bookings.findById(booking.id()).orElseThrow();
+        }
+
+        /** Rezervasyon açılınca tetik kurulur: tutmanın bitişi ve bekleme payı. */
+        @Test
+        void placingABookingSchedulesItsExpiry() {
+            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due));
+
+            service.place(booking.hold(), AYSE);
+
+            assertThat(expiries.scheduled).hasSize(1);
+        }
+
+        @Test
+        void aPaidBookingsExpiryIsCancelled() {
+            service.pay(booking.id(), AYSE, "card", "k1");
+
+            assertThat(expiries.cancelled).containsExactly(booking.id());
+        }
+
+        /** Para alınmadı: EXPIRED; ne satış ne iade. */
+        @Test
+        void anUnpaidBookingExpires() {
+            clock.now = due;
+
+            service.expire(booking.id());
+
+            assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
+            assertThat(stored().paymentId()).isNull();
+            assertThat(inventory.sold).isEmpty();
+            assertThat(payments.refunded).isEmpty();
+        }
+
+        /** Tetik erken çalıştı (düğümün saati): rezervasyon kapanmaz, tetik zamanına taşınır. */
+        @Test
+        void anEarlyTriggerIsMovedToItsTime() {
+            clock.now = booking.expiresAt();
+            expiries.scheduled.clear();
+
+            service.expire(booking.id());
+
+            assertThat(stored()).isEqualTo(booking);
+            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due));
+            assertThat(payments.activeAsked).isEmpty();
+        }
+
+        /** Kapanmış rezervasyona dokunulmaz; tetik ikinci kez çalışsa da (Quartz "en az bir kez") aynı. */
+        @Test
+        void aClosedBookingIsLeftAlone() {
+            Booking paid = service.pay(booking.id(), AYSE, "card", "k1");
+            clock.now = due;
+
+            service.expire(booking.id());
+            service.expire(booking.id());
+
+            assertThat(stored()).isEqualTo(paid);
+            assertThat(payments.activeAsked).isEmpty();
+        }
+
+        @Test
+        void anUnknownBookingIsIgnored() {
+            clock.now = due;
+
+            service.expire(BookingId.newId(NOW.toEpochMilli()));
+
+            assertThat(payments.activeAsked).isEmpty();
+        }
+
+        /** Para alınmış ama rezervasyona yazılamamış (istek satıştan önce yarıda kaldı): satış tamamlanır. */
+        @Test
+        void aCapturedButUnrecordedPaymentIsCompleted() {
+            UUID payment = UUID.randomUUID();
+            payments.active.put(booking.id(), new ActivePayment(payment, true));
+            clock.now = due;
+
+            service.expire(booking.id());
+
+            assertThat(stored().status()).isEqualTo(BookingStatus.CONFIRMED);
+            assertThat(stored().paymentId()).isEqualTo(payment);
+            assertThat(inventory.sold).containsExactly(booking.hold().holdId());
+        }
+
+        /** Tutma bu arada düştü: inventory satamaz, para iade edilir, FAILED. */
+        @Test
+        void aCapturedPaymentForALostHoldIsRefunded() {
+            UUID payment = UUID.randomUUID();
+            payments.active.put(booking.id(), new ActivePayment(payment, true));
+            inventory.rejectSale = () -> Booking.holdNotFound(booking.hold());
+            clock.now = due;
+
+            service.expire(booking.id());
+
+            assertThat(stored().status()).isEqualTo(BookingStatus.FAILED);
+            assertThat(stored().paymentId()).isEqualTo(payment);
+            assertThat(payments.refunded).containsExactly(payment);
+        }
+
+        /** Ödeme sürüyor (sonucu payment'ın takılı ödeme işi yazacak): rezervasyon bekler, tetik sonraya. */
+        @Test
+        void aPaymentInProgressIsWaitedFor() {
+            payments.active.put(booking.id(), new ActivePayment(UUID.randomUUID(), false));
+            clock.now = due;
+
+            service.expire(booking.id());
+
+            assertThat(stored()).isEqualTo(booking);
+            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due.plus(EXPIRY.retry())));
+        }
+
+        @Test
+        void anUnreachablePaymentIsRetriedLater() {
+            payments.unreachable = new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+            clock.now = due;
+
+            service.expire(booking.id());
+
+            assertThat(stored()).isEqualTo(booking);
+            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due.plus(EXPIRY.retry())));
+        }
+
+        @Test
+        void anUnreachableInventoryIsRetriedLater() {
+            payments.active.put(booking.id(), new ActivePayment(UUID.randomUUID(), true));
+            inventory.unreachable = new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+            clock.now = due;
+
+            service.expire(booking.id());
+
+            assertThat(stored()).isEqualTo(booking);
+            assertThat(payments.refunded).isEmpty();
+            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due.plus(EXPIRY.retry())));
+        }
+    }
+
     private static void notFound(Runnable call, String code) {
         assertThatThrownBy(call::run)
                 .isInstanceOfSatisfying(
@@ -360,6 +510,12 @@ class BookingServiceTest {
         final List<String> keys = new ArrayList<>();
         final List<UUID> refunded = new ArrayList<>();
         final Map<String, UUID> byKey = new LinkedHashMap<>();
+        final Map<BookingId, ActivePayment> active = new LinkedHashMap<>();
+        final List<BookingId> activeAsked = new ArrayList<>();
+
+        @Nullable
+        ApiCallException unreachable;
+
         UUID lastPayment = UUID.randomUUID();
 
         @Nullable
@@ -376,7 +532,60 @@ class BookingServiceTest {
 
         @Override
         public void refund(UUID paymentId) {
+            ApiCallException down = unreachable;
+            if (down != null) {
+                throw down;
+            }
             refunded.add(paymentId);
+        }
+
+        @Override
+        public Optional<ActivePayment> active(BookingId booking) {
+            activeAsked.add(booking);
+            ApiCallException down = unreachable;
+            if (down != null) {
+                throw down;
+            }
+            return Optional.ofNullable(active.get(booking));
+        }
+    }
+
+    /** Süre aşımı tetiklerini bellekte tutar. */
+    static class Expiries implements BookingExpiries {
+
+        final Map<BookingId, Instant> scheduled = new LinkedHashMap<>();
+        final List<BookingId> cancelled = new ArrayList<>();
+
+        @Override
+        public void schedule(BookingId id, Instant at) {
+            scheduled.put(id, at);
+        }
+
+        @Override
+        public void cancel(BookingId id) {
+            cancelled.add(id);
+            scheduled.remove(id);
+        }
+    }
+
+    /** Testin ilerletebildiği saat. */
+    static final class MovableClock extends Clock {
+
+        Instant now = NOW;
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
         }
     }
 }

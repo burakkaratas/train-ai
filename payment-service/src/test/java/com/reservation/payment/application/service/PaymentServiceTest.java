@@ -13,6 +13,7 @@ import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -30,10 +31,12 @@ class PaymentServiceTest {
     static final UUID BOOKING = UUID.randomUUID();
     static final UUID AYSE = UUID.randomUUID();
     static final Money PRICE = Money.of(new BigDecimal("750.00"), "TRY");
+    static final Duration STALE_AFTER = Duration.ofMinutes(1);
 
     final Payments payments = new Payments();
     final Provider provider = new Provider();
-    final PaymentService service = new PaymentService(payments, provider, Clock.fixed(NOW, ZoneOffset.UTC));
+    final PaymentService service =
+            new PaymentService(payments, provider, Clock.fixed(NOW, ZoneOffset.UTC), STALE_AFTER);
 
     @Test
     void theMoneyIsCapturedAndRecorded() {
@@ -157,6 +160,89 @@ class PaymentServiceTest {
                         BusinessException.class, e -> assertThat(e.code()).isEqualTo("PAY-BUS-0002"));
     }
 
+    /** Sağlayıcıya gitmiş ama yanıtı yazılamamış ödeme: {@code PENDING}, {@code age} önce açılmış. */
+    private Payment stuck(Duration age, String method) {
+        Payment pending = Payment.pending(
+                PaymentId.newId(NOW.toEpochMilli()), UUID.randomUUID(), AYSE, PRICE, method, NOW.minus(age));
+        payments.rows.put(pending.id(), pending);
+        return pending;
+    }
+
+    /** Sağlayıcı parayı almıştı: ödeme sağlayıcının işlemiyle CAPTURED olur, iade edilebilir. */
+    @Test
+    void aStuckPaymentTheProviderCapturedIsCaptured() {
+        Payment pending = stuck(Duration.ofMinutes(2), "card");
+        provider.charge(pending.id(), PRICE, "card");
+
+        assertThat(service.settleStalePayments()).isEqualTo(1);
+
+        Payment settled = service.get(pending.id());
+        assertThat(settled.status()).isEqualTo(PaymentStatus.CAPTURED);
+        assertThat(settled.providerReference()).isEqualTo("ref-" + pending.id());
+        assertThat(settled.updatedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void aStuckPaymentTheProviderDeclinedIsDeclined() {
+        Payment pending = stuck(Duration.ofMinutes(2), "card");
+        provider.decline = "CARD_DECLINED";
+        provider.charge(pending.id(), PRICE, "card");
+
+        service.settleStalePayments();
+
+        assertThat(service.get(pending.id()).status()).isEqualTo(PaymentStatus.DECLINED);
+        assertThat(service.get(pending.id()).declineReason()).isEqualTo("CARD_DECLINED");
+    }
+
+    /** Sağlayıcı ödemeyi hiç görmedi: para alınmadı, FAILED; rezervasyon yeni bir ödeme açabilir. */
+    @Test
+    void aStuckPaymentTheProviderNeverSawFails() {
+        Payment pending = stuck(Duration.ofMinutes(2), "card");
+
+        service.settleStalePayments();
+
+        assertThat(service.get(pending.id()).status()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(service.pay(pending.bookingId(), AYSE, PRICE, "card").status())
+                .isEqualTo(PaymentStatus.CAPTURED);
+    }
+
+    /** Henüz eskimemiş PENDING sürmekte olan bir istektir: sağlayıcıya sorulmaz, dokunulmaz. */
+    @Test
+    void aRecentPendingPaymentIsLeftAlone() {
+        Payment pending = stuck(STALE_AFTER.minusSeconds(1), "card");
+
+        assertThat(service.settleStalePayments()).isZero();
+
+        assertThat(service.get(pending.id()).status()).isEqualTo(PaymentStatus.PENDING);
+    }
+
+    /** Bu arada isteğin kendisi ödemeyi kapattıysa iş onun sonucunun üstüne yazmaz ve saymaz. */
+    @Test
+    void aPaymentClosedMeanwhileIsNotOverwritten() {
+        Payment pending = stuck(Duration.ofMinutes(2), "card");
+        Payment captured = pending.captured("ref-request", NOW);
+        payments.beforeUpdate = () -> payments.rows.put(pending.id(), captured);
+
+        assertThat(service.settleStalePayments()).isZero();
+
+        assertThat(service.get(pending.id())).isEqualTo(captured);
+    }
+
+    @Test
+    void theBookingsPaymentsAreListedInOrder() {
+        provider.unreachable = true;
+        assertThatThrownBy(() -> service.pay(BOOKING, AYSE, PRICE, "card")).isInstanceOf(ApiCallException.class);
+        provider.unreachable = false;
+        Payment second = service.pay(BOOKING, AYSE, PRICE, "card");
+        service.pay(UUID.randomUUID(), AYSE, PRICE, "card");
+
+        assertThat(service.listByBooking(BOOKING))
+                .extracting(Payment::status)
+                .containsExactly(PaymentStatus.FAILED, PaymentStatus.CAPTURED);
+        assertThat(service.listByBooking(BOOKING).getLast()).isEqualTo(second);
+        assertThat(service.listByBooking(UUID.randomUUID())).isEmpty();
+    }
+
     /** Bellekte: tablonun kısmi tekil indeksi ve koşullu güncellemesi gibi davranır. */
     static class Payments implements PaymentRepository {
 
@@ -198,12 +284,29 @@ class PaymentServiceTest {
         public Optional<Payment> findById(PaymentId id) {
             return Optional.ofNullable(rows.get(id));
         }
+
+        @Override
+        public List<Payment> findByBooking(UUID bookingId) {
+            return rows.values().stream()
+                    .filter(row -> row.bookingId().equals(bookingId))
+                    .toList();
+        }
+
+        @Override
+        public List<Payment> findPendingCreatedBefore(Instant cutoff, int limit) {
+            return rows.values().stream()
+                    .filter(row -> row.status() == PaymentStatus.PENDING
+                            && row.createdAt().isBefore(cutoff))
+                    .limit(limit)
+                    .toList();
+        }
     }
 
     static class Provider implements PaymentProvider {
 
         final List<PaymentId> charged = new ArrayList<>();
         final List<String> refunded = new ArrayList<>();
+        final Map<PaymentId, Charge> seen = new LinkedHashMap<>();
 
         @Nullable
         String decline;
@@ -217,7 +320,17 @@ class PaymentServiceTest {
             }
             charged.add(payment);
             String reason = decline;
-            return reason == null ? new Captured("ref-" + payment) : new Declined(reason);
+            Charge charge = reason == null ? new Captured("ref-" + payment) : new Declined(reason);
+            seen.put(payment, charge);
+            return charge;
+        }
+
+        @Override
+        public Optional<Charge> lookup(PaymentId payment) {
+            if (unreachable) {
+                throw new ApiCallException("PAY-API-0001", (Throwable) null);
+            }
+            return Optional.ofNullable(seen.get(payment));
         }
 
         @Override

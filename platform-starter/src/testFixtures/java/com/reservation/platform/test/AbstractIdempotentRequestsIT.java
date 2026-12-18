@@ -6,14 +6,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.idempotency.IdempotencyKey;
+import com.reservation.platform.idempotency.IdempotentRequestPurgeJob;
 import com.reservation.platform.idempotency.IdempotentRequests;
 import com.reservation.platform.idempotency.IdempotentRequests.Outcome;
+import com.reservation.platform.scheduling.ScheduledJobs;
+import java.time.Duration;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
+import org.quartz.JobKey;
+import org.quartz.Scheduler;
+import org.quartz.SchedulerException;
+import org.quartz.SimpleTrigger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,6 +44,9 @@ public abstract class AbstractIdempotentRequestsIT {
 
     @Autowired
     protected JdbcTemplate jdbc;
+
+    @Autowired
+    protected Scheduler scheduler;
 
     /** Testin isteği ve sonucu. */
     public record Request(String name, int amount) {}
@@ -138,6 +149,36 @@ public abstract class AbstractIdempotentRequestsIT {
         Outcome<Result> done = first.get(10, TimeUnit.SECONDS);
         assertThat(run("k1", new Request("a", 1)).value()).isEqualTo(done.value());
         assertThat(runs).hasValue(1);
+    }
+
+    /** Temizlik (ADR-0044): süresi geçen satır silinir, süresi geçmeyen kalır. */
+    @Test
+    void thePurgeDeletesOnlyExpiredRows() {
+        run("fresh", new Request("a", 1));
+        jdbc.update("""
+                insert into idempotent_request (scope, idempotency_key, fingerprint, state, created_at)
+                values (?, 'old', repeat('0', 64), 'IN_PROGRESS', now() - interval '25 hours')""", scope);
+
+        assertThat(requests.purge()).isGreaterThanOrEqualTo(1);
+
+        assertThat(jdbc.query(
+                        "select idempotency_key from idempotent_request where scope = ? order by idempotency_key",
+                        (rs, row) -> Objects.requireNonNull(rs.getString(1)),
+                        scope))
+                .containsExactly("fresh");
+    }
+
+    /** Temizlik işi platformdan gelir: servis hiçbir şey yazmadan zamanlayıcıda, tekrarlayan bir tetikle durur. */
+    @Test
+    void thePurgeIsAScheduledJob() throws SchedulerException {
+        JobKey job = JobKey.jobKey(IdempotentRequestPurgeJob.NAME, ScheduledJobs.RECURRING);
+
+        assertThat(scheduler.checkExists(job)).isTrue();
+        assertThat(scheduler.getTriggersOfJob(job))
+                .singleElement()
+                .isInstanceOfSatisfying(
+                        SimpleTrigger.class, trigger -> assertThat(trigger.getRepeatInterval())
+                                .isEqualTo(Duration.ofHours(1).toMillis()));
     }
 
     private static void await(CountDownLatch latch) {

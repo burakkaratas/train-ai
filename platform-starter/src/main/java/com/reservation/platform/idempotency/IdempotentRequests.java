@@ -74,6 +74,19 @@ public final class IdempotentRequests {
         throw inProgress();
     }
 
+    /**
+     * Süresi geçen satırları siler (ADR-0044, {@link IdempotentRequestPurgeJob}). Doğruluk için gerekmez: süresi geçen
+     * satır zaten yokmuş gibi sayılır, aynı anahtar gelince silinir. Silme, bir daha gelmeyen anahtarların tabloyu
+     * şişirmesini önler.
+     *
+     * @return silinen satır sayısı
+     */
+    public int purge() {
+        return jdbc.sql("delete from idempotent_request where created_at <= now() - make_interval(secs => :seconds)")
+                .param("seconds", retention.toSeconds())
+                .update();
+    }
+
     private boolean claim(String scope, IdempotencyKey key, String fingerprint) {
         jdbc.sql("""
                         delete from idempotent_request

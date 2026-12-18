@@ -161,6 +161,50 @@ paths:
       x-required-roles:
       - ADMIN
   /api/v1/payments:
+    get:
+      description: |-
+        Açılış sırasıyla; etkin olan (PENDING ya da CAPTURED) en çok biridir. booking-service'in süre aşımı işi, parası alınmış ama rezervasyona yazılamamış ödemeyi böyle bulur.
+
+        **Yetki:** SERVICE
+      operationId: listPayments
+      parameters:
+      - in: query
+        name: bookingId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentListResponse"
+          description: Ödemeler; yoksa boş liste
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: bookingId yok ya da UUID değil (`PLT-VAL-0002`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis değil (`PLT-SEC-0002`)
+      summary: Rezervasyonun ödemelerini döner
+      tags:
+      - payments
+      x-required-roles:
+      - SERVICE
     post:
       description: |-
         Sonuç CAPTURED ya da DECLINED; ikisi de 201. Aynı Idempotency-Key ve aynı gövdeyle tekrarlanan istek parayı yeniden almaz, aynı ödemeyi döner (200, `Idempotent-Replayed: true`).
@@ -434,6 +478,15 @@ components:
       - message
       - updatedAt
       - updatedBy
+    PaymentListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentResponse"
+      required:
+      - items
     PaymentResponse:
       type: object
       properties:

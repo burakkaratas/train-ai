@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -99,6 +100,20 @@ class PaymentController {
                 .buildAndExpand(body.id())
                 .toUri();
         return ResponseEntity.created(location).body(body);
+    }
+
+    @GetMapping(version = "1")
+    @PreAuthorize("hasRole('SERVICE')")
+    @Operation(
+            operationId = "listPayments",
+            summary = "Rezervasyonun ödemelerini döner",
+            description = "Açılış sırasıyla; etkin olan (PENDING ya da CAPTURED) en çok biridir. booking-service'in"
+                    + " süre aşımı işi, parası alınmış ama rezervasyona yazılamamış ödemeyi böyle bulur.")
+    @ApiResponse(responseCode = "200", description = "Ödemeler; yoksa boş liste")
+    @ApiResponse(responseCode = "400", description = "bookingId yok ya da UUID değil (`PLT-VAL-0002`)")
+    @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
+    PaymentListResponse list(@RequestParam UUID bookingId) {
+        return PaymentListResponse.from(queries.listByBooking(bookingId));
     }
 
     @GetMapping(path = "/{id}", version = "1")

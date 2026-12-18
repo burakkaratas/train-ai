@@ -1,6 +1,8 @@
 package com.reservation.booking.application.port.out;
 
 import com.reservation.booking.domain.Booking;
+import com.reservation.booking.domain.BookingId;
+import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -16,6 +18,19 @@ public interface Payments {
 
     /** Alınmış parayı geri verir; tekrarlanabilir. */
     void refund(UUID paymentId);
+
+    /**
+     * Rezervasyonun etkin ödemesi (ADR-0044): sürmekte olan ya da parası alınmış; yoksa boş. Süre aşımı işi, parası
+     * alınmış ama rezervasyona yazılamamış ödemeyi böyle bulur.
+     */
+    Optional<ActivePayment> active(BookingId booking);
+
+    /**
+     * Etkin ödeme.
+     *
+     * @param captured para alındı; {@code false}: ödeme sürüyor, sonucu henüz bilinmiyor
+     */
+    record ActivePayment(UUID paymentId, boolean captured) {}
 
     /**
      * Ödemenin sonucu.

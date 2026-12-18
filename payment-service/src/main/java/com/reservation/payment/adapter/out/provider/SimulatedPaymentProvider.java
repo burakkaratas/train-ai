@@ -7,6 +7,7 @@ import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
@@ -66,6 +67,16 @@ class SimulatedPaymentProvider implements PaymentProvider {
         if (refunds.add(reference)) {
             LOG.info("Sahte sağlayıcı: iade {} {} {}", reference, amount.amount(), amount.currency());
         }
+    }
+
+    /**
+     * Sağlayıcıya ödemenin sonucunu sorar: bu kimlikle bir işlem gördüyse onun sonucu. Bellekte tutar; servis yeniden
+     * başlayınca unutur (gerçek sağlayıcıda işlem kalıcıdır).
+     */
+    @Override
+    public Optional<Charge> lookup(PaymentId payment) {
+        pause();
+        return Optional.ofNullable(charges.get(payment));
     }
 
     private void pause() {

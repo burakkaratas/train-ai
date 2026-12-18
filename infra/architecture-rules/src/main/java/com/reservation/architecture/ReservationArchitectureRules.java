@@ -121,6 +121,21 @@ public final class ReservationArchitectureRules {
             .because("zamanlayıcı dış dünyadan gelen bir tetiktir; iş giriş portunu çağırır (ADR-0037)");
 
     /**
+     * Quartz işleri ({@code org.quartz.Job}) de yalnızca gelen zamanlama adapter'ında durur (ADR-0044): tetik,
+     * {@code @Scheduled} gibi dışarıdan gelir; iş bir giriş portunu çağırır. Tetiği planlayan taraf (use case'in çıkış
+     * portu, ör. "rezervasyonun süresini kur") giden bir adapter'dır ve iş sınıfını tanımaz: işi adıyla
+     * ({@code JobKey}) planlar.
+     */
+    @ArchTest
+    public static final ArchRule QUARTZ_JOBS_ARE_INBOUND_ADAPTERS = classes()
+            .that()
+            .implement("org.quartz.Job")
+            .should()
+            .resideInAPackage("..adapter.in.scheduling..")
+            .allowEmptyShould(true)
+            .because("zamanlayıcı dış dünyadan gelen bir tetiktir; iş giriş portunu çağırır (ADR-0044)");
+
+    /**
      * Olay dinleyicileri ({@code @EventListener}, {@code @TransactionalEventListener}) yalnızca gelen olay adapter'ında
      * ({@code adapter.in.event}) durur (ADR-0043). Olay, zamanlayıcı gibi use case'in dışından gelen bir tetiktir:
      * dinleyici bir giriş portunu çağırır, kural use case'te kalır. Use case'e dinleyici yazılsaydı bir use case

@@ -49,6 +49,19 @@ class SimulatedPaymentProviderTest {
         assertThat(provider.charge(id, PRICE, "card")).isEqualTo(first);
     }
 
+    /** Sağlayıcı gördüğü işlemi söyler; görmediğini bilmez. */
+    @Test
+    void theProviderTellsTheResultOfAPaymentItSaw() {
+        PaymentId captured = newId();
+        PaymentId declined = newId();
+        provider.charge(captured, PRICE, "card");
+        provider.charge(declined, PRICE, "card-declined");
+
+        assertThat(provider.lookup(captured)).contains(new Captured("sim_" + captured.value()));
+        assertThat(provider.lookup(declined)).contains(new Declined("CARD_DECLINED"));
+        assertThat(provider.lookup(newId())).isEmpty();
+    }
+
     @Test
     void theLatencyIsWaited() {
         var slow = new SimulatedPaymentProvider(new SimulatedProviderProperties(Duration.ofMillis(50)));

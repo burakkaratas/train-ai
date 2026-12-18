@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -79,6 +80,25 @@ class JdbcPaymentRepository implements PaymentRepository {
                 .param("id", id.value())
                 .query(JdbcPaymentRepository::payment)
                 .optional();
+    }
+
+    @Override
+    public List<Payment> findByBooking(UUID bookingId) {
+        return jdbc.sql("select " + COLUMNS + " from payment where booking_id = :booking order by created_at, id")
+                .param("booking", bookingId)
+                .query(JdbcPaymentRepository::payment)
+                .list();
+    }
+
+    @Override
+    public List<Payment> findPendingCreatedBefore(Instant cutoff, int limit) {
+        return jdbc.sql(
+                        "select " + COLUMNS
+                                + " from payment where status = 'PENDING' and created_at < :cutoff order by created_at limit :limit")
+                .param("cutoff", utc(cutoff))
+                .param("limit", limit)
+                .query(JdbcPaymentRepository::payment)
+                .list();
     }
 
     private static Payment payment(ResultSet rs, int row) throws SQLException {

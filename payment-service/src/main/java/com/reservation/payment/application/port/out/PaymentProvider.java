@@ -2,6 +2,7 @@ package com.reservation.payment.application.port.out;
 
 import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.PaymentId;
+import java.util.Optional;
 
 /**
  * Ödeme sağlayıcısı (ADR-0047): parayı alır ve geri verir. Sağlayıcının modeli (istekler, hata kodları) adapter'da
@@ -17,6 +18,12 @@ public interface PaymentProvider {
 
     /** Alınmış parayı geri verir. */
     void refund(String reference, Money amount);
+
+    /**
+     * Ödemenin sağlayıcıdaki sonucu (ADR-0044): sağlayıcı bu kimlikle bir işlem gördüyse onun sonucu, görmediyse boş
+     * (para alınmadı). Yanıtı kaybolan ödemeyi kapatmak için.
+     */
+    Optional<Charge> lookup(PaymentId payment);
 
     /** Sağlayıcının yanıtı: para alındı ya da reddedildi. */
     sealed interface Charge {}

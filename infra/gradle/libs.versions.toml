@@ -83,6 +83,9 @@ micrometer-core = { module = "io.micrometer:micrometer-core" }
 # Redis (ADR-0029): Spring Data Redis ve Lettuce istemcisi. Veritabanı olan dört serviste build-logic reservation.redis
 # getirir; platform-starter yalnızca derler. Gateway step-12'de (rate limit).
 spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
+# Zamanlanmış işler (ADR-0044): Quartz, JDBC JobStore ile cluster. Veritabanı olan dört serviste build-logic
+# reservation.persistence getirir; platform-starter yalnızca derler (iş tanımı yardımcıları, varsayılanlar).
+spring-boot-starter-quartz = { module = "org.springframework.boot:spring-boot-starter-quartz" }
 
 # --- Ortak kütüphaneler (sürüm yok: composite build kaynak koddan derler, dependency substitution) ---
 # Tüm servislerin paylaştığı auto-configuration (ADR-0013: güvenlik).

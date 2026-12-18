@@ -5,7 +5,7 @@ import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.HoldRef;
 import java.util.UUID;
 
-/** Giriş portu: rezervasyon açma (ADR-0046) ve ödeme (ADR-0047). */
+/** Giriş portu: rezervasyon açma (ADR-0046), ödeme (ADR-0047) ve süre aşımı (ADR-0044). */
 public interface BookingCommands {
 
     /**
@@ -37,6 +37,19 @@ public interface BookingCommands {
      * @param requestKey müşterinin isteğinin anahtarı (Idempotency-Key); payment'a giden anahtar ondan türetilir
      */
     Booking pay(BookingId id, UUID customerId, String paymentMethod, String requestKey);
+
+    /**
+     * Süre aşımı (ADR-0044): süresi dolan, ödeme bekleyen rezervasyonu kapatır. Süre aşımı işi çağırır; tekrarlanabilir,
+     * kapanmış rezervasyona dokunmaz.
+     *
+     * <ul>
+     *   <li>Para alınmadıysa {@code EXPIRED}.
+     *   <li>Para alınmış ama rezervasyona yazılamamışsa (ödeme isteği yarıda kaldı) ödemenin kalanı yapılır: inventory
+     *       satarsa {@code CONFIRMED}, satamazsa para iade edilir, {@code FAILED}.
+     *   <li>Ödeme hâlâ sürüyorsa, payment ya da inventory'ye ulaşılamazsa iş daha sonraya yeniden kurulur.
+     * </ul>
+     */
+    void expire(BookingId id);
 
     /**
      * Açılan ya da bulunan rezervasyon.

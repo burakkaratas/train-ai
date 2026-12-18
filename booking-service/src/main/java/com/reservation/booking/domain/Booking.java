@@ -2,6 +2,8 @@ package com.reservation.booking.domain;
 
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
+import com.reservation.platform.error.PlatformErrorCodes;
+import com.reservation.platform.error.SystemException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -57,7 +59,10 @@ public record Booking(
                 null);
     }
 
-    /** Okunduğu andaki durum: ödeme bekleyen rezervasyonun tutması düştüyse {@link BookingStatus#EXPIRED}. */
+    /**
+     * Okunduğu andaki durum: ödeme bekleyen rezervasyonun tutması düştüyse {@link BookingStatus#EXPIRED}. Süre aşımı
+     * işi ({@link #expired}) biraz sonra yazar; o ana kadar okuyan da aynı durumu görür.
+     */
     public BookingStatus statusAt(Instant now) {
         if (status == BookingStatus.PENDING_PAYMENT && !now.isBefore(expiresAt)) {
             return BookingStatus.EXPIRED;
@@ -74,6 +79,18 @@ public record Booking(
         if (current != BookingStatus.PENDING_PAYMENT) {
             throw new BusinessException(Reason.CONFLICT, "BKG-BUS-0004", id.value(), current);
         }
+    }
+
+    /**
+     * Ödeme gelmeden süresi doldu (ADR-0044): süre aşımı işi yazar. Yalnızca ödeme bekleyen rezervasyon düşer; işi çağıran
+     * use case bunu, para alınmadığını payment'a sorarak bilir.
+     */
+    public Booking expired() {
+        if (status != BookingStatus.PENDING_PAYMENT) {
+            // Use case yalnızca ödeme bekleyen rezervasyonla çağırır: buraya gelmek bir programlama hatası.
+            throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
+        }
+        return new Booking(id, customerId, hold, price, BookingStatus.EXPIRED, expiresAt, createdAt, null);
     }
 
     /** Para alındı, inventory sattı. */

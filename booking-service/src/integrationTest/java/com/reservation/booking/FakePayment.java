@@ -15,11 +15,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -120,6 +122,29 @@ class FakePayment {
                     .orElseGet(() -> problem(404, "PAY-BUS-0002"));
         }
 
+        /**
+         * Para alınmış ama booking'e hiç yanıt dönmemiş ödeme (ADR-0044): booking'in isteği satıştan önce yarıda kaldı.
+         */
+        synchronized Payment capturedWithoutReply(UUID booking) {
+            Payment payment = new Payment(UUID.randomUUID(), booking, "CAPTURED", null);
+            byKey.put("lost-" + payment.id(), payment);
+            captured.put(booking, payment);
+            return payment;
+        }
+
+        /** Rezervasyonun ödemeleri, gerçek payment'ın {@code GET /payments?bookingId=} yanıtı gibi. */
+        Map<String, List<Payment>> list(UUID booking) {
+            List<UUID> refunded = refunds.stream().map(Payment::id).toList();
+            return Map.of(
+                    "items",
+                    byKey.values().stream()
+                            .filter(payment -> payment.bookingId().equals(booking))
+                            .map(payment -> refunded.contains(payment.id())
+                                    ? new Payment(payment.id(), booking, "REFUNDED", null)
+                                    : payment)
+                            .toList());
+        }
+
         private static ResponseEntity<ProblemDetail> problem(int status, String errorCode) {
             ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.valueOf(status));
             problem.setType(URI.create("about:blank"));
@@ -149,6 +174,12 @@ class FakePayment {
         ResponseEntity<?> create(@RequestHeader("Idempotency-Key") String key, @RequestBody NewPayment body)
                 throws InterruptedException {
             return ledger.create(key, body);
+        }
+
+        @GetMapping
+        @PreAuthorize("hasRole('SERVICE')")
+        Map<String, List<Payment>> list(@RequestParam UUID bookingId) {
+            return ledger.list(bookingId);
         }
 
         @PostMapping("/{id}/refund")

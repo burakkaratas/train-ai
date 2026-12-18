@@ -2,6 +2,7 @@ package com.reservation.booking.adapter.out.payment;
 
 import com.reservation.booking.application.port.out.Payments;
 import com.reservation.booking.domain.Booking;
+import com.reservation.booking.domain.BookingId;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -9,6 +10,7 @@ import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.RemoteError;
 import com.reservation.platform.error.ReservationException;
 import com.reservation.platform.error.SystemException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -28,6 +30,9 @@ class HttpPayments implements Payments {
     /** Rezervasyonun etkin bir ödemesi var; ya da aynı anahtarla ilk istek sürüyor. */
     private static final Set<String> IN_PROGRESS =
             Set.of("PAY-BUS-0001", PlatformErrorCodes.IDEMPOTENT_REQUEST_IN_PROGRESS);
+
+    /** payment'ın etkin durumları: sürüyor ya da para alındı. */
+    private static final Set<String> ACTIVE = Set.of("PENDING", "CAPTURED");
 
     /** Ödeme sağlayıcısına ulaşılamadı; para alınmadı. */
     private static final String PROVIDER_UNREACHABLE = "PAY-API-0001";
@@ -72,6 +77,15 @@ class HttpPayments implements Payments {
         } catch (ApiCallException failed) {
             throw translate(failed, null);
         }
+    }
+
+    /** Etkin ödeme: payment'ın kısmi tekil indeksi en çok birine izin verir. */
+    @Override
+    public Optional<ActivePayment> active(BookingId booking) {
+        return client.list(booking.value()).items().stream()
+                .filter(payment -> ACTIVE.contains(payment.status()))
+                .findFirst()
+                .map(payment -> new ActivePayment(payment.id(), payment.status().equals("CAPTURED")));
     }
 
     private static ReservationException translate(ApiCallException failed, @Nullable Booking booking) {

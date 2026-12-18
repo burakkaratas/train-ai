@@ -23,6 +23,9 @@ dependencies {
     runtimeOnly(library("flyway-database-postgresql"))
     // Hata kataloğu tablosunun servis belleğindeki kopyası (ADR-0027); kodu platform-starter.
     implementation(library("caffeine"))
+    // Zamanlanmış işler (ADR-0044): Quartz, tetikleri servisin şemasındaki qrtz_* tablolarında tutar; kopyalar cluster
+    // olur, iş bir kez çalışır. Ayarları ve tabloların göçü platform-starter'dan (SchedulingDefaultsEnvironmentPostProcessor).
+    implementation(library("spring-boot-starter-quartz"))
 }
 
 testing.suites.named<JvmTestSuite>("integrationTest") {

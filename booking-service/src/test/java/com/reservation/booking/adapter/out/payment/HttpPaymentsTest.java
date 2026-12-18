@@ -3,6 +3,7 @@ package com.reservation.booking.adapter.out.payment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.reservation.booking.application.port.out.Payments.ActivePayment;
 import com.reservation.booking.application.port.out.Payments.Charge;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
@@ -132,12 +133,42 @@ class HttpPaymentsTest {
                 PlatformErrorCodes.DOWNSTREAM_REJECTED, new RemoteError("payment", status, code, null));
     }
 
+    /** Etkin ödeme (ADR-0044): reddedilen, başarısız ve iade edilen sayılmaz; sürmekte olan alınmamış sayılır. */
+    @Test
+    void theActivePaymentIsFoundAmongTheBookingsPayments() {
+        UUID captured = UUID.randomUUID();
+        client.listed = List.of(
+                new PaymentClient.Payment(UUID.randomUUID(), "DECLINED", "CARD_DECLINED"),
+                new PaymentClient.Payment(UUID.randomUUID(), "FAILED", null),
+                new PaymentClient.Payment(captured, "CAPTURED", null));
+
+        assertThat(payments.active(BOOKING.id())).contains(new ActivePayment(captured, true));
+        assertThat(client.calls).containsExactly("list " + BOOKING.id().value());
+
+        UUID pending = UUID.randomUUID();
+        client.listed = List.of(new PaymentClient.Payment(pending, "PENDING", null));
+        assertThat(payments.active(BOOKING.id())).contains(new ActivePayment(pending, false));
+
+        client.listed = List.of(new PaymentClient.Payment(UUID.randomUUID(), "REFUNDED", null));
+        assertThat(payments.active(BOOKING.id())).isEmpty();
+    }
+
+    @Test
+    void anUnreachablePaymentIsPassedOnWhenLooking() {
+        ApiCallException unreachable =
+                new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+        client.failure = unreachable;
+
+        assertThatThrownBy(() -> payments.active(BOOKING.id())).isSameAs(unreachable);
+    }
+
     /** payment'ın yerine: çağrıları yazar, verilen durumu döner ya da verilen hatayı atar. */
     static class Client implements PaymentClient {
 
         final List<String> calls = new ArrayList<>();
         final UUID id = UUID.randomUUID();
         String status = "CAPTURED";
+        List<Payment> listed = List.of();
 
         @Nullable
         String reason;
@@ -155,6 +186,16 @@ class HttpPaymentsTest {
         public Payment refund(UUID paymentId) {
             calls.add("refund " + paymentId);
             return answer();
+        }
+
+        @Override
+        public PaymentList list(UUID bookingId) {
+            calls.add("list " + bookingId);
+            ApiCallException thrown = failure;
+            if (thrown != null) {
+                throw thrown;
+            }
+            return new PaymentList(listed);
         }
 
         private Payment answer() {

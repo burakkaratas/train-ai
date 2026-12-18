@@ -315,6 +315,52 @@ class PaymentApiIT {
                 .isEqualTo(payment);
     }
 
+    record Payments(List<Payment> items) {}
+
+    /** Rezervasyonun ödemeleri (ADR-0044): reddedilen de listelenir, açılış sırasıyla; başkasınınki görünmez. */
+    @Test
+    void theBookingsPaymentsAreListed() {
+        Payment declined = paid(UUID.randomUUID().toString(), body("card-declined"));
+        Payment captured = paid(UUID.randomUUID().toString(), body("card"));
+        paid(UUID.randomUUID().toString(), body(UUID.randomUUID(), "card", "750.00", "TRY"));
+
+        client.get()
+                .uri("/api/v1/payments?bookingId={id}", bookingId)
+                .headers(headers -> headers.setBearerAuth(booking))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Payments.class)
+                .isEqualTo(new Payments(List.of(declined, captured)));
+        client.get()
+                .uri("/api/v1/payments?bookingId={id}", UUID.randomUUID())
+                .headers(headers -> headers.setBearerAuth(booking))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody(Payments.class)
+                .isEqualTo(new Payments(List.of()));
+    }
+
+    @Test
+    void listingNeedsABookingAndAService() {
+        client.get()
+                .uri("/api/v1/payments")
+                .headers(headers -> headers.setBearerAuth(booking))
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("PLT-VAL-0002");
+        client.get()
+                .uri("/api/v1/payments?bookingId={id}", bookingId)
+                .headers(headers -> headers.setBearerAuth(ayse))
+                .exchange()
+                .expectStatus()
+                .isForbidden();
+    }
+
     @Test
     void anUnknownCurrencyIsInvalid() {
         pay(UUID.randomUUID().toString(), body(bookingId, "card", "750.00", "ZZZ"))
