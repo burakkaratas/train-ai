@@ -119,7 +119,9 @@ step-05 yedi alt adıma bölündü (2026-12-17): önce servisler arası çağrı
 payment, en son sözleşme, imaj ve kalite araçları. 2026-12-18'de üç adım araya girdi (on alt adım): booking'den önce
 uygulama olayları, payment'tan sonra Quartz cluster, imajdan önce ortam profilleri; kararları önerilmiş ADR olarak
 yazıldı (`proposed`), adımında ölçülüp kabul edilir. Aynı gün imajdan sonra Kubernetes deploy eklendi (on bir alt
-adım).
+adım). 2026-12-19'da Kubernetes'teki yapılandırma Helm chart'ına bağlandı ve ardından Terraform geldi (on iki alt adım;
+SonarQube step-05.12'ye kaydı). Aynı gün raporlamanın sağlayıcı kapsamı için `provider_id`'nin booking ve payment'a
+taşınması eklendi (on üç alt adım; Kafka'dan önce, ilk olay şeması alanı taşısın diye).
 
 | Tag | ADR | İçerik |
 |---|---|---|
@@ -132,21 +134,51 @@ adım).
 | `step-05.7` | 0045 Ortam profilleri | `dev`, `test`, `prod` platformdan (`ReservationProfiles`); profilsiz çalışma `prod` kadar sıkı (JSON log, parolalar ve servisin gizli anahtarı ortamdan, API belgesi kapalı, actuator yalnızca `health`, `info`); `local` → `dev` bir kerede, `bootRun` `dev`; `dev`'de geliştirme actuator uçları token'la; sırlar `/run/secrets`'tan (`ConfigTreePropertySource`); bilinmeyen profil servisi açmaz; mimari kural: yapılandırmada sır yok; her serviste `ProdProfileIT`, `DevProfileIT` |
 | `step-05.8` | 0048 Servisler arası HTTP sözleşmesi | Stubborn Contract 0.2.5 (Spring Cloud Contract Temmuz 2026'da Spring Cloud'dan çıktı; devamı), YAML; sözleşme üreticide, tüketicinin adıyla (`contracts/booking`): inventory 6 uç nokta 12 senaryo, payment 3 uç nokta 6 senaryo, hata kodları dahil; üreticide `@WebMvcTest` taban sınıf (`BookingBase`), tüketicide gerçek HTTP istemcisi WireMock stub'ına karşı (`@ServiceClientContractTest`); tüketici sözleşmeyi depo içinden alır (sınıf yoluna kopya, stub jar'ı yok); her serviste `contractTest`, CI'da ayrı ve Docker'sız aşama |
 | `step-05.9` | | Konteyner imajı, Trivy, smoke test |
-| `step-05.10` | | Kubernetes deploy: yerel cluster, probe'lar, sırlar dosya olarak (`configtree:`), birden fazla kopya |
-| `step-05.11` | | SonarQube |
+| `step-05.10` | | Kubernetes deploy, yapılandırma Helm chart'ıyla: ortam başına values (`dev`, `test`, `prod`: profil, servis adresleri, imaj sürümü, kopya sayısı, kaynak sınırları, probe'lar); yerel cluster, probe'lar, sırlar dosya olarak (`configtree:`), birden fazla kopya; `helm lint`, kubeconform, Trivy |
+| `step-05.11` | | Terraform (ya da OpenTofu): yerel cluster ve chart'ın kurulumu kod olarak; GitHub Actions'ta PR'da plan, kind'da apply + smoke + destroy; kilit dosyası, `terraform test`, tflint, Trivy; GitHub'ın kendi ayarlarını Terraform'la yönetmek (`integrations/github`) değerlendirilir |
+| `step-05.12` | | SonarQube |
+| `step-05.13` | | Güvenlik anahtarı kaynakta: inventory teklifte `providerId` döner, booking ve payment `provider_id` tutar (göç ve doldurma); sözleşmeler ve OpenAPI yalnızca ekleme; raporlamanın sağlayıcı kapsamı (step-14) servisler arası birleştirmeye muhtaç kalmaz |
 
 ## Sonraki adımlar
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-06 | Distributed tracing ve logging (OpenTelemetry, LGTM) | Trace doğrulama |
+| step-06.1 | Distributed tracing: OpenTelemetry, tek OTel Collector, Grafana LGTM (compose); örnekleme oranı ortam başına | Trace doğrulama |
+| step-06.2 | Log taşıma: stdout'taki ECS JSON'u Collector okur, maskeler, OTLP ile Loki'ye gönderir (ELK değil: OIDC SSO ücretli, en ağır seçenek); Grafana'ya Keycloak ile giriş, logdan ize bağlantı, saklama süreleri | Loki'de 30 saniyede bulunan 500 satırı, redaction testi |
+| step-06.3 | Loglama standartları: seviye tablosu (ERROR yalnızca ele alınmamış 5xx), sabit İngilizce mesaj, `event.action`/`event.outcome`, OWASP güvenlik olayı adları, alan sözlüğü, yasak alanlar, log türleri (denetim kaydı log değil) | `StructuredLoggingIT` JSON Schema, Error Prone (`errorprone-slf4j`), ArchUnit loglama kuralları |
 | step-07 | Resilience: Spring 7 `@Retryable` ve Resilience4j | WireMock ile hata enjeksiyonu, circuit breaker testleri |
-| step-08 | Kafka ve notification-service, retry, DLT; şablonlar ayırma türüne göre (slot, adet, aralık) | Contract testing (Kafka mesajları) |
+| step-08.1 | Jackson 3: serileştirme ayarları platformda (bilinmeyen alan, `null`, `Instant`, `BigDecimal` ölçeği), çok biçimli gövde, HTTP gövdesi ↔ domain eşlemesi (elle, MapStruct) | OpenAPI ve sözleşme testleri değişmez; ArchUnit: DTO domain'e sızmaz |
+| step-08.2 | Kafka ve notification-service, retry, DLT; şablonlar ayırma türüne göre (slot, adet, aralık); olaylar JSON (step-08.1) | Contract testing (Kafka mesajları) |
+| step-08.3 | Apache Avro ve şema kayıt servisi: şema evrimi, uyumluluk kuralı, CI'da uyumluluk denetimi | Kırıcı şema değişikliği build'i düşürür; eski/yeni tüketici uyumu |
 | step-09 | Saga: Choreography | Saga senaryo ve telafi testleri |
 | step-10 | Transactional Outbox | Tutarlılık testleri |
 | step-11 | Saga: Orchestration | Saga senaryo testleri, step-09 ile karşılaştırma |
 | step-12 | api-gateway: routing, rate limit, circuit breaker; `X-Forwarded-*` ve `trusted-proxies` (step-01.14'teki `Location` sorunu) | Rate limit testleri |
 | step-13 | Uçtan uca testler | E2E, tam sistem Gatling (her ayırma türü için bir senaryo), CI'da smoke ve E2E aşamaları |
+
+## step-14: Backoffice ve raporlama
+
+Backoffice ekranları ve raporlar işlem veritabanlarından değil, alan olaylarıyla senkron tutulan sütun yönelimli bir
+okuma modelinden (CQRS) gelir: ClickHouse, sahibi yeni `reporting-service`; olaylar outbox'tan (step-10) Kafka ve
+Avro ile (step-08.2, 08.3). Araştırma ve alternatifler:
+[Backoffice ve rapor için analitik veritabanı](research/backoffice-ve-rapor-analitik-veritabani.md).
+
+| Adım | Konu | Kalite / test |
+|---|---|---|
+| step-14.1 | Okuma modeli tasarımı (yalnızca ADR): CQRS, rapor kataloğu, tazelik hedefi, kişisel veri kuralı | ADR |
+| step-14.2 | ClickHouse (compose): yalnızca yazan `reporting_ingest`, salt okur `reporting_ro` ve `grafana_ro` | Yalıtım IT'si |
+| step-14.3 | ClickHouse şema göçleri | Göç IT'si, değişmezlik |
+| step-14.4 | `reporting-service`: zorunlu `ReportScope` (PROVIDER yalnızca kendi verisi), sınırlar, `asOf` | Erişim IT'leri, ArchUnit |
+| step-14.5 | Senkron: olay tüketicisi, `ReplacingMergeTree(_version, _is_deleted)`, yalnızca ekleme fact tabloları | Boru hattı IT'si: PostgreSQL ile eşleşme |
+| step-14.6 | Önceden hesaplama: artımlı ve refreshable materialized view'lar | MV = ham sorgu, çift sayım testi |
+| step-14.7 | ClickHouse satır politikası (ikinci savunma hattı) | Uygulama süzgeci kapalıyken kapsam testi |
+| step-14.8 | Rapor önbelleği (Redis ACL kullanıcısı) ve sorgu sınırları | Önbellek kapsam testi, Gatling (yeniyken) |
+| step-14.9 | Tazelik ölçümü ve günlük mutabakat (Quartz) | Gecikme alarmı, uyuşmazlık metriği |
+| step-14.10 | Denetim kaydı: müşteri dışı kullanıcıların değiştirici işlemleri, iş işlemiyle aynı transaction'da, yalnızca ekleme | Geri alınan işlem kayıt bırakmaz, reddedilen deneme `failure` |
+| step-14.11 | Backoffice arayüzü: `backoffice-service` (Vaadin, BFF, token relay) | Rol bazlı görünürlük |
+| step-14.12 | ADMIN panoları Grafana'da | Pano smoke testi |
+| step-14.13 | ClickHouse ve raporlama Kubernetes'te (operatör, chart, Terraform) | `helm lint`, kubeconform, Trivy, kind |
+| step-14.14 | Uçtan uca tazelik ve rapor yük testi | E2E, Gatling eşiği |
 
 ## Güvenlik tasarımı
 

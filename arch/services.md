@@ -23,7 +23,7 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "slot" in
 |---|---|
 | **inventory-service** (eski event-service, step-04.7) | Envanter: kaynak (salon, oda, stüdyo; `Venue`'nun genellemesi, step-04.8), etkinlik (kaynakta bir aralık), üç ayırma türünün tutması: birim (slot), adet (ayakta bölüm, ders; step-04.12), zaman aralığı (etkinliklerin aralığı step-04.8, oda tutması ve kiralama koşulları step-04.9). Çakışma kuralları burada. |
 | booking-service | Rezervasyon tek bir tutmadan oluşur, türü etiket olarak taşır; kuralı bilmez. |
-| notification-service | Şablon türe göre (step-08). |
+| notification-service | Şablon türe göre (step-08.2). |
 | api-gateway, payment-service | Değişmez. |
 
 Roller `CUSTOMER`, `PROVIDER` (eski `ORGANIZER`), `ADMIN`; hata kodu öneki `INV` (eski `EVT`). Adlar step-04.7'de
@@ -48,12 +48,12 @@ flowchart LR
     pay -. "Kafka: PaymentCompleted,<br/>PaymentFailed" .-> bk
 ```
 
-- Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08).
+- Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08.2).
 - **Customer-supplier:** booking-service (müşteri) inventory-service'in (tedarikçi) API'sine bağımlıdır.
   Tedarikçi, müşteriyi kırmadan API'sini geliştirmekle yükümlüdür (contract test, step-05).
 - **Anti-corruption layer:** booking-service, ödeme sağlayıcısının modelini kendi modeline çeviren bir katmanla konuşur.
   Sağlayıcı değişirse rezervasyon modeli etkilenmez.
-- **Published language:** Olaylar, servislerin ortak sözleşmesidir. Kod olarak paylaşılmaz, şema olarak belgelenir (step-08).
+- **Published language:** Olaylar, servislerin ortak sözleşmesidir. Kod olarak paylaşılmaz, şema olarak belgelenir (step-08.3, Avro).
 
 ## Kurallar
 
@@ -75,7 +75,7 @@ flowchart LR
 | inventory-service | 8081 | `com.reservation.inventory` | step-01.3 | step-01.12, step-02 |
 | booking-service | 8082 | `com.reservation.booking` | step-01.7 | step-05 |
 | payment-service | 8083 | `com.reservation.payment` | step-01.7 | step-05 |
-| notification-service | 8084 | `com.reservation.notification` | step-01.7 | step-08 |
+| notification-service | 8084 | `com.reservation.notification` | step-01.7 | step-08.2 |
 
 | Altyapı | Port | Adım |
 |---|---|---|
@@ -83,8 +83,8 @@ flowchart LR
 | Keycloak'ın PostgreSQL'i | host'a açık değil | step-01.13 |
 | PostgreSQL | 5432 | step-02 |
 | Redis | 6379 | step-04.1 (servis başına ACL kullanıcısı ve önek, ADR-0029) |
-| Kafka | 9092 | step-08 |
-| Kafka UI | 8090 | step-08 |
+| Kafka | 9092 | step-08.2 |
+| Kafka UI | 8090 | step-08.2 |
 | Grafana (otel-lgtm) | 3000 | step-06 |
 | OTLP gRPC / HTTP | 4317 / 4318 | step-06 |
 | SonarQube | 9000 | step-05 |
