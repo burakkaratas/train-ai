@@ -15,6 +15,8 @@ plugins {
 spotless {
     java {
         // Hedef belirtilmezse tüm Java source set'leri (main, test, integrationTest) formatlanır.
+        // build/ altında araçların ürettiği kod (ör. sözleşmeden üretilen testler, ADR-0048) formatlanmaz.
+        targetExclude("build/**")
         // palantir-java-format: google-java-format tabanlı, 4 boşluk girinti, 120 sütun, lambda dostu.
         palantirJavaFormat(versionOf("palantir-java-format"))
         trimTrailingWhitespace()

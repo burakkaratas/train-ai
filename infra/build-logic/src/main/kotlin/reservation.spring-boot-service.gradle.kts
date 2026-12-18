@@ -10,6 +10,8 @@ plugins {
     id("reservation.java-conventions")
     // Sürüm yazılmaz: eklenti build-logic'in classpath'inde, sürümü catalog'dan (ADR-0004).
     id("org.springframework.boot")
+    // ADR-0048: servisler arası HTTP sözleşme testi (contractTest suite'i).
+    id("reservation.contract-test")
 }
 
 dependencies {

@@ -1,0 +1,33 @@
+# booking-service rezervasyonu açarken kaynaktan aralık tutmasının teklifini okur (ADR-0046).
+name: quoteRangeHold
+description: Tutma geçerli; fiyat aralığın fiyatı.
+request:
+  method: GET
+  url: /api/v1/resources/019b1c3e-0000-7000-8000-000000000030/holds/019b1c3e-0000-7000-8000-000000000050
+  queryParameters:
+    holderId: 44444444-4444-4444-8444-444444444444
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    holdId: 019b1c3e-0000-7000-8000-000000000050
+    holderId: 44444444-4444-4444-8444-444444444444
+    price:
+      amount: 1200.00
+      currency: TRY
+    expiresAt: "2026-12-14T10:10:00Z"
+---
+name: quoteRangeHoldResourceNotFound
+description: Kaynak yok; booking "tutmanız yok" der (BKG-BUS-0001).
+request:
+  method: GET
+  url: /api/v1/resources/019b1c3e-0000-7000-8000-000000000039/holds/019b1c3e-0000-7000-8000-000000000059
+  queryParameters:
+    holderId: 44444444-4444-4444-8444-444444444444
+response:
+  status: 404
+  headers:
+    Content-Type: application/problem+json
+  body:
+    errorCode: INV-BUS-0006

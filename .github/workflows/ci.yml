@@ -38,11 +38,11 @@ jobs:
         include:
           - { project: architecture-rules, dir: infra/architecture-rules }
           - { project: platform-starter, dir: platform-starter }
-          - { project: api-gateway, dir: api-gateway }
-          - { project: inventory-service, dir: inventory-service }
-          - { project: booking-service, dir: booking-service }
-          - { project: payment-service, dir: payment-service }
-          - { project: notification-service, dir: notification-service }
+          - { project: api-gateway, dir: api-gateway, contract: true }
+          - { project: inventory-service, dir: inventory-service, contract: true }
+          - { project: booking-service, dir: booking-service, contract: true }
+          - { project: payment-service, dir: payment-service, contract: true }
+          - { project: notification-service, dir: notification-service, contract: true }
           # Simülasyonlar derlenir ve denetlenir (Spotless, Checkstyle, Error Prone); yük testi load-test.yml'da (ADR-0033).
           - { project: load-tests, dir: infra/load-tests }
     steps:
@@ -77,6 +77,15 @@ jobs:
             ~/.gradle/wrapper
           key: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
           restore-keys: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-
+
+      # ADR-0048: servisler arası HTTP sözleşmesi ayrı aşama, Docker'sız (üreticide @WebMvcTest, tüketicide WireMock stub'ı).
+      # Sözleşmesi olmayan projede görev yoktur ya da boştur. "build" yeniden çalıştırmaz: görev güncel.
+      - name: Sözleşme testleri
+        if: ${{ matrix.contract }}
+        working-directory: ${{ matrix.dir }}
+        # Runner'da Docker var ama bu aşama onu kullanmaz: Testcontainers sınıf yoluna girerse contractTest başlamadan
+        # düşer (reservation.contract-test).
+        run: ./gradlew contractTest
 
       - name: Build
         working-directory: ${{ matrix.dir }}

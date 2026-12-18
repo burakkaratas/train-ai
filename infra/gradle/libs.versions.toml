@@ -41,6 +41,9 @@ pitest-gradle-plugin = "1.19.0"
 # Yük testi (ADR-0033). Eklenti Gatling sürümünü kendi sürüm numarasının ilk üç hanesinden seçer: 3.16.1 -> Gatling 3.16.1.
 # Yalnızca Gradle Plugin Portal'da yayınlanır.
 gatling-gradle-plugin = "3.16.1"
+# Sözleşme testi (ADR-0048). Spring Cloud Contract'ın devamı (Temmuz 2026'da Spring Cloud'dan çıktı); Spring Cloud BOM'u
+# artık yönetmez. Kütüphaneler ve Gradle eklentisi Maven Central'da (sh.stubborn).
+stubborn-contract = "0.2.5"
 
 [libraries]
 # --- BOM'lar ---
@@ -116,6 +119,10 @@ spring-boot-starter-security-oauth2-resource-server-test = { module = "org.sprin
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainers-keycloak" }
+# Sözleşme testi (ADR-0048): BOM, üreticide sözleşmeden üretilen testler, tüketicide stub runner (WireMock).
+stubborn-contract-bom = { module = "sh.stubborn:stubborn-contract-dependencies", version.ref = "stubborn-contract" }
+stubborn-contract-starter-verifier = { module = "sh.stubborn:stubborn-contract-starter-verifier" }
+stubborn-contract-starter-stub-runner = { module = "sh.stubborn:stubborn-contract-starter-stub-runner" }
 
 # --- Gradle eklentileri (build-logic'in bağımlılıkları, ADR-0007) ---
 # Convention plugin'lerin uyguladığı eklentiler burada "kütüphane" olarak tanımlanır: build-logic bunları
@@ -127,6 +134,7 @@ errorprone-gradle-plugin = { module = "net.ltgt.gradle:gradle-errorprone-plugin"
 dependency-check-gradle-plugin = { module = "org.owasp:dependency-check-gradle", version.ref = "dependency-check" }
 pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest-gradle-plugin" }
 gatling-gradle-plugin = { module = "io.gatling.gradle:io.gatling.gradle.gradle.plugin", version.ref = "gatling-gradle-plugin" }
+stubborn-contract-gradle-plugin = { module = "sh.stubborn:stubborn-contract-gradle-plugin", version.ref = "stubborn-contract" }
 
 # --- Kod stili araçları (ADR-0008) ---
 # Doğrudan bağımlılık olarak eklenmezler; convention plugin sürümü catalog.findVersion(...) ile okur.

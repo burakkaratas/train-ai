@@ -91,6 +91,29 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
     }
 }
 
+// ADR-0048: sözleşme testlerinin ortak yardımcıları (src/contractTestFixtures/java). testFixtures'tan ayrı: orada her Spring
+// testine PostgreSQL ve Redis bağlayan ContextCustomizerFactory'ler ve Testcontainers var; sözleşme testinin sınıf yoluna
+// girmezler, contractTest Docker'sız kalır. Servisler build-logic'in reservation.contract-test eklentisiyle alır.
+val contractTestFixtures: SourceSet = sourceSets.create("contractTestFixtures")
+
+java {
+    registerFeature("contractTestFixtures") {
+        usingSourceSet(contractTestFixtures)
+    }
+}
+
+dependencies {
+    "contractTestFixturesApi"(project())
+    "contractTestFixturesImplementation"(platform(libs.spring.boot.bom))
+    "contractTestFixturesImplementation"(platform(libs.stubborn.contract.bom))
+    // Üreticide MockMvc'nin RestAssured'a bağlanması, tüketicide stub runner ve HTTP istemcisi dilimi.
+    "contractTestFixturesApi"(libs.stubborn.contract.starter.verifier)
+    "contractTestFixturesApi"(libs.stubborn.contract.starter.stub.runner)
+    "contractTestFixturesApi"(libs.spring.boot.starter.webmvc.test)
+    "contractTestFixturesApi"(libs.spring.boot.starter.security.oauth2.resource.server.test)
+    "contractTestFixturesImplementation"(libs.jspecify)
+}
+
 // Tek kaynak: Keycloak container'ı, docker compose'un kullandığı realm dosyasının aynısını içe aktarır.
 // Dosya kopyalanmaz, build sırasında testFixtures jar'ına classpath kaynağı olarak eklenir.
 tasks.named<ProcessResources>("processTestFixturesResources") {

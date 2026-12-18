@@ -1,0 +1,13 @@
+# booking-service, satış reddedilince alınan parayı hemen geri verir (ADR-0047).
+name: refundPayment
+description: Para geri verildi.
+request:
+  method: POST
+  url: /api/v1/payments/019b1c3e-0000-7000-8000-000000000080/refund
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    id: 019b1c3e-0000-7000-8000-000000000080
+    status: REFUNDED

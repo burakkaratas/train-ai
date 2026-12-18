@@ -1,0 +1,48 @@
+# booking-service rezervasyonu açarken slot tutmasının teklifini okur (ADR-0046).
+# Kimlikler BookingBase'deki sabitler; booking'in testi (InventoryContractTest) aynı kimliklerle stub'a gider.
+name: quoteSlotHold
+description: Tutma geçerli; tutan, fiyat, bitiş.
+request:
+  method: GET
+  url: /api/v1/events/019b1c3e-0000-7000-8000-000000000010/holds/019b1c3e-0000-7000-8000-000000000020
+  queryParameters:
+    holderId: 44444444-4444-4444-8444-444444444444
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    holdId: 019b1c3e-0000-7000-8000-000000000020
+    holderId: 44444444-4444-4444-8444-444444444444
+    price:
+      amount: 250.00
+      currency: TRY
+    expiresAt: "2026-12-14T10:10:00Z"
+---
+name: quoteSlotHoldNotFound
+description: Tutma yok, süresi doldu, satıldı ya da tutan başkası; booking "tutmanız yok" der (BKG-BUS-0001).
+request:
+  method: GET
+  url: /api/v1/events/019b1c3e-0000-7000-8000-000000000010/holds/019b1c3e-0000-7000-8000-000000000029
+  queryParameters:
+    holderId: 44444444-4444-4444-8444-444444444444
+response:
+  status: 404
+  headers:
+    Content-Type: application/problem+json
+  body:
+    errorCode: INV-BUS-0012
+---
+name: quoteSlotHoldEventNotPublished
+description: Etkinlik yayında değil (iptal edildi); booking satılamaz der (BKG-BUS-0002).
+request:
+  method: GET
+  url: /api/v1/events/019b1c3e-0000-7000-8000-000000000018/holds/019b1c3e-0000-7000-8000-000000000028
+  queryParameters:
+    holderId: 44444444-4444-4444-8444-444444444444
+response:
+  status: 409
+  headers:
+    Content-Type: application/problem+json
+  body:
+    errorCode: INV-BUS-0019

@@ -1,0 +1,33 @@
+# booking-service rezervasyonu açarken bölümden adet tutmasının teklifini okur (ADR-0046).
+name: quoteQuantityHold
+description: Tutma geçerli; fiyat bölüm fiyatı × adet.
+request:
+  method: GET
+  url: /api/v1/events/019b1c3e-0000-7000-8000-000000000010/sections/A/holds/019b1c3e-0000-7000-8000-000000000040
+  queryParameters:
+    holderId: 44444444-4444-4444-8444-444444444444
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    holdId: 019b1c3e-0000-7000-8000-000000000040
+    holderId: 44444444-4444-4444-8444-444444444444
+    price:
+      amount: 900.00
+      currency: TRY
+    expiresAt: "2026-12-14T10:10:00Z"
+---
+name: quoteQuantityHoldEventNotFound
+description: Etkinlik yok; booking "tutmanız yok" der (BKG-BUS-0001).
+request:
+  method: GET
+  url: /api/v1/events/019b1c3e-0000-7000-8000-000000000019/sections/A/holds/019b1c3e-0000-7000-8000-000000000049
+  queryParameters:
+    holderId: 44444444-4444-4444-8444-444444444444
+response:
+  status: 404
+  headers:
+    Content-Type: application/problem+json
+  body:
+    errorCode: INV-BUS-0001

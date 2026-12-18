@@ -1,0 +1,20 @@
+# booking-service ödeme alındıktan sonra aralık tutmasını satar (ADR-0042, ADR-0047).
+name: confirmRangeHold
+description: Satıldı.
+request:
+  method: POST
+  url: /api/v1/resources/019b1c3e-0000-7000-8000-000000000030/holds/019b1c3e-0000-7000-8000-000000000050/confirm
+  headers:
+    Content-Type: application/json
+  body:
+    holderId: 44444444-4444-4444-8444-444444444444
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    holdId: 019b1c3e-0000-7000-8000-000000000050
+    price:
+      amount: 1200.00
+      currency: TRY
+    soldAt: "2026-12-14T10:05:00Z"

@@ -29,7 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
  * Sahte inventory-service: teklif (ADR-0046) ve satış (ADR-0047) uç noktaları, booking'in kendi içinde. booking kendini çağırır
  * ({@code spring.http.serviceclient.inventory.base-url} kendi adresi), {@link AbstractServiceCallIT}'teki gibi: istemci
  * platformun token'ını alır, istek ağdan geçer, güvenlik zinciri servis rolünü ister, hata ProblemDetail ve
- * {@code errorCode} ile döner. Gerçek inventory'yle sözleşme step-05.8'de (Spring Cloud Contract).
+ * {@code errorCode} ile döner. booking'in istemcisini gerçek inventory'nin sözleşmesi sınar (ADR-0048,
+ * {@code InventoryContractTest}); bu sınıf davranışı sınar: yavaşlık, çağrı sayısı, reddedilen satış.
  */
 @TestConfiguration(proxyBeanMethods = false)
 @Import(FakeInventory.Endpoints.class)

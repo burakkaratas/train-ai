@@ -2,3 +2,4 @@ com.reservation.platform.i18n.ReservationI18nAutoConfiguration
 com.reservation.platform.error.web.ReservationErrorAutoConfiguration
 com.reservation.platform.security.ReservationSecurityAutoConfiguration
 com.reservation.platform.concurrency.web.ReservationConcurrencyAutoConfiguration
+com.reservation.platform.idempotency.web.ReservationIdempotencyWebAutoConfiguration
