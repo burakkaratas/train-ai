@@ -39,6 +39,8 @@ public final class PlatformErrorCodes {
     public static final String ACCESS_DENIED = "PLT-SEC-0002";
 
     public static final String DOWNSTREAM_UNREACHABLE = "PLT-API-0001";
+    /** Bağımlı servis bir hata yanıtı döndü ve çağıran onu kendi kararına çevirmedi (502, ADR-0041). */
+    public static final String DOWNSTREAM_REJECTED = "PLT-API-0002";
 
     /** Yakalanmamış her exception. */
     public static final String UNEXPECTED = "PLT-SYS-0001";

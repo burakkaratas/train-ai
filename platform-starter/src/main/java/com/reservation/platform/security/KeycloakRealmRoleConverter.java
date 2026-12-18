@@ -23,7 +23,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
  */
 public final class KeycloakRealmRoleConverter implements Converter<Jwt, Collection<GrantedAuthority>> {
 
-    private static final List<String> KNOWN_ROLES = List.of(Roles.CUSTOMER, Roles.PROVIDER, Roles.ADMIN);
+    private static final List<String> KNOWN_ROLES = Roles.ALL;
 
     @Override
     public Collection<GrantedAuthority> convert(Jwt jwt) {

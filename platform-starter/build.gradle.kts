@@ -10,6 +10,8 @@ plugins {
 dependencies {
     // api: servisler Spring Security'yi ayrıca eklemez, bu kütüphaneyle birlikte gelir.
     api(libs.spring.boot.starter.security.oauth2.resource.server)
+    api(libs.spring.boot.starter.security.oauth2.client)
+    api(libs.spring.boot.starter.restclient)
     // ADR-0015: OpenAPI belgesi (/v3/api-docs) ve Swagger UI. api: servis ayrıca eklemez, belge ayarları da buradan gelir.
     api(libs.springdoc.openapi.starter.webmvc.ui)
     // ADR-0016: hata yanıtındaki traceId. api: servisler ayrıca eklemez; loglara da aynı traceId girer.

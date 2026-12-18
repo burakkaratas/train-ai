@@ -81,12 +81,28 @@ public final class ReservationKeycloak {
                 masterIssuer, "admin-cli", Holder.CONTAINER.getAdminUsername(), Holder.CONTAINER.getAdminPassword());
     }
 
+    /**
+     * Bir servisin kendi token'ı (client credentials, ADR-0041). İstemciler servislerin adıyla: {@code inventory-service},
+     * {@code booking-service}, ...; gizli anahtar yerelde istemcinin adı.
+     */
+    public static String serviceToken(String clientId) {
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("grant_type", "client_credentials");
+        form.add("client_id", clientId);
+        form.add("client_secret", clientId);
+        return token(issuerUri(), form, clientId);
+    }
+
     private static String passwordGrant(String issuer, String clientId, String username, String password) {
         var form = new LinkedMultiValueMap<String, String>();
         form.add("grant_type", "password");
         form.add("client_id", clientId);
         form.add("username", username);
         form.add("password", password);
+        return token(issuer, form, username);
+    }
+
+    private static String token(String issuer, LinkedMultiValueMap<String, String> form, String who) {
         TokenResponse response = RestClient.create()
                 .post()
                 .uri(issuer + "/protocol/openid-connect/token")
@@ -95,7 +111,7 @@ public final class ReservationKeycloak {
                 .retrieve()
                 .body(TokenResponse.class);
         if (response == null) {
-            throw new IllegalStateException("Keycloak token yanıtı boş: " + username);
+            throw new IllegalStateException("Keycloak token yanıtı boş: " + who);
         }
         return response.accessToken();
     }

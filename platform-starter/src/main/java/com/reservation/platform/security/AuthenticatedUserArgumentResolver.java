@@ -12,16 +12,20 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-/** Controller metodundaki {@link AuthenticatedUser} parametresini doğrulanmış token'dan doldurur. */
+/**
+ * Controller metodundaki {@link AuthenticatedUser} ve {@link AuthenticatedService} parametrelerini doğrulanmış
+ * token'dan doldurur.
+ */
 final class AuthenticatedUserArgumentResolver implements HandlerMethodArgumentResolver {
 
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
-        return AuthenticatedUser.class.equals(parameter.getParameterType());
+        Class<?> type = parameter.getParameterType();
+        return AuthenticatedUser.class.equals(type) || AuthenticatedService.class.equals(type);
     }
 
     @Override
-    public AuthenticatedUser resolveArgument(
+    public Object resolveArgument(
             MethodParameter parameter,
             @Nullable ModelAndViewContainer mavContainer,
             NativeWebRequest webRequest,
@@ -34,6 +38,8 @@ final class AuthenticatedUserArgumentResolver implements HandlerMethodArgumentRe
                     null,
                     "no authenticated JWT for " + parameter.getExecutable());
         }
-        return AuthenticatedUser.from(jwt);
+        return AuthenticatedService.class.equals(parameter.getParameterType())
+                ? AuthenticatedService.from(jwt)
+                : AuthenticatedUser.from(jwt);
     }
 }

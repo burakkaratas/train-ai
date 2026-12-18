@@ -113,11 +113,25 @@ step-04 beş alt adıma bölündü (2026-12-16); genel rezervasyon modeli için 
 | `step-04.11` | 0039 Altyapı klasörü | Altyapı araçları `infra/` altında: `redis/`, `postgres/`, `keycloak/`, `compose.yaml`, `load-tests/`, `gradle/` sürüm kataloğu (`gradle/wrapper` kökte kalır), `build-logic/`, `architecture-rules/`; build'ler, CI, Dependabot ve belgeler yeni yollara |
 | `step-04.12` | 0040 Havuzdan adet | Ayakta bölüm (kapasite, numaralı bölümle aynı kaynakta); etkinlik yayınlanınca havuz (`event_pool`); adet tutması `/events/{id}/sections/{section}/holds` (1..10 adet), boş yer `/availability`: Redis Lua (sayaç ve sıralı küme, süresi geçenler betikte düşülür, toplam ≤ sınır), Redis kapalıyken `pool_hold` satırları ve havuz satırının kilidi; süresi geçen tutmaları tek zamanlanmış iş siler; yük testi `SameQuantityHoldSimulation`: 20 yere 500 istek → tam 20 kazanan, Redis açık ve kapalı |
 
+## step-05: Servisler arası iş akışı
+
+step-05 yedi alt adıma bölündü (2026-12-17): önce servisler arası çağrının altyapısı, sonra satış onayı, booking ve
+payment, en son sözleşme, imaj ve kalite araçları.
+
+| Tag | ADR | İçerik |
+|---|---|---|
+| `step-05.1` | 0041 Servisler arası çağrı | Her servise Keycloak'ta kendi adıyla gizli istemci (client credentials) ve `SERVICE` rolü (hiyerarşi dışında: kullanıcı servis uç noktasına, servis kullanıcı uç noktasına giremez); platformda HTTP Interface: `@ClientRegistrationId(ServiceClients.REGISTRATION_ID)` servisin token'ıyla çağırır, token saklanır, istek dışında da çalışır; zaman aşımı 1 / 2 saniye; karşı servisin hatası `ApiCallException` (502 `PLT-API-0002`), kodu `RemoteError`'da korunur; `AuthenticatedService` (`azp`); `AbstractServiceCallIT` beş serviste |
+| `step-05.2` | | inventory-service satış onayı, üç türde: slot `SOLD`, havuzda `sold + n`, aralık kalıcı; yalnızca `SERVICE`, tekrarlanan onay aynı sonucu verir |
+| `step-05.3` | | booking-service: rezervasyon = tutma + müşteri + fiyat + durum; inventory'yi HTTP Interface ile çağırır |
+| `step-05.4` | | payment-service ve `Idempotency-Key` |
+| `step-05.5` | | Spring Cloud Contract (HTTP) |
+| `step-05.6` | | Konteyner imajı, Trivy, smoke test |
+| `step-05.7` | | SonarQube |
+
 ## Sonraki adımlar
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-05 | booking- ve payment-service iş mantığı, HTTP Interface; rezervasyon tek tutmadan oluşur, satış onayı üç türde aynı akış (ADR-0034) | Konteynerleştirme, Trivy, Spring Cloud Contract (HTTP), SonarQube, smoke test |
 | step-06 | Distributed tracing ve logging (OpenTelemetry, LGTM) | Trace doğrulama |
 | step-07 | Resilience: Spring 7 `@Retryable` ve Resilience4j | WireMock ile hata enjeksiyonu, circuit breaker testleri |
 | step-08 | Kafka ve notification-service, retry, DLT; şablonlar ayırma türüne göre (slot, adet, aralık) | Contract testing (Kafka mesajları) |

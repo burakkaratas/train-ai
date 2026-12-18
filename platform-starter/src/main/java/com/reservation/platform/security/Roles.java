@@ -20,8 +20,17 @@ public final class Roles {
     /** Her şeyi yapar; sahiplik kuralından da muaftır. */
     public static final String ADMIN = "ADMIN";
 
-    /** Tüm roller, en az yetkiliden en çoğa. API belgesi bir işleme hangi rollerin girebildiğini bununla yazar (ADR-0015). */
-    public static final List<String> ALL = List.of(CUSTOMER, PROVIDER, ADMIN);
+    /**
+     * Servis hesabı: yalnızca servisler arası çağrılar (ADR-0041). Hiyerarşinin dışında: {@code ADMIN} onu kapsamaz,
+     * o da {@code CUSTOMER}'ı kapsamaz. Bir kullanıcı servis uç noktasına, bir servis kullanıcı uç noktasına giremez.
+     */
+    public static final String SERVICE = "SERVICE";
+
+    /**
+     * Tüm roller: kullanıcı rolleri en az yetkiliden en çoğa, sonra servis rolü. API belgesi bir işleme hangi rollerin
+     * girebildiğini bununla yazar (ADR-0015).
+     */
+    public static final List<String> ALL = List.of(CUSTOMER, PROVIDER, ADMIN, SERVICE);
 
     private Roles() {}
 }

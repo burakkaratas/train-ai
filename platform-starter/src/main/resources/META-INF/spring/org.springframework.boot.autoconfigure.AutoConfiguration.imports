@@ -7,3 +7,4 @@ com.reservation.platform.error.admin.ReservationErrorMessageAutoConfiguration
 com.reservation.platform.concurrency.web.ReservationConcurrencyAutoConfiguration
 com.reservation.platform.redis.ReservationRedisAutoConfiguration
 com.reservation.platform.scheduling.ReservationSchedulingAutoConfiguration
+com.reservation.platform.client.ReservationServiceClientAutoConfiguration

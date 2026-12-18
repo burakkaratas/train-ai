@@ -54,6 +54,9 @@ spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-
 spring-boot-starter-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
 # JWT doğrulayan kaynak sunucusu (ADR-0013). Boot 4'teki adı; eski "spring-boot-starter-oauth2-resource-server" geçiş için duruyor.
 spring-boot-starter-security-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server" }
+# Servisler arası çağrı (ADR-0041): servisin kendi token'ı (client credentials) ve HTTP Interface istemcileri (RestClient).
+spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" }
+spring-boot-starter-restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }
 # Micrometer Tracing + OpenTelemetry köprüsü (ADR-0016): her isteğe traceId; W3C traceparent ile servisler arası taşınır,
 # loglara ve hata yanıtına girer. Exporter YOK: veri dışarı gönderilmez. spring-boot-starter-opentelemetry, OTLP
 # exporter'larını da (iz ve metrik) getirir; o starter step-06'da (OpenTelemetry, LGTM) bu ikisinin yerini alır.

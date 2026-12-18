@@ -16,7 +16,8 @@
     "realm": [
       { "name": "CUSTOMER", "description": "Arar ve rezervasyon yapar" },
       { "name": "PROVIDER", "description": "Sağlayıcı: kendi kaynaklarını ve etkinliklerini tanımlar, yönetir" },
-      { "name": "ADMIN", "description": "Tüm kaynakları, etkinlikleri ve rezervasyonları yönetir" }
+      { "name": "ADMIN", "description": "Tüm kaynakları, etkinlikleri ve rezervasyonları yönetir" },
+      { "name": "SERVICE", "description": "Servis hesabı: yalnızca servisler arası çağrılar (ADR-0041). Hiyerarşide değil; ADMIN bunu kapsamaz" }
     ]
   },
   "clients": [
@@ -69,6 +70,141 @@
       "directAccessGrantsEnabled": true,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "api-gateway",
+      "name": "api-gateway servis hesabı",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "api-gateway",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "inventory-service",
+      "name": "inventory-service servis hesabı",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "inventory-service",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "booking-service",
+      "name": "booking-service servis hesabı",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "booking-service",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "payment-service",
+      "name": "payment-service servis hesabı",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "payment-service",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "notification-service",
+      "name": "notification-service servis hesabı",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "notification-service",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
       "protocolMappers": [
         {
           "name": "audience-reservation-api",
@@ -139,6 +275,36 @@
       "attributes": { "locale": ["tr"] },
       "credentials": [{ "type": "password", "value": "test", "temporary": false }],
       "realmRoles": ["ADMIN"]
+    },
+    {
+      "username": "service-account-api-gateway",
+      "enabled": true,
+      "serviceAccountClientId": "api-gateway",
+      "realmRoles": ["SERVICE"]
+    },
+    {
+      "username": "service-account-inventory-service",
+      "enabled": true,
+      "serviceAccountClientId": "inventory-service",
+      "realmRoles": ["SERVICE"]
+    },
+    {
+      "username": "service-account-booking-service",
+      "enabled": true,
+      "serviceAccountClientId": "booking-service",
+      "realmRoles": ["SERVICE"]
+    },
+    {
+      "username": "service-account-payment-service",
+      "enabled": true,
+      "serviceAccountClientId": "payment-service",
+      "realmRoles": ["SERVICE"]
+    },
+    {
+      "username": "service-account-notification-service",
+      "enabled": true,
+      "serviceAccountClientId": "notification-service",
+      "realmRoles": ["SERVICE"]
     }
   ]
 }
