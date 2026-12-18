@@ -177,7 +177,8 @@ public abstract class AbstractIdempotentRequestsIT {
         assertThat(scheduler.getTriggersOfJob(job))
                 .singleElement()
                 .isInstanceOfSatisfying(
-                        SimpleTrigger.class, trigger -> assertThat(trigger.getRepeatInterval())
+                        SimpleTrigger.class,
+                        trigger -> assertThat(trigger.getRepeatInterval())
                                 .isEqualTo(Duration.ofHours(1).toMillis()));
     }
 

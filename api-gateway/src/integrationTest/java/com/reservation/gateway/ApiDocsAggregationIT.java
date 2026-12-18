@@ -25,7 +25,10 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  * <p>inventory-service yerine JDK'nın HTTP sunucusu bir belge döner ve hangi yolun istendiğini kaydeder. Keycloak
  * gerekmez: belge yolları token istemez.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        // Belge yalnızca dev ve test profilinde açık (ADR-0045); testler profil kullanmaz, belgeyi açıkça açar.
+        properties = {"springdoc.api-docs.enabled=true", "springdoc.swagger-ui.enabled=true"})
 @AutoConfigureRestTestClient
 class ApiDocsAggregationIT {
 

@@ -68,7 +68,8 @@ tasks.register<Test>("updateOpenApi") {
 tasks.named<BootRun>("bootRun") {
     // JEP 519 (JDK 25): Compact Object Headers. Nesne başlığı 12 bayttan 8 bayta iner.
     jvmArgs("-XX:+UseCompactObjectHeaders")
-    // ADR-0018: geliştirici makinesi. Loglar okunur satır olarak yazılır; başka her yerde (container, CI, üretim)
-    // platform-starter'ın varsayılanı ECS JSON'dur. "default" profil: --spring.profiles.active=... verilirse geri çekilir.
-    systemProperty("spring.profiles.default", "local")
+    // ADR-0045: geliştirici makinesi "dev" profiliyle çalışır: okunur log, compose'daki parolalar, API belgesi ve
+    // geliştirmeye yarayan actuator uçları açık. Profilsiz çalışma (container, CI, üretim) "prod" kadar sıkıdır.
+    // Varsayılan profil: --spring.profiles.active=... verilirse o geçerli olur.
+    systemProperty("spring.profiles.default", "dev")
 }

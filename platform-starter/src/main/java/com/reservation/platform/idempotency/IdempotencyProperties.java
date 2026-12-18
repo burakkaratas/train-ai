@@ -13,4 +13,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties("reservation.idempotency")
 public record IdempotencyProperties(
-        @DefaultValue("24h") Duration retention, @DefaultValue("1h") Duration purgeInterval) {}
+        @DefaultValue("24h") Duration retention,
+        @DefaultValue("1h") Duration purgeInterval) {}

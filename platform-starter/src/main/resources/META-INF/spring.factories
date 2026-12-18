@@ -1,4 +1,5 @@
 org.springframework.boot.EnvironmentPostProcessor=\
+  com.reservation.platform.profile.ProfileEnvironmentPostProcessor,\
   com.reservation.platform.security.SecurityDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.openapi.OpenApiDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.logging.LoggingDefaultsEnvironmentPostProcessor,\
@@ -6,4 +7,5 @@ org.springframework.boot.EnvironmentPostProcessor=\
   com.reservation.platform.scheduling.SchedulingDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.redis.RedisDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.server.ServerDefaultsEnvironmentPostProcessor,\
-  com.reservation.platform.client.ServiceClientDefaultsEnvironmentPostProcessor
+  com.reservation.platform.client.ServiceClientDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.management.ManagementDefaultsEnvironmentPostProcessor

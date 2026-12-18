@@ -12,7 +12,12 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @SpringBootTest(
         classes = TestApplication.class,
         webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://keycloak.test/realms/reservation")
+        properties = {
+            "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://keycloak.test/realms/reservation",
+            // Belge yalnızca dev ve test profilinde açık (ADR-0045); testler profil kullanmaz, belgeyi açıkça açar.
+            "springdoc.api-docs.enabled=true",
+            "springdoc.swagger-ui.enabled=true"
+        })
 @AutoConfigureRestTestClient
 class OpenApiDocumentationIT {
 

@@ -52,14 +52,14 @@ class RedisDefaultsEnvironmentPostProcessorTest {
     @Test
     void passwordIsKnownOnlyLocally() {
         var production = withNamespace("inventory");
-        var local = withNamespace("inventory");
-        local.setActiveProfiles("local");
+        var dev = withNamespace("inventory");
+        dev.setActiveProfiles("dev");
 
         postProcessor.postProcessEnvironment(production, new SpringApplication());
-        postProcessor.postProcessEnvironment(local, new SpringApplication());
+        postProcessor.postProcessEnvironment(dev, new SpringApplication());
 
         assertThat(production.getProperty("spring.data.redis.password")).isNull();
-        assertThat(local.getProperty("spring.data.redis.password")).isEqualTo("inventory");
+        assertThat(dev.getProperty("spring.data.redis.password")).isEqualTo("inventory");
     }
 
     /** Servisin kendi ayarı (application.yaml, ortam değişkeni) her zaman üstün gelir. */

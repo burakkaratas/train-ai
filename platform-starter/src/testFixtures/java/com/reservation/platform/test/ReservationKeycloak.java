@@ -40,6 +40,10 @@ public final class ReservationKeycloak {
     /** Password grant'e izin veren tek client; yalnızca yerel geliştirme ve test içindir (ADR-0012). */
     private static final String DEV_CLIENT = "reservation-dev-cli";
 
+    /** Servisin istemci kaydının gizli anahtarı (ADR-0041). */
+    private static final String CLIENT_SECRET =
+            "spring.security.oauth2.client.registration.reservation-service.client-secret";
+
     private ReservationKeycloak() {}
 
     private static final class Holder {
@@ -64,9 +68,14 @@ public final class ReservationKeycloak {
         return (base.endsWith("/") ? base : base + "/") + "realms/" + REALM;
     }
 
-    /** Uygulamanın token'ları bu Keycloak'a göre doğrulamasını sağlar (varsayılan localhost:8180'in yerine). */
+    /**
+     * Uygulamanın token'ları bu Keycloak'a göre doğrulamasını sağlar (varsayılan localhost:8180'in yerine). Servisin
+     * kendi token'ı için gizli anahtarı da verir: realm'de istemcinin adı. Gizli anahtar yalnızca {@code dev}'de
+     * varsayılanlıdır (ADR-0045); testler profil kullanmaz, anahtar ortamdan geliyormuş gibi buradan gelir.
+     */
     public static void registerIssuer(DynamicPropertyRegistry registry) {
         registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", ReservationKeycloak::issuerUri);
+        registry.add(CLIENT_SECRET, () -> "${spring.application.name}");
     }
 
     /** Realm'deki bir kullanıcı için access token (password grant). Kullanıcılar: ayse, john, orhan, zeynep, ada. */

@@ -14,12 +14,6 @@ spring:
 server:
   port: 8083
 
-management:
-  endpoints:
-    web:
-      exposure:
-        include: health,info
-
 # Veritabanı (ADR-0022): rol ve şema "payment". Bağlantı ayarları platform-starter'dan; üretimde SPRING_DATASOURCE_URL,
 # SPRING_DATASOURCE_PASSWORD ortamdan.
 reservation:

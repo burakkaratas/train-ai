@@ -2,6 +2,7 @@ package com.reservation.platform.persistence;
 
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
+import com.reservation.platform.profile.ReservationProfiles;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -35,7 +36,7 @@ import org.springframework.core.env.MapPropertySource;
  *
  * <p>Rolleri ve şemayı {@code infra/postgres/init/10-service-schemas.sh} açar.
  *
- * <p><b>Parolalar yalnızca {@code local} profilinde</b> varsayılanlı (rolün adı, compose'daki gibi). Üretimde
+ * <p><b>Parolalar yalnızca {@code dev} profilinde</b> varsayılanlı (rolün adı, compose'daki gibi; ADR-0045). Öbür ortamlarda
  * {@code SPRING_DATASOURCE_PASSWORD} ve {@code SPRING_FLYWAY_PASSWORD} verilmezse bağlantı açılmaz; bilinen bir parolayla
  * açılmasından iyidir.
  *
@@ -46,7 +47,6 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
 
     static final String PROPERTY_SOURCE_NAME = "reservationPersistenceDefaults";
     static final String SCHEMA = "reservation.persistence.schema";
-    static final String LOCAL_PROFILE = "local";
     static final String DEFAULT_URL = "jdbc:postgresql://localhost:5432/reservation";
     static final String OWNER_SUFFIX = "_owner";
 
@@ -117,7 +117,7 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
         // takılırsa bekleyen istekler bağlantı havuzunu tüketir. 5 saniyede alınamayan kilit hata verir, yanıt 409.
         defaults.put("spring.jpa.properties.jakarta.persistence.lock.timeout", LOCK_TIMEOUT_MILLIS);
 
-        if (environment.matchesProfiles(LOCAL_PROFILE)) {
+        if (ReservationProfiles.isDev(environment)) {
             defaults.put("spring.datasource.password", schema);
             defaults.put("spring.flyway.password", owner);
         }

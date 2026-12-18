@@ -29,7 +29,8 @@ class SchedulingDefaultsEnvironmentPostProcessorTest {
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty("spring.quartz.job-store-type")).isEqualTo("jdbc");
-        assertThat(environment.getProperty("spring.quartz.jdbc.initialize-schema")).isEqualTo("never");
+        assertThat(environment.getProperty("spring.quartz.jdbc.initialize-schema"))
+                .isEqualTo("never");
         assertThat(environment.getProperty("spring.quartz.scheduler-name")).isEqualTo("booking");
         assertThat(environment.getProperty(QUARTZ + "scheduler.instanceId")).isEqualTo("AUTO");
         assertThat(environment.getProperty(QUARTZ + "jobStore.isClustered")).isEqualTo("true");
@@ -59,8 +60,8 @@ class SchedulingDefaultsEnvironmentPostProcessorTest {
 
     @Test
     void theServiceOverridesADefault() {
-        var environment = with(Map.of(
-                "reservation.persistence.schema", "booking", QUARTZ + "threadPool.threadCount", "8"));
+        var environment =
+                with(Map.of("reservation.persistence.schema", "booking", QUARTZ + "threadPool.threadCount", "8"));
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
@@ -74,7 +75,8 @@ class SchedulingDefaultsEnvironmentPostProcessorTest {
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
-        assertThat(environment.getPropertySources()
+        assertThat(environment
+                        .getPropertySources()
                         .contains(SchedulingDefaultsEnvironmentPostProcessor.PROPERTY_SOURCE_NAME))
                 .isFalse();
         assertThat(environment.getProperty("spring.quartz.job-store-type")).isNull();

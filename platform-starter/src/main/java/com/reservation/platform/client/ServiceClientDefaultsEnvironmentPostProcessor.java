@@ -1,5 +1,7 @@
 package com.reservation.platform.client;
 
+import com.reservation.platform.profile.ReservationProfiles;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
@@ -12,8 +14,10 @@ import org.springframework.core.env.MapPropertySource;
  *
  * <ul>
  *   <li><b>Kimlik:</b> istemcinin adı {@code spring.application.name}; Keycloak'ta aynı adla bir gizli istemci var.
- *       Gizli anahtar yerelde istemcinin adıdır (veritabanı ve Redis parolaları gibi); üretimde
- *       {@code SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET} ortamdan gelir.
+ *       Gizli anahtar <b>yalnızca {@code dev} profilinde</b> istemcinin adıdır (veritabanı ve Redis parolaları gibi,
+ *       ADR-0045); öbür ortamlarda {@code SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET}
+ *       ortamdan ya da {@code /run/secrets}'tan gelir. Verilmezse servis açılır ama token alamaz, başka servise çağrısı
+ *       başarısız olur.
  *   <li><b>Token adresi</b> token doğrulamanın issuer'ından türetilir: issuer değişince (testte Testcontainers) ikisi
  *       birlikte değişir. {@code issuer-uri} verilseydi Spring açılışta Keycloak'a giderdi; Keycloak kapalıyken servis
  *       açılmazdı (ADR-0013: servis Keycloak'tan bağımsız açılır).
@@ -32,8 +36,6 @@ public final class ServiceClientDefaultsEnvironmentPostProcessor implements Envi
     static final Map<String, Object> DEFAULTS = Map.of(
             REGISTRATION + "client-id",
             "${spring.application.name}",
-            REGISTRATION + "client-secret",
-            "${spring.application.name}",
             REGISTRATION + "authorization-grant-type",
             "client_credentials",
             REGISTRATION + "provider",
@@ -45,8 +47,14 @@ public final class ServiceClientDefaultsEnvironmentPostProcessor implements Envi
             "spring.http.clients.read-timeout",
             "2s");
 
+    static final String CLIENT_SECRET = REGISTRATION + "client-secret";
+
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, DEFAULTS));
+        Map<String, Object> defaults = new LinkedHashMap<>(DEFAULTS);
+        if (ReservationProfiles.isDev(environment)) {
+            defaults.put(CLIENT_SECRET, "${spring.application.name}");
+        }
+        environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));
     }
 }

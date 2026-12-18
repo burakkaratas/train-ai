@@ -25,11 +25,11 @@ class LoggingDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("trace.id");
     }
 
-    /** bootRun: build-logic spring.profiles.default=local verir; başka profil seçilmemişse geçerli olan odur. */
+    /** bootRun: build-logic spring.profiles.default=dev verir; başka profil seçilmemişse geçerli olan odur. */
     @Test
-    void localDefaultProfileKeepsReadableLines() {
+    void devDefaultProfileKeepsReadableLines() {
         var environment = new StandardEnvironment();
-        environment.setDefaultProfiles("local");
+        environment.setDefaultProfiles("dev");
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
@@ -40,7 +40,7 @@ class LoggingDefaultsEnvironmentPostProcessorTest {
     @Test
     void jsonTurnedOnLocallyHasTheSameFields() {
         var environment = new StandardEnvironment();
-        environment.setDefaultProfiles("local");
+        environment.setDefaultProfiles("dev");
         environment.getPropertySources().addFirst(new MapPropertySource("commandLine", Map.of(FORMAT, "ecs")));
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
@@ -56,7 +56,7 @@ class LoggingDefaultsEnvironmentPostProcessorTest {
     @Test
     void activeProfileReplacesTheLocalDefault() {
         var environment = new StandardEnvironment();
-        environment.setDefaultProfiles("local");
+        environment.setDefaultProfiles("dev");
         environment.setActiveProfiles("docker");
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());

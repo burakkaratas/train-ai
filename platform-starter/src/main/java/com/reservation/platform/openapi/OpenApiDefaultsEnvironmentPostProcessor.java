@@ -1,5 +1,7 @@
 package com.reservation.platform.openapi;
 
+import com.reservation.platform.profile.ReservationProfiles;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
@@ -24,11 +26,16 @@ import org.springframework.core.env.MapPropertySource;
  *       springdoc'ta varsayılanı kapalı. Zorunlu alanlar {@link RecordContractModelConverter}'dan gelir.
  *   <li>{@code default-produces-media-type}: springdoc'un varsayılanı {@code *}{@code /*}; API'miz yalnızca JSON
  *       döner.
+ *   <li><b>Belge ve Swagger UI yalnızca {@code dev} ve {@code test} profilinde açık</b> (ADR-0045). Profilsiz ve
+ *       {@code prod}'da kapalı: {@code /v3/api-docs} token ister ve token'la 404 döner
+ *       ({@link ReservationOpenApiAutoConfiguration} hiç devreye girmez). Belge saldırgana API'nin haritasını verirdi.
  * </ul>
  */
 public final class OpenApiDefaultsEnvironmentPostProcessor implements EnvironmentPostProcessor {
 
     static final String PROPERTY_SOURCE_NAME = "reservationOpenApiDefaults";
+    static final String API_DOCS_ENABLED = "springdoc.api-docs.enabled";
+    static final String SWAGGER_UI_ENABLED = "springdoc.swagger-ui.enabled";
 
     static final Map<String, Object> DEFAULTS = Map.of(
             "springdoc.swagger-ui.oauth.client-id", "reservation-web",
@@ -40,6 +47,10 @@ public final class OpenApiDefaultsEnvironmentPostProcessor implements Environmen
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, DEFAULTS));
+        Map<String, Object> defaults = new LinkedHashMap<>(DEFAULTS);
+        String documented = String.valueOf(ReservationProfiles.documentsApi(environment));
+        defaults.put(API_DOCS_ENABLED, documented);
+        defaults.put(SWAGGER_UI_ENABLED, documented);
+        environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));
     }
 }

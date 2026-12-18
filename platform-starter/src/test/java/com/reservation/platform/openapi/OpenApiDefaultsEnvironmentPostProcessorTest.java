@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.SpringApplication;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
@@ -29,13 +31,31 @@ class OpenApiDefaultsEnvironmentPostProcessorTest {
                 .isTrue();
     }
 
-    @Test
-    void docsStayEnabledUnlessTheEnvironmentTurnsThemOff() {
+    /** ADR-0045: belge yalnızca dev ve test profilinde; profilsiz ve prod'da kapalı. */
+    @ParameterizedTest
+    @CsvSource({"'', false", "prod, false", "test, true", "dev, true"})
+    void docsAreOnlyPublishedInDevAndTest(String profile, boolean published) {
         var environment = new StandardEnvironment();
-        // Üretim: SPRINGDOC_API_DOCS_ENABLED=false gibi herhangi bir kaynak.
+        if (!profile.isEmpty()) {
+            environment.setActiveProfiles(profile);
+        }
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("springdoc.api-docs.enabled", Boolean.class))
+                .isEqualTo(published);
+        assertThat(environment.getProperty("springdoc.swagger-ui.enabled", Boolean.class))
+                .isEqualTo(published);
+    }
+
+    @Test
+    void theEnvironmentCanStillTurnTheDocsOff() {
+        var environment = new StandardEnvironment();
+        environment.setActiveProfiles("dev");
+        // SPRINGDOC_API_DOCS_ENABLED=false gibi herhangi bir kaynak.
         environment
                 .getPropertySources()
-                .addFirst(new MapPropertySource("production", Map.of("springdoc.api-docs.enabled", "false")));
+                .addFirst(new MapPropertySource("override", Map.of("springdoc.api-docs.enabled", "false")));
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 

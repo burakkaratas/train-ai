@@ -1,5 +1,6 @@
 package com.reservation.platform.logging;
 
+import com.reservation.platform.profile.ReservationProfiles;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.EnvironmentPostProcessor;
@@ -14,7 +15,7 @@ import org.springframework.core.env.MapPropertySource;
  * {@code service.name} Boot tarafından {@code spring.application.name}'den, {@code trace.id} ve {@code span.id}
  * Micrometer Tracing'in MDC değerlerinden doldurulur (ADR-0016).
  *
- * <p><b>{@code local} profilinde JSON yok:</b> geliştirici makinesinde {@code bootRun} bu profille çalışır (build-logic)
+ * <p><b>{@code dev} profilinde JSON yok</b> (ADR-0045): geliştirici makinesinde {@code bootRun} bu profille çalışır (build-logic)
  * ve Boot'un okunur satır biçimi kullanılır. Varsayılan JSON'dur: container, CI ve üretimde profil unutulsa bile Loki'nin
  * (step-06) ayrıştırabileceği biçim çıkar. Profile yalnızca biçimin <i>seçimi</i> bağlıdır; JSON'un alan adları ve yığın
  * izi ayarları her zaman eklenir. Geliştirici yerelde JSON'u açarsa üretimdekiyle aynı satırı görür.
@@ -26,7 +27,6 @@ import org.springframework.core.env.MapPropertySource;
 public final class LoggingDefaultsEnvironmentPostProcessor implements EnvironmentPostProcessor {
 
     static final String PROPERTY_SOURCE_NAME = "reservationLoggingDefaults";
-    static final String LOCAL_PROFILE = "local";
     static final String CONSOLE_FORMAT = "logging.structured.format.console";
 
     /** JSON satırının ayarları; biçim seçilmemişse etkisizdir. */
@@ -44,7 +44,7 @@ public final class LoggingDefaultsEnvironmentPostProcessor implements Environmen
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         Map<String, Object> defaults = jsonDefaults();
-        if (!environment.matchesProfiles(LOCAL_PROFILE)) {
+        if (!ReservationProfiles.isDev(environment)) {
             defaults.put(CONSOLE_FORMAT, "ecs");
         }
         environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));

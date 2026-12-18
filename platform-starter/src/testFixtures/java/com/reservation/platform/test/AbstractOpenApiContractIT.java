@@ -37,7 +37,10 @@ import org.springframework.test.web.servlet.client.RestTestClient;
         webEnvironment = WebEnvironment.RANDOM_PORT,
         properties = {
             "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://localhost:8180/realms/reservation",
-            "spring.application.version=dev"
+            "spring.application.version=dev",
+            // Belge yalnızca dev ve test profilinde açık (ADR-0045); testler profil kullanmaz, belgeyi açıkça açar.
+            "springdoc.api-docs.enabled=true",
+            "springdoc.swagger-ui.enabled=true"
         })
 @AutoConfigureRestTestClient
 public abstract class AbstractOpenApiContractIT {

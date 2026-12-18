@@ -102,11 +102,11 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty("spring.flyway.password")).isNull();
     }
 
-    /** bootRun: build-logic spring.profiles.default=local verir; compose'daki parola. */
+    /** bootRun: build-logic spring.profiles.default=dev verir; compose'daki parola. */
     @Test
-    void localProfileUsesTheComposePassword() {
+    void devProfileUsesTheComposePassword() {
         var environment = withSchema("booking");
-        environment.setDefaultProfiles("local");
+        environment.setDefaultProfiles("dev");
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 

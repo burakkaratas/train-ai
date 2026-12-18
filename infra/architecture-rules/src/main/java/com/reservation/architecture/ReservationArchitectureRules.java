@@ -9,6 +9,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.onionArchitecture;
 
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.junit.ArchTest;
@@ -428,6 +429,22 @@ public final class ReservationArchitectureRules {
                 }
             }
         };
+    }
+
+    /**
+     * Yapılandırma dosyalarında sır yok (ADR-0045): {@code application.yaml} ve her {@code application-<profil>.yaml}.
+     * Parola ve gizli anahtar ortamdan gelir (ortam değişkeni ya da {@code /run/secrets}); dosyada yalnızca yer tutucu
+     * ({@code ${...}}) durabilir. Profil dosyası depoya girer, imaja girer: içindeki sır herkesindir.
+     *
+     * <p>Sınıflar değil dosyalar taranır; kural servisin {@code ArchitectureTest}'iyle birlikte çalışır.
+     */
+    @ArchTest
+    public static void configurationHoldsNoSecrets(JavaClasses classes) {
+        List<String> secrets = ConfigurationSecrets.find(Thread.currentThread().getContextClassLoader());
+        if (!secrets.isEmpty()) {
+            throw new AssertionError("Yapılandırmada sır yazılı; ortamdan verin (ADR-0045):\n  "
+                    + String.join("\n  ", secrets));
+        }
     }
 
     private static JavaClass topLevelClass(JavaClass javaClass) {

@@ -17,12 +17,8 @@ spring:
 server:
   port: 8081
 
+# Açık actuator uçları ortam profiline göre platformdan gelir (ADR-0045).
 management:
-  endpoints:
-    web:
-      exposure:
-        # Şimdilik sadece sağlık ve bilgi uç noktaları açık. Gözlemlenebilirlik step-06'da genişleyecek.
-        include: health,info
   info:
     java:
       enabled: true

@@ -47,7 +47,9 @@ class ScheduledJobsTest {
         assertThat(trigger.getMisfireInstruction())
                 .isEqualTo(SimpleTrigger.MISFIRE_INSTRUCTION_RESCHEDULE_NEXT_WITH_REMAINING_COUNT);
         assertThat(trigger.getStartTime())
-                .isBetween(Date.from(before.plus(Duration.ofMinutes(5))), Date.from(Instant.now().plus(Duration.ofMinutes(5))));
+                .isBetween(
+                        Date.from(before.plus(Duration.ofMinutes(5))),
+                        Date.from(Instant.now().plus(Duration.ofMinutes(5))));
     }
 
     @Test

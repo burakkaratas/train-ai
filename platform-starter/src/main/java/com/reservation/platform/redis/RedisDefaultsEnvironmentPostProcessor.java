@@ -2,6 +2,7 @@ package com.reservation.platform.redis;
 
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
+import com.reservation.platform.profile.ReservationProfiles;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -33,7 +34,7 @@ import org.springframework.core.env.MapPropertySource;
  *
  * <p>Kullanıcıları ve yetkileri {@code infra/redis/start.sh} açar.
  *
- * <p><b>Parola yalnızca {@code local} profilinde</b> varsayılanlı (kullanıcının adı, compose'daki gibi). Üretimde
+ * <p><b>Parola yalnızca {@code dev} profilinde</b> varsayılanlı (kullanıcının adı, compose'daki gibi; ADR-0045). Öbür ortamlarda
  * {@code SPRING_DATA_REDIS_PASSWORD} verilmezse bağlantı açılmaz.
  *
  * <p>Önek yoksa (gateway) hiçbir şey eklenmez. Kaynak <b>en düşük önceliğe</b> eklenir: servisin
@@ -43,7 +44,6 @@ public final class RedisDefaultsEnvironmentPostProcessor implements EnvironmentP
 
     static final String PROPERTY_SOURCE_NAME = "reservationRedisDefaults";
     static final String NAMESPACE = "reservation.redis.namespace";
-    static final String LOCAL_PROFILE = "local";
 
     /**
      * Önek aynı zamanda ACL kullanıcısının adı: küçük harf, rakam, alt çizgi. {@code :} anahtarın parçalarını ayırır,
@@ -68,7 +68,7 @@ public final class RedisDefaultsEnvironmentPostProcessor implements EnvironmentP
         defaults.put("spring.data.redis.client-name", namespace);
         defaults.put("spring.data.redis.connect-timeout", "2s");
         defaults.put("spring.data.redis.timeout", "1s");
-        if (environment.matchesProfiles(LOCAL_PROFILE)) {
+        if (ReservationProfiles.isDev(environment)) {
             defaults.put("spring.data.redis.password", namespace);
         }
         environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));
