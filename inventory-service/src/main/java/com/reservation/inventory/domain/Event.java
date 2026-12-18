@@ -170,6 +170,26 @@ public record Event(
         }
     }
 
+    /**
+     * Bu etkinliğin bir tutması şimdi satılabilir mi (ADR-0042)? Yalnızca yayınlanmış etkinlikte. İptal edilen
+     * etkinliğin tutması satılmaz ({@code INV-BUS-0019}). Başlamış olması engel değil: tutma başlamadan alındı, ödeme
+     * birkaç dakika sürebilir.
+     */
+    public void requireSellable() {
+        if (status != EventStatus.PUBLISHED) {
+            throw new BusinessException(Reason.CONFLICT, "INV-BUS-0019", status);
+        }
+    }
+
+    /** Bölümün fiyatı. Bölüm etkinlikte yoksa {@code INV-VAL-0013} (tutma bunu önceden denetler). */
+    public Money priceOf(SectionCode section) {
+        Money price = prices.get(section);
+        if (price == null) {
+            throw new ValidationException("INV-VAL-0013", section);
+        }
+        return price;
+    }
+
     private Event withStatus(EventStatus newStatus) {
         return new Event(id, providerId, name, resourceId, startsAt, endsAt, prices, newStatus, version);
     }

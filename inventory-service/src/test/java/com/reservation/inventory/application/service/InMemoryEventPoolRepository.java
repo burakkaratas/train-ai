@@ -2,11 +2,13 @@ package com.reservation.inventory.application.service;
 
 import com.reservation.inventory.application.port.out.EventPoolRepository;
 import com.reservation.inventory.application.port.out.ResourceRepository;
+import com.reservation.inventory.application.port.out.SaleOutcome;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
+import com.reservation.inventory.domain.QuantitySale;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import java.time.Instant;
@@ -27,6 +29,8 @@ class InMemoryEventPoolRepository implements EventPoolRepository {
     private final ResourceRepository resources;
     private final Map<Key, Integer> capacities = new ConcurrentHashMap<>();
     private final Map<HoldId, QuantityHold> holds = new ConcurrentHashMap<>();
+    private final Map<Key, Integer> sold = new ConcurrentHashMap<>();
+    private final Map<HoldId, QuantitySale> sales = new ConcurrentHashMap<>();
 
     InMemoryEventPoolRepository(ResourceRepository resources) {
         this.resources = resources;
@@ -50,13 +54,14 @@ class InMemoryEventPoolRepository implements EventPoolRepository {
         Integer capacity = capacities.get(new Key(event, section));
         return capacity == null
                 ? Optional.empty()
-                : Optional.of(new Pool(section, capacity, 0, held(event, section, now)));
+                : Optional.of(new Pool(section, capacity, sold(new Key(event, section)), held(event, section, now)));
     }
 
     @Override
     public synchronized int holdInDatabase(QuantityHold hold, Instant now) {
         int capacity = Objects.requireNonNull(capacities.get(new Key(hold.eventId(), hold.section())), "pool");
-        int available = capacity - held(hold.eventId(), hold.section(), now);
+        int available =
+                capacity - sold(new Key(hold.eventId(), hold.section())) - held(hold.eventId(), hold.section(), now);
         if (available >= hold.quantity()) {
             holds.put(hold.id(), hold);
         }
@@ -80,6 +85,42 @@ class InMemoryEventPoolRepository implements EventPoolRepository {
         int before = holds.size();
         holds.values().removeIf(hold -> !hold.expiresAt().isAfter(now));
         return before - holds.size();
+    }
+
+    @Override
+    public synchronized SaleOutcome sell(QuantitySale sale, Instant now) {
+        if (sales.containsKey(sale.holdId())) {
+            return SaleOutcome.ALREADY_SOLD;
+        }
+        Key key = new Key(sale.eventId(), sale.section());
+        int capacity = Objects.requireNonNull(capacities.get(key), "pool");
+        int heldByOthers = holds.values().stream()
+                .filter(hold ->
+                        hold.eventId().equals(sale.eventId()) && hold.section().equals(sale.section()))
+                .filter(hold -> hold.expiresAt().isAfter(now) && !hold.id().equals(sale.holdId()))
+                .mapToInt(QuantityHold::quantity)
+                .sum();
+        if (capacity - sold(key) - heldByOthers < sale.quantity()) {
+            return SaleOutcome.LOST;
+        }
+        sold.merge(key, sale.quantity(), Integer::sum);
+        holds.remove(sale.holdId());
+        sales.put(sale.holdId(), sale);
+        return SaleOutcome.SOLD;
+    }
+
+    @Override
+    public Optional<QuantitySale> findSale(HoldId id) {
+        return Optional.ofNullable(sales.get(id));
+    }
+
+    /** Test yardımcısı: bölümden satışsız, elle {@code count} yer satar (başkalarının satışları). */
+    void sellOutside(EventId event, SectionCode section, int count) {
+        sold.merge(new Key(event, section), count, Integer::sum);
+    }
+
+    private int sold(Key key) {
+        return sold.getOrDefault(key, 0);
     }
 
     /** Tablodaki tutmaların sayısı (süresi geçenler dahil): tutmanın nereye yazıldığını denetlemek için. */

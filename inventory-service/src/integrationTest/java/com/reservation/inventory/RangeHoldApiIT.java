@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.platform.test.ReservationKeycloak;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -57,6 +58,7 @@ class RangeHoldApiIT {
     private final String ayse = ReservationKeycloak.accessToken("ayse");
     private final String john = ReservationKeycloak.accessToken("john");
     private final String ada = ReservationKeycloak.accessToken("ada");
+    private final String booking = ReservationKeycloak.serviceToken("booking-service");
     private final ExecutorService requests = Executors.newFixedThreadPool(20);
 
     /** Beş gün sonra, tam saat (UTC): 30 dakikalık adıma hizalı. */
@@ -247,6 +249,84 @@ class RangeHoldApiIT {
                 .isZero();
         release(room, old, ayse).expectStatus().isNotFound();
         release(room, fresh, john).expectStatus().isNoContent();
+    }
+
+    /**
+     * Satış onayı (ADR-0042): aralığın süresi kalkar, programda SOLD görünür; fiyat tutmanınki. İkinci onay aynı
+     * gövdeyi alır. Satılan aralık bırakılamaz, kesişen tutma 409.
+     */
+    @Test
+    void theBookingServiceSellsARange() {
+        UUID room = room();
+        String hold = holdId(room, 14, 16, ayse);
+        UUID holder = ReservationKeycloak.subject(ayse);
+
+        byte[] first = confirm(room, hold, holder, booking)
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.price.amount")
+                .isEqualTo(800.0)
+                .jsonPath("$.from")
+                .isEqualTo(at(14).toString())
+                .jsonPath("$.soldBy")
+                .isEqualTo("booking-service")
+                .returnResult()
+                .getResponseBody();
+        String again = confirm(room, hold, holder, booking)
+                .expectStatus()
+                .isOk()
+                .returnResult(String.class)
+                .getResponseBody();
+
+        assertThat(first).isNotNull();
+        assertThat(again).isEqualTo(new String(first, StandardCharsets.UTF_8));
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from resource_occupancy where hold_id = ?::uuid and expires_at is null",
+                        Integer.class,
+                        hold))
+                .isOne();
+        client.get()
+                .uri("/api/v1/resources/{id}/schedule?from={from}&to={to}", room, day, day.plus(Duration.ofDays(1)))
+                .headers(headers -> headers.setBearerAuth(john))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.entries[0].kind")
+                .isEqualTo("SOLD");
+        hold(room, 15, 17, john).expectStatus().isEqualTo(409);
+        release(room, hold, ayse).expectStatus().isNotFound();
+    }
+
+    /** Kullanıcı satamaz; servis başkasının adına satamaz; süresi dolan tutma satılmaz. */
+    @Test
+    void onlyAServiceSellsALiveRangeHoldForItsHolder() {
+        UUID room = room();
+        String hold = holdId(room, 9, 10, ayse);
+
+        confirm(room, hold, ReservationKeycloak.subject(ayse), ayse)
+                .expectStatus()
+                .isForbidden();
+        confirm(room, hold, ReservationKeycloak.subject(john), booking)
+                .expectStatus()
+                .isNotFound();
+        expire(hold);
+        confirm(room, hold, ReservationKeycloak.subject(ayse), booking)
+                .expectStatus()
+                .isNotFound()
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("INV-BUS-0012");
+    }
+
+    private RestTestClient.ResponseSpec confirm(UUID resource, String holdId, UUID holder, String token) {
+        return client.post()
+                .uri("/api/v1/resources/{id}/holds/{hold}/confirm", resource, holdId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("holderId", holder))
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange();
     }
 
     /** Tutan ya da yönetici bırakır; başkası için tutma "yok". Bırakılan aralık hemen tutulabilir. */

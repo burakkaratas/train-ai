@@ -26,7 +26,10 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
@@ -34,7 +37,9 @@ import org.springframework.context.annotation.Import;
  * Kaynak ve slot adapter'ları, gerçek PostgreSQL'de (ADR-0031). Her test bir işlemdir ve sonunda geri alınır.
  */
 @DataJpaTest
-@Import({JpaResourceRepository.class, JpaEventRepository.class, JpaEventSlotRepository.class})
+@Import({JpaResourceRepository.class, JpaEventRepository.class, JpaEventSlotRepository.class, SaleRows.class})
+// Slot satışı JdbcClient ile yazılır (ADR-0042); JPA dilimi onu kendiliğinden kurmaz.
+@ImportAutoConfiguration({JdbcTemplateAutoConfiguration.class, JdbcClientAutoConfiguration.class})
 class JpaResourceAndSlotRepositoryIT {
 
     private static final UUID ORHAN = UUID.fromString("11111111-1111-4111-8111-111111111111");

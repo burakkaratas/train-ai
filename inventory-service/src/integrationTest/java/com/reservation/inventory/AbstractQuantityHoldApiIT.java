@@ -3,11 +3,13 @@ package com.reservation.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.platform.test.ReservationKeycloak;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -20,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -50,9 +53,13 @@ abstract class AbstractQuantityHoldApiIT {
     @Autowired
     RestTestClient client;
 
+    @Autowired
+    JdbcTemplate database;
+
     final String orhan = ReservationKeycloak.accessToken("orhan");
     final String ayse = ReservationKeycloak.accessToken("ayse");
     final String john = ReservationKeycloak.accessToken("john");
+    final String booking = ReservationKeycloak.serviceToken("booking-service");
 
     String event;
 
@@ -195,6 +202,109 @@ abstract class AbstractQuantityHoldApiIT {
                 .isEqualTo(20)
                 .jsonPath("$.sections[1].rows")
                 .isEmpty();
+    }
+
+    /**
+     * Satış onayı (ADR-0042): booking-service'in kendi token'ıyla, Ayşe adına. Satılan yerler havuza dönmez; ikinci
+     * onay aynı gövdeyi alır, satılan iki kez artmaz.
+     */
+    @Test
+    void theBookingServiceSellsAHoldOnce() {
+        Hold hold = hold(ayse, 4);
+
+        byte[] first = confirm(booking, hold.id(), ReservationKeycloak.subject(ayse))
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.holdId")
+                .isEqualTo(hold.id())
+                .jsonPath("$.quantity")
+                .isEqualTo(4)
+                .jsonPath("$.price.amount")
+                .isEqualTo(1200.0)
+                .jsonPath("$.soldBy")
+                .isEqualTo("booking-service")
+                .returnResult()
+                .getResponseBody();
+        String again = confirm(booking, hold.id(), ReservationKeycloak.subject(ayse))
+                .expectStatus()
+                .isOk()
+                .returnResult(String.class)
+                .getResponseBody();
+
+        assertThat(first).isNotNull();
+        assertThat(again).isEqualTo(new String(first, StandardCharsets.UTF_8));
+        assertThat(availability().available()).isEqualTo(16);
+        assertThat(soldInPool()).isEqualTo(4);
+        expectError(release(ayse, hold.id()), 404, "INV-BUS-0012");
+    }
+
+    /** Kullanıcı satamaz; servis başkasının adına satamaz; gövdesiz onay 400. */
+    @Test
+    void onlyAServiceSellsAndOnlyForTheHolder() {
+        Hold hold = hold(ayse, 2);
+
+        expectError(confirm(ayse, hold.id(), ReservationKeycloak.subject(ayse)), 403, "PLT-SEC-0002");
+        expectError(confirm(booking, hold.id(), ReservationKeycloak.subject(john)), 404, "INV-BUS-0012");
+        expectError(
+                client.post()
+                        .uri("/api/v1/events/{id}/sections/SAHA/holds/{hold}/confirm", event, hold.id())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(Map.of())
+                        .headers(headers -> headers.setBearerAuth(booking))
+                        .exchange(),
+                400,
+                "PLT-VAL-0001");
+        assertThat(soldInPool()).isZero();
+    }
+
+    /** Aynı tutmanın 10 onayı aynı anda (ağ tekrarları): hepsi 200 ve aynı gövde, tek satış, satılan bir kez artar. */
+    @Test
+    void concurrentConfirmationsSellOnce() throws Exception {
+        Hold hold = hold(ayse, 3);
+        UUID holder = ReservationKeycloak.subject(ayse);
+        CountDownLatch start = new CountDownLatch(1);
+        List<String> bodies = new ArrayList<>();
+        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<String>> requests = new ArrayList<>();
+            for (int i = 0; i < 10; i++) {
+                requests.add(pool.submit(() -> {
+                    start.await();
+                    return confirm(booking, hold.id(), holder)
+                            .expectStatus()
+                            .isOk()
+                            .returnResult(String.class)
+                            .getResponseBody();
+                }));
+            }
+            start.countDown();
+            for (Future<String> request : requests) {
+                bodies.add(request.get());
+            }
+        }
+
+        assertThat(bodies).hasSize(10).containsOnly(bodies.getFirst());
+        assertThat(soldInPool()).isEqualTo(3);
+        assertThat(database.queryForObject(
+                        "select count(*) from sale where hold_id = ?", Integer.class, UUID.fromString(hold.id())))
+                .isOne();
+    }
+
+    RestTestClient.ResponseSpec confirm(String token, String holdId, UUID holder) {
+        return client.post()
+                .uri("/api/v1/events/{id}/sections/SAHA/holds/{hold}/confirm", event, holdId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("holderId", holder))
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange();
+    }
+
+    int soldInPool() {
+        Integer sold = database.queryForObject(
+                "select sold from event_pool where event_id = ? and section = 'SAHA'",
+                Integer.class,
+                UUID.fromString(event));
+        return sold == null ? 0 : sold;
     }
 
     Hold hold(String token, int quantity) {

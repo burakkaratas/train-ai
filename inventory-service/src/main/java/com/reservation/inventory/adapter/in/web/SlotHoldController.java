@@ -4,6 +4,7 @@ import com.reservation.inventory.application.port.in.SlotHoldCommands;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Requester;
+import com.reservation.platform.security.AuthenticatedService;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -83,6 +84,34 @@ class SlotHoldController {
     ResponseEntity<Void> release(@PathVariable UUID eventId, @PathVariable UUID holdId, AuthenticatedUser user) {
         commands.release(new EventId(eventId), new HoldId(holdId), requester(user));
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(path = "/{holdId}/confirm", version = "1")
+    @PreAuthorize("hasRole('SERVICE')")
+    @Operation(
+            operationId = "confirmSlotHold",
+            summary = "Tutmayı satar; slotlar SOLD olur",
+            description = "Yalnızca servisler (booking-service, ödemeden sonra). Tekrarlanan onay aynı satışı döner;"
+                    + " aynı tutma iki kez satılmaz. Fiyat onay anında sabitlenir (ADR-0042).")
+    @ApiResponse(responseCode = "200", description = "Satıldı ya da zaten satılmıştı (aynı gövde)")
+    @ApiResponse(responseCode = "400", description = "Gövde geçersiz (`PLT-VAL-0001`)")
+    @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
+    @ApiResponse(
+            responseCode = "404",
+            description = "Etkinlik yok (`INV-BUS-0001`); tutma yok, süresi doldu ya da tutan başkası (`INV-BUS-0012`)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Etkinlik yayında değil (`INV-BUS-0019`); slotlardan biri bu arada satıldı (`INV-BUS-0011`)")
+    @ApiResponse(
+            responseCode = "500",
+            description = "Redis'e ulaşılamıyor, tutma tabloda da yok; olup olmadığı bilinmiyor (`INV-SYS-0001`)")
+    SlotSaleResponse confirm(
+            @PathVariable UUID eventId,
+            @PathVariable UUID holdId,
+            @Valid @RequestBody ConfirmHoldRequest request,
+            AuthenticatedService service) {
+        return SlotSaleResponse.from(
+                commands.confirm(new EventId(eventId), new HoldId(holdId), request.holderId(), service.clientId()));
     }
 
     private static Requester requester(AuthenticatedUser user) {

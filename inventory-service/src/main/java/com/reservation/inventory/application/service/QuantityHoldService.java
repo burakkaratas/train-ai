@@ -15,6 +15,7 @@ import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
+import com.reservation.inventory.domain.QuantitySale;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.platform.error.BusinessException;
@@ -26,6 +27,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -115,6 +117,68 @@ class QuantityHoldService implements QuantityHoldCommands {
         return new Availability(section, pool.capacity(), Math.max(0, pool.availableOutsideRedis() - held.orElse(0)));
     }
 
+    /**
+     * Sıra (ADR-0042): önce satış (tekrarlanan onay), sonra etkinlik, tutma (Redis, yoksa tablo), tutan, etkinliğin
+     * durumu. Satış tabloda yazılır (satılan artar), sonra Redis'teki tutma bırakılır. Bu ikisinin arasında yerler iki
+     * kez sayılır (satılan ve Redis'teki tutma): boş yer bir an olduğundan az görünür, fazla değil. Redis'e
+     * ulaşılamazsa tutma orada süresi dolunca kalkar; o zamana kadar aynı biçimde az görünür.
+     */
+    @Override
+    public QuantitySale confirm(EventId eventId, SectionCode section, HoldId id, UUID holderId, String soldBy) {
+        Optional<QuantitySale> sold = pools.findSale(id);
+        if (sold.isPresent()) {
+            return soldTo(sold.get(), eventId, section, holderId);
+        }
+        Instant now = clock.instant();
+        Event event = events.findById(eventId)
+                .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "INV-BUS-0001", eventId.value()));
+        Optional<QuantityHold> found = held(eventId, section, id, now);
+        if (found.isEmpty()) {
+            // Bu arada aynı tutmanın başka bir onayı satmış olabilir: ilk bakıştan sonra satış yazıldı, tutma kalktı.
+            return soldTo(pools.findSale(id).orElseThrow(() -> notFound(id)), eventId, section, holderId);
+        }
+        QuantityHold hold = found.get();
+        if (!hold.holderId().equals(holderId)) {
+            throw notFound(id);
+        }
+        event.requireSellable();
+        QuantitySale sale = QuantitySale.of(hold, event, soldBy, now);
+        switch (pools.sell(sale, now)) {
+            case SOLD -> store.release(hold);
+            case ALREADY_SOLD -> LOG.info("Hold {} was sold by a concurrent confirmation", id);
+            case LOST -> throw new BusinessException(Reason.CONFLICT, "INV-BUS-0020", hold.quantity(), section);
+        }
+        return soldTo(pools.findSale(id).orElseThrow(() -> notFound(id)), eventId, section, holderId);
+    }
+
+    /**
+     * Tutma: Redis'te, yoksa tabloda; hiçbirinde yoksa boş. Redis'e ulaşılamıyor, tabloda yok ve satılmamışsa 500:
+     * tutma Redis'te olabilir.
+     */
+    private Optional<QuantityHold> held(EventId eventId, SectionCode section, HoldId id, Instant now) {
+        return switch (store.find(eventId, section, id)) {
+            case Found found -> Optional.of(found.hold());
+            case Missing missing -> pools.findHeldInDatabase(eventId, section, id, now);
+            case Unavailable unavailable -> {
+                Optional<QuantityHold> inDatabase = pools.findHeldInDatabase(eventId, section, id, now);
+                if (inDatabase.isEmpty() && pools.findSale(id).isEmpty()) {
+                    throw new SystemException("INV-SYS-0001", null);
+                }
+                yield inDatabase;
+            }
+        };
+    }
+
+    /** Satış bu bölümün ve bu müşterinin değilse "yok": başkasının satışı sızmaz. */
+    private static QuantitySale soldTo(QuantitySale sale, EventId eventId, SectionCode section, UUID holderId) {
+        if (!sale.eventId().equals(eventId)
+                || !sale.section().equals(section)
+                || !sale.holderId().equals(holderId)) {
+            throw notFound(sale.holdId());
+        }
+        return sale;
+    }
+
     /** Bölümün havuzu. Etkinlikte bölüm yoksa 400; varsa ama numaralıysa (havuzu yok) 409. */
     private Pool pool(Event event, SectionCode section, Instant now) {
         Optional<Pool> pool = pools.find(event.id(), section, now);
@@ -141,7 +205,8 @@ class QuantityHoldService implements QuantityHoldCommands {
             EventId eventId, SectionCode section, HoldId id, Requester requester, Instant now, boolean storeDown) {
         Optional<QuantityHold> inDatabase = pools.findHeldInDatabase(eventId, section, id, now);
         if (inDatabase.isEmpty()) {
-            if (storeDown) {
+            // Satılmış tutma artık tutma değil: Redis'e ulaşılamasa da "yok" denebilir (ADR-0042).
+            if (storeDown && pools.findSale(id).isEmpty()) {
                 // Tutma Redis'te olabilir; olup olmadığı bilinmiyor. "Bırakıldı" demek yalan olurdu.
                 throw new SystemException("INV-SYS-0001", null);
             }

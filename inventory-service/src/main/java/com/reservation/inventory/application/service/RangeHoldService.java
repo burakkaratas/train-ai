@@ -5,6 +5,7 @@ import com.reservation.inventory.application.port.out.ResourceOccupancy;
 import com.reservation.inventory.application.port.out.ResourceRepository;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.RangeHold;
+import com.reservation.inventory.domain.RangeSale;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
@@ -14,6 +15,8 @@ import com.reservation.platform.error.BusinessException.Reason;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,7 +71,46 @@ class RangeHoldService implements RangeHoldCommands {
                 .findHold(resourceId, id, now)
                 // Başkasının tutması da "yok": var olduğunu bile öğrenmez (slot tutmasıyla aynı).
                 .filter(found -> found.isReleasableBy(requester))
-                .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "INV-BUS-0012", id.value()));
+                .orElseThrow(() -> notFound(id));
         occupancy.releaseHold(hold.id());
+    }
+
+    /**
+     * Sıra (ADR-0042): önce satış (tekrarlanan onay), sonra kaynak, tutma, tutan. Redis yok: tutma ve satış aynı
+     * tabloda, tek işlemde. Tutmanın süresi denetimden sonra dolduysa depo yazmaz; o da "tutma yok" (404).
+     */
+    @Override
+    public RangeSale confirm(ResourceId resourceId, HoldId id, UUID holderId, String soldBy) {
+        Optional<RangeSale> sold = occupancy.findSale(id);
+        if (sold.isPresent()) {
+            return soldTo(sold.get(), resourceId, holderId);
+        }
+        Instant now = clock.instant();
+        ResourceService.find(resources, resourceId);
+        Optional<RangeHold> found = occupancy.findHold(resourceId, id, now);
+        if (found.isEmpty()) {
+            // Bu arada aynı tutmanın başka bir onayı satmış olabilir: satılan tutmanın süresi yok, artık bulunmaz.
+            return soldTo(occupancy.findSale(id).orElseThrow(() -> notFound(id)), resourceId, holderId);
+        }
+        RangeHold hold = found.filter(held -> held.holderId().equals(holderId)).orElseThrow(() -> notFound(id));
+        switch (occupancy.sell(RangeSale.of(hold, soldBy, now), now)) {
+            case SOLD, ALREADY_SOLD -> {
+                // ALREADY_SOLD: aynı tutmanın başka bir onayı önce bitti; satışı aşağıda okunur.
+            }
+            case LOST -> throw notFound(id);
+        }
+        return soldTo(occupancy.findSale(id).orElseThrow(() -> notFound(id)), resourceId, holderId);
+    }
+
+    /** Satış bu kaynağın ve bu müşterinin değilse "yok": başkasının satışı sızmaz. */
+    private static RangeSale soldTo(RangeSale sale, ResourceId resourceId, UUID holderId) {
+        if (!sale.resourceId().equals(resourceId) || !sale.holderId().equals(holderId)) {
+            throw notFound(sale.holdId());
+        }
+        return sale;
+    }
+
+    private static BusinessException notFound(HoldId id) {
+        return new BusinessException(Reason.NOT_FOUND, "INV-BUS-0012", id.value());
     }
 }

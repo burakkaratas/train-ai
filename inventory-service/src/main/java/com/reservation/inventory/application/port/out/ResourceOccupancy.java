@@ -4,6 +4,7 @@ import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Occupation;
 import com.reservation.inventory.domain.RangeHold;
+import com.reservation.inventory.domain.RangeSale;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.TimeRange;
 import java.time.Instant;
@@ -49,4 +50,14 @@ public interface ResourceOccupancy {
 
     /** Kaynağın {@code window} ile kesişen dolu aralıkları (süresi geçen tutmalar hariç), başlangıca göre sıralı. */
     List<Occupation> within(ResourceId resource, TimeRange window, Instant now);
+
+    /**
+     * Satış (ADR-0042), kendi işleminde: satış satırı yazılır, tutmanın satırı kalır ama süresi kalkar; aralık artık
+     * süresi olmayan bir doluluktur. Tutmanın süresi bu arada dolduysa ({@link #purgeExpiredHolds} silmiş olabilir)
+     * hiçbir şey yazılmaz ({@link SaleOutcome#LOST}).
+     */
+    SaleOutcome sell(RangeSale sale, Instant now);
+
+    /** Bu tutmanın aralık satışı; yoksa ya da tutma başka türdense boş. */
+    Optional<RangeSale> findSale(HoldId id);
 }

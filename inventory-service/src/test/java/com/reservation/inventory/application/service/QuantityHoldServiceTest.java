@@ -13,12 +13,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
 import com.reservation.inventory.application.port.in.QuantityHoldCommands.Availability;
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
+import com.reservation.inventory.application.port.out.QuantityHoldStore;
 import com.reservation.inventory.application.service.SlotHoldServiceTest.MovableClock;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
+import com.reservation.inventory.domain.QuantitySale;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
@@ -27,6 +30,7 @@ import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.SystemException;
 import com.reservation.platform.error.ValidationException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -202,6 +206,159 @@ class QuantityHoldServiceTest {
                     () -> service.release(event.id(), SAHA, new HoldId(UUID.randomUUID()), AYSE),
                     Reason.NOT_FOUND,
                     "INV-BUS-0012");
+        }
+    }
+
+    /** Satış onayı (ADR-0042). */
+    @Nested
+    class Confirm {
+
+        static final String BOOKING = "booking-service";
+
+        @Test
+        void theHeldPlacesAreSoldAtTheSectionPrice() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+
+            QuantitySale sale = service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING);
+
+            assertThat(sale.quantity()).isEqualTo(2);
+            assertThat(sale.price()).isEqualTo(Money.of(new BigDecimal("200"), "TRY"));
+            assertThat(sale.soldBy()).isEqualTo(BOOKING);
+            assertThat(store.find(event.id(), SAHA, hold.id())).isInstanceOf(QuantityHoldStore.Missing.class);
+            assertThat(available()).isEqualTo(3);
+            assertRejected(() -> service.release(event.id(), SAHA, hold.id(), AYSE), Reason.NOT_FOUND, "INV-BUS-0012");
+        }
+
+        /** Satılan yer, tutmanın süresi dolunca havuza dönmez. */
+        @Test
+        void soldPlacesStaySoldAfterTheHoldWouldHaveExpired() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+            service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING);
+
+            clock.moveTo(NOW.plus(TTL));
+
+            assertThat(available()).isEqualTo(3);
+            assertFull(() -> service.hold(event.id(), SAHA, 4, ZEYNEP), 4, 3);
+        }
+
+        @Test
+        void aRepeatedConfirmationReturnsTheSameSale() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+            QuantitySale first = service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING);
+
+            assertThat(service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING))
+                    .isEqualTo(first);
+            assertThat(available()).isEqualTo(3);
+        }
+
+        @Test
+        void onlyTheHoldersHoldIsSold() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+
+            assertRejected(
+                    () -> service.confirm(event.id(), SAHA, hold.id(), ZEYNEP.userId(), BOOKING),
+                    Reason.NOT_FOUND,
+                    "INV-BUS-0012");
+            // 404 yetmez: başkasının onayı satışı yazıp sonra "yok" dese de aynı hata döner.
+            assertThat(pools.findSale(hold.id())).isEmpty();
+            service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING);
+            assertRejected(
+                    () -> service.confirm(event.id(), SAHA, hold.id(), ZEYNEP.userId(), BOOKING),
+                    Reason.NOT_FOUND,
+                    "INV-BUS-0012");
+            assertRejected(
+                    () -> service.confirm(event.id(), A, hold.id(), AYSE.userId(), BOOKING),
+                    Reason.NOT_FOUND,
+                    "INV-BUS-0012");
+        }
+
+        @Test
+        void anExpiredHoldIsNotSold() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+            clock.moveTo(NOW.plus(TTL));
+
+            assertRejected(
+                    () -> service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING),
+                    Reason.NOT_FOUND,
+                    "INV-BUS-0012");
+            assertThat(available()).isEqualTo(5);
+        }
+
+        @Test
+        void anUnknownEventIsNotFound() {
+            assertRejected(
+                    () -> service.confirm(
+                            new EventId(UUID.randomUUID()),
+                            SAHA,
+                            HoldId.newId(NOW.toEpochMilli()),
+                            AYSE.userId(),
+                            BOOKING),
+                    Reason.NOT_FOUND,
+                    "INV-BUS-0001");
+        }
+
+        @Test
+        void theHoldOfACancelledEventIsNotSold() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+            eventService.cancel(event.id(), ANY, ORHAN);
+
+            assertRejected(
+                    () -> service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING),
+                    Reason.CONFLICT,
+                    "INV-BUS-0019");
+        }
+
+        /**
+         * Redis ile tablo birbirini görmediği anda iki yere tutulmuş yerler kapasiteyi aşamaz: Redis'te 3 tutuldu, bu
+         * arada 3 yer başka yoldan satıldı (5 kişilik bölüm). Satış reddedilir, hiçbir şey yazılmaz.
+         */
+        @Test
+        void placesSoldMeanwhileFailTheSale() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 3, AYSE);
+            pools.sellOutside(event.id(), SAHA, 3);
+
+            assertThatThrownBy(() -> service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING))
+                    .isInstanceOfSatisfying(BusinessException.class, rejected -> {
+                        assertThat(rejected.reason()).isEqualTo(Reason.CONFLICT);
+                        assertThat(rejected.code()).isEqualTo("INV-BUS-0020");
+                        assertThat(rejected.args()).containsExactly(3, SAHA);
+                    });
+            assertThat(pools.findSale(hold.id())).isEmpty();
+            assertThat(pools.find(event.id(), SAHA, NOW).orElseThrow().sold()).isEqualTo(3);
+        }
+
+        @Test
+        void aDatabaseHoldIsSoldWhileTheStoreIsDown() {
+            store.down();
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+
+            service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING);
+
+            assertThat(pools.storedHolds()).isZero();
+            store.up();
+            assertThat(available()).isEqualTo(3);
+        }
+
+        @Test
+        void aHoldInTheUnreachableStoreIsNotSold() {
+            QuantityHold inRedis = service.hold(event.id(), SAHA, 2, AYSE);
+            store.down();
+
+            assertThatThrownBy(() -> service.confirm(event.id(), SAHA, inRedis.id(), AYSE.userId(), BOOKING))
+                    .isInstanceOfSatisfying(
+                            SystemException.class,
+                            failed -> assertThat(failed.code()).isEqualTo("INV-SYS-0001"));
+        }
+        /** Satılan tutma artık tutma değil: Redis'e ulaşılamasa da bırakma 404, tekrarlanan onay aynı satış. */
+        @Test
+        void aSoldHoldIsKnownWhileTheStoreIsDown() {
+            QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+            QuantitySale sale = service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING);
+            store.down();
+
+            assertRejected(() -> service.release(event.id(), SAHA, hold.id(), AYSE), Reason.NOT_FOUND, "INV-BUS-0012");
+            assertThat(service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), BOOKING))
+                    .isEqualTo(sale);
         }
     }
 

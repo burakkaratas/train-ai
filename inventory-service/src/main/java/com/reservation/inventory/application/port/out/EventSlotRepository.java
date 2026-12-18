@@ -7,6 +7,7 @@ import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
+import com.reservation.inventory.domain.SlotSale;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -46,4 +47,14 @@ public interface EventSlotRepository {
 
     /** Tablodaki tutmayı kaldırır. Kaç slotun bırakıldığını döner. */
     int releaseInDatabase(EventId event, HoldId id);
+
+    /**
+     * Satış (ADR-0042), kendi işleminde: satış satırı yazılır, slotlar {@code SOLD} olur. Slotlardan biri satılmışsa ya
+     * da tabloda başka birinin geçerli tutması varsa hiçbiri satılmaz ({@link SaleOutcome#LOST}). Bu tutmanın kendi
+     * tablo tutması (Redis kapalıyken yazılmış) satışla kalkar.
+     */
+    SaleOutcome sell(SlotSale sale, Instant now);
+
+    /** Bu tutmanın slot satışı; yoksa ya da tutma başka türdense boş. Slotlar sıra ve numara sırasıyla. */
+    Optional<SlotSale> findSale(HoldId id);
 }

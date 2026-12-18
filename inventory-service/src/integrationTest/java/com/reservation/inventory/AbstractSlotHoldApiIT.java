@@ -3,11 +3,13 @@ package com.reservation.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.platform.test.ReservationKeycloak;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -51,6 +53,7 @@ abstract class AbstractSlotHoldApiIT {
     final String orhan = ReservationKeycloak.accessToken("orhan");
     final String ayse = ReservationKeycloak.accessToken("ayse");
     final String john = ReservationKeycloak.accessToken("john");
+    final String booking = ReservationKeycloak.serviceToken("booking-service");
 
     String event;
 
@@ -172,6 +175,82 @@ abstract class AbstractSlotHoldApiIT {
         assertThat(SlotHoldStoreWatch.calls()).isGreaterThanOrEqualTo(3);
         assertThat(SlotHoldStoreWatch.transactionSeen()).isFalse();
         assertThat(SlotHoldStoreWatch.maxActiveConnections()).isZero();
+    }
+
+    /**
+     * Satış onayı (ADR-0042): slotlar SOLD olur ve listede öyle görünür; fiyat bölümün fiyatı × slot (A 750 TRY).
+     * İkinci onay aynı gövdeyi alır; satılan slot yeniden tutulamaz, tutması bırakılamaz.
+     */
+    @Test
+    void theBookingServiceSellsTheHeldSlots() {
+        List<String> slots = slotsOfA().stream().map(Slot::id).toList();
+        Hold hold = hold(ayse, slots.subList(0, 2));
+        UUID holder = ReservationKeycloak.subject(ayse);
+
+        byte[] first = confirm(booking, hold.id(), holder)
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.slotIds.length()")
+                .isEqualTo(2)
+                .jsonPath("$.price.amount")
+                .isEqualTo(1500.0)
+                .jsonPath("$.price.currency")
+                .isEqualTo("TRY")
+                .jsonPath("$.soldBy")
+                .isEqualTo("booking-service")
+                .returnResult()
+                .getResponseBody();
+        String again = confirm(booking, hold.id(), holder)
+                .expectStatus()
+                .isOk()
+                .returnResult(String.class)
+                .getResponseBody();
+
+        assertThat(first).isNotNull();
+        assertThat(again).isEqualTo(new String(first, StandardCharsets.UTF_8));
+        assertThat(statusesOfA().subList(0, 3)).containsExactly("SOLD", "SOLD", "AVAILABLE");
+        client.post()
+                .uri("/api/v1/events/{id}/holds", event)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("slotIds", List.of(slots.get(1))))
+                .headers(headers -> headers.setBearerAuth(john))
+                .exchange()
+                .expectStatus()
+                .isEqualTo(409)
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("INV-BUS-0011");
+        release(ayse, hold.id()).expectStatus().isNotFound();
+    }
+
+    /** Kullanıcı satamaz; servis başkasının adına satamaz. */
+    @Test
+    void onlyAServiceSellsSlotsAndOnlyForTheHolder() {
+        Hold hold = hold(ayse, List.of(slotsOfA().getFirst().id()));
+
+        confirm(ayse, hold.id(), ReservationKeycloak.subject(ayse))
+                .expectStatus()
+                .isForbidden()
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("PLT-SEC-0002");
+        confirm(booking, hold.id(), ReservationKeycloak.subject(john))
+                .expectStatus()
+                .isNotFound()
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("INV-BUS-0012");
+        assertThat(statusesOfA().getFirst()).isEqualTo("HELD");
+    }
+
+    RestTestClient.ResponseSpec confirm(String token, String holdId, UUID holder) {
+        return client.post()
+                .uri("/api/v1/events/{id}/holds/{hold}/confirm", event, holdId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("holderId", holder))
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange();
     }
 
     Hold hold(String token, List<String> slotIds) {

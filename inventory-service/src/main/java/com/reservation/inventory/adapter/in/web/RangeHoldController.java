@@ -4,6 +4,7 @@ import com.reservation.inventory.application.port.in.RangeHoldCommands;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.ResourceId;
+import com.reservation.platform.security.AuthenticatedService;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -82,6 +83,28 @@ class RangeHoldController {
     ResponseEntity<Void> release(@PathVariable UUID resourceId, @PathVariable UUID holdId, AuthenticatedUser user) {
         commands.release(new ResourceId(resourceId), new HoldId(holdId), requester(user));
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(path = "/{holdId}/confirm", version = "1")
+    @PreAuthorize("hasRole('SERVICE')")
+    @Operation(
+            operationId = "confirmRangeHold",
+            summary = "Aralık tutmasını satar; aralık kalıcı olur",
+            description = "Yalnızca servisler (booking-service, ödemeden sonra). Aralığın süresi kalkar, programda"
+                    + " SOLD görünür. Tekrarlanan onay aynı satışı döner; fiyat tutma anındaki fiyattır (ADR-0042).")
+    @ApiResponse(responseCode = "200", description = "Satıldı ya da zaten satılmıştı (aynı gövde)")
+    @ApiResponse(responseCode = "400", description = "Gövde geçersiz (`PLT-VAL-0001`)")
+    @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
+    @ApiResponse(
+            responseCode = "404",
+            description = "Kaynak yok (`INV-BUS-0006`); tutma yok, süresi doldu ya da tutan başkası (`INV-BUS-0012`)")
+    RangeSaleResponse confirm(
+            @PathVariable UUID resourceId,
+            @PathVariable UUID holdId,
+            @Valid @RequestBody ConfirmHoldRequest request,
+            AuthenticatedService service) {
+        return RangeSaleResponse.from(commands.confirm(
+                new ResourceId(resourceId), new HoldId(holdId), request.holderId(), service.clientId()));
     }
 
     private static Requester requester(AuthenticatedUser user) {

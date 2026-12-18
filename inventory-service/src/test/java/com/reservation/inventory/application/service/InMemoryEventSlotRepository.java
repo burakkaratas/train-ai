@@ -2,6 +2,7 @@ package com.reservation.inventory.application.service;
 
 import com.reservation.inventory.application.port.out.EventSlotRepository;
 import com.reservation.inventory.application.port.out.ResourceRepository;
+import com.reservation.inventory.application.port.out.SaleOutcome;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
@@ -11,6 +12,7 @@ import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
 import com.reservation.inventory.domain.SlotRow;
+import com.reservation.inventory.domain.SlotSale;
 import com.reservation.inventory.domain.SlotStatus;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -35,6 +37,7 @@ class InMemoryEventSlotRepository implements EventSlotRepository {
 
     private final ResourceRepository resources;
     private final Map<EventId, List<Row>> slots = new ConcurrentHashMap<>();
+    private final Map<HoldId, SlotSale> sales = new ConcurrentHashMap<>();
 
     InMemoryEventSlotRepository(ResourceRepository resources) {
         this.resources = resources;
@@ -119,7 +122,36 @@ class InMemoryEventSlotRepository implements EventSlotRepository {
         return held.size();
     }
 
-    /** Test yardımcısı: satış step-05'te; şimdilik slotu elle satılmış yapar. */
+    @Override
+    public synchronized SaleOutcome sell(SlotSale sale, Instant now) {
+        if (sales.containsKey(sale.holdId())) {
+            return SaleOutcome.ALREADY_SOLD;
+        }
+        List<Row> sellable = rows(sale.eventId()).stream()
+                .filter(row -> sale.slots().contains(row.slot.id()))
+                .filter(row -> row.slot.status() == SlotStatus.AVAILABLE)
+                .filter(row -> !row.isHeldAt(now) || sale.holdId().equals(row.hold))
+                .toList();
+        if (sellable.size() != sale.slots().size()) {
+            return SaleOutcome.LOST;
+        }
+        sellable.forEach(row -> {
+            row.slot = new EventSlot(
+                    row.slot.id(), row.slot.section(), row.slot.row(), row.slot.number(), SlotStatus.SOLD);
+            row.hold = null;
+            row.owner = null;
+            row.until = null;
+        });
+        sales.put(sale.holdId(), sale);
+        return SaleOutcome.SOLD;
+    }
+
+    @Override
+    public Optional<SlotSale> findSale(HoldId id) {
+        return Optional.ofNullable(sales.get(id));
+    }
+
+    /** Test yardımcısı: slotu satışsız, elle satılmış yapar (başkasının satışı). */
     void sell(EventId event, SlotId id) {
         rows(event).stream()
                 .filter(row -> row.slot.id().equals(id))

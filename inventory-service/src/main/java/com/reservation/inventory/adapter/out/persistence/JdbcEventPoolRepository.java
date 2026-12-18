@@ -1,11 +1,13 @@
 package com.reservation.inventory.adapter.out.persistence;
 
 import com.reservation.inventory.application.port.out.EventPoolRepository;
+import com.reservation.inventory.application.port.out.SaleOutcome;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
+import com.reservation.inventory.domain.QuantitySale;
 import com.reservation.inventory.domain.SectionCode;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -19,6 +21,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
  * {@link EventPoolRepository} portunun PostgreSQL gerçekleştirimi (ADR-0040): {@code event_pool} ve {@code pool_hold},
@@ -33,9 +36,11 @@ class JdbcEventPoolRepository implements EventPoolRepository {
                       where h.event_id = p.event_id and h.section = p.section and h.held_until > :now), 0)""";
 
     private final JdbcClient jdbc;
+    private final SaleRows sales;
 
-    JdbcEventPoolRepository(JdbcClient jdbc) {
+    JdbcEventPoolRepository(JdbcClient jdbc, SaleRows sales) {
         this.jdbc = jdbc;
+        this.sales = sales;
     }
 
     /** {@code MANDATORY}: havuzlar yayınlamayla aynı işlemde oluşur. Tek cümle, kaynağın ayakta satırlarından. */
@@ -135,6 +140,70 @@ class JdbcEventPoolRepository implements EventPoolRepository {
         return jdbc.sql("delete from pool_hold where held_until <= :now")
                 .param("now", utc(now))
                 .update();
+    }
+
+    /**
+     * Önce satış satırı (aynı tutmanın iki onayı birincil anahtarda sıraya girer), sonra {@link #holdInDatabase}'deki
+     * sıra: havuzun satırı kilitlenir, öbür tablo tutmaları ayrı bir cümleyle sayılır. Bu tutmanın kendi tablo satırı
+     * (Redis kapalıyken yazıldıysa) sayıma girmez ve silinir. Yer yetmezse işlem geri alınır, satış satırı da gider.
+     */
+    @Override
+    @Transactional
+    public SaleOutcome sell(QuantitySale sale, Instant now) {
+        if (!sales.insert(
+                SaleRows.Kind.QUANTITY,
+                sale,
+                sale.eventId().value(),
+                sale.section().value(),
+                sale.quantity(),
+                null)) {
+            return SaleOutcome.ALREADY_SOLD;
+        }
+        int free = jdbc.sql("""
+                        select capacity - sold from event_pool
+                        where event_id = :event and section = :section
+                        for update""")
+                .param("event", sale.eventId().value())
+                .param("section", sale.section().value())
+                .query(Integer.class)
+                .single();
+        int heldByOthers = jdbc.sql("""
+                        select coalesce(sum(quantity), 0) from pool_hold
+                        where event_id = :event and section = :section and held_until > :now and id <> :hold""")
+                .param("event", sale.eventId().value())
+                .param("section", sale.section().value())
+                .param("now", utc(now))
+                .param("hold", sale.holdId().value())
+                .query(Integer.class)
+                .single();
+        if (free - heldByOthers < sale.quantity()) {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return SaleOutcome.LOST;
+        }
+        jdbc.sql("update event_pool set sold = sold + :quantity where event_id = :event and section = :section")
+                .param("quantity", sale.quantity())
+                .param("event", sale.eventId().value())
+                .param("section", sale.section().value())
+                .update();
+        jdbc.sql("delete from pool_hold where id = :hold")
+                .param("hold", sale.holdId().value())
+                .update();
+        return SaleOutcome.SOLD;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<QuantitySale> findSale(HoldId id) {
+        return sales.find(SaleRows.Kind.QUANTITY, id)
+                .map(row -> new QuantitySale(
+                        row.holdId(),
+                        new EventId(Objects.requireNonNull(row.eventId(), "eventId")),
+                        new SectionCode(Objects.requireNonNull(row.section(), "section")),
+                        row.holderId(),
+                        row.quantity(),
+                        row.price(),
+                        row.soldBy(),
+                        row.soldAt()));
     }
 
     private static Pool pool(ResultSet rs, int rowNum) throws SQLException {

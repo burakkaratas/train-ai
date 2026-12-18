@@ -1,6 +1,7 @@
 package com.reservation.platform.openapi;
 
 import com.reservation.platform.concurrency.ExpectedVersion;
+import com.reservation.platform.security.AuthenticatedService;
 import com.reservation.platform.security.AuthenticatedUser;
 import com.reservation.platform.security.ReservationSecurityAutoConfiguration;
 import io.swagger.v3.oas.models.Components;
@@ -64,6 +65,7 @@ public final class ReservationOpenApiAutoConfiguration {
         // Controller parametresi ama istemcinin göndereceği bir şey değil: token'dan doldurulur (ADR-0014).
         // springdoc @AuthenticationPrincipal'ı kendisi gizler; bizim tipimizi bilmez.
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(AuthenticatedUser.class);
+        SpringDocUtils.getConfig().addRequestWrapperToIgnore(AuthenticatedService.class);
         // Aynı nedenle: If-Match başlığından doldurulur (ADR-0028); başlığı ConditionalRequestOperationCustomizer
         // yazar.
         SpringDocUtils.getConfig().addRequestWrapperToIgnore(ExpectedVersion.class);

@@ -1,11 +1,13 @@
 package com.reservation.inventory.adapter.out.persistence;
 
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
+import com.reservation.inventory.application.port.out.SaleOutcome;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Occupation;
 import com.reservation.inventory.domain.RangeHold;
+import com.reservation.inventory.domain.RangeSale;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.TimeRange;
 import java.sql.ResultSet;
@@ -51,9 +53,11 @@ class JdbcResourceOccupancy implements ResourceOccupancy {
                          for update)""";
 
     private final JdbcClient jdbc;
+    private final SaleRows sales;
 
-    JdbcResourceOccupancy(JdbcClient jdbc) {
+    JdbcResourceOccupancy(JdbcClient jdbc, SaleRows sales) {
         this.jdbc = jdbc;
+        this.sales = sales;
     }
 
     /**
@@ -148,7 +152,7 @@ class JdbcResourceOccupancy implements ResourceOccupancy {
     @Transactional(readOnly = true)
     public List<Occupation> within(ResourceId resource, TimeRange window, Instant now) {
         return jdbc.sql("""
-                        select o.event_id, e.name,
+                        select o.event_id, e.name, o.expires_at,
                                coalesce(e.starts_at, lower(o.booked)) as booked_from,
                                coalesce(e.ends_at, upper(o.booked)) as booked_until,
                                lower(o.period) as occupied_from, upper(o.period) as occupied_until
@@ -166,6 +170,51 @@ class JdbcResourceOccupancy implements ResourceOccupancy {
                 .list();
     }
 
+    /**
+     * Çağıranın işleminde. Önce tutmanın satırı: süresi geçmemişse süresi kaldırılır. Aynı tutmanın iki onayı satır
+     * kilidinde sıraya girer; ikincisi kilitten sonra satırın yeni hâline bakar, süre artık yok, satırı yazmaz. Satır
+     * yazılmadıysa satış satırına bakılır: varsa {@code ALREADY_SOLD}, yoksa tutmanın süresi dolmuştur. Satış satırı
+     * yalnızca satır yazıldıysa eklenir: geri alınacak bir şey yoktur.
+     */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public SaleOutcome sell(RangeSale sale, Instant now) {
+        int sold = jdbc.sql("""
+                        update resource_occupancy set expires_at = null
+                        where hold_id = :hold and resource_id = :resource and expires_at > :now""")
+                .param("hold", sale.holdId().value())
+                .param("resource", sale.resourceId().value())
+                .param("now", utc(now))
+                .update();
+        if (sold == 0) {
+            return sales.find(SaleRows.Kind.RANGE, sale.holdId()).isPresent()
+                    ? SaleOutcome.ALREADY_SOLD
+                    : SaleOutcome.LOST;
+        }
+        sales.insert(SaleRows.Kind.RANGE, sale, null, null, 1, sale.resourceId().value());
+        return SaleOutcome.SOLD;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<RangeSale> findSale(HoldId id) {
+        return sales.find(SaleRows.Kind.RANGE, id)
+                .map(row -> new RangeSale(
+                        row.holdId(),
+                        new ResourceId(Objects.requireNonNull(row.resourceId(), "resourceId")),
+                        row.holderId(),
+                        jdbc.sql("""
+                                select lower(booked) as booked_from, upper(booked) as booked_until
+                                from resource_occupancy where hold_id = :hold""")
+                                .param("hold", id.value())
+                                .query((rs, rowNum) ->
+                                        new TimeRange(instant(rs, "booked_from"), instant(rs, "booked_until")))
+                                .single(),
+                        row.price(),
+                        row.soldBy(),
+                        row.soldAt()));
+    }
+
     private void purgeOverlapping(ResourceId resource, TimeRange range, Instant now) {
         jdbc.sql(PURGE_OVERLAPPING)
                 .param("resource", resource.value())
@@ -180,7 +229,10 @@ class JdbcResourceOccupancy implements ResourceOccupancy {
         TimeRange occupied = new TimeRange(instant(rs, "occupied_from"), instant(rs, "occupied_until"));
         @Nullable UUID event = rs.getObject("event_id", UUID.class);
         if (event == null) {
-            return Occupation.hold(booked, occupied);
+            // Süresi olmayan tutma satılmıştır (ADR-0042).
+            return rs.getObject("expires_at", OffsetDateTime.class) == null
+                    ? Occupation.sold(booked, occupied)
+                    : Occupation.hold(booked, occupied);
         }
         return Occupation.event(new EventId(event), Objects.requireNonNull(rs.getString("name")), booked, occupied);
     }

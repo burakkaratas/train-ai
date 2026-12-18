@@ -20,7 +20,9 @@ public record Occupation(
         /** Yayınlanmış etkinlik (seans, konser). */
         EVENT,
         /** Doğrudan tutma: kaynağın kendisi birkaç dakikalığına tutuldu (ADR-0037). */
-        HOLD
+        HOLD,
+        /** Satılmış doğrudan tutma: süresi yok, kaynak o aralıkta kalıcı olarak dolu (ADR-0042). */
+        SOLD
     }
 
     public Occupation {
@@ -35,5 +37,9 @@ public record Occupation(
 
     public static Occupation hold(TimeRange booked, TimeRange occupied) {
         return new Occupation(Kind.HOLD, null, null, booked, occupied);
+    }
+
+    public static Occupation sold(TimeRange booked, TimeRange occupied) {
+        return new Occupation(Kind.SOLD, null, null, booked, occupied);
     }
 }

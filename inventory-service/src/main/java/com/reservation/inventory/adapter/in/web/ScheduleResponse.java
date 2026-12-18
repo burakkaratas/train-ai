@@ -38,8 +38,8 @@ record ScheduleResponse(UUID resourceId, Instant from, Instant to, List<Entry> e
     }
 
     /**
-     * Programdaki bir satır: bir etkinlik ({@code EVENT}) ya da bir doğrudan tutma ({@code HOLD}). Tutmanın kimin
-     * olduğu yazılmaz.
+     * Programdaki bir satır: bir etkinlik ({@code EVENT}) ya da bir doğrudan tutma ({@code HOLD}) ya da satılmış bir
+     * kiralama ({@code SOLD}, ADR-0042). Tutanın ve alanın kim olduğu yazılmaz.
      *
      * @param eventId etkinliğin kimliği; tutmada yok
      * @param name etkinliğin adı; tutmada yok

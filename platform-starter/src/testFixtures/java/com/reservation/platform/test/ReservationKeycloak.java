@@ -2,10 +2,14 @@ package com.reservation.platform.test;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dasniko.testcontainers.keycloak.KeycloakContainer;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Testler için gerçek bir Keycloak (Testcontainers). Docker Compose'un kullandığı realm dosyasının aynısını içe aktarır
@@ -91,6 +95,21 @@ public final class ReservationKeycloak {
         form.add("client_id", clientId);
         form.add("client_secret", clientId);
         return token(issuerUri(), form, clientId);
+    }
+
+    /**
+     * Token'daki {@code sub}: kullanıcının Keycloak'taki kimliği. Realm dosyasında sabit değil, container her açılışta
+     * yeniden üretir; testler onu token'dan okur (ör. bir servisin "bu müşteri adına" dediği kimlik, ADR-0042). İmza
+     * denetlenmez: token testin kendi aldığı token'dır.
+     */
+    public static UUID subject(String token) {
+        String[] parts = token.split("\\.", -1);
+        if (parts.length != 3) {
+            throw new IllegalArgumentException("JWT değil");
+        }
+        String payload = new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8);
+        return UUID.fromString(
+                JsonMapper.builder().build().readTree(payload).path("sub").asString());
     }
 
     private static String passwordGrant(String issuer, String clientId, String username, String password) {

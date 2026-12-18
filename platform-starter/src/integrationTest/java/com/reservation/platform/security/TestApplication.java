@@ -19,6 +19,13 @@ public class TestApplication {
             return user;
         }
 
+        /** Doğrulanmış servis token'ındaki istemci: servis uç noktaları çağıranı böyle tanır (ADR-0041). */
+        @GetMapping("/api/v1/service-area")
+        @PreAuthorize("hasRole('SERVICE')")
+        String serviceArea(AuthenticatedService service) {
+            return service.clientId();
+        }
+
         @GetMapping("/api/v1/customer-area")
         @PreAuthorize("hasRole('CUSTOMER')")
         String customerArea() {

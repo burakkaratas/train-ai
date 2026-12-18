@@ -2,9 +2,11 @@ package com.reservation.inventory.application.port.in;
 
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.RangeHold;
+import com.reservation.inventory.domain.RangeSale;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.TimeRange;
+import java.util.UUID;
 
 /** Giriş portu: bir kaynağı doğrudan, bir zaman aralığı için tutmak (ADR-0037). */
 public interface RangeHoldCommands {
@@ -19,4 +21,14 @@ public interface RangeHoldCommands {
 
     /** Tutmayı bırakır. Yoksa, süresi geçtiyse ya da başkasınınsa 404 ({@code INV-BUS-0012}); yönetici her tutmayı bırakır. */
     void release(ResourceId resource, HoldId id, Requester requester);
+
+    /**
+     * Tutmayı satar (ADR-0042); yalnızca servisler çağırır. Aralık kalıcı olur: süresi kalkar, programda {@code SOLD}
+     * görünür. Tekrarlanan onay aynı satışı döner. Kaynak yoksa 404 ({@code INV-BUS-0006}); tutma yoksa, süresi
+     * dolduysa, başka bir kaynağın tutmasıysa ya da {@code holderId} tutan değilse 404 ({@code INV-BUS-0012}).
+     *
+     * @param holderId booking'in adına sattığı müşteri; tutanla aynı olmalı
+     * @param soldBy onayı yapan servis ({@code azp})
+     */
+    RangeSale confirm(ResourceId resource, HoldId id, UUID holderId, String soldBy);
 }

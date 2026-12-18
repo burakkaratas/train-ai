@@ -2,6 +2,7 @@ package com.reservation.inventory.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.reservation.inventory.application.port.out.SaleOutcome;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
@@ -16,6 +17,7 @@ import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
 import com.reservation.inventory.domain.SlotRow;
+import com.reservation.inventory.domain.SlotSale;
 import com.reservation.inventory.domain.SlotStatus;
 import com.reservation.platform.test.SqlStatements;
 import jakarta.persistence.EntityManagerFactory;
@@ -31,7 +33,10 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration;
+import org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,7 +50,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * yarış testi hariç: o iki ayrı işlem ister.
  */
 @DataJpaTest
-@Import({JpaResourceRepository.class, JpaEventRepository.class, JpaEventSlotRepository.class})
+@Import({JpaResourceRepository.class, JpaEventRepository.class, JpaEventSlotRepository.class, SaleRows.class})
+// Slot satışı JdbcClient ile yazılır (ADR-0042); JPA dilimi onu kendiliğinden kurmaz.
+@ImportAutoConfiguration({JdbcTemplateAutoConfiguration.class, JdbcClientAutoConfiguration.class})
 class JpaSlotHoldIT {
 
     private static final UUID ORHAN = UUID.fromString("11111111-1111-4111-8111-111111111111");
@@ -207,6 +214,70 @@ class JpaSlotHoldIT {
         }
     }
 
+    /**
+     * Satış (ADR-0042): satış satırı ve slotlar tek işlemde. Bu tutmanın kendi tablo tutması (Redis kapalıyken yazılmış)
+     * satışla kalkar; satılan slotlar sıra ve numara sırasıyla okunur, ikinci satış hiçbir şey yazmaz.
+     */
+    @Test
+    void aSaleMarksTheSlotsSoldAndReplacesTheirDatabaseHold() {
+        Event event = publishedEventWithSlots();
+        List<SlotId> ids = slotIds(event);
+        SlotHold hold = hold(event, AYSE, List.of(ids.get(2), ids.get(0)));
+        slots.holdInDatabase(hold, NOW);
+        SlotSale sale = sale(hold, event);
+
+        assertThat(slots.sell(sale, NOW)).isEqualTo(SaleOutcome.SOLD);
+        assertThat(slots.sell(sale, NOW)).isEqualTo(SaleOutcome.ALREADY_SOLD);
+        entityManager.clear();
+
+        assertThat(statuses(event, NOW)).containsExactly(SlotStatus.SOLD, SlotStatus.AVAILABLE, SlotStatus.SOLD);
+        assertThat(slots.findHeldInDatabase(event.id(), hold.id(), NOW)).isEmpty();
+        assertThat(slots.findSale(hold.id())).hasValueSatisfying(found -> {
+            assertThat(found.slots()).containsExactly(ids.get(0), ids.get(2));
+            assertThat(found.price()).isEqualTo(Money.of(new BigDecimal("20"), "TRY"));
+            assertThat(found.holderId()).isEqualTo(AYSE);
+            assertThat(found.soldBy()).isEqualTo("booking-service");
+        });
+    }
+
+    /**
+     * Başkasının geçerli tablo tutması (Redis ile tablonun birbirini görmediği an) satışı engeller; hepsi ya da hiçbiri:
+     * satış satırı ve öbür slot da geri alınır. Kendi işleminde: dış işleme sarılı olsaydı geri alma görünmezdi.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void aLiveHoldOfSomeoneElseFailsTheWholeSale() {
+        TransactionTemplate tx = new TransactionTemplate(transactions);
+        Event event = tx.execute(status -> publishedEventWithSlots());
+        try {
+            List<SlotId> ids = slotIds(event);
+            assertThat(slots.holdInDatabase(hold(event, ZEYNEP, List.of(ids.get(1))), NOW))
+                    .isTrue();
+            SlotSale sale = sale(hold(event, AYSE, List.of(ids.get(0), ids.get(1))), event);
+
+            assertThat(slots.sell(sale, NOW)).isEqualTo(SaleOutcome.LOST);
+
+            assertThat(statuses(event, NOW))
+                    .containsExactly(SlotStatus.AVAILABLE, SlotStatus.HELD, SlotStatus.AVAILABLE);
+            assertThat(slots.findSale(sale.holdId())).isEmpty();
+            assertThat(slots.sell(sale(hold(event, AYSE, List.of(ids.get(1))), event), NOW.plus(TTL)))
+                    .isEqualTo(SaleOutcome.SOLD);
+        } finally {
+            delete(event);
+        }
+    }
+
+    private static SlotSale sale(SlotHold hold, Event event) {
+        return new SlotSale(
+                hold.id(),
+                event.id(),
+                hold.holderId(),
+                hold.slots(),
+                Money.of(BigDecimal.TEN.multiply(BigDecimal.valueOf(hold.slots().size())), "TRY"),
+                "booking-service",
+                NOW);
+    }
+
     private Event publishedEventWithSlots() {
         Resource resource = new Resource(
                 ResourceId.newId(clock++),
@@ -280,6 +351,7 @@ class JpaSlotHoldIT {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         UUID resource = event.resourceId().value();
         jdbc.update("delete from event_slot where event_id = ?", event.id().value());
+        jdbc.update("delete from sale where event_id = ?", event.id().value());
         jdbc.update("delete from event_price where event_id = ?", event.id().value());
         jdbc.update("delete from event where id = ?", event.id().value());
         jdbc.update("delete from resource_row where resource_id = ?", resource);

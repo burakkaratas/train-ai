@@ -16,6 +16,7 @@ import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
+import com.reservation.inventory.domain.SlotSale;
 import com.reservation.inventory.domain.SlotStatus;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -28,6 +29,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -109,6 +111,65 @@ class SlotHoldService implements SlotHoldCommands {
         }
     }
 
+    /**
+     * Sıra (ADR-0042): önce satış (tekrarlanan onay), sonra etkinlik, tutma (Redis, yoksa tablo), tutan, etkinliğin
+     * durumu; satış tabloda tek işlemde yazılır, sonra Redis'teki tutma bırakılır. Redis'e ulaşılamazsa tutma orada
+     * süresi dolunca kalkar: slot zaten {@code SOLD}, yeniden tutulamaz (tutma önce tabloya bakar).
+     */
+    @Override
+    public SlotSale confirm(EventId eventId, HoldId id, UUID holderId, String soldBy) {
+        Optional<SlotSale> sold = eventSlots.findSale(id);
+        if (sold.isPresent()) {
+            return soldTo(sold.get(), eventId, holderId);
+        }
+        Instant now = clock.instant();
+        Event event = events.findById(eventId)
+                .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "INV-BUS-0001", eventId.value()));
+        Optional<SlotHold> found = held(eventId, id, now);
+        if (found.isEmpty()) {
+            // Bu arada aynı tutmanın başka bir onayı satmış olabilir: ilk bakıştan sonra satış yazıldı, tutma kalktı.
+            return soldTo(eventSlots.findSale(id).orElseThrow(() -> notFound(id)), eventId, holderId);
+        }
+        SlotHold hold = found.get();
+        if (!hold.holderId().equals(holderId)) {
+            throw notFound(id);
+        }
+        event.requireSellable();
+        SlotSale sale = SlotSale.of(hold, event, eventSlots.findByIds(eventId, hold.slots(), now), soldBy, now);
+        switch (eventSlots.sell(sale, now)) {
+            case SOLD -> store.release(hold);
+            case ALREADY_SOLD -> LOG.info("Hold {} was sold by a concurrent confirmation", id);
+            case LOST -> throw taken(hold.slots());
+        }
+        return soldTo(eventSlots.findSale(id).orElseThrow(() -> notFound(id)), eventId, holderId);
+    }
+
+    /**
+     * Tutma: Redis'te, yoksa tabloda; hiçbirinde yoksa boş. Redis'e ulaşılamıyor, tabloda yok ve satılmamışsa 500:
+     * tutma Redis'te olabilir.
+     */
+    private Optional<SlotHold> held(EventId eventId, HoldId id, Instant now) {
+        return switch (store.find(eventId, id)) {
+            case Found found -> Optional.of(found.hold());
+            case Missing missing -> eventSlots.findHeldInDatabase(eventId, id, now);
+            case Unavailable unavailable -> {
+                Optional<SlotHold> inDatabase = eventSlots.findHeldInDatabase(eventId, id, now);
+                if (inDatabase.isEmpty() && eventSlots.findSale(id).isEmpty()) {
+                    throw new SystemException("INV-SYS-0001", null);
+                }
+                yield inDatabase;
+            }
+        };
+    }
+
+    /** Satış bu etkinliğin ve bu müşterinin değilse "yok": başkasının satışı sızmaz. */
+    private static SlotSale soldTo(SlotSale sale, EventId eventId, UUID holderId) {
+        if (!sale.eventId().equals(eventId) || !sale.holderId().equals(holderId)) {
+            throw notFound(sale.holdId());
+        }
+        return sale;
+    }
+
     private SlotHold holdInDatabase(SlotHold hold, Instant now) {
         LOG.warn(
                 "Slot hold store unavailable, holding {} slot(s) in the database",
@@ -123,7 +184,8 @@ class SlotHoldService implements SlotHoldCommands {
     private void releaseInDatabase(EventId eventId, HoldId id, Requester requester, Instant now, boolean storeDown) {
         Optional<SlotHold> inDatabase = eventSlots.findHeldInDatabase(eventId, id, now);
         if (inDatabase.isEmpty()) {
-            if (storeDown) {
+            // Satılmış tutma artık tutma değil: Redis'e ulaşılamasa da "yok" denebilir (ADR-0042).
+            if (storeDown && eventSlots.findSale(id).isEmpty()) {
                 // Tutma Redis'te olabilir; olup olmadığı, kimin olduğu bilinmiyor. "Bırakıldı" demek yalan olurdu.
                 throw new SystemException("INV-SYS-0001", null);
             }

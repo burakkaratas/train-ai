@@ -2,11 +2,13 @@ package com.reservation.inventory.application.service;
 
 import com.reservation.inventory.application.port.out.EventRepository;
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
+import com.reservation.inventory.application.port.out.SaleOutcome;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Occupation;
 import com.reservation.inventory.domain.RangeHold;
+import com.reservation.inventory.domain.RangeSale;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.TimeRange;
 import java.time.Instant;
@@ -27,15 +29,17 @@ class InMemoryResourceOccupancy implements ResourceOccupancy {
     private record Entry(
             ResourceId resource,
             TimeRange occupied,
-            @Nullable RangeHold hold) {
+            @Nullable RangeHold hold,
+            boolean sold) {
 
         boolean liveAt(Instant now) {
-            return hold == null || hold.expiresAt().isAfter(now);
+            return hold == null || sold || hold.expiresAt().isAfter(now);
         }
     }
 
     private final EventRepository events;
     private final Map<Object, Entry> entries = new ConcurrentHashMap<>();
+    private final Map<HoldId, RangeSale> sales = new ConcurrentHashMap<>();
 
     InMemoryResourceOccupancy(EventRepository events) {
         this.events = events;
@@ -43,7 +47,7 @@ class InMemoryResourceOccupancy implements ResourceOccupancy {
 
     @Override
     public synchronized boolean occupy(ResourceId resource, EventId event, TimeRange range, Instant now) {
-        return put(event, new Entry(resource, range, null), now);
+        return put(event, new Entry(resource, range, null, false), now);
     }
 
     @Override
@@ -53,7 +57,7 @@ class InMemoryResourceOccupancy implements ResourceOccupancy {
 
     @Override
     public synchronized boolean hold(RangeHold hold, TimeRange occupied, Instant now) {
-        return put(hold.id(), new Entry(hold.resourceId(), occupied, hold), now);
+        return put(hold.id(), new Entry(hold.resourceId(), occupied, hold, false), now);
     }
 
     private boolean put(Object key, Entry entry, Instant now) {
@@ -73,6 +77,7 @@ class InMemoryResourceOccupancy implements ResourceOccupancy {
         Entry entry = entries.get(id);
         if (entry == null
                 || entry.hold() == null
+                || entry.sold()
                 || !entry.liveAt(now)
                 || !entry.resource().equals(resource)) {
             return Optional.empty();
@@ -109,9 +114,30 @@ class InMemoryResourceOccupancy implements ResourceOccupancy {
     private Occupation toOccupation(Object key, Entry entry) {
         RangeHold hold = entry.hold();
         if (hold != null) {
-            return Occupation.hold(hold.range(), entry.occupied());
+            return entry.sold()
+                    ? Occupation.sold(hold.range(), entry.occupied())
+                    : Occupation.hold(hold.range(), entry.occupied());
         }
         Event event = events.findById((EventId) key).orElseThrow();
         return Occupation.event(event.id(), event.name(), event.schedule(), entry.occupied());
+    }
+
+    @Override
+    public synchronized SaleOutcome sell(RangeSale sale, Instant now) {
+        if (sales.containsKey(sale.holdId())) {
+            return SaleOutcome.ALREADY_SOLD;
+        }
+        Entry entry = entries.get(sale.holdId());
+        if (entry == null || entry.hold() == null || entry.sold() || !entry.liveAt(now)) {
+            return SaleOutcome.LOST;
+        }
+        entries.put(sale.holdId(), new Entry(entry.resource(), entry.occupied(), entry.hold(), true));
+        sales.put(sale.holdId(), sale);
+        return SaleOutcome.SOLD;
+    }
+
+    @Override
+    public Optional<RangeSale> findSale(HoldId id) {
+        return Optional.ofNullable(sales.get(id));
     }
 }

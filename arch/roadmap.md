@@ -121,7 +121,7 @@ payment, en son sözleşme, imaj ve kalite araçları.
 | Tag | ADR | İçerik |
 |---|---|---|
 | `step-05.1` | 0041 Servisler arası çağrı | Her servise Keycloak'ta kendi adıyla gizli istemci (client credentials) ve `SERVICE` rolü (hiyerarşi dışında: kullanıcı servis uç noktasına, servis kullanıcı uç noktasına giremez); platformda HTTP Interface: `@ClientRegistrationId(ServiceClients.REGISTRATION_ID)` servisin token'ıyla çağırır, token saklanır, istek dışında da çalışır; zaman aşımı 1 / 2 saniye; karşı servisin hatası `ApiCallException` (502 `PLT-API-0002`), kodu `RemoteError`'da korunur; `AuthenticatedService` (`azp`); `AbstractServiceCallIT` beş serviste |
-| `step-05.2` | | inventory-service satış onayı, üç türde: slot `SOLD`, havuzda `sold + n`, aralık kalıcı; yalnızca `SERVICE`, tekrarlanan onay aynı sonucu verir |
+| `step-05.2` | 0042 Satış onayı | inventory-service satış onayı, üç türde: `POST .../holds/{holdId}/confirm`, yalnızca `SERVICE`, gövdede `holderId`. Slot `SOLD`, havuzda `sold + n`, aralık süresiz (programda `SOLD`); ortak `sale` tablosu, birincil anahtar tutmanın kimliği: tekrarlanan onay aynı satışı döner, aynı anda gelen onaylar tek satış; fiyat onay anında sabitlenir. Redis kapalıyken tablodaki tutma satılır; platform `AuthenticatedService`'i API belgesinde gizler |
 | `step-05.3` | | booking-service: rezervasyon = tutma + müşteri + fiyat + durum; inventory'yi HTTP Interface ile çağırır |
 | `step-05.4` | | payment-service ve `Idempotency-Key` |
 | `step-05.5` | | Spring Cloud Contract (HTTP) |

@@ -17,6 +17,7 @@ import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Occupation.Kind;
 import com.reservation.inventory.domain.RangeHold;
+import com.reservation.inventory.domain.RangeSale;
 import com.reservation.inventory.domain.RentalTerms;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
@@ -190,5 +191,73 @@ class RangeHoldServiceTest {
 
         assertRejected(() -> service.hold(studio.id(), at(15, 16), AYSE), Reason.CONFLICT, "INV-BUS-0013");
         service.hold(studio.id(), at(16, 17), AYSE);
+    }
+    /** Satış onayı (ADR-0042): aralığın süresi kalkar, programda SOLD görünür, süre dolumu ve temizlik onu silmez. */
+    @Test
+    void aSoldRangeStaysOccupied() {
+        RangeHold hold = service.hold(room.id(), at(14, 16), AYSE);
+
+        RangeSale sale = service.confirm(room.id(), hold.id(), AYSE.userId(), "booking-service");
+        clock.moveTo(NOW.plus(TTL).plus(TTL));
+        purger.purge();
+
+        assertThat(sale.price()).isEqualTo(hold.price());
+        assertThat(sale.range()).isEqualTo(at(14, 16));
+        assertThat(resourceService.schedule(room.id(), DAY, DAY.plus(Duration.ofDays(1))))
+                .extracting(o -> o.kind(), o -> o.booked())
+                .containsExactly(tuple(Kind.SOLD, at(14, 16)));
+        assertRejected(() -> service.hold(room.id(), at(15, 17), ZEYNEP), Reason.CONFLICT, "INV-BUS-0013");
+        assertRejected(() -> service.release(room.id(), hold.id(), AYSE), Reason.NOT_FOUND, "INV-BUS-0012");
+    }
+
+    @Test
+    void aRepeatedRangeConfirmationReturnsTheSameSale() {
+        RangeHold hold = service.hold(room.id(), at(14, 16), AYSE);
+        RangeSale first = service.confirm(room.id(), hold.id(), AYSE.userId(), "booking-service");
+
+        assertThat(service.confirm(room.id(), hold.id(), AYSE.userId(), "booking-service"))
+                .isEqualTo(first);
+    }
+
+    @Test
+    void onlyTheHoldersLiveRangeHoldIsSoldUnderItsResource() {
+        RangeHold hold = service.hold(room.id(), at(14, 16), AYSE);
+        Resource other = resourceService.define(
+                new DefineResourceCommand("Stüdyo", List.of(), Duration.ZERO, room.rental()), ORHAN);
+
+        assertRejected(
+                () -> service.confirm(room.id(), hold.id(), ZEYNEP.userId(), "booking-service"),
+                Reason.NOT_FOUND,
+                "INV-BUS-0012");
+        // 404 yetmez: başkasının onayı satışı yazıp sonra "yok" dese de aynı hata döner.
+        assertThat(occupancy.findSale(hold.id())).isEmpty();
+        assertRejected(
+                () -> service.confirm(other.id(), hold.id(), AYSE.userId(), "booking-service"),
+                Reason.NOT_FOUND,
+                "INV-BUS-0012");
+        service.confirm(room.id(), hold.id(), AYSE.userId(), "booking-service");
+        assertRejected(
+                () -> service.confirm(room.id(), hold.id(), ZEYNEP.userId(), "booking-service"),
+                Reason.NOT_FOUND,
+                "INV-BUS-0012");
+        assertRejected(
+                () -> service.confirm(other.id(), hold.id(), AYSE.userId(), "booking-service"),
+                Reason.NOT_FOUND,
+                "INV-BUS-0012");
+    }
+
+    @Test
+    void anExpiredRangeHoldIsNotSold() {
+        RangeHold hold = service.hold(room.id(), at(14, 16), AYSE);
+        clock.moveTo(NOW.plus(TTL));
+
+        assertRejected(
+                () -> service.confirm(room.id(), hold.id(), AYSE.userId(), "booking-service"),
+                Reason.NOT_FOUND,
+                "INV-BUS-0012");
+        assertRejected(
+                () -> service.confirm(new ResourceId(UUID.randomUUID()), hold.id(), AYSE.userId(), "booking-service"),
+                Reason.NOT_FOUND,
+                "INV-BUS-0006");
     }
 }

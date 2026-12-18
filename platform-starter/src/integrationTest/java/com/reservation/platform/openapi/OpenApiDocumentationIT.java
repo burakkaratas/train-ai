@@ -53,7 +53,10 @@ class OpenApiDocumentationIT {
     @Test
     void authenticatedUserIsNotARequestParameter() {
         // Controller metodunda parametre ama istemci göndermez: token'dan doldurulur.
-        docs().jsonPath("$.paths['/api/v1/me'].get.parameters").doesNotExist();
+        docs().jsonPath("$.paths['/api/v1/me'].get.parameters")
+                .doesNotExist()
+                .jsonPath("$.paths['/api/v1/service-area'].get.parameters")
+                .doesNotExist();
     }
 
     /** ADR-0016: hata yanıtlarının gövdesi ProblemDetail; şema errorCode ve traceId alanlarını bilir. */

@@ -5,6 +5,7 @@ import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.platform.security.AuthenticatedService;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
@@ -96,6 +97,41 @@ class QuantityHoldController {
             AuthenticatedUser user) {
         commands.release(new EventId(eventId), new SectionCode(section), new HoldId(holdId), requester(user));
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(path = "/holds/{holdId}/confirm", version = "1")
+    @PreAuthorize("hasRole('SERVICE')")
+    @Operation(
+            operationId = "confirmQuantityHold",
+            summary = "Adet tutmasını satar; havuzun satılanı artar",
+            description = "Yalnızca servisler (booking-service, ödemeden sonra). Tekrarlanan onay aynı satışı döner;"
+                    + " aynı tutma iki kez satılmaz. Fiyat onay anında sabitlenir: bölüm fiyatı × adet (ADR-0042).")
+    @ApiResponse(responseCode = "200", description = "Satıldı ya da zaten satılmıştı (aynı gövde)")
+    @ApiResponse(
+            responseCode = "400",
+            description = "Gövde geçersiz (`PLT-VAL-0001`) ya da bölüm kodu geçersiz (`INV-VAL-0019`)")
+    @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
+    @ApiResponse(
+            responseCode = "404",
+            description = "Etkinlik yok (`INV-BUS-0001`); tutma yok, süresi doldu ya da tutan başkası (`INV-BUS-0012`)")
+    @ApiResponse(
+            responseCode = "409",
+            description = "Etkinlik yayında değil (`INV-BUS-0019`); bölümde satış için yer kalmadı (`INV-BUS-0020`)")
+    @ApiResponse(
+            responseCode = "500",
+            description = "Redis'e ulaşılamıyor, tutma tabloda da yok; olup olmadığı bilinmiyor (`INV-SYS-0001`)")
+    QuantitySaleResponse confirm(
+            @PathVariable UUID eventId,
+            @PathVariable String section,
+            @PathVariable UUID holdId,
+            @Valid @RequestBody ConfirmHoldRequest request,
+            AuthenticatedService service) {
+        return QuantitySaleResponse.from(commands.confirm(
+                new EventId(eventId),
+                new SectionCode(section),
+                new HoldId(holdId),
+                request.holderId(),
+                service.clientId()));
     }
 
     @GetMapping(path = "/availability", version = "1")

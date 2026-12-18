@@ -37,4 +37,17 @@ public record Money(BigDecimal amount, Currency currency) {
         }
         return new Money(amount, known);
     }
+
+    /** İki tutarın toplamı; para birimleri aynı olmalı ({@code INV-VAL-0015}): bir satışın fiyatı tek para birimidir. */
+    public Money plus(Money other) {
+        if (!currency.equals(other.currency)) {
+            throw new ValidationException("INV-VAL-0015");
+        }
+        return new Money(amount.add(other.amount), currency);
+    }
+
+    /** Tutarın {@code count} katı: bölüm fiyatı × adet. */
+    public Money times(int count) {
+        return new Money(amount.multiply(BigDecimal.valueOf(count)), currency);
+    }
 }
