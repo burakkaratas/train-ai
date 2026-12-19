@@ -74,7 +74,8 @@ public abstract class AbstractDataTracingIT extends AbstractTracingIT {
             }
         });
 
-        awaitTrace(traceId, spans -> count(spans, AbstractDataTracingIT::isRedisCommand) > 0);
+        assertThat(awaitTrace(traceId, spans -> count(spans, AbstractDataTracingIT::isRedisCommand) > 0))
+                .anyMatch(AbstractDataTracingIT::isRedisCommand);
     }
 
     private static boolean isQuery(SpanData span) {
