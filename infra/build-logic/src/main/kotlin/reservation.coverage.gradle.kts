@@ -56,13 +56,14 @@ tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
     violationRules {
         rule {
             // BUNDLE: projenin tamamı. Sınıf başına eşik, küçük ve basit sınıflarda (record, enum) anlamsız sonuç verir.
+            // step-05.14'ten beri satır ve dal %87 (önce %80 ve %70): servisler %95'in üstündeydi, eşik onları korur.
             limit {
                 counter = "LINE"
-                minimum = "0.80".toBigDecimal()
+                minimum = "0.87".toBigDecimal()
             }
             limit {
                 counter = "BRANCH"
-                minimum = "0.70".toBigDecimal()
+                minimum = "0.87".toBigDecimal()
             }
         }
     }

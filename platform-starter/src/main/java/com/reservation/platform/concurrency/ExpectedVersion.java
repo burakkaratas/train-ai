@@ -32,8 +32,11 @@ public final class ExpectedVersion {
 
     private static final ExpectedVersion ANY = new ExpectedVersion(null, "*");
 
-    /** Bir etiket: isteğe bağlı {@code W/}, tırnak içinde çift tırnak olmayan karakterler. */
-    private static final Pattern ENTITY_TAG = Pattern.compile("\\s*(W/)?\"([^\"]*)\"\\s*(?:,|$)");
+    /**
+     * Bir etiket: isteğe bağlı {@code W/}, tırnak içinde çift tırnak olmayan karakterler. Niceleyiciler sahiplenici
+     * ({@code *+}): boşluk ya da etiket karakteri geri verilmez, uzun ve bozuk bir başlıkta geri izleme olmaz.
+     */
+    private static final Pattern ENTITY_TAG = Pattern.compile("\\s*+(W/)?+\"([^\"]*+)\"\\s*+(?:,|$)");
 
     /** {@code null}: her sürüm tutar. */
     private final @Nullable Set<Long> versions;
@@ -70,7 +73,8 @@ public final class ExpectedVersion {
         Set<Long> versions = new LinkedHashSet<>();
         Matcher matcher = ENTITY_TAG.matcher(value);
         int end = 0;
-        while (matcher.find() && matcher.start() == end) {
+        // Her etiket bir öncekinin bittiği yerde başlamalı: aramak (find) yerine yalnızca o noktada denenir.
+        while (end < value.length() && matcher.region(end, value.length()).lookingAt()) {
             end = matcher.end();
             if (matcher.group(1) == null) {
                 version(matcher.group(2)).ifPresent(versions::add);

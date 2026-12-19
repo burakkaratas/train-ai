@@ -27,8 +27,93 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # ADR-0055: kalite kapısı build'den önce. Sekiz build'in bütün kaynak kümeleri derlenir (test çalışmaz), depo
+  # kökünden tek SonarScanner koşusu hepsini SonarQube Cloud'daki tek projede analiz eder. MAJOR ve üstü bir bulgu
+  # (MQR'de Medium, High, Blocker) kapıyı düşürür, iş düşer, build matrisi hiç başlamaz. Kapı Sonar'da değil,
+  # analizden sonra infra/sonar/quality-gate.sh'ta (ücretsiz planda özel kapı yok).
+  #
+  # Token'sız koşu (Dependabot'un ve fork'ların PR'ları sırları görmez) analizi atlar ve build'i bekletmez; ana daldaki
+  # analiz birleştirmeden sonra yine çalışır.
+  sonar:
+    name: sonar (kalite kapısı)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Token yoksa atla
+        if: ${{ env.SONAR_TOKEN == '' }}
+        run: echo "::notice title=SonarQube Cloud::SONAR_TOKEN yok (Dependabot ya da fork PR'ı); analiz atlandı."
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: ${{ env.SONAR_TOKEN != '' }}
+        with:
+          persist-credentials: false
+          # Bütün geçmiş: Sonar yeni kodu ve satırın yazarını git'ten bulur (sığ klonda her satır "yeni" olurdu).
+          fetch-depth: 0
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: ${{ env.SONAR_TOKEN != '' }}
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        if: ${{ env.SONAR_TOKEN != '' }}
+        with:
+          validate-wrappers: true
+          cache-provider: external
+
+      - name: Gradle önbelleği (geri yükle)
+        id: gradle-cache
+        if: ${{ env.SONAR_TOKEN != '' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-home-v1-${{ runner.os }}-sonar-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
+          restore-keys: gradle-home-v1-${{ runner.os }}-sonar-
+
+      # Kökteki composite build sekiz build'i tek komutla derler (ADR-0005).
+      - name: Analizin girdileri (derleme)
+        if: ${{ env.SONAR_TOKEN != '' }}
+        run: |
+          ./gradlew compileAll
+          # Kütüphaneler Gradle'ın önbelleğinden; tarayıcı yoldaki joker karakterleri kendisi açar.
+          echo "SONAR_JAVA_LIBRARIES=$HOME/.gradle/caches/modules-2/files-2.1/**/*.jar" >> "$GITHUB_ENV"
+
+      - name: Gradle önbelleği (kaydet)
+        if: ${{ env.SONAR_TOKEN != '' && success() && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
+
+      # Ayarlar sonar-project.properties'te; burada yalnızca makineye özgü yol. Tarayıcı CLI'ın imzası GPG ile doğrulanır
+      # (action'ın varsayılanı). PR'da Sonar yalnızca PR'ın değiştirdiği kodu değerlendirir ve PR'a yorum yazar.
+      - name: SonarQube Cloud
+        if: ${{ env.SONAR_TOKEN != '' }}
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: >-
+            -Dsonar.java.libraries=${{ env.SONAR_JAVA_LIBRARIES }}
+            -Dsonar.java.test.libraries=${{ env.SONAR_JAVA_LIBRARIES }}
+
+      # Projenin kapısı: açık bir Blocker, High ya da Medium bulgu işi düşürür, build başlamaz. Ücretsiz planda özel kapı
+      # Sonar'da kullanılamıyor; kural depoda (ADR-0055). Bulgular iş özetinde.
+      - name: Kalite kapısı (Medium ve üstü bulgu yok)
+        if: ${{ env.SONAR_TOKEN != '' }}
+        env:
+          SONAR_PULL_REQUEST: ${{ github.event.pull_request.number }}
+        run: infra/sonar/quality-gate.sh
+
   build:
     name: build (${{ matrix.project }})
+    # Kalite kapısı geçmeden build başlamaz (ADR-0055).
+    needs: sonar
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -36,13 +121,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { project: architecture-rules, dir: infra/architecture-rules }
-          - { project: platform-starter, dir: platform-starter }
-          - { project: api-gateway, dir: api-gateway, contract: true }
-          - { project: inventory-service, dir: inventory-service, contract: true }
-          - { project: booking-service, dir: booking-service, contract: true }
-          - { project: payment-service, dir: payment-service, contract: true }
-          - { project: notification-service, dir: notification-service, contract: true }
+          # java: reservation.java-conventions'lı build; mimari, test, kapsam ve mutasyon adımları onda.
+          - { project: architecture-rules, dir: infra/architecture-rules, java: true }
+          - { project: platform-starter, dir: platform-starter, java: true }
+          - { project: api-gateway, dir: api-gateway, contract: true, java: true }
+          - { project: inventory-service, dir: inventory-service, contract: true, java: true }
+          - { project: booking-service, dir: booking-service, contract: true, java: true }
+          - { project: payment-service, dir: payment-service, contract: true, java: true }
+          - { project: notification-service, dir: notification-service, contract: true, java: true }
           # Simülasyonlar derlenir ve denetlenir (Spotless, Checkstyle, Error Prone); yük testi load-test.yml'da (ADR-0033).
           - { project: load-tests, dir: infra/load-tests }
     steps:
@@ -78,8 +164,27 @@ jobs:
           key: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
           restore-keys: gradle-home-v1-${{ runner.os }}-${{ matrix.project }}-
 
+      # Her denetim kendi adımında (ADR-0055): hangisinin düştüğü iş listesinde adıyla görünür. Görevler build-logic'te;
+      # yerelde "./gradlew build" hepsini birlikte çalıştırır, kural aynı. Sonraki adım öncekinin çıktısını yeniden
+      # üretmez (up-to-date).
+
+      # ADR-0009: bütün kaynak kümeleri derlenir; Error Prone ve NullAway derleyicinin içinde çalışır.
+      - name: Derleme (Error Prone, NullAway)
+        working-directory: ${{ matrix.dir }}
+        run: ./gradlew compileAll
+
+      # ADR-0008: Spotless biçimi, Checkstyle kuralları denetler.
+      - name: Biçim ve stil (Spotless, Checkstyle)
+        working-directory: ${{ matrix.dir }}
+        run: ./gradlew codeStyle
+
+      # ADR-0010: mimari kurallar, servisin ArchitectureTest'i.
+      - name: Mimari (ArchUnit)
+        if: ${{ matrix.java }}
+        working-directory: ${{ matrix.dir }}
+        run: ./gradlew architectureTest
+
       # ADR-0048: servisler arası HTTP sözleşmesi ayrı aşama, Docker'sız (üreticide @WebMvcTest, tüketicide WireMock stub'ı).
-      # Sözleşmesi olmayan projede görev yoktur ya da boştur. "build" yeniden çalıştırmaz: görev güncel.
       - name: Sözleşme testleri
         if: ${{ matrix.contract }}
         working-directory: ${{ matrix.dir }}
@@ -87,6 +192,25 @@ jobs:
         # düşer (reservation.contract-test).
         run: ./gradlew contractTest
 
+      # ADR-0006: birim testleri ve entegrasyon testleri (Testcontainers: PostgreSQL, Redis, Keycloak).
+      - name: Testler (birim, entegrasyon)
+        if: ${{ matrix.java }}
+        working-directory: ${{ matrix.dir }}
+        run: ./gradlew test integrationTest
+
+      # ADR-0019: birim ve entegrasyon testleri birlikte, satır ve dal en az %87; altındaysa iş düşer.
+      - name: Kapsam (JaCoCo, satır ve dal %87)
+        if: ${{ matrix.java }}
+        working-directory: ${{ matrix.dir }}
+        run: ./gradlew jacocoTestReport jacocoTestCoverageVerification
+
+      # ADR-0028: domain ve application paketlerinde mutasyon skoru en az %90.
+      - name: Mutasyon (PIT)
+        if: ${{ matrix.java }}
+        working-directory: ${{ matrix.dir }}
+        run: ./gradlew pitest
+
+      # Geri kalanı (jar, OpenAPI sözleşmesi, vb.); denetimlerin hepsi yukarıda geçti, burada yeniden çalışmaz.
       - name: Build
         working-directory: ${{ matrix.dir }}
         run: ./gradlew build

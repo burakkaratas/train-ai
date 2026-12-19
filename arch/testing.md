@@ -16,7 +16,8 @@ Karar: [ADR-0006](adr/0006-test-stratejisi.md). Bu dosya yaşayan bir dokümand�
       │             Unit               │  domain mantığı: saf Java, milisaniyeler
       └────────────────────────────────┘
         + statik analiz: Spotless ve Checkstyle (step-01.9), Error Prone ve NullAway (step-01.10), ArchUnit (step-01.11)
-        + kapsam alt eşiği: JaCoCo, unit + IT birlikte (step-01.20)
+        + kod kalitesi kapısı: SonarQube Cloud, build'den önce, MAJOR ve üstü bulgu yok (step-05.14)
+        + kapsam alt eşiği: JaCoCo, unit + IT birlikte, satır ve dal %87 (step-01.20, step-05.14)
         + mutasyon skoru alt eşiği: PIT, domain ve application (step-03)
         + yük testi: Gatling (step-04)
 ```
@@ -69,6 +70,7 @@ Domain mantığı (slot kuralları, saga durum geçişleri) yine unit testlerle 
 | **Kurulum kodu** | `infra/terraform/kind/tests/plan.tftest.hcl`, `.tflint.hcl`, `.terraform.lock.hcl` | CI `image` iş akışı, `terraform` işi; yerelde `terraform test` | yedi `run`, `command = plan`: üç düğüm ve digest'li node imajı, portlar yalnızca `127.0.0.1`'de, servis imajının etiketi kimliğinden, dış imajlar altyapı chart'ından, sekiz Secret write-only, `env_file` varsayılanları ezer, `prod` reddedilir; ayrıca `fmt -check`, `validate`, tflint, `init -lockfile=readonly` | Terraform 1.17.3 `mock_provider` (cluster, Docker, ağ yok), tflint 0.66 ([ADR-0054](adr/0054-terraform-kind-kurulum-kod-olarak.md)) | Kurulumun kuralları bozuldu mu, sağlayıcı paketi kilit dosyasındaki hash'le aynı mı? (step-05.13) |
 | **Kubernetes smoke ve kesinti** | `infra/terraform/kind` (`terraform apply`), `infra/smoke/smoke.sh`, `infra/k8s/disruption.sh` | CI `image` iş akışı, `kubernetes` işi (plan, apply, smoke, kesinti, destroy); yerelde aynı komutlar | kind cluster'ında test ortamı, her servisten iki kopya; smoke Gateway API üzerinden; istekler sürerken kopya silme ve rollout restart, tek bir başarısız istek düşürür | Terraform 1.17.3, kind sağlayıcısı 0.13, Envoy Gateway 1.10 ([ADR-0050](adr/0050-kubernetes-helm-kind.md), [ADR-0054](adr/0054-terraform-kind-kurulum-kod-olarak.md)) | Probe'lar, preStop, graceful shutdown, iki kopya birlikte kesintisiz mi? (step-05.10) |
 | **Yük** | step-04 | | | Gatling | Eşzamanlılık ve performans |
+| **Kod kalitesi (Sonar)** | bütün depo (`sonar-project.properties`) | CI `ci` iş akışı, `sonar` işi (build'den önce); kapı analizden sonra `infra/sonar/quality-gate.sh` | SonarQube Cloud'un Java kuralları; açık Blocker, High ya da Medium (eski adlarıyla BLOCKER, CRITICAL, MAJOR) bulgu > 0 kırar, ana dalda bütün kod, PR'da PR'ın kodu; Sonar way de çalışır | SonarScanner CLI 8.5 (`sonarqube-scan-action` 8.5.1, commit SHA'sıyla) ([ADR-0055](adr/0055-sonarqube-cloud-kalite-kapisi.md)) | Build'in kurallarının görmediği hatalar: yutulan `InterruptedException`, kullanıcı girdisinde geri izleme (ReDoS); kapı düşerse build başlamaz (step-05.14) |
 | **Mutasyon** | `src/test` | `pitest` (`check` çalıştırır) | | PIT 1.31 (build-logic `reservation.mutation-testing`) | Testler gerçekten hata yakalıyor mu? Kod küçük küçük bozulur, birim testleri her bozuk sürümde koşar; domain ve application paketleri, skor en az %90 (step-03) |
 | **E2E** | step-13 | | | | Kritik kullanıcı akışları |
 
@@ -89,7 +91,8 @@ Domain mantığı (slot kuralları, saga durum geçişleri) yine unit testlerle 
    (`@WebMvcTest` + `@MockitoBean`) katmanı yalıtmak için kullanılır (step-01.12).
 9. **Zaman sabitlenir.** Kod `Instant.now()` çağırmaz, `Clock` bean'i kullanır; testler `Clock.fixed(...)` verir (step-01.12).
 10. **Kapsam alt eşiği** ([ADR-0019](adr/0019-test-kapsami-jacoco.md), step-01.20): her projede `test` ve
-    `integrationTest` birlikte ölçülür; satır en az %80, dal en az %70. Altında `./gradlew check` kırılır. Eşik bir
+    `integrationTest` birlikte ölçülür; satır ve dal en az %87 (step-05.14'e kadar %80 ve %70). Altında
+    `./gradlew check` kırılır; CI'da ayrı bir adım ("Kapsam"). Eşik bir
     alt sınırdır, hedef değil: kapsam testin bir satırı **çalıştırdığını** gösterir, sonucu **doğruladığını**
     göstermez (bunu PIT ölçer, kural 11). Rapor: `build/reports/jacoco/test/html/index.html`.
 11. **Mutasyon skoru alt eşiği** ([ADR-0028](adr/0028-eszamanlilik-satir-kilidi-ve-surum.md), step-03): PIT domain ve

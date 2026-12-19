@@ -37,3 +37,11 @@ checkstyle {
     // Uyarı da hata sayılır: "0 ihlal" kuralı.
     maxWarnings = 0
 }
+
+// Biçim ve stil tek görevde (CI'da ayrı adım, ADR-0055): Spotless'ın denetimi ve bütün kaynak kümelerinin Checkstyle'ı.
+//   ./gradlew codeStyle
+tasks.register("codeStyle") {
+    group = "verification"
+    description = "Spotless (biçim) ve Checkstyle (kurallar) denetimleri."
+    dependsOn("spotlessCheck", tasks.withType<Checkstyle>())
+}

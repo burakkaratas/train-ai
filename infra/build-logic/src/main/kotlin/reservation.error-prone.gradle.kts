@@ -52,3 +52,12 @@ tasks.withType<JavaCompile>().configureEach {
     // uyarıları hem de Error Prone'un WARNING seviyesindeki kontrolleri build'i kırar.
     options.compilerArgs.add("-Werror")
 }
+
+// Bütün kaynak kümelerinin derlenmesi, yani Error Prone ve NullAway'in tamamı (ADR-0009): main, testler, fixture'lar,
+// simülasyonlar. CI'da ayrı adım (ADR-0055); SonarQube Cloud'un analizi de derlenmiş sınıfları buradan okur.
+//   ./gradlew compileAll
+tasks.register("compileAll") {
+    group = "verification"
+    description = "Bütün kaynak kümelerini derler: Error Prone ve NullAway (test çalışmaz)."
+    dependsOn(provider { sourceSets.map { it.classesTaskName } })
+}

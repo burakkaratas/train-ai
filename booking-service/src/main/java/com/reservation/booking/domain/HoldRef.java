@@ -34,12 +34,12 @@ public sealed interface HoldRef {
     record Quantity(UUID eventId, String section, UUID holdId) implements HoldRef {
 
         /** inventory'deki bölüm kodu kuralı; uymayan kod inventory'ye gitmeden 400. */
-        private static final Pattern SECTION = Pattern.compile("[A-Z0-9][A-Z0-9-]{0,15}");
+        private static final Pattern SECTION_CODE = Pattern.compile("[A-Z0-9][A-Z0-9-]{0,15}");
 
         public Quantity {
             Objects.requireNonNull(eventId, "eventId");
             Objects.requireNonNull(holdId, "holdId");
-            if (!SECTION.matcher(section).matches()) {
+            if (!SECTION_CODE.matcher(section).matches()) {
                 throw new ValidationException("BKG-VAL-0002", section);
             }
         }

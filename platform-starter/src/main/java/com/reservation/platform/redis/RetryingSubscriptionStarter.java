@@ -82,6 +82,8 @@ public final class RetryingSubscriptionStarter implements SmartLifecycle {
             try {
                 Thread.sleep(retryInterval);
             } catch (InterruptedException interrupted) {
+                // Kesme isteği thread'in durumunda kalır: thread'i durduran (container'ın executor'ı) onu görür.
+                Thread.currentThread().interrupt();
                 return;
             }
             if (running && subscribe()) {

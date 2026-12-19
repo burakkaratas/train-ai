@@ -67,6 +67,33 @@ tasks.named("check") {
     dependsOn(testing.suites.named("integrationTest"))
 }
 
+// ADR-0010: mimari kurallar (ArchUnit) kendi görevinde, CI'da ayrı adım (ADR-0055). ArchitectureTest test kaynak
+// kümesinde durur; "test" onu çalıştırmaz, iki kez koşmaz. Mimari testi olmayan projede (architecture-rules) görev boş geçer.
+//   ./gradlew architectureTest
+val architectureTest = tasks.register<Test>("architectureTest") {
+    group = "verification"
+    description = "Mimari kuralları (ArchUnit, *ArchitectureTest) çalıştırır."
+    val test = sourceSets.named("test")
+    testClassesDirs = test.get().output.classesDirs
+    classpath = test.get().runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching("*.ArchitectureTest")
+        isFailOnNoMatchingTests = false
+    }
+    failOnNoDiscoveredTests = false
+}
+
+tasks.named<Test>("test") {
+    filter {
+        excludeTestsMatching("*.ArchitectureTest")
+    }
+}
+
+tasks.named("check") {
+    dependsOn(architectureTest)
+}
+
 tasks.withType<Test>().configureEach {
     jvmArgs("-javaagent:${mockitoAgent.asPath}")
 }

@@ -21,6 +21,14 @@ tasks.register("formatAll") {
     dependsOn(gradle.includedBuilds.map { it.task(":spotlessApply") })
 }
 
+// Sekiz build'in bütün kaynak kümeleri derlenir (Error Prone, NullAway), test çalışmaz. SonarQube Cloud'un analizi
+// (ADR-0055) derlenmiş sınıfları buradan okur: ardından depo kökünde SonarScanner (sonar-project.properties).
+tasks.register("compileAll") {
+    group = "reservation"
+    description = "Tüm bağımsız build'lerde compileAll çalıştırır."
+    dependsOn(gradle.includedBuilds.map { it.task(":compileAll") })
+}
+
 // Tüm servislerin bağımlılıklarını bilinen açıklara karşı tarar (OWASP dependency-check, ADR-0021).
 // Sekiz build aynı NVD veritabanını (~/.gradle/dependency-check-data) kullanır; bir proje kırılsa da diğerleri
 // taransın diye --continue ile çalıştırın: ./gradlew --continue dependencyCheckAll

@@ -113,7 +113,13 @@ public final class MonthlyPartitions {
         return created;
     }
 
-    /** Ayın partition'ı yoksa açar ve bağlar, tek işlemde. Varsa (ya da başka kopya o an açtıysa) dokunmaz. */
+    /**
+     * Ayın partition'ı yoksa açar ve bağlar, tek işlemde. Varsa (ya da başka kopya o an açtıysa) dokunmaz.
+     *
+     * <p>DDL'de tablo adı parametre olamaz, metne yazılır. Şema ve tablo adları kurucuda {@link #IDENTIFIER}'a karşı
+     * doğrulandı, partition adı ve sınırlar onlardan ve {@link YearMonth}'tan türer: dışarıdan gelen metin yok.
+     */
+    @SuppressWarnings("java:S2077")
     private boolean attach(Connection connection, String table, YearMonth month) throws SQLException {
         String partition = partitionName(table, month);
         if (isPartitionOf(connection, table, partition)) {

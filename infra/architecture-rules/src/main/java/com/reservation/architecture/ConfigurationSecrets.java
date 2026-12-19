@@ -32,9 +32,11 @@ final class ConfigurationSecrets {
 
     private static final List<String> BASES = List.of("application.yaml", "application.yml", "application.properties");
     private static final Pattern FILE = Pattern.compile("application(-[^.]+)?\\.(yaml|yml|properties)");
-    private static final Pattern SECRET_KEY = Pattern.compile(".*(password|secret|credentials|private-key|api-key).*");
-    private static final Pattern YAML_ENTRY = Pattern.compile("^\\s*-?\\s*([\\w.\\[\\]-]+)\\s*:\\s*(.*)$");
-    private static final Pattern PROPERTIES_ENTRY = Pattern.compile("^\\s*([\\w.\\[\\]-]+)\\s*[=:]\\s*(.*)$");
+    // Anahtar parçası aranır (find), satırın tamamı değil: baştaki ve sondaki ".*" geri izleme demekti.
+    private static final Pattern SECRET_KEY = Pattern.compile("password|secret|credentials|private-key|api-key");
+    // Sahiplenici niceleyiciler (*+, ++): bir boşluk iki \s*'tan hangisine ait diye geri dönülmez.
+    private static final Pattern YAML_ENTRY = Pattern.compile("^\\s*+-?\\s*+([\\w.\\[\\]-]++)\\s*+:\\s*+(.*)$");
+    private static final Pattern PROPERTIES_ENTRY = Pattern.compile("^\\s*+([\\w.\\[\\]-]++)\\s*+[=:]\\s*+(.*)$");
 
     private ConfigurationSecrets() {}
 
@@ -100,7 +102,7 @@ final class ConfigurationSecrets {
             String key = matcher.group(1).toLowerCase(Locale.ROOT);
             String value = unquote(stripComment(matcher.group(2)).strip());
             String lastPart = key.substring(key.lastIndexOf('.') + 1);
-            if (SECRET_KEY.matcher(lastPart).matches() && !value.isEmpty() && !value.startsWith("${")) {
+            if (SECRET_KEY.matcher(lastPart).find() && !value.isEmpty() && !value.startsWith("${")) {
                 found.add(file.getFileName() + ":" + (index + 1) + ": " + matcher.group(1));
             }
         }

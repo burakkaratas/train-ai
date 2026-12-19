@@ -61,5 +61,5 @@ fi
 
 echo "| Sayaç | Kapsam | Alt eşik |"
 echo "|---|---|---|"
-echo "| Satır | $line | %80 |"
-echo "| Dal | $branch | %70 |"
+echo "| Satır | $line | %87 |"
+echo "| Dal | $branch | %87 |"

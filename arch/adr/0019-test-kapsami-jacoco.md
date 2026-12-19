@@ -4,7 +4,7 @@ date: 2026-12-15
 decision-makers: [proje ekibi]
 ---
 
-# Test kapsamını JaCoCo ile ölç: unit ve IT birlikte, her projede satır %80 ve dal %70 alt eşiği
+# Test kapsamını JaCoCo ile ölç: unit ve IT birlikte, her projede satır ve dal %87 alt eşiği
 
 ## Bağlam ve Problem
 
@@ -51,7 +51,7 @@ kalkınca çalışıyor. Yalnızca `test` görevini ölçen bir kurulum (Gradle'
 
 **Kural:**
 
-* Sabit alt eşik (satır %80, dal %70), proje bütünü
+* Sabit alt eşik (satır %80, dal %70; step-05.14'ten beri ikisi de %87), proje bütünü
 * Cırcır (ratchet): eşik bugünkü değere sabitlenir, yalnızca yükselir
 * Yalnızca rapor, eşik yok
 * Sınıf başına eşik
@@ -64,8 +64,8 @@ kalkınca çalışıyor. Yalnızca `test` görevini ölçen bir kurulum (Gradle'
 
 ## Karar
 
-**JaCoCo; `test` ve `integrationTest` birlikte; proje bütününde satır en az %80, dal en az %70. `./gradlew check`
-eşiğin altında kırılır.**
+**JaCoCo; `test` ve `integrationTest` birlikte; proje bütününde satır ve dal en az %87 (step-05.14'e kadar satır
+%80, dal %70). `./gradlew check` eşiğin altında kırılır; CI'ın build işinde ayrı bir adımdır ("Kapsam").**
 
 Yeni convention plugin `reservation.coverage` (build-logic), `reservation.java-conventions` tarafından uygulanır. Böylece
 platform-starter, architecture-rules ve beş servisin hepsinde geçerlidir:
@@ -78,8 +78,8 @@ val notMeasured = listOf("com/reservation/*/*Application.class") // kök pakette
 
 jacocoTestCoverageVerification {
     rule {                                                    // BUNDLE: projenin tamamı
-        limit { counter = "LINE";   minimum = 0.80 }
-        limit { counter = "BRANCH"; minimum = 0.70 }
+        limit { counter = "LINE";   minimum = 0.87 }
+        limit { counter = "BRANCH"; minimum = 0.87 }
     }
 }
 check { dependsOn(jacocoTestReport, jacocoTestCoverageVerification) }
@@ -87,9 +87,16 @@ check { dependsOn(jacocoTestReport, jacocoTestCoverageVerification) }
 
 Ayrıntılar:
 
-* **Neden %80 / %70?** Bugünkü değerlerin altında (platform-starter dalda %75.6 ile en yakın olan): eşik bugünkü kodu
+* **Neden önce %80 / %70?** Bugünkü değerlerin altında (platform-starter dalda %75.6 ile en yakın olan): eşik bugünkü kodu
   kırmaz, yeni kodda pay bırakır. Google'ın ölçeğinde %75 "takdire değer", %90 "örnek" düzeyi. Dal eşiği daha düşük:
   savunma amaçlı `null` denetimleri ve `switch`'in varsayılan kolu gibi dallar testle zor tetiklenir.
+* **Neden step-05.14'ten beri satır ve dal %87?** Kod tabanı olgunlaştı: servisler satırda %97-99, dalda %94-99. Eski
+  eşik onların gerilemesini çok geç görüyordu (%97'den %81'e düşmek build'i kırmazdı). Dal eşiğini satırla eşitlemek
+  savunma dallarının da test edilmesini istiyor; Sonar'ın kalite kapısı (ADR-0055) aynı adımda geldi ve kapsamı oraya
+  değil buraya bıraktı. Eşiğin altında kalan tek proje platform-starter'dı (satır %82.9, dal %80.0): eşiği düşürmek
+  ya da sınıf dışlamak yerine eksik testler yazıldı (`IdempotentRequests`, hata mesajı kataloğu ve yönetim ucu,
+  auto-configuration'ların koşullu dalları). Bu değişiklik kabul edilmiş bir ADR'yi bilerek değiştiriyor: kural aynı,
+  yalnızca sayı yükseldi.
 * **Neden satır ve dal, neden komut (instruction) değil?** Satır insanın okuduğu birim, dal da `if`/`switch`'in iki
   yüzü. Komut (bytecode instruction) sayısı derleyiciye bağlı; "%93 komut" okuyana hangi satırın eksik olduğunu
   söylemez.
@@ -135,6 +142,11 @@ Ayrıntılar:
   lines covered ratio is 0.61, but expected minimum is 0.80` ve `branches covered ratio is 0.09`, build kırıldı.
 * `updateOpenApi` çalıştırıldı: `build/jacoco`'da yalnızca `test.exec` ve `integrationTest.exec` var, sözleşme dosyası
   değişmedi.
+* step-05.14 (%87): platform-starter yeni testlerden önce satır 1181/1424 (%82.9), dal 323/404 (%80.0); yeni eşikte
+  `lines covered ratio is 0.82, but expected minimum is 0.87` ve `branches covered ratio is 0.79`, build kırıldı. On bir
+  yeni test dosyasıyla satır 1379/1424 (%96.8), dal 366/404 (%90.6), `./gradlew build` geçti; üretim kodu değişmedi.
+  Servisler zaten üstündeydi: inventory %98.7 / %95.3, booking %97.3 / %98.6, payment %98.7 / %94.6 (satır / dal).
+  Ayrıntılar `arch/steps/step-05.14.md`'de.
 
 ## Seçeneklerin Artı ve Eksileri
 
