@@ -25,10 +25,7 @@ INFRA_FILES=(
 )
 
 echo "==> Bağımlılıklar"
-for service in "${SERVICES[@]}"; do
-  helm dependency build "$service/helm" >/dev/null
-done
-helm dependency build infra/helm/reservation >/dev/null
+infra/helm/build-dependencies.sh
 
 echo "==> helm lint --strict"
 helm lint --strict infra/helm/reservation-lib

@@ -278,6 +278,10 @@ jobs:
           path: ${{ github.workspace }}/.terraform-plugins
           key: terraform-${{ hashFiles('infra/terraform/kind/.terraform.lock.hcl') }}
 
+      # Plandan önce: Helm sağlayıcısı umbrella'nın paketlerini plan anında okur (ADR-0054).
+      - name: Chart bağımlılıkları
+        run: infra/helm/build-dependencies.sh
+
       - name: Terraform init
         working-directory: infra/terraform/kind
         env:

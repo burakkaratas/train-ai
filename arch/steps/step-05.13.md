@@ -31,6 +31,7 @@ infra/terraform/kind/tests/plan.tftest.hcl yedi plan testi, sahte sağlayıcıla
 infra/terraform/kind/.terraform.lock.hcl   sağlayıcıların hash'leri (Linux, Windows)
 infra/terraform/kind/.tflint.hcl           tflint-ruleset-terraform 0.17.0, "all" önayarı
 infra/helm/reservation-kind-gateway/       EnvoyProxy, GatewayClass, Gateway (eski infra/k8s/gateway.yaml)
+infra/helm/build-dependencies.sh           chart bağımlılıkları, Terraform'dan önce (check-charts.sh de kullanır)
 infra/k8s/install-tools.sh                 kind yerine Terraform ve tflint, sağlama toplamıyla
 .github/workflows/image.yml                terraform işi; kind işi Terraform'la
 .github/dependabot.yml                     terraform ekosistemi
@@ -77,10 +78,18 @@ tipler henüz yok. Bu yüzden manifest bir chart oldu: Helm onu uygulama anında
 
 ### Terraform'un dışındaki adımlar
 
-Terraform'un sağlayıcısı olmayan dört adım `local-exec` ile çalışıyor: `docker pull`, `docker tag`,
-`helm dependency build`, `kubectl wait`. Komutlar Windows'un cmd'sinde de Linux'un sh'inde de aynı çalışsın diye
+Terraform'un sağlayıcısı olmayan üç adım `local-exec` ile çalışıyor: `docker pull`, `docker tag`, `kubectl wait`. Komutlar Windows'un cmd'sinde de Linux'un sh'inde de aynı çalışsın diye
 yönlendirme kullanmıyor; yalnızca `||` var, ikisinde de aynı anlamda. Terraform bu komutların ne yaptığını görmez.
 Yalnızca tetiklerini görür (`triggers_replace`): tetik değişince komut yeniden çalışır.
+
+Bir adım Terraform'un içine hiç giremedi: chart bağımlılıklarının paketlenmesi. Terraform önce bütün kaynakları planlar,
+sonra uygular; `local-exec` uygulama anında çalışır. Helm sağlayıcısı ise umbrella'nın bağımlılıklarını plan anında
+paketliyor (`dependency_update`). Bu yüzden paketleme, servis imajları gibi Terraform'dan önce:
+`infra/helm/build-dependencies.sh`.
+
+Aynı nedenle sağlayıcı yerel bir chart'ın şablonu değişince bunu görmez; yalnızca sürüme ve değerlere bakar. Chart
+kaynaklarının özeti release'e bir değer olarak gidiyor (`chartDigest`): şablon değişince değer, değer değişince release
+değişir.
 
 Servis imajının etiketi imajın kimliğinden geliyor. Kimliği `external` veri kaynağı her planda
 `docker image inspect` ile okuyor. İmaj yeniden derlenince kimlik ve etiket değişir; plan yalnızca o servisin
@@ -129,6 +138,7 @@ Bu adımda Java kodu değişmedi; adım yalnızca kurulum ve CI. Yeni bir Java �
 ## Kendin dene
 
 ```bash
+infra/helm/build-dependencies.sh
 cd infra/terraform/kind
 terraform init -lockfile=readonly
 terraform test                          # yedi plan testi, cluster açılmaz
@@ -212,6 +222,28 @@ ensure CRDs are installed first
 Altyapı chart'ı Keycloak için bir HTTPRoute içeriyor. HTTPRoute tipini Envoy Gateway'in chart'ı kuruyor, ama iki
 release arasında bağımlılık yoktu: Terraform ikisini aynı anda başlattı. `up.sh`'ta bu sıra satırların sırasıydı;
 Terraform'da açıkça yazılmalı. Düzeltme: `helm_release.infra`'nın `depends_on`'unda `terraform_data.gateway_programmed`.
+
+**CI'da library chart yoktu.** Yerelde geçen kurulum CI'daki ilk sıfırdan çalıştırmada servis release'inde düştü:
+
+```text
+Error: installation failed
+  with helm_release.services,
+template: reservation/charts/payment-service/templates/service.yaml:2:3:
+executing "reservation/charts/payment-service/templates/service.yaml" at
+<include "reservation-lib.service" .>: error calling include: template: no
+```
+
+Helm sağlayıcısının kaynağında (`ModifyPlan`, v3.3.0) `dependency_update` plan anında çalışıyor. Servis chart'larının
+`charts/` klasörü o anda boştu: library chart'ı paketleyecek `local-exec` uygulama anındaydı. Umbrella, servis
+chart'larını library chart'sız paketledi; uygulamada paketler var göründüğü için yeniden paketlenmedi. Yerelde geçmesinin
+tek nedeni, eski `check-charts.sh` çalıştırmalarından kalan doğru paketlerdi. Yerelde yeniden üretildi: servislerin
+`charts/`'ı silinip yalnızca umbrella paketlenince `payment-service` paketinde `reservation-lib` 0 dosya, `helm template`
+aynı hatayı veriyor. Betikten sonra render geçiyor. Düzeltme: paketleme Terraform'dan önce
+(`infra/helm/build-dependencies.sh`), `dependency_update` kapalı.
+
+**Chart değişti, plan boş.** Aynı inceleme bir eksiği daha gösterdi: sağlayıcı yerel bir chart'ın değiştiğini yalnızca
+sürümünden ve değerlerinden anlıyor. `reservation-lib`'in bir şablonuna yorum satırı eklenince `chartDigest`'in
+yalnızca `services` değeri değişti (`94dbb41d…` → `64f702d0…`), `infra` ve `kind_gateway` aynı kaldı.
 
 **`docker pull` her seferinde registry'ye gidiyor.** `docker pull` imaj host'ta olsa da registry'ye sorar. İlk
 denemede `redis`'in adımı 2 dakika 47 saniye, `postgres`'inki 4 dakika 47 saniye sürdü. Ağsız bir makinede de düşerdi.

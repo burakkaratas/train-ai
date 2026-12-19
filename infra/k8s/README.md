@@ -31,16 +31,19 @@ done
 # 2. compose açıksa durdur: aynı portları (8080, 8180) kullanır
 docker compose -f infra/compose.yaml -f infra/compose.apps.yaml stop
 
-# 3. Cluster ve bütün sistem
+# 3. Chart bağımlılıkları (chart'lar değişince yeniden; zararsız, her seferinde de olur)
+infra/helm/build-dependencies.sh
+
+# 4. Cluster ve bütün sistem
 cd infra/terraform/kind
 terraform init                 # bir kez: sağlayıcılar, kilit dosyasındaki sağlama toplamlarıyla
 terraform apply                # planı gösterir, onay ister
 cd ../../..
 
-# 4. Çalışıyor mu?
+# 5. Çalışıyor mu?
 infra/smoke/smoke.sh
 
-# 5. İş bitince
+# 6. İş bitince
 (cd infra/terraform/kind && terraform destroy)
 ```
 
@@ -221,7 +224,12 @@ farkı uygular. Hiçbir şey değişmediyse plan `No changes` der. Sırayı kayn
 | `kubernetes_secret_v1.this` | `secrets.tf` | `reservation` namespace'i, altyapının ve servislerin sekiz Secret'ı |
 | `helm_release.infra` | `releases.tf` | `reservation-infra`; compose'un betikleri değer olarak (`infra/postgres/init`, `infra/redis/start.sh`, `infra/keycloak/reservation-realm.json`); hazır olması beklenir |
 | `kind_load.service` | `images.tf` | servis imajlarının `local-...` etiketi ve yüklenmesi |
-| `helm_release.services` | `releases.tf` | chart bağımlılıkları (`helm dependency build`), sonra `reservation` release'i `values-<ortam>.yaml` ile; bütün pod'lar hazır olana kadar beklenir |
+| `helm_release.services` | `releases.tf` | `reservation` release'i `values-<ortam>.yaml` ile; bütün pod'lar hazır olana kadar beklenir |
+
+Chart bağımlılıklarını (`charts/*.tgz`) Terraform değil `infra/helm/build-dependencies.sh` paketler, imajlar gibi
+Terraform'dan önce. Helm sağlayıcısı umbrella'nın paketlerini plan anında okur; Terraform'un apply'da çalıştırdığı bir
+komut ona yetişmez. Yerel chart'ların değişikliğini Terraform kaynaklarının özetinden görür (`chartDigest` değeri):
+şablon değişince sürüm aynı kalsa da release yükseltilir.
 
 Ne kurulacağını kurmadan görmek: `terraform plan`. Bağımlılık grafiği: `terraform graph | dot -Tsvg > graph.svg`.
 Sürenin çoğu imajların düğümlere yüklenmesi (her imaj üç düğüme), Envoy'un ve altyapının hazır olması ve servislerin
@@ -276,7 +284,8 @@ kubectl get events -n reservation --sort-by=.lastTimestamp | tail
 (cd infra/terraform/kind && terraform apply)
 ```
 
-Plan yalnızca o servisin etiketini, yüklemesini ve release'in değerini değiştirir. Yalnızca imajı değişen servisin
+Chart'ı değiştirdiysen önce `infra/helm/build-dependencies.sh`. Plan yalnızca o servisin etiketini, yüklemesini ve
+release'in değerini değiştirir. Yalnızca imajı değişen servisin
 pod'ları yenilenir, kesintisiz (`maxUnavailable: 0`):
 
 ```bash
@@ -429,7 +438,7 @@ helm get values reservation -n reservation              # kurulu release'in değ
 4. `infra/helm/reservation/Chart.yaml`'a bağımlılık; ortam values dosyalarına kopya sayısı.
 5. Secret: `infra/terraform/kind/secrets.tf`'in `secret_data`'sına `<yeni-servis>-secrets` (veritabanı varsa
    `db_services`'e), `tests/plan.tftest.hcl`'deki Secret listesine.
-6. `infra/terraform/kind/images.tf`'teki `services`, `check-charts.sh` ve `disruption.sh`'taki `SERVICES` listeleri.
+6. `infra/terraform/kind/images.tf`'teki `services`, `infra/helm/build-dependencies.sh`, `check-charts.sh` ve `disruption.sh`'taki `SERVICES` listeleri.
 7. `terraform test`, `infra/k8s/check-charts.sh` ve `terraform apply` ile dene.
 
 ---
@@ -499,6 +508,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8180/realms/reservatio
 | `kind_cluster.this` oluşturulurken düşer; kubelet günlüğünde "kubelet is configured to not run on a host using cgroup v1" | Docker cgroup v1'de | [cgroup v2](#cgroup-v2-windowsta-önemli) |
 | `kind_cluster.this` düşer: `address already in use` / `port is already allocated` (8080, 8180) | compose'daki gateway ya da Keycloak açık | `docker compose -f infra/compose.yaml -f infra/compose.apps.yaml stop` |
 | Envoy kurulumu `failed pre-install: … certgen not ready` ile düşer | imaj düğümün içinden zamanında inmedi (yavaş ağ) | Terraform dış imajları zaten önceden yükler; yine olursa `docker pull` ile host'a çek, `terraform apply`'ı yeniden çalıştır |
+| `helm_release.services` düşer: `error calling include: template: no template "reservation-lib.service"` | umbrella'nın paketlerinde library chart yok (servislerin bağımlılıkları umbrella'dan önce paketlenmemiş) | `infra/helm/build-dependencies.sh`, sonra `terraform apply` |
+| `terraform plan`: `Found in Chart.yaml, but missing in charts/ directory` | chart bağımlılıkları paketlenmemiş | `infra/helm/build-dependencies.sh` |
 | `kind_load` düşer: `failed to save image … docker save … exit status 1` | host'un diski doldu (her yükleme geçici bir tar açar) | `docker system df`; yer aç, `terraform apply`'ı yeniden çalıştır: yüklenmiş imajlar atlanır |
 | `helm_release.infra` düşer: `no matches for kind "HTTPRoute" … ensure CRDs are installed first` | Gateway API CRD'leri henüz kurulmamış (bağımlılık eksik) | `releases.tf`'te release'in `depends_on`'unda `terraform_data.gateway_programmed` olmalı |
 | Her şey hazır ama `localhost:8080` / `:8180` yanıt vermiyor, düğümün içinden NodePort 200 | Envoy Service'i `externalTrafficPolicy: Local`: trafik kontrol düğümüne gelir, Envoy pod'u işçi düğümünde | `reservation-kind-gateway` chart'ındaki `externalTrafficPolicy: Cluster` uygulanmış mı: `kubectl get svc -n envoy-gateway-system -o wide` |
@@ -520,6 +531,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8180/realms/reservatio
 ## 9. Komut özeti
 
 ```bash
+infra/helm/build-dependencies.sh                 # chart bağımlılıkları (apply'dan önce)
 cd infra/terraform/kind
 terraform init                                   # bir kez
 terraform plan                                   # ne değişecek

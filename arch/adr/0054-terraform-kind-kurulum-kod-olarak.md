@@ -89,6 +89,7 @@ Seçilenler:
 `infra/k8s/up.sh`, `down.sh`, `secrets.sh` ve `kind-cluster.yaml` silindi. Tek yol `infra/terraform/kind`:
 
 ```bash
+infra/helm/build-dependencies.sh                                   # chart bağımlılıkları, imajlar gibi önce
 (cd infra/terraform/kind && terraform init && terraform apply)     # kur ya da güncelle
 (cd infra/terraform/kind && terraform destroy)                     # sil
 ```
@@ -108,10 +109,13 @@ Seçilenler:
 
 * **Gateway manifesti chart oldu.** Envoy'un CRD'leri (EnvoyProxy, GatewayClass, Gateway) boş cluster'da plan
   anında yok. `kubernetes_manifest` şemayı plan anında ister. Bir chart'ı Helm uygulama anında kurar.
-* **Kabuksuz yerel komutlar.** `docker tag`, `docker pull`, `helm dependency build` ve `kubectl wait`,
-  `local-exec` ile çalışır. Komutlar yönlendirme kullanmaz, Windows'un cmd'sinde de sh'de de aynı çalışır.
-* **Chart bağımlılıkları iki düzey.** Servis chart'ı library chart'a, umbrella servis chart'larına bağlı. Helm'in
-  `dependency_update`'i yalnızca bir düzeyi günceller. Alttaki düzeyi bir `local-exec` kurar.
+* **Kabuksuz yerel komutlar.** `docker tag`, `docker pull` ve `kubectl wait` `local-exec` ile çalışır. Komutlar yönlendirme kullanmaz, Windows'un cmd'sinde de sh'de de aynı çalışır.
+* **Chart bağımlılıkları Terraform'dan önce.** Servis chart'ı library chart'a, umbrella servis chart'larına bağlı.
+  Helm sağlayıcısının `dependency_update`'i bağımlılıkları plan anında paketler: Terraform'un apply'da çalıştırdığı
+  bir `local-exec` ona yetişmez, umbrella library chart'sız paketlenir. İki düzeyi imajlar gibi Terraform'dan önce
+  `infra/helm/build-dependencies.sh` paketler; CI'da da aynı betik.
+* **Yerel chart'ın değişikliği.** Helm sağlayıcısı yerel bir chart'ın değiştiğini sürümünden ve değerlerinden anlar.
+  Chart kaynaklarının özeti (`chartDigest`) bir değer olarak gider: şablon değişince release yükseltilir.
 
 ### 2. Sırlar: write-only
 
@@ -211,8 +215,9 @@ Uygulanırsa şöyle olur:
 * Kötü, çünkü `kind_load` imajı kontrol düğümü dahil üç düğüme yükler. `up.sh` yalnızca iki işçiye yüklüyordu.
 * Kötü, çünkü her `kind_load` host'ta geçici bir tar dosyası açar ve Terraform kaynakları paralel çalıştırır. Hepsi
   birden diski doldurabilir; dış imajlar servis imajlarından önce yüklenir (Doğrulama).
-* Kötü, çünkü Docker, Helm ve kubectl yine gerekir. İmaj etiketi, chart bağımlılıkları ve Gateway'in beklenmesi
+* Kötü, çünkü Docker, Helm ve kubectl yine gerekir. İmaj etiketi ve Gateway'in beklenmesi
   `local-exec` ile yapılır; Terraform bu adımların değişikliğini göremez, yalnızca tetiklerini görür.
+* Kötü, çünkü tam tek komut değil: servis imajları ve chart bağımlılıkları Terraform'dan önce hazırlanır.
 * Kötü, çünkü state'te cluster'ın istemci anahtarı var. Yerel ve geçici olduğu için kabul edildi.
 * Nötr: Terraform BUSL 1.1 ile lisanslı. Bu proje Terraform'u kendi ürünü olarak sunmadığı için kısıt yok.
 
@@ -227,7 +232,8 @@ Ayrıntılar ve süreler step-05.13'ün belgesinde (`arch/steps/step-05.13.md`).
   `secrets_revision=2` ile uygulandı: değer cluster'da, state'te ve yedeğinde 0 kez geçiyor.
 * `terraform test` 7 çalıştırma geçti. Kır ve gör: port `0.0.0.0`'a açılınca test düşer; kilit dosyasındaki
   hash'lerin hepsi bozulunca `init -lockfile=readonly` düşer.
-* Kır ve gör: ilk kurulumda iki eksik bağımlılık çıktı ve düzeltildi. Disk dolunca dış imajların yüklemesi
+* Kır ve gör: ilk kurulumda iki eksik bağımlılık çıktı ve düzeltildi. CI'daki ilk sıfırdan kurulumda üçüncüsü: umbrella
+  library chart'sız paketlendi (sağlayıcı bağımlılıkları plan anında paketliyor); paketleme Terraform'dan önceye alındı. Disk dolunca dış imajların yüklemesi
   düştü; altyapı release'i Gateway API CRD'lerinden önce kurulmaya çalıştı.
 
 ## Seçeneklerin Artıları ve Eksileri
