@@ -1,0 +1,57 @@
+# OpenTelemetry Collector (ADR-0056): servislerin izleri buradan geçer. Tek kaynak: compose bu dosyayı bağlar, Helm
+# (reservation-infra) kurulumda okur (--set-file otel.collectorConfig=..., Terraform file()). CI'da doğrulanır:
+#
+#   docker run --rm -v "$PWD/infra/otel:/etc/otelcol:ro" otel/opentelemetry-collector-contrib:0.167.0 \
+#     validate --config=/etc/otelcol/collector.yaml
+#
+# Servisler OTLP/HTTP ile gönderir (Spring Boot'un varsayılanı, 4318). Collector izleri toplu olarak Grafana LGTM'e
+# (Tempo) iletir. Arka uç değişirse servisler değişmez: yalnızca aşağıdaki exporter. step-06.2'de loglar, step-06.4'te
+# (kararına göre) metrikler de bu Collector'dan geçer.
+#
+# Adresler ortamdan: LGTM_ENDPOINT (compose ve Helm'de http://lgtm:4318).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  # Bellek sınırı ilk işlemci: Collector dolunca veriyi reddeder (servisin exporter'ı yeniden dener, sonra düşürür),
+  # kendisi OOMKilled olmaz. Sınırlar konteynerin belleğinin oranı: sabit MiB değil, konteyner büyüyünce büyür.
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  batch:
+    send_batch_size: 1024
+    timeout: 2s
+
+exporters:
+  otlphttp/lgtm:
+    endpoint: ${env:LGTM_ENDPOINT}
+    compression: gzip
+    # Arka uç kısa süre kapalıysa veri bellekte bekler ve yeniden denenir; kuyruk dolunca düşer. Servisler etkilenmez.
+    sending_queue:
+      enabled: true
+      queue_size: 1000
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 60s
+
+extensions:
+  # Kubernetes'in ve compose'un yoklaması: http://<collector>:13133/
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/lgtm]
+  telemetry:
+    logs:
+      level: info

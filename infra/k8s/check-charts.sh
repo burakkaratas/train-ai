@@ -22,6 +22,7 @@ INFRA_FILES=(
   --set-file postgres.initScript=infra/postgres/init/10-service-schemas.sh
   --set-file redis.startScript=infra/redis/start.sh
   --set-file keycloak.realm=infra/keycloak/reservation-realm.json
+  --set-file otel.collectorConfig=infra/otel/collector.yaml
 )
 
 echo "==> Bağımlılıklar"

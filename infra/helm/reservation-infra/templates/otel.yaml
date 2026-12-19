@@ -1,0 +1,187 @@
+{{- /*
+İzlerin yolu (ADR-0056): servis -> otel-collector (OTLP/HTTP, 4318) -> lgtm (Grafana, Tempo, Loki, Prometheus). compose'daki
+düzenin aynısı. Collector'ın yapılandırması compose'unkiyle aynı dosya (infra/otel/collector.yaml, --set-file); chart'ta
+kopyası yok. LGTM tek imajda, yalnızca dev ve test için; veri kalıcı değil (emptyDir).
+*/ -}}
+{{- $collector := dict "name" "otel-collector" "root" . }}
+{{- $lgtm := dict "name" "lgtm" "root" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-collector
+  labels:
+    {{- include "infra.labels" $collector | nindent 4 }}
+data:
+  collector.yaml: {{ required "otel.collectorConfig gerekli: --set-file otel.collectorConfig=infra/otel/collector.yaml" .Values.otel.collectorConfig | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-collector
+  labels:
+    {{- include "infra.labels" $collector | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "infra.selectorLabels" $collector | nindent 4 }}
+  ports:
+    - name: otlp-http
+      port: 4318
+      targetPort: otlp-http
+    - name: otlp-grpc
+      port: 4317
+      targetPort: otlp-grpc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-collector
+  labels:
+    {{- include "infra.labels" $collector | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "infra.selectorLabels" $collector | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "infra.labels" $collector | nindent 8 }}
+      annotations:
+        checksum/config: {{ .Values.otel.collectorConfig | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "infra.podSecurity" (dict "uid" 10001) | nindent 8 }}
+      containers:
+        - name: otel-collector
+          image: {{ .Values.otel.collectorImage | quote }}
+          imagePullPolicy: IfNotPresent
+          args: ["--config=/etc/otelcol/collector.yaml"]
+          ports:
+            - name: otlp-http
+              containerPort: 4318
+            - name: otlp-grpc
+              containerPort: 4317
+            - name: health
+              containerPort: 13133
+          env:
+            - name: LGTM_ENDPOINT
+              value: http://lgtm:4318
+            # memory_limiter'ın yüzdeleri bu sınırdan hesaplanır (cgroup).
+            - name: GOMEMLIMIT
+              value: 200MiB
+          readinessProbe:
+            httpGet:
+              path: /
+              port: health
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: health
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          securityContext:
+            {{- include "infra.containerSecurity" (dict "readOnly" true) | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/otelcol/collector.yaml
+              subPath: collector.yaml
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: otel-collector
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lgtm
+  labels:
+    {{- include "infra.labels" $lgtm | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "infra.selectorLabels" $lgtm | nindent 4 }}
+  ports:
+    - name: grafana
+      port: 3000
+      targetPort: grafana
+    - name: tempo
+      port: 3200
+      targetPort: tempo
+    - name: otlp-http
+      port: 4318
+      targetPort: otlp-http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lgtm
+  labels:
+    {{- include "infra.labels" $lgtm | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "infra.selectorLabels" $lgtm | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "infra.labels" $lgtm | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      # İmaj root olmadan, rastgele bir kullanıcıyla ve 0 grubuyla açılır; veri /data'ya (otel-lgtm belgesi).
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 0
+        fsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: lgtm
+          image: {{ .Values.otel.lgtmImage | quote }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: grafana
+              containerPort: 3000
+            - name: tempo
+              containerPort: 3200
+            - name: otlp-http
+              containerPort: 4318
+          # İmajın kendi betiği (compose ile aynı): Grafana, Loki, Tempo, Prometheus ve imajın içindeki Collector.
+          readinessProbe:
+            exec:
+              command: ["/otel-lgtm/docker/healthcheck.sh"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: grafana
+            periodSeconds: 10
+            failureThreshold: 12
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 1536Mi
+          securityContext:
+            # Salt okunur kökle çalıştığı belgelenmemiş (yalnızca /data yazılabilir olmalı); gerekçeli istisna:
+            # infra/trivy/trivyignore.yaml.
+            {{- include "infra.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir:
+            sizeLimit: 2Gi

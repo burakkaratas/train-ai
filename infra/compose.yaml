@@ -7,6 +7,7 @@
 #   docker compose -f infra/compose.yaml up -d keycloak    sadece Keycloak (ve bağımlı olduğu veritabanı)
 #   docker compose -f infra/compose.yaml up -d postgres    sadece servislerin veritabanı
 #   docker compose -f infra/compose.yaml up -d redis       sadece servislerin Redis'i (önbellek, slot tutma)
+#   docker compose -f infra/compose.yaml up -d otel-collector  izlerin yolu: Collector ve Grafana LGTM (http://localhost:3000)
 #   docker compose -f infra/compose.yaml down              durdur (veriler volume'de kalır)
 #   docker compose -f infra/compose.yaml down -v           durdur ve verileri sil (realm dosyası ve postgres/init
 #                                                          betikleri bir sonraki açılışta yeniden çalışır)
@@ -135,6 +136,40 @@ services:
       timeout: 3s
       retries: 10
 
+  # İzlerin yolu (ADR-0056): servis -> otel-collector (OTLP/HTTP, 4318) -> lgtm (Tempo). Yapılandırma tek dosyada
+  # (otel/collector.yaml), Helm de aynısını okur. bootRun'la host'ta açılan servis localhost:4318'e gönderir (dev).
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    environment:
+      LGTM_ENDPOINT: http://lgtm:4318
+    # Yalnızca bu makineden (bootRun).
+    ports:
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - ./otel/collector.yaml:/etc/otelcol/collector.yaml:ro
+    # İmaj kabuksuz: yoklama için araç yok. Collector'ın kendi sağlık uç noktası (13133) lgtm ve servisler için
+    # beklenmez; servisler Collector yokken de açılır, izler kuyrukta bekler, sonra düşer.
+    depends_on:
+      lgtm:
+        condition: service_healthy
+  # Grafana, Tempo, Loki, Prometheus tek imajda (yalnızca geliştirme ve test için; prod'da ayrı kurulumlar, step-06.5).
+  # Grafana: http://localhost:3000; giriş yok, imaj anonim kullanıcıya Admin rolü verir (yalnızca yerel; Keycloak ile
+  # giriş step-06.2). Tempo'nun API'si: http://localhost:3200 (smoke'taki iz doğrulaması).
+  # Veri kalıcı değil: konteyner silinince izler gider.
+  lgtm:
+    image: grafana/otel-lgtm:0.44.0
+    # Yalnızca bu makineden: Grafana girişsiz ve Admin.
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3200:3200"
+    healthcheck:
+      # İmajın kendi betiği: Grafana, Loki, Tempo, Prometheus ve imajın içindeki Collector (bizimki ona gönderir).
+      test: ["CMD", "/otel-lgtm/docker/healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 20s
 volumes:
   keycloak-db-data:
   postgres-data:

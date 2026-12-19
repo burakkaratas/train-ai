@@ -161,7 +161,7 @@ Portlar yalnızca `127.0.0.1`'de açılır: ağdaki başka bir makine erişemez.
 | `envoy-gateway-system` | Envoy Gateway denetleyicisi, Envoy proxy | 1 + 1 | Envoy Gateway chart'ı ve `infra/helm/reservation-kind-gateway` |
 | `reservation` | `api-gateway` (8080) | 2 | `infra/helm/reservation` |
 | `reservation` | `inventory-service` (8081), `booking-service` (8082), `payment-service` (8083), `notification-service` (8084) | 2'şer | `infra/helm/reservation` |
-| `reservation` | `postgres-0`, `keycloak-db-0` (StatefulSet), `redis`, `keycloak` | 1'er | `infra/helm/reservation-infra` |
+| `reservation` | `postgres-0`, `keycloak-db-0` (StatefulSet), `redis`, `keycloak`, `otel-collector`, `lgtm` (izler, ADR-0056) | 1'er | `infra/helm/reservation-infra` |
 
 Aynı servisin iki kopyası iki ayrı işçi düğümüne yerleşir (`topologySpreadConstraints`):
 
@@ -219,10 +219,10 @@ farkı uygular. Hiçbir şey değişmediyse plan `No changes` der. Sırayı kayn
 | Kaynak | Dosya | Ne yapar |
 |---|---|---|
 | `kind_cluster.this` | `main.tf` | bir kontrol, iki işçi düğümü; 8080 ve 8180 yalnızca `127.0.0.1`'de; node imajı digest'iyle sabit |
-| `kind_load.external` | `images.tf` | Envoy, PostgreSQL, Redis, Keycloak imajları; altyapınınkiler `reservation-infra/values.yaml`'dan okunur |
+| `kind_load.external` | `images.tf` | Envoy, PostgreSQL, Redis, Keycloak, Collector ve LGTM imajları; altyapınınkiler `reservation-infra/values.yaml`'dan okunur |
 | `helm_release.envoy_gateway`, `kind_gateway` | `releases.tf` | `oci://docker.io/envoyproxy/gateway-helm` v1.10.1 (Gateway API CRD'leri dahil), sonra `infra/helm/reservation-kind-gateway`: GatewayClass, EnvoyProxy (sabit NodePort'lar), Gateway; Gateway `Programmed` olana kadar beklenir |
 | `kubernetes_secret_v1.this` | `secrets.tf` | `reservation` namespace'i, altyapının ve servislerin sekiz Secret'ı |
-| `helm_release.infra` | `releases.tf` | `reservation-infra`; compose'un betikleri değer olarak (`infra/postgres/init`, `infra/redis/start.sh`, `infra/keycloak/reservation-realm.json`); hazır olması beklenir |
+| `helm_release.infra` | `releases.tf` | `reservation-infra`; compose'un betikleri değer olarak (`infra/postgres/init`, `infra/redis/start.sh`, `infra/keycloak/reservation-realm.json`, `infra/otel/collector.yaml`); hazır olması beklenir |
 | `kind_load.service` | `images.tf` | servis imajlarının `local-...` etiketi ve yüklenmesi |
 | `helm_release.services` | `releases.tf` | `reservation` release'i `values-<ortam>.yaml` ile; bütün pod'lar hazır olana kadar beklenir |
 
@@ -312,6 +312,16 @@ kubectl port-forward -n reservation svc/inventory-service 18081:8081
 curl localhost:18081/actuator/health/readiness          # probe uçları token istemez
 ```
 
+### İzler (Grafana, Tempo)
+
+İzler Collector'dan LGTM'e gider (ADR-0056); arayüz ve Tempo'nun API'si cluster dışına açık değil:
+
+```bash
+kubectl port-forward -n reservation svc/lgtm 3000:3000 3200:3200
+# Grafana: http://localhost:3000 (giriş yok: imaj anonim kullanıcıya Admin rolü verir), Explore -> Tempo; ya da bir izin kimliğiyle (hata yanıtındaki traceId):
+curl -s -H 'Accept: application/json' localhost:3200/api/traces/<traceId> | jq '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique'
+```
+
 ### Veritabanı ve Redis
 
 ```bash
@@ -383,7 +393,7 @@ infra/helm/reservation-lib/        library chart: şablonlar, tek başına kurul
   templates/_helpers.tpl           ad, etiketler, imaj, varsayılan kaynaklar
 <servis>/helm/                     servisin chart'ı: lib'e bağımlı, yalnızca servise özgü değerler
 infra/helm/reservation/            umbrella: beş servis chart'ı, ortam başına values
-infra/helm/reservation-infra/      PostgreSQL, Redis, Keycloak (yalnızca dev ve test)
+infra/helm/reservation-infra/      PostgreSQL, Redis, Keycloak, Collector, LGTM (yalnızca dev ve test)
 infra/helm/reservation-kind-gateway/  GatewayClass, EnvoyProxy, Gateway (yalnızca kind)
 infra/terraform/kind/              cluster'ı ve bu chart'ları kuran Terraform kodu
 ```

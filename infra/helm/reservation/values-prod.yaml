@@ -9,6 +9,10 @@ global:
     url: jdbc:postgresql://db.reservation.example:5432/reservation?sslmode=verify-full
   redis:
     host: redis.reservation.example
+  # Collector cluster'ın gözlem ad alanında (örnek adres); her isteğin yüzde 10'u: iz ya bütün servislerde ya hiçbirinde.
+  tracing:
+    endpoint: http://otel-collector.observability:4318
+    samplingProbability: "0.1"
 api-gateway:
   replicaCount: 3
 inventory-service:

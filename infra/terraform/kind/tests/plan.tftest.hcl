@@ -73,6 +73,18 @@ run "external_images_come_from_the_infra_chart" {
     condition     = contains(keys(kind_load.external), "docker.io/envoyproxy/gateway:${helm_release.envoy_gateway.version}")
     error_message = "Envoy Gateway'in imajı chart'ın sürümüyle aynı olmalı."
   }
+
+  # ADR-0056: izlerin yolu da önceden yüklenir; Collector'ın yapılandırması compose'unkinin aynısı.
+  assert {
+    condition = alltrue([for image in [local.infra_values.otel.collectorImage, local.infra_values.otel.lgtmImage] :
+    contains(keys(kind_load.external), image)])
+    error_message = "Collector ve LGTM imajları chart'ın değerlerinden yüklenmeli."
+  }
+
+  assert {
+    condition     = yamldecode(helm_release.infra.values[0]).otel.collectorConfig == file("${local.root}/infra/otel/collector.yaml")
+    error_message = "Collector'ın yapılandırması infra/otel/collector.yaml'dan okunmalı."
+  }
 }
 
 run "every_secret_is_write_only" {

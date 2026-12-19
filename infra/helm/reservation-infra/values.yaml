@@ -24,3 +24,9 @@ keycloakDb:
   storage: 1Gi
 gateway:
   name: reservation
+# İzler (ADR-0056): Collector ve Grafana LGTM. Yapılandırma compose'unkinin aynısı, --set-file ile:
+# infra/otel/collector.yaml. Sürümler compose.yaml'dakilerle aynı.
+otel:
+  collectorImage: otel/opentelemetry-collector-contrib:0.167.0
+  lgtmImage: grafana/otel-lgtm:0.44.0
+  collectorConfig: ""

@@ -26,6 +26,12 @@ dependencies {
     // Zamanlanmış işler (ADR-0044): Quartz, tetikleri servisin şemasındaki qrtz_* tablolarında tutar; kopyalar cluster
     // olur, iş bir kez çalışır. Ayarları ve tabloların göçü platform-starter'dan (SchedulingDefaultsEnvironmentPostProcessor).
     implementation(library("spring-boot-starter-quartz"))
+    // JDBC span'leri (ADR-0056): DataSource sarılır, her bağlantı ve sorgu izde bir span olur. Ayarları (parametre değerleri
+    // yazılmaz) platform-starter'dan (TracingDefaultsEnvironmentPostProcessor). Kod bağlanmaz, yalnızca çalışma anında.
+    runtimeOnly(library("datasource-micrometer-spring-boot"))
+    // Span'ler OpenTelemetry'nin veritabanı kurallarıyla (db.system.name, temizlenmiş db.query.text). spring-boot
+    // modülünde optional: eklenmezse span'ler kütüphanenin kendi adlarıyla çıkar ve sorgu metni temizlenmez.
+    runtimeOnly(library("datasource-micrometer-opentelemetry"))
 }
 
 testing.suites.named<JvmTestSuite>("integrationTest") {

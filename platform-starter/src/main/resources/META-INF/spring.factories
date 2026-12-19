@@ -3,6 +3,7 @@ org.springframework.boot.EnvironmentPostProcessor=\
   com.reservation.platform.security.SecurityDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.openapi.OpenApiDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.logging.LoggingDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.tracing.TracingDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.persistence.PersistenceDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.scheduling.SchedulingDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.redis.RedisDefaultsEnvironmentPostProcessor,\

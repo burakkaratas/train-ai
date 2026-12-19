@@ -4,6 +4,7 @@
 # Hazırlık betikleri compose'unkilerin aynısı, chart'ta kopyası yok: kurulumda --set-file ile okunur.
 #
 #   helm upgrade --install reservation-infra infra/helm/reservation-infra -n reservation \
+#     --set-file otel.collectorConfig=infra/otel/collector.yaml \
 #     --set-file postgres.initScript=infra/postgres/init/10-service-schemas.sh \
 #     --set-file redis.startScript=infra/redis/start.sh \
 #     --set-file keycloak.realm=infra/keycloak/reservation-realm.json --wait
@@ -12,6 +13,6 @@
 # bilir. Terraform compose'un yerel varsayılanlarıyla yaratır (infra/terraform/kind/secrets.tf).
 apiVersion: v2
 name: reservation-infra
-description: Yerel ve CI için PostgreSQL, Redis ve Keycloak
+description: Yerel ve CI için PostgreSQL, Redis, Keycloak, OpenTelemetry Collector ve Grafana LGTM
 type: application
 version: 0.1.0

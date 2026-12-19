@@ -34,3 +34,4 @@ misconfiguration:
       - postgres.initScript=infra/postgres/init/10-service-schemas.sh
       - redis.startScript=infra/redis/start.sh
       - keycloak.realm=infra/keycloak/reservation-realm.json
+      - otel.collectorConfig=infra/otel/collector.yaml

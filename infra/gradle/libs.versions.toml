@@ -60,6 +60,9 @@ paketo-builder = "0.1.89"
 paketo-run-image = "0.0.66"
 # Builder'ın Java grubunda yok; kabuksuz imajda sağlık denetimi için ayrıca eklenir (ADR-0049).
 paketo-health-checker = "2.14.6"
+# JDBC span'leri (ADR-0056): Spring Boot JDBC çağrılarını gözlemlemez; bu kütüphane DataSource'u sarar ve her bağlantı ve
+# sorgu için bir Micrometer Observation üretir. Spring Boot BOM'unda yok. 2.x hattı Spring Boot 4 içindir.
+datasource-micrometer = "2.3.1"
 
 [libraries]
 # --- BOM'lar ---
@@ -76,11 +79,15 @@ spring-boot-starter-security-oauth2-resource-server = { module = "org.springfram
 # Servisler arası çağrı (ADR-0041): servisin kendi token'ı (client credentials) ve HTTP Interface istemcileri (RestClient).
 spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" }
 spring-boot-starter-restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }
-# Micrometer Tracing + OpenTelemetry köprüsü (ADR-0016): her isteğe traceId; W3C traceparent ile servisler arası taşınır,
-# loglara ve hata yanıtına girer. Exporter YOK: veri dışarı gönderilmez. spring-boot-starter-opentelemetry, OTLP
-# exporter'larını da (iz ve metrik) getirir; o starter step-06'da (OpenTelemetry, LGTM) bu ikisinin yerini alır.
-spring-boot-micrometer-tracing-opentelemetry = { module = "org.springframework.boot:spring-boot-micrometer-tracing-opentelemetry" }
-micrometer-tracing-bridge-otel = { module = "io.micrometer:micrometer-tracing-bridge-otel" }
+# İzler (ADR-0016, ADR-0056): Micrometer Tracing'in OpenTelemetry köprüsü, OpenTelemetry SDK'sı ve OTLP exporter'ları. Her
+# isteğe traceId; W3C traceparent ile servisler arası taşınır, loglara ve hata yanıtına girer, OTLP ile Collector'a gider.
+# Starter metrik (micrometer-registry-otlp) ve log exporter'ını da getirir; ikisi platformda kapalı (step-06.4, step-06.2).
+spring-boot-starter-opentelemetry = { module = "org.springframework.boot:spring-boot-starter-opentelemetry" }
+# Testte izleri bellekte toplayan exporter (InMemorySpanExporter); sürüm Spring Boot'un OpenTelemetry BOM'undan.
+opentelemetry-sdk-testing = { module = "io.opentelemetry:opentelemetry-sdk-testing" }
+datasource-micrometer-spring-boot = { module = "net.ttddyy.observation:datasource-micrometer-spring-boot", version.ref = "datasource-micrometer" }
+# OpenTelemetry anlamsal kuralları (db.system.name, temizlenmiş db.query.text): spring-boot modülünde optional, ayrıca eklenir.
+datasource-micrometer-opentelemetry = { module = "net.ttddyy.observation:datasource-micrometer-opentelemetry", version.ref = "datasource-micrometer" }
 
 # --- Veritabanı (ADR-0022, sürüm BOM'dan gelir) ---
 # JDBC, HikariCP bağlantı havuzu, DataSource sağlık denetimi. Servislerde data-jpa starter'ı bunu da getirir; integrationTest

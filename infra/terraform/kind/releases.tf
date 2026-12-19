@@ -57,6 +57,7 @@ resource "helm_release" "infra" {
     postgres    = { initScript = file("${local.root}/infra/postgres/init/10-service-schemas.sh") }
     redis       = { startScript = file("${local.root}/infra/redis/start.sh") }
     keycloak    = { realm = file("${local.root}/infra/keycloak/reservation-realm.json") }
+    otel        = { collectorConfig = file("${local.root}/infra/otel/collector.yaml") }
     chartDigest = local.chart_digest.infra
   })]
 

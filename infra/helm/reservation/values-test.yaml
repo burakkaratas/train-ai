@@ -10,6 +10,8 @@ global:
     url: jdbc:postgresql://postgres:5432/reservation
   redis:
     host: redis
+  tracing:
+    endpoint: http://otel-collector:4318
 api-gateway:
   replicaCount: 2
 inventory-service:

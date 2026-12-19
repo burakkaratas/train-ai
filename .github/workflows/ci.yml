@@ -383,6 +383,11 @@ jobs:
       - name: Chart'lar
         run: infra/k8s/check-charts.sh
 
+      # Collector'ın kendi doğrulaması (ADR-0056): bileşen adları, OTTL ifadeleri, boru hattı. İmaj chart'ın değerinden:
+      # compose, Helm ve CI aynı sürüm.
+      - name: Collector yapılandırması
+        run: infra/otel/validate.sh
+
       # Depo: chart'lar test ortamının değerleriyle render edilir (config.yaml); bağımlılıklar bir önceki adımda.
       - name: Trivy yapılandırma ve sır taraması
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -558,8 +563,13 @@ jobs:
           terraform apply -input=false -no-color kind.tfplan
           echo "Cluster ve sistem $(( $(date +%s) - start )) saniyede hazır" >> "$GITHUB_STEP_SUMMARY"
 
+      # Tempo'nun API'si cluster dışına açık değil: smoke'un iz denetimi için port-forward (ADR-0056).
       - name: Smoke test
-        run: infra/smoke/smoke.sh
+        run: |
+          kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
+          trap 'kill %1' EXIT
+          for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && break; sleep 1; done
+          infra/smoke/smoke.sh
 
       - name: Kesinti testi
         run: infra/k8s/disruption.sh

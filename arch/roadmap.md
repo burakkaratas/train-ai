@@ -149,11 +149,19 @@ image ve CRaC 06.10. Kabul edilmiş ADR'lerde geçen "step-06.4" JVM adımıdır
 | `step-05.15` | | Güvenlik anahtarı kaynakta: inventory teklifte `providerId` döner, booking ve payment `provider_id` tutar (göç ve doldurma); sözleşmeler ve OpenAPI yalnızca ekleme; raporlamanın sağlayıcı kapsamı (step-14) servisler arası birleştirmeye muhtaç kalmaz |
 | `step-05.16` | | Bağımlılık kilitleme ve doğrulama: Gradle dependency locking (`gradle.lockfile`) ya da dependency verification (`gradle/verification-metadata.xml`, checksum ve PGP), build-logic'ten sekiz build'de; Dependabot uyumu; Sonar'ın `text:S8569` istisnası (step-05.14) kalkar, OSV-Scanner seçeneği yeniden değerlendirilir (ADR-0021) |
 
+## step-06: Gözlemlenebilirlik
+
+step-06.1 step-05.15 ve step-05.16'dan önce yapıldı (2026-12-19): izler, sonraki adımların (metrikler, APM, JVM ölçümleri)
+tabanı.
+
+| Tag | ADR | İçerik |
+|---|---|---|
+| `step-06.1` | 0056 İzler, Collector, LGTM | İzler Spring Boot'un OpenTelemetry starter'ıyla (Micrometer Observation, OTel SDK'sı, OTLP), ajan yok; platform-starter'da `spring-boot-starter-opentelemetry` ve `TracingDefaultsEnvironmentPostProcessor`: adres `OTEL_EXPORTER_OTLP_ENDPOINT` (`dev`'de `localhost:4318`), örnekleme ebeveyne göre (`dev`/`test` 1.0, profilsiz ve `prod` 0.1, Helm values ezebilir), kaynak öznitelikleri (`service.namespace`, `deployment.environment.name`); aynı değişken metrik ve log adresini de doldurduğu için ikisinin dışa aktarımı kapalı (step-06.4, step-06.2). JDBC span'leri datasource-micrometer 2.3.1 (build-logic `reservation.persistence`; OTel modülü `optional`, eklenmeyince sorgu metni temizlenmeden yazılıyordu), Redis span'leri Lettuce'un gözleminden; sağlık yoklamaları ve ebeveynsiz sorgular (Quartz'ın küme kaydı) gözlenmez (platformun iki `ObservationPredicate`'i; Collector'da yoklamanın sunucu span'ini atmak yarım iz bırakıyordu). Servis → OpenTelemetry Collector (contrib 0.167.0, `infra/otel/collector.yaml`, CI'da `validate`) → Grafana LGTM 0.44.0 (Tempo); compose ve kind (`reservation-infra` chart'ı, Terraform `file()`). Testler: `AbstractTracingIT` (bellekte: servis çağrısı tek iz, ebeveyne göre örnekleme, kaynak, yoklama iz değil), `AbstractDataTracingIT` (sorgu ve Redis span'i); smoke ödemenin izini Tempo'nun API'sinden okur (dört servis, PostgreSQL, Redis). Yan bulgu: kesinti testindeki `\| head -1` iki kopyada SIGPIPE ile düşüyordu |
+
 ## Sonraki adımlar
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-06.1 | Distributed tracing: OpenTelemetry, tek OTel Collector, Grafana LGTM (compose); örnekleme oranı ortam başına | Trace doğrulama |
 | step-06.2 | Log taşıma: stdout'taki ECS JSON'u Collector okur, maskeler, OTLP ile Loki'ye gönderir (ELK değil: OIDC SSO ücretli, en ağır seçenek); Grafana'ya Keycloak ile giriş, logdan ize bağlantı, saklama süreleri | Loki'de 30 saniyede bulunan 500 satırı, redaction testi |
 | step-06.3 | Loglama standartları: seviye tablosu (ERROR yalnızca ele alınmamış 5xx), sabit İngilizce mesaj, `event.action`/`event.outcome`, OWASP güvenlik olayı adları, alan sözlüğü, yasak alanlar, log türleri (denetim kaydı log değil) | `StructuredLoggingIT` JSON Schema, Error Prone (`errorprone-slf4j`), ArchUnit loglama kuralları |
 | step-06.4 | Metrikler (#52): Spring Boot Actuator ve Micrometer 1.18 (Spring Boot 4.2.0'ın yönettiği sürüm; Prometheus istemcisi 1.10), `/actuator/prometheus` yönetim portunda ve yalnızca cluster içinde; Prometheus 3.x toplar (scrape; OTLP ile itme alternatifi değerlendirilir), Grafana 13 panoları chart'la; platform-starter'da ortak etiketler (servis, ortam, kopya), histogram ve SLO kovaları, kardinalite sınırı, iz ile metrik bağı (exemplar); JVM, HTTP, HikariCP, Redis ve iş metrikleri (rezervasyon, ödeme) | Grafana'da pano, Gatling altında metrik doğrulama; kır ve gör: yüksek kardinaliteli etiket, uç nokta dışarı açılınca güvenlik testi |

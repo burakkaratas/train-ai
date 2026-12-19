@@ -25,6 +25,16 @@ data:
   {{- if .Values.redis }}
   SPRING_DATA_REDIS_HOST: {{ required "global.redis.host gerekli" ($global.redis | default dict).host | quote }}
   {{- end }}
+  {{- with $global.tracing }}
+  # İzler (ADR-0056): Collector'ın adresi (Spring Boot /v1/traces ekler) ve ortamın örnekleme oranı. Oran verilmezse
+  # platformun profil değeri: dev ve test her istek, prod yüzde 10.
+  {{- with .endpoint }}
+  OTEL_EXPORTER_OTLP_ENDPOINT: {{ . | quote }}
+  {{- end }}
+  {{- with .samplingProbability }}
+  MANAGEMENT_TRACING_SAMPLING_PROBABILITY: {{ . | quote }}
+  {{- end }}
+  {{- end }}
   {{- range $name, $value := .Values.env }}
   {{ $name }}: {{ tpl (toString $value) $ | quote }}
   {{- end }}

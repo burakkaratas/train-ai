@@ -5,11 +5,16 @@
 #   infra/smoke/smoke.sh
 #
 # Akış: token (Keycloak) -> kaynak ve etkinlik (sağlayıcı) -> adet tutması -> rezervasyon -> reddedilen ödeme ->
-# ödeme -> aynı anahtarla tekrar -> satış inventory'de. Her adım durum kodunu ve yanıttaki alanı denetler; ilk
-# uyuşmazlıkta isteği, yanıtı yazar ve 1 ile çıkar. Gereken araçlar: bash, curl, jq.
+# ödeme -> aynı anahtarla tekrar -> satış inventory'de -> ödemenin izi Tempo'da (ADR-0056). Her adım durum kodunu ve
+# yanıttaki alanı denetler; ilk uyuşmazlıkta isteği, yanıtı yazar ve 1 ile çıkar. Gereken araçlar: bash, curl, jq.
+#
+# İz: ödeme isteği bilinen bir traceparent'la gider (örneklenmiş). Gateway izi sürdürür; booking, payment ve inventory
+# aynı izin altında span yazar. Betik izi Tempo'nun API'sinden (TEMPO_URL) okur ve beklenen servisleri ve span'leri arar.
+# TEMPO_URL boşsa iz denetimi atlanır.
 set -euo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8080}"
+TEMPO_URL="${TEMPO_URL-http://localhost:3200}"
 TOKEN_URL="${TOKEN_URL:-http://localhost:8180/realms/reservation/protocol/openid-connect/token}"
 
 RESPONSE="$(mktemp)"
@@ -26,14 +31,17 @@ fail() {
   exit 1
 }
 
-# call <yöntem> <yol> <token> <beklenen durum> [gövde] [ek başlık]
+# call <yöntem> <yol> <token> <beklenen durum> [gövde] [ek başlık...]
 # Yanıt $RESPONSE'ta, başlıklar $HEADERS'ta.
 call() {
-  local method="$1" path="$2" token="$3" expected="$4" body="${5:-}" extra="${6:-}"
+  local method="$1" path="$2" token="$3" expected="$4" body="${5:-}" extra=("${@:6}")
   local args=(-sS -o "$RESPONSE" -D "$HEADERS" -w '%{http_code}' -X "$method"
     -H "Authorization: Bearer $token" -H 'Accept: application/json')
   [[ -n "$body" ]] && args+=(-H 'Content-Type: application/json' -d "$body")
-  [[ -n "$extra" ]] && args+=(-H "$extra")
+  local header
+  for header in "${extra[@]}"; do
+    [[ -n "$header" ]] && args+=(-H "$header")
+  done
   local status
   status="$(curl "${args[@]}" "$GATEWAY_URL$path")"
   [[ "$status" == "$expected" ]] || fail "$method $path: durum $status, beklenen $expected"
@@ -95,7 +103,10 @@ call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 422 '{"paymentMetho
 expect .errorCode BKG-BUS-0005 "yetersiz bakiye reddedildi"
 
 KEY="$(new_key)"
-call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 200 '{"paymentMethod":"card"}' "Idempotency-Key: $KEY"
+# W3C traceparent: 00-<iz, 32 hex>-<ebeveyn span, 16 hex>-01 (örneklenmiş).
+TRACE_ID="$(od -An -N16 -tx1 /dev/urandom | tr -d " \n")"
+call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 200 '{"paymentMethod":"card"}' "Idempotency-Key: $KEY" \
+  "traceparent: 00-$TRACE_ID-$(od -An -N8 -tx1 /dev/urandom | tr -d " \n")-01"
 expect .status CONFIRMED "ödendi"
 PAYMENT_ID="$(jq -er .paymentId "$RESPONSE")"
 
@@ -105,5 +116,32 @@ expect .paymentId "$PAYMENT_ID" "aynı anahtarla tekrar aynı ödemeyi döndü"
 
 call GET "/api/v1/events/$EVENT_ID/sections/SAHA/availability" "$CUSTOMER" 200
 expect .available 8 "satış inventory'de (10 yerden 8'i boş)"
+
+if [[ -n "$TEMPO_URL" ]]; then
+  echo "Ödemenin izi ($TEMPO_URL, $TRACE_ID)"
+  # Span'ler toplu gönderilir (servis 5 saniye, Collector 2 saniye bekler): iz birkaç saniye sonra tamamlanır.
+  # Tempo'nun yanıtı OTLP JSON'u: servis adı kaynak özniteliğinde, veritabanı span'in özniteliğinde.
+  EXPECTED_SERVICES="api-gateway booking-service inventory-service payment-service"
+  for _ in $(seq 1 30); do
+    if curl -sSf -o "$RESPONSE" -H 'Accept: application/json' "$TEMPO_URL/api/traces/$TRACE_ID" 2>/dev/null; then
+      services="$(jq -r '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
+      [[ "$services" == "$EXPECTED_SERVICES" ]] && break
+    fi
+    sleep 2
+  done
+  expect '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique | join(" ")' \
+    "$EXPECTED_SERVICES" "tek iz dört serviste"
+  expect '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | index("postgresql") != null' \
+    true "PostgreSQL sorguları izde"
+  expect '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | index("redis") != null' \
+    true "Redis komutları izde"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length >= 4' true "dört sunucu span'i"
+  # Ölçüm, denetim değil: servis başına span sayısı.
+  spans="$(jq -r '[.. | objects | select(has("resource") and has("scopeSpans"))
+    | {service: ([.resource.attributes[]? | select(.key == "service.name") | .value.stringValue] | first),
+       count: ([.scopeSpans[].spans[]?] | length)}]
+    | group_by(.service) | map("\(.[0].service)=\(map(.count) | add)") | join(" ")' "$RESPONSE" 2>/dev/null || true)"
+  echo "  span'ler: ${spans:-?}"
+fi
 
 echo "Smoke test geçti."

@@ -14,6 +14,7 @@ locals {
       "docker.io/envoyproxy/envoy:distroless-v1.40.2",
     ],
     [for component in ["postgres", "redis", "keycloak", "keycloakDb"] : local.infra_values[component].image],
+    [local.infra_values.otel.collectorImage, local.infra_values.otel.lgtmImage],
   ))
 
   # İmajın etiketi kimliğinden: imaj değişince etiket değişir, Helm kopyaları yeniler ("latest" ile yenilemezdi).

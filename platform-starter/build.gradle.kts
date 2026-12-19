@@ -14,9 +14,9 @@ dependencies {
     api(libs.spring.boot.starter.restclient)
     // ADR-0015: OpenAPI belgesi (/v3/api-docs) ve Swagger UI. api: servis ayrıca eklemez, belge ayarları da buradan gelir.
     api(libs.springdoc.openapi.starter.webmvc.ui)
-    // ADR-0016: hata yanıtındaki traceId. api: servisler ayrıca eklemez; loglara da aynı traceId girer.
-    api(libs.spring.boot.micrometer.tracing.opentelemetry)
-    api(libs.micrometer.tracing.bridge.otel)
+    // ADR-0016, ADR-0056: izler. Hata yanıtındaki ve loglardaki traceId aynı; izler OTLP ile Collector'a gider (ayarlar
+    // TracingDefaultsEnvironmentPostProcessor'da). api: servisler ayrıca eklemez.
+    api(libs.spring.boot.starter.opentelemetry)
     // ADR-0017: Bean Validation beş projede de var ve alan mesajları aynı hata kataloğundan, isteğin dilinde gelir.
     api(libs.spring.boot.starter.validation)
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
@@ -81,6 +81,8 @@ dependencies {
     testFixturesCompileOnly(libs.spring.boot.starter.flyway)
     testFixturesApi(libs.spring.boot.starter.webmvc.test)
     testFixturesApi(libs.spring.boot.resttestclient)
+    // ADR-0056: iz testi (AbstractTracingIT) span'leri bellekte toplar.
+    testFixturesApi(libs.opentelemetry.sdk.testing)
     testFixturesImplementation(libs.jspecify)
 }
 

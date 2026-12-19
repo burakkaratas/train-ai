@@ -16,6 +16,10 @@ global:
     url: ""
   redis:
     host: ""
+  # İzler (ADR-0056): Collector'ın adresi ve örnekleme oranı (0.0-1.0). Boşsa iz dışarı gitmez, oran profilden.
+  tracing:
+    endpoint: ""
+    samplingProbability: ""
   # HTTPRoute'ların bağlandığı Gateway (aynı namespace'te).
   gateway:
     name: reservation
