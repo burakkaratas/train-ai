@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-19
 decision-makers: [proje ekibi]
 ---
@@ -87,7 +87,7 @@ tek seçenek. Sorunu gizlemez, servis kodu gerektirmez.
 
 * kind, ilk kurulum: on kopyanın ısınması 2,6–7,5 saniye (hepsinde "token alındı, 3 istekten 3 yanıt"); smoke 15
   saniyeden 8,6 saniyeye.
-* CI'daki `kubernetes (kind)` işi.
+* CI'daki `kubernetes (kind)` işi: yeşil (`7127b8f`), soğuk kopyanın 502'si yok.
 
 Ölçümün bulduğu: ısınmasız turlardaki 500, gövde okunurken dolan süreden. Spring onu `ResourceAccessException`
 değil `RestClientException` olarak atar, handler tanımaz. Bu kararın konusu değil. Düzeltmesi (istemci hatası kaynağında
