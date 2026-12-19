@@ -40,6 +40,18 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule CASE_CONVERSION_NAMES_A_LOCALE = ReservationArchitectureRules.CASE_CONVERSION_NAMES_A_LOCALE;
 
+    @ArchTest
+    static final ArchRule ONE_EXCEPTION_HANDLER_FOR_EXPLICIT_TYPES =
+            ReservationArchitectureRules.ONE_EXCEPTION_HANDLER_FOR_EXPLICIT_TYPES;
+
+    @ArchTest
+    static final ArchRule SPRING_CLIENT_ERRORS_ARE_TRANSLATED_AT_THE_SOURCE =
+            ReservationArchitectureRules.SPRING_CLIENT_ERRORS_ARE_TRANSLATED_AT_THE_SOURCE;
+
+    @ArchTest
+    static final ArchRule CONCURRENCY_ERRORS_ARE_TRANSLATED_AT_THE_TRANSACTION =
+            ReservationArchitectureRules.CONCURRENCY_ERRORS_ARE_TRANSLATED_AT_THE_TRANSACTION;
+
     /**
      * Test yardımcıları (testFixtures) üretim kodu değildir; DoNotIncludeTests onları tanımaz. Bu projenin kendi test
      * classpath'inde klasör olarak değil jar olarak gelirler: {@code build/libs/platform-starter-test-fixtures.jar}.

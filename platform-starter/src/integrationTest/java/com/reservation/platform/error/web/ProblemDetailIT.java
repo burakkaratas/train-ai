@@ -99,6 +99,18 @@ class ProblemDetailIT {
         assertThat(body.toString()).doesNotContain("10.0.0.7");
     }
 
+    /**
+     * Handler Spring'in istemci tiplerini tanımaz (ADR-0053): çevrilmeden gelen hata beklenmeyen hatadır, 500. Bu bir
+     * çeviri eksiğidir; mimari kural ({@code SPRING_CLIENT_ERRORS_ARE_TRANSLATED_AT_THE_SOURCE}) onu build'de yakalar.
+     */
+    @Test
+    void anUntranslatedClientErrorIsUnexpected() {
+        Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/untranslated", "orhan", 500);
+
+        assertThat(body).containsEntry("errorCode", "PLT-SYS-0001");
+        assertThat(body.toString()).doesNotContain("10.0.0.7");
+    }
+
     @Test
     void codeMissingFromCatalogFallsBackToTheCode() {
         assertThat(problem(HttpMethod.GET, "/api/v1/errors/unknown-code", "orhan", 400))

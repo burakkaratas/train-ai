@@ -80,7 +80,8 @@ class BookingController {
     @ApiResponse(
             responseCode = "502",
             description =
-                    "inventory'ye ulaşılamıyor (`PLT-API-0001`) ya da beklenmeyen bir hata döndü (`PLT-API-0002`)")
+                    "inventory'ye ulaşılamıyor (`PLT-API-0001`), beklenmeyen bir hata döndü (`PLT-API-0002`) ya da"
+                            + " yanıtı okunamadı (`PLT-API-0003`)")
     ResponseEntity<BookingResponse> place(@Valid @RequestBody PlaceBookingRequest request, AuthenticatedUser user) {
         Placement placement = commands.place(request.hold(), user.id());
         BookingResponse body = BookingResponse.from(placement.booking(), clock.instant());
@@ -119,7 +120,8 @@ class BookingController {
     @ApiResponse(
             responseCode = "502",
             description = "Ödeme sağlayıcısına ulaşılamıyor (`BKG-API-0001`); payment ya da inventory'ye ulaşılamıyor"
-                    + " (`PLT-API-0001`) ya da beklenmeyen bir hata döndü (`PLT-API-0002`). Aynı anahtarla yeniden"
+                    + " (`PLT-API-0001`), beklenmeyen bir hata döndü (`PLT-API-0002`) ya da yanıtı okunamadı"
+                    + " (`PLT-API-0003`). Aynı anahtarla yeniden"
                     + " denemek güvenli.")
     ResponseEntity<BookingResponse> pay(
             @PathVariable UUID id,

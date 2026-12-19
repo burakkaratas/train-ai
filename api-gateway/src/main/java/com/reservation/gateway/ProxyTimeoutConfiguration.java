@@ -38,6 +38,8 @@ class ProxyTimeoutConfiguration {
         var factory = factoryBuilder
                 .getIfAvailable(ClientHttpRequestFactoryBuilder::detect)
                 .build(settings.withReadTimeout(readTimeout));
-        return new RestClientProxyExchange(builder.requestFactory(factory).build(), properties);
+        // ADR-0053: ulaşılamama ve okunamayan yanıt proxy'nin kendisinde ApiCallException olur.
+        return new TranslatingProxyExchange(
+                new RestClientProxyExchange(builder.requestFactory(factory).build(), properties));
     }
 }

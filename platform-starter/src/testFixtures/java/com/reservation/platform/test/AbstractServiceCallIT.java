@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.platform.error.ApiCallException;
+import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.RemoteError;
 import com.reservation.platform.test.ServiceCallTestConfiguration.Caller;
 import com.reservation.platform.test.ServiceCallTestConfiguration.SelfClient;
@@ -21,7 +22,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
-import org.springframework.web.client.ResourceAccessException;
 
 /**
  * Servisler arası çağrı (ADR-0041). Her serviste tek satırlık bir alt sınıfla çalışır:
@@ -144,15 +144,76 @@ public abstract class AbstractServiceCallIT {
     /**
      * Yavaş servis beklenmez: platformun okuma zaman aşımı (2 saniye). Grubun kendi ayarı değil, genel ayar: gateway'de
      * Spring Cloud Gateway bütün {@code RestClient}'lara genel ayardan kurulan istek fabrikasını koyar, grup ayarı
-     * orada geçmez (ADR-0041).
+     * orada geçmez (ADR-0041). Spring'in {@code ResourceAccessException}'ı çağırana ulaşmaz: istemci onu kaynağında
+     * platformun tipine çevirir (ADR-0053).
      */
     @Test
     void aSlowServiceIsNotWaitedFor() {
         long start = System.nanoTime();
 
-        assertThatThrownBy(self::slow).isInstanceOf(ResourceAccessException.class);
+        assertThatThrownBy(self::slow).satisfies(AbstractServiceCallIT::isUnreachable);
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(SLOW_MILLIS));
+    }
+
+    /**
+     * Gövdesi geciken yanıt da beklenmez ve ulaşılamamakla aynıdır. Spring bu hatayı {@code ResourceAccessException}
+     * olarak değil, gövdeyi çözemeyen bir {@code RestClientException} olarak atar; ayrım altındaki {@link IOException}
+     * ile yapılır (ADR-0053).
+     */
+    @Test
+    void aStalledBodyIsNotWaitedFor() {
+        long start = System.nanoTime();
+
+        assertThatThrownBy(self::stalledBody)
+                .satisfies(AbstractServiceCallIT::isUnreachable)
+                .hasRootCauseInstanceOf(IOException.class);
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(SLOW_MILLIS));
+    }
+
+    /** Kullanıcı 500 değil 502 alır: bağımlı servis zamanında yanıt veremedi (ADR-0051'in bulgusu). */
+    @Test
+    void aStalledBodyIsABadGateway() {
+        expectBadGateway("/relay-stalled-body", PlatformErrorCodes.DOWNSTREAM_UNREACHABLE);
+    }
+
+    /** Okunamayan yanıt ayrı bir koddur: karşı servis ayakta ama sözleşmeye uymuyor (ADR-0053). */
+    @Test
+    void aGarbledResponseIsInvalid() {
+        assertThatThrownBy(self::garbled)
+                .isInstanceOfSatisfying(
+                        ApiCallException.class,
+                        failed -> assertThat(failed)
+                                .extracting(ApiCallException::code, ApiCallException::remote)
+                                .containsExactly(PlatformErrorCodes.DOWNSTREAM_RESPONSE_INVALID, null));
+    }
+
+    /** Kullanıcı için okunamayan yanıt da 502'dir; kod ayrıdır. */
+    @Test
+    void aGarbledResponseIsABadGateway() {
+        expectBadGateway("/relay-garbled", PlatformErrorCodes.DOWNSTREAM_RESPONSE_INVALID);
+    }
+
+    private static void isUnreachable(Throwable failure) {
+        assertThat(failure)
+                .isInstanceOfSatisfying(
+                        ApiCallException.class,
+                        failed -> assertThat(failed)
+                                .extracting(ApiCallException::code, ApiCallException::remote)
+                                .containsExactly(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, null));
+    }
+
+    private void expectBadGateway(String path, String code) {
+        client.get()
+                .uri(ServiceCallTestConfiguration.PATH + path)
+                .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("ayse")))
+                .exchange()
+                .expectStatus()
+                .isEqualTo(502)
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo(code);
     }
 
     private static int freePort() {

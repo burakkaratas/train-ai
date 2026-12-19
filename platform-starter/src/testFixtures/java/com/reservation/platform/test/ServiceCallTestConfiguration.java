@@ -5,8 +5,11 @@ import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.security.AuthenticatedService;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.client.annotation.ClientRegistrationId;
@@ -51,6 +54,12 @@ public class ServiceCallTestConfiguration {
 
         @GetExchange("/slow")
         void slow();
+
+        @GetExchange("/stalled-body")
+        Caller stalledBody();
+
+        @GetExchange("/garbled")
+        Caller garbled();
     }
 
     /**
@@ -89,11 +98,48 @@ public class ServiceCallTestConfiguration {
             Thread.sleep(AbstractServiceCallIT.SLOW_MILLIS);
         }
 
+        /**
+         * Başlıklar ve gövdenin yarısı hemen, kalanı okuma süresinden sonra: ısınmamış bir kopyada görülen durum
+         * (ADR-0051). İstemci gövdeyi okurken süre dolar; Spring bunu {@code ResourceAccessException} olarak değil,
+         * gövdeyi çözemeyen bir {@code RestClientException} olarak atar, altında {@code IOException} vardır.
+         */
+        @GetMapping("/stalled-body")
+        @PreAuthorize("hasRole('SERVICE')")
+        public void stalledBody(HttpServletResponse response) throws IOException, InterruptedException {
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.getWriter().write("{\"clientId\":\"");
+            response.flushBuffer();
+            Thread.sleep(AbstractServiceCallIT.SLOW_MILLIS);
+            response.getWriter().write("late\",\"tokenId\":\"late\"}");
+        }
+
+        /** Yanıt zamanında ve tam gelir ama JSON değildir: okunamayan yanıt, altında {@code IOException} yoktur. */
+        @GetMapping("/garbled")
+        @PreAuthorize("hasRole('SERVICE')")
+        public void garbled(HttpServletResponse response) throws IOException {
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.getWriter().write("{\"clientId\": not-json}");
+        }
+
         /** Kullanıcının isteği servisi çağırır; servisin hatası yakalanmaz, platforma kalır. */
         @GetMapping("/relay")
         @PreAuthorize("hasRole('CUSTOMER')")
         public void relay() {
             self.conflict();
+        }
+
+        /** Kullanıcının isteği gövdesi geciken servisi çağırır; hata platforma kalır. */
+        @GetMapping("/relay-stalled-body")
+        @PreAuthorize("hasRole('CUSTOMER')")
+        public Caller relayStalledBody() {
+            return self.stalledBody();
+        }
+
+        /** Kullanıcının isteği okunamayan yanıt veren servisi çağırır; hata platforma kalır. */
+        @GetMapping("/relay-garbled")
+        @PreAuthorize("hasRole('CUSTOMER')")
+        public Caller relayGarbled() {
+            return self.garbled();
         }
     }
 }

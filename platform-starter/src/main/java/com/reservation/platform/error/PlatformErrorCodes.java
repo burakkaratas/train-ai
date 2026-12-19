@@ -45,9 +45,18 @@ public final class PlatformErrorCodes {
     /** Token geçerli ama rol yetmiyor (403). Sahiplik reddi servisin kendi kodudur. */
     public static final String ACCESS_DENIED = "PLT-SEC-0002";
 
+    /**
+     * Bağımlı servise ulaşılamadı ya da zamanında yanıt vermedi (502, ADR-0053): bağlantı reddi, bağlanma, başlık ya da
+     * gövde okuma süresi, kopan bağlantı. Yeniden denemek anlamlı.
+     */
     public static final String DOWNSTREAM_UNREACHABLE = "PLT-API-0001";
     /** Bağımlı servis bir hata yanıtı döndü ve çağıran onu kendi kararına çevirmedi (502, ADR-0041). */
     public static final String DOWNSTREAM_REJECTED = "PLT-API-0002";
+    /**
+     * Bağımlı servis yanıt verdi ama yanıt okunamadı (502, ADR-0053): bozuk JSON, beklenmeyen içerik türü ya da gövde.
+     * Sözleşme hatası; yeniden denemek aynı yanıtı getirir.
+     */
+    public static final String DOWNSTREAM_RESPONSE_INVALID = "PLT-API-0003";
 
     /** Yakalanmamış her exception. */
     public static final String UNEXPECTED = "PLT-SYS-0001";

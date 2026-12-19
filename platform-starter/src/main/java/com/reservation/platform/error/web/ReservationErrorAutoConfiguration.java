@@ -7,12 +7,10 @@ import com.reservation.platform.i18n.ReservationI18nAutoConfiguration;
 import io.micrometer.tracing.Tracer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.LocaleResolver;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -42,20 +40,6 @@ public final class ReservationErrorAutoConfiguration {
     @Bean
     ReservationExceptionHandler reservationExceptionHandler(ProblemFactory problems, LocaleResolver localeResolver) {
         return new ReservationExceptionHandler(problems, localeResolver);
-    }
-
-    /**
-     * Eşzamanlı değişiklik: 409 (ADR-0028). Yalnızca {@code spring-tx} olan serviste: ad ile koşul, sınıf yüklenmeden
-     * değerlendirilir.
-     */
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(name = "org.springframework.dao.ConcurrencyFailureException")
-    static class ConcurrencyErrorConfiguration {
-
-        @Bean
-        ConcurrencyExceptionHandler reservationConcurrencyExceptionHandler(ReservationExceptionHandler handler) {
-            return new ConcurrencyExceptionHandler(handler);
-        }
     }
 
     @Bean

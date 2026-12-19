@@ -288,8 +288,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: inventory'ye ulaşılamıyor (`PLT-API-0001`) ya da beklenmeyen
-            bir hata döndü (`PLT-API-0002`)
+          description: "inventory'ye ulaşılamıyor (`PLT-API-0001`), beklenmeyen bir\
+            \ hata döndü (`PLT-API-0002`) ya da yanıtı okunamadı (`PLT-API-0003`)"
       summary: Bir tutmaya rezervasyon açar
       tags:
       - bookings
@@ -427,9 +427,10 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: Ödeme sağlayıcısına ulaşılamıyor (`BKG-API-0001`); payment
-            ya da inventory'ye ulaşılamıyor (`PLT-API-0001`) ya da beklenmeyen bir
-            hata döndü (`PLT-API-0002`). Aynı anahtarla yeniden denemek güvenli.
+          description: "Ödeme sağlayıcısına ulaşılamıyor (`BKG-API-0001`); payment\
+            \ ya da inventory'ye ulaşılamıyor (`PLT-API-0001`), beklenmeyen bir hata\
+            \ döndü (`PLT-API-0002`) ya da yanıtı okunamadı (`PLT-API-0003`). Aynı\
+            \ anahtarla yeniden denemek güvenli."
       summary: Rezervasyonu öder
       tags:
       - bookings

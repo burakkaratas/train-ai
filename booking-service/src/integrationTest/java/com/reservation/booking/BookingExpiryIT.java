@@ -175,6 +175,27 @@ class BookingExpiryIT {
         assertThat(payments.refunds(booking)).containsExactly(lost.id());
     }
 
+    /**
+     * Süre aşımı sırasında inventory yanıt vermiyor (satış okuma süresini aşıyor): iş vazgeçmez, kendini yeniden
+     * planlar (ADR-0053). Ulaşılamama kaynağında {@code ApiCallException}'a çevrilir; iş onu yakalar. Çevrilmeseydi
+     * Spring'in {@code ResourceAccessException}'ı işi düşürür, tek seferlik tetik silinir, rezervasyon açık kalırdı.
+     */
+    @Test
+    void anUnreachableInventoryDuringExpiryIsRetried() throws InterruptedException {
+        UUID hold = hold(Duration.ofSeconds(1));
+        inventory.slowSale(hold, true);
+        UUID booking = placed(hold);
+        FakePayment.Payment lost = payments.capturedWithoutReply(booking);
+
+        Thread.sleep(FakeInventory.SLOW_MILLIS + 1_000);
+
+        assertThat(stored(booking)).startsWith("PENDING_PAYMENT");
+        assertThat(trigger(booking)).as("iş kendini yeniden planladı").isPresent();
+
+        inventory.slowSale(hold, false);
+        assertThat(awaitClosed(booking)).isEqualTo("CONFIRMED " + lost.id());
+    }
+
     private static int freePort() {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();

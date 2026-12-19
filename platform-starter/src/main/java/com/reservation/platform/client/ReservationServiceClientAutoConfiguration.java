@@ -59,4 +59,14 @@ public final class ReservationServiceClientAutoConfiguration {
         return groups -> groups.forEachClient((group, client) ->
                 client.defaultStatusHandler(HttpStatusCode::isError, new RemoteProblemHandler(group.name(), json)));
     }
+
+    /**
+     * Ulaşılamama ve okunamayan yanıt da çağrının çıktığı yerde {@code ApiCallException} olur (ADR-0053): HTTP
+     * Interface'in adaptörü sarılır. Hata işleyicisi Spring'in istemci tiplerini tanımaz.
+     */
+    @Bean
+    RestClientHttpServiceGroupConfigurer reservationClientFailureConfigurer() {
+        return groups -> groups.forEachProxyFactory((group, factory) ->
+                factory.exchangeAdapterDecorator(adapter -> new TranslatingExchangeAdapter(adapter, group.name())));
+    }
 }

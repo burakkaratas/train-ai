@@ -1,5 +1,6 @@
 package com.reservation.platform.security;
 
+import com.reservation.platform.client.TranslatingExchangeAdapter;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
@@ -11,7 +12,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import java.net.ConnectException;
-import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,6 +28,12 @@ import org.springframework.web.client.ResourceAccessException;
 @RequestMapping("/api/v1/errors")
 @PreAuthorize("isAuthenticated()")
 class ErrorScenarioController {
+
+    private final LockedRows rows;
+
+    ErrorScenarioController(LockedRows rows) {
+        this.rows = rows;
+    }
 
     @GetMapping("/business/{reason}")
     String business(@PathVariable BusinessException.Reason reason) {
@@ -61,8 +67,19 @@ class ErrorScenarioController {
         throw new IllegalStateException("db password=hunter2");
     }
 
+    /**
+     * Bağımlı servise ulaşılamadı: Spring istemcisinin hatası çıktığı yerdeki çeviriden geçer (ADR-0053), handler
+     * yalnızca açık tipi görür.
+     */
     @GetMapping("/unreachable")
     String unreachable() {
+        throw TranslatingExchangeAdapter.translate(
+                "inventory", new ResourceAccessException("I/O error on GET request for http://10.0.0.7:8081/api"));
+    }
+
+    /** Çevrilmemiş bir Spring istemci hatası handler'a düşerse: çeviri eksiği, 500. */
+    @GetMapping("/untranslated")
+    String untranslated() {
         throw new ResourceAccessException("I/O error on GET request for http://10.0.0.7:8081/api");
     }
 
@@ -76,10 +93,13 @@ class ErrorScenarioController {
         return sample.name();
     }
 
-    /** Eşzamanlı değişiklik (ADR-0028), ör. satır kilidi beklenen sürede alınamadı. Ayrıntı yanıta sızmamalı. */
+    /**
+     * Eşzamanlı değişiklik (ADR-0028), ör. satır kilidi beklenen sürede alınamadı. Hata @Transactional bir bean'den
+     * çıkar, transaction sınırında açık tipe çevrilir (ADR-0053). Ayrıntı yanıta sızmamalı.
+     */
     @GetMapping("/concurrency")
     String concurrency() {
-        throw new CannotAcquireLockException("could not obtain lock on row in relation \"event\"");
+        return rows.lock();
     }
 
     /** Koşullu istek (ADR-0028): kaynağın güncel sürümü 3, değişince 4 olur. */

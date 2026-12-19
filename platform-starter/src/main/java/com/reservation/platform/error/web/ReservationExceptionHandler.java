@@ -36,7 +36,6 @@ import org.springframework.web.accept.MissingApiVersionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -57,6 +56,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  *       başlığını orada {@code BearerToken...} sınıfları yazar ({@link ProblemAuthenticationEntryPoint}).
  *   <li><b>Beklenmeyen her şey</b>: 500, genel bir mesaj ve traceId. Ayrıntı yalnızca loga gider.
  * </ul>
+ *
+ * <p>Tek handler (ADR-0053): dış kütüphanelerin hataları burada tanınmaz, çıktıkları yerde açık tipe çevrilir.
+ * Servis istemcisinin hataları {@code TranslatingExchangeAdapter}'da, gateway'in proxy'sininkiler gateway'de,
+ * veritabanının eşzamanlılık hataları transaction sınırında ({@code ConcurrencyTranslation}). Buraya çevrilmemiş bir
+ * Spring tipi düşerse 500 olur: o bir çeviri eksiğidir.
  *
  * <p>Dil (ADR-0017): her yanıt {@link LocaleResolver}'ın seçtiği dilde yazılır ve {@code Content-Language} başlığını
  * taşır. Loglar çevrilmez: log satırı kod ve İngilizce açıklamadır, kullanıcının dilinden bağımsızdır.
@@ -116,13 +120,6 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
     @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
     void leaveToSecurityChain(RuntimeException ex) {
         throw ex;
-    }
-
-    /** Bağımlı servise bağlanılamadı (gateway'den servise ya da servisten servise HTTP çağrısı). */
-    @ExceptionHandler(ResourceAccessException.class)
-    ResponseEntity<ProblemDetail> handleUnreachable(ResourceAccessException ex, HttpServletRequest request) {
-        logByStatus(ex, HttpStatus.BAD_GATEWAY, PlatformErrorCodes.DOWNSTREAM_UNREACHABLE);
-        return respond(HttpStatus.BAD_GATEWAY, PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, List.of(), request);
     }
 
     @ExceptionHandler(Exception.class)

@@ -66,6 +66,18 @@ public final class ReservationArchitectureRules {
     private static final String EXCEPTION_HANDLER = "org.springframework.web.bind.annotation.ExceptionHandler";
     private static final String REDIS_PACKAGE = "org.springframework.data.redis..";
     private static final Set<String> CASE_CONVERSIONS = Set.of("toUpperCase", "toLowerCase");
+    private static final String HTTP_EXCHANGE_ADAPTER = "org.springframework.web.service.invoker.HttpExchangeAdapter";
+    private static final String PROXY_EXCHANGE = "org.springframework.cloud.gateway.server.mvc.handler.ProxyExchange";
+    private static final String METHOD_INTERCEPTOR = "org.aopalliance.intercept.MethodInterceptor";
+    private static final String CONCURRENCY_FAILURE = "org.springframework.dao.ConcurrencyFailureException";
+    private static final String THE_EXCEPTION_HANDLER =
+            "com.reservation.platform.error.web.ReservationExceptionHandler";
+    /** Tek handler'ın işleyebildiği tipler (ADR-0053): bizimkiler, güvenlik zincirine bırakılanlar, son çare. */
+    private static final Set<String> HANDLED_TYPES = Set.of(
+            RESERVATION_EXCEPTION,
+            "org.springframework.security.access.AccessDeniedException",
+            "org.springframework.security.core.AuthenticationException",
+            "java.lang.Exception");
 
     private ReservationArchitectureRules() {}
 
@@ -283,6 +295,56 @@ public final class ReservationArchitectureRules {
             .because("hata biçimi tek yerde, platform-starter'da tanımlı (ADR-0016)");
 
     /**
+     * Tek hata işleyicisi (ADR-0053): {@code ReservationExceptionHandler}. Yalnızca açık tiplerimizi
+     * ({@code ReservationException}), güvenlik zincirine bırakılanları ve son çare {@code Exception}'ı işler. Dış bir
+     * kütüphanenin tipi için yöntem eklenmez; o tip çıktığı yerde açık tipe çevrilir. Spring MVC'nin kendi hataları
+     * {@code ResponseEntityExceptionHandler}'dan gelir, burada sayılmaz.
+     */
+    @ArchTest
+    public static final ArchRule ONE_EXCEPTION_HANDLER_FOR_EXPLICIT_TYPES = classes()
+            .that()
+            .resideInAPackage("com.reservation..")
+            .should(beTheOnlyHandlerOfExplicitTypes())
+            .allowEmptyShould(true)
+            .because("hangi hatanın hangi tipe düştüğü çeviri noktasında açık olur, handler'da örtük kalmaz"
+                    + " (ADR-0053)");
+
+    /**
+     * Spring'in HTTP istemci exception'larını ({@code org.springframework.web.client}) yalnızca çeviri noktaları tanır
+     * (ADR-0053): servis istemcisinin adaptörü ({@code HttpExchangeAdapter}, platform) ve gateway'in proxy'si
+     * ({@code ProxyExchange}). Servis kodu ve handler yalnızca {@code ApiCallException}'ı görür.
+     */
+    @ArchTest
+    public static final ArchRule SPRING_CLIENT_ERRORS_ARE_TRANSLATED_AT_THE_SOURCE = noClasses()
+            .that()
+            .resideInAPackage("com.reservation..")
+            .and()
+            .areNotAssignableTo(HTTP_EXCHANGE_ADAPTER)
+            .and()
+            .areNotAssignableTo(PROXY_EXCHANGE)
+            .should()
+            .dependOnClassesThat(resideInAPackage("org.springframework.web.client")
+                    .and(JavaClass.Predicates.assignableTo(Throwable.class)))
+            .allowEmptyShould(true)
+            .because("istemci hatası çağrının çıktığı yerde ApiCallException olur (ADR-0053)");
+
+    /**
+     * Veritabanının eşzamanlılık hatasını ({@code ConcurrencyFailureException} ve alt tipleri) yalnızca transaction
+     * sınırındaki çeviri tanır (ADR-0053): {@code @Transactional}'ı saran {@code MethodInterceptor}. Repository ya da
+     * servis onu yakalayıp kendi kararını vermez; istemci 409 alır ve yeniden dener (ADR-0028).
+     */
+    @ArchTest
+    public static final ArchRule CONCURRENCY_ERRORS_ARE_TRANSLATED_AT_THE_TRANSACTION = noClasses()
+            .that()
+            .resideInAPackage("com.reservation..")
+            .and()
+            .areNotAssignableTo(METHOD_INTERCEPTOR)
+            .should()
+            .dependOnClassesThat(JavaClass.Predicates.assignableTo(CONCURRENCY_FAILURE))
+            .allowEmptyShould(true)
+            .because("eşzamanlılık hatası transaction sınırında BusinessException olur (ADR-0053)");
+
+    /**
      * Türkçe locale tuzağı (ADR-0017): JVM'in dili Türkçeyse {@code "title".toUpperCase()} {@code "TİTLE"} döner.
      * Locale'siz çağrıyı derlemede Error Prone ({@code StringCaseLocaleUsage}) zaten yakalar; ama method reference'ı
      * ({@code map(String::toLowerCase)}) görmez. ArchUnit bytecode'a baktığı için ikisini de görür.
@@ -361,6 +423,42 @@ public final class ReservationArchitectureRules {
                 }
             }
         };
+    }
+
+    private static ArchCondition<JavaClass> beTheOnlyHandlerOfExplicitTypes() {
+        return new ArchCondition<>("be the only exception handler and handle only explicit types") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                if (javaClass.isMetaAnnotatedWith(CONTROLLER_ADVICE)
+                        && !javaClass.getName().equals(THE_EXCEPTION_HANDLER)) {
+                    events.add(SimpleConditionEvent.violated(
+                            javaClass, javaClass.getName() + ": tek handler ReservationExceptionHandler"));
+                }
+                for (JavaMethod method : javaClass.getMethods()) {
+                    if (method.isAnnotatedWith(EXCEPTION_HANDLER)) {
+                        handledTypes(method).stream()
+                                .filter(type -> !HANDLED_TYPES.contains(type.getName()))
+                                .forEach(type -> events.add(SimpleConditionEvent.violated(
+                                        method,
+                                        method.getFullName() + " " + type.getName()
+                                                + " işliyor: tip çıktığı yerde açık tipe çevrilmeli")));
+                    }
+                }
+            }
+        };
+    }
+
+    /** {@code @ExceptionHandler}'ın tipleri: açıkça yazılanlar, yoksa parametredeki exception. */
+    private static List<JavaClass> handledTypes(JavaMethod method) {
+        Object value =
+                method.getAnnotationOfType(EXCEPTION_HANDLER).get("value").orElse(new JavaClass[0]);
+        List<JavaClass> declared = value instanceof JavaClass[] types ? List.of(types) : List.of();
+        if (!declared.isEmpty()) {
+            return declared;
+        }
+        return method.getRawParameterTypes().stream()
+                .filter(type -> type.isAssignableTo(Throwable.class))
+                .toList();
     }
 
     private static ArchCondition<JavaClass> notHandleErrors() {
