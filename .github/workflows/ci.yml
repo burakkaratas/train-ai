@@ -1,10 +1,9 @@
 # Sürekli entegrasyon (ADR-0020): her push'ta ve her PR'da tek iş akışı. step-05.14'ten beri imaj, Trivy, smoke,
 # kurulum kodu, kind ve PR denetimleri (göçler, bağımlılık incelemesi) de burada; bir push'un sonucu tek koşuda.
 #
-#   sonar ──┬── build (sekiz build, adım adım)
-#           ├── image (beş servis) ──┬── smoke
-#           ├── config ──────────────┤
-#           └── terraform ───────────┴── kubernetes (kind)
+#   sonar ──┬── build (sekiz build, adım adım) ── image (beş servis) ──┬── smoke
+#           ├── config ────────────────────────────────────────────────┤
+#           └── terraform ─────────────────────────────────────────────┴── kubernetes (kind)
 #   PR'da ayrıca: migrations, dependency-review
 #
 # Ayrı kalanlar: dependency-graph ve dependency-submit (bağımlılık grafiği; yazma yetkisi PR kodu çalıştırmayan işte,
@@ -107,7 +106,10 @@ jobs:
           key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
       # Ayarlar sonar-project.properties'te; burada yalnızca makineye özgü yol. Tarayıcı CLI'ın imzası GPG ile doğrulanır
-      # (action'ın varsayılanı). PR'da Sonar yalnızca PR'ın değiştirdiği kodu değerlendirir ve PR'a yorum yazar.
+      # (action'ın varsayılanı). PR'da analiz PR analizi olarak gider: Sonar yalnızca PR'ın değiştirdiği kodun bulgularını
+      # kaydeder, değişmeyen Java dosyalarını hedef dalın önbelleğiyle atlar (sonar.java.skipUnchanged) ve PR'a yorum
+      # yazar. PR parametreleri açıkça verilir. Dal adı yalnızca token'ı gören PR'lardan gelir (fork ve Dependabot
+      # PR'larında bu iş atlanır).
       - name: SonarQube Cloud
         if: ${{ env.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
@@ -115,6 +117,7 @@ jobs:
           args: >-
             -Dsonar.java.libraries=${{ env.SONAR_JAVA_LIBRARIES }}
             -Dsonar.java.test.libraries=${{ env.SONAR_JAVA_LIBRARIES }}
+            ${{ github.event_name == 'pull_request' && format('-Dsonar.pullrequest.key={0} -Dsonar.pullrequest.branch={1} -Dsonar.pullrequest.base={2}', github.event.pull_request.number, github.head_ref, github.base_ref) || '' }}
 
       # Projenin kapısı: açık bir Blocker, High ya da Medium bulgu işi düşürür, build başlamaz. Ücretsiz planda özel kapı
       # Sonar'da kullanılamıyor; kural depoda (ADR-0055). Bulgular iş özetinde.
@@ -266,15 +269,17 @@ jobs:
   #   kubernetes      beş imaj kind cluster'ında: Terraform planı (iş özetinde), apply (test ortamı, iki kopya); aynı
   #                   smoke testi Gateway API üzerinden, ardından kesinti testi (infra/k8s/disruption.sh), destroy
   #
-  # step-05.14'e kadar ayrı bir iş akışıydı (image.yml) ve kalite kapısını beklemiyordu. Artık image, config ve
-  # terraform da sonar'ı bekler; build matrisiyle paralel çalışır.
+  # step-05.14'e kadar ayrı bir iş akışıydı (image.yml) ve ne kalite kapısını ne testleri bekliyordu. Artık image
+  # sekiz build'in hepsini bekler (imaj yalnızca testleri geçmiş koddan); Java'ya bağlı olmayan config ve terraform
+  # sonar'dan sonra build'lerle paralel çalışır.
   #
   # Trivy, trivy-action'ın tam commit SHA'sıyla çalışır. Mart 2026'da trivy-action'ın 77 etiketinden 76'sı zararlı
   # commit'lere taşındı (CVE-2026-33634); etiket değil SHA. Trivy'nin sürümü de sabit (action'ın varsayılanı değil,
   # TRIVY_VERSION). Kurallar depoda (infra/trivy/*.yaml): yerelde aynı komut aynı sonucu verir.
   image:
     name: image (${{ matrix.service }})
-    needs: sonar
+    # İmaj yalnızca testleri geçmiş koddan: bootBuildImage test çalıştırmaz (ADR-0049).
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:

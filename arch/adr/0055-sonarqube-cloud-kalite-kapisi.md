@@ -96,6 +96,11 @@ hiçbiri başlamaz.
    işlenmesini ve Sonar way'in sonucunu bekler, Sonar way düşerse iş düşer.
 4. `infra/sonar/quality-gate.sh`: projenin kapısı (bölüm 3). Bulgular iş özetinde bir tablo.
 
+PR'da analiz PR analizidir: tarayıcıya `sonar.pullrequest.key`, `branch` ve `base` açıkça verilir. Sonar yalnızca
+PR'ın değiştirdiği kodun bulgularını kaydeder; Java çözümleyicisi değişmeyen dosyaları hedef dalın analiz
+önbelleğiyle atlar ya da kısaltır (`sonar.java.skipUnchanged=true`; belge varsayılanı yazmadığı için açıkça). Derleme
+yine bütün build'lerdir: değişen dosyanın tip bilgisi bağımlı olduğu kodun sınıflarından gelir.
+
 v9.0.0 bu adımdan üç gün önce çıktı; projenin yedi günlük bekleme kuralı (Dependabot `cooldown`) nedeniyle v8.5.1.
 
 Token yoksa (Dependabot'un ve fork'ların PR'ları) analiz atlanır, iş geçer, build bekletilmez. Ana daldaki analiz
@@ -208,7 +213,7 @@ PR'da ayrıca dependency-review, Migrations, OpenAPI). image kalite kapısını 
 
 | İş akışı | İşler | Neden |
 |---|---|---|
-| `ci.yml` | `sonar`; ondan sonra `build` (sekiz), `image` (beş), `config`, `terraform`; `smoke`, `kubernetes`; PR'da `migrations`, `dependency-review` | bir push'un sonucu tek koşuda; imaj ve kurulum da kapıyı bekler |
+| `ci.yml` | `sonar`; ondan sonra `build` (sekiz), `config`, `terraform`; build'lerden sonra `image` (beş); `smoke`, `kubernetes`; PR'da `migrations`, `dependency-review` | bir push'un sonucu tek koşuda; imaj yalnızca kapıdan ve testlerden geçmiş koddan (`bootBuildImage` test çalıştırmaz) |
 | `dependency-graph.yml` | grafik, salt okuma | ayrı kalmalı: `dependency-review` PR'ın grafiğini bekler ve `workflow_run` bir iş akışı **bitince** tetiklenir. Grafik CI'ın içinde olsaydı gönderim bütün CI bitince olurdu; CI'ın içindeki inceleme onu beklerken zaman aşımına düşerdi |
 | `dependency-submit.yml` | grafiği gönderir, yazma yetkisi | ADR-0021'in güvenlik ayrımı: yazma token'ı PR'ın kodunu çalıştırmayan işte. Grafiği CI'ın kendi işinde göndermek tek koşu yapardı ama PR'ın Gradle betiklerini yazma token'ıyla çalıştırırdı; değerlendirildi, seçilmedi |
 | `openapi.yml` | kırıcı değişiklik (PR) | `breaking-change` etiketi eklenince yalnızca bu denetim yeniden çalışır, sekiz build ve kind değil |
@@ -224,7 +229,8 @@ zorunlu denetim adı yok).
 * İyi, çünkü kapı build'den önce: kalite sorunu olan bir commit dakikalarca test çalıştırmaz, imaj üretmez, cluster
   kurmaz.
 * İyi, çünkü bir push'un sonucu tek CI koşusunda; iş akışları listesinde push başına üç satır (önce dört, PR'da yedi).
-* Kötü, çünkü imaj ve kind işleri artık Sonar'ı da bekler: push'tan kind'ın bitişine kadar süre analiz kadar uzar.
+* Kötü, çünkü imaj ve kind işleri artık Sonar'ı ve sekiz build'i bekler: push'tan kind'ın bitişine kadar süre analiz ve en uzun
+  build kadar uzar (step-05.14'te 2 ve 6 dk).
 * İyi, çünkü kapının kuralı depoda; panoda değiştirilemez, değişikliği PR'da görünür.
 * Kötü, çünkü iki kapı var: projenin kuralı ve Sonar way. Sonar way yeni koddaki tekrar ya da gözden geçirilmemiş bir
   güvenlik noktası için de işi düşürür.

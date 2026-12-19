@@ -17,7 +17,7 @@ Karar: [ADR-0055](../adr/0055-sonarqube-cloud-kalite-kapisi.md) · Kapsam eşiğ
   yazıldı.
 * Build işinde her denetim kendi adımında: derleme, stil, mimari, sözleşme, testler, kapsam, mutasyon. Görevler
   build-logic'te (`compileAll`, `codeStyle`, `architectureTest`).
-* İmaj, Trivy, smoke, kurulum kodu, kind ve PR denetimleri de CI iş akışında ve kapıdan sonra. Push başına dört yerine
+* İmaj, Trivy, smoke, kurulum kodu, kind ve PR denetimleri de CI iş akışında ve kapıdan sonra; imaj sekiz build'in testlerinden de sonra (`bootBuildImage` test çalıştırmaz). Push başına dört yerine
   üç koşu, PR başına yedi yerine dört.
 
 ```text
@@ -89,7 +89,9 @@ SONAR_TOKEN=<token> SONAR_PULL_REQUEST=42 infra/sonar/quality-gate.sh    # PR
 ```
 
 Sayı sıfırdan büyükse betik 1 ile çıkar ve bulgular iş özetinde bir tablo olur. PR analizinde Sonar yalnızca PR'ın
-değiştirdiği kodun bulgularını kaydeder; ana dalda ise bütün koda bakılır.
+değiştirdiği kodun bulgularını kaydeder; ana dalda ise bütün koda bakılır. PR'da tarayıcı değişmeyen Java dosyalarını
+da hedef dalın analiz önbelleğiyle atlar (`sonar.java.skipUnchanged=true`); PR parametreleri (`sonar.pullrequest.*`)
+CI'da açıkça verilir.
 
 Sonar way de çalışmaya devam eder: tarayıcı sonucunu bekler (`sonar.qualitygate.wait=true`). Bu bekleme ayrıca gerekli,
 çünkü betik bulguları ancak analiz işlendikten sonra okuyabilir.
@@ -148,13 +150,12 @@ koşulu yok ve panoda yanıltıcı %0 görünmesin diye kapsam bütünüyle dı�
 ### Bir push, tek CI koşusu
 
 Önceden her push dört iş akışı başlatıyordu (CI, image, dependency-graph, dependency-submit), her PR yedi. image
-kapıyı beklemiyordu: Sonar düşse de imajlar üretiliyor, kind cluster'ı kuruluyordu. Şimdi `ci.yml` hepsini topluyor:
+ne kapıyı ne testleri bekliyordu: Sonar ya da bir test düşse de imajlar üretiliyor, kind cluster'ı kuruluyordu. Şimdi `ci.yml` hepsini topluyor:
 
 ```text
-sonar ──┬── build (sekiz build, adım adım)
-        ├── image (beş servis) ──┬── smoke
-        ├── config ──────────────┤
-        └── terraform ───────────┴── kubernetes (kind)
+sonar ──┬── build (sekiz build, adım adım) ── image (beş servis) ──┬── smoke
+        ├── config ────────────────────────────────────────────────┤
+        └── terraform ─────────────────────────────────────────────┴── kubernetes (kind)
 PR'da ayrıca: migrations, dependency-review
 ```
 
