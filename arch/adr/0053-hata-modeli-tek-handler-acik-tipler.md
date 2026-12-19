@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-19
 decision-makers: [proje ekibi]
 ---
@@ -198,7 +198,17 @@ Bu karar ADR-0016'nın `PLT-API-0001` satırındaki `ResourceAccessException` ba
 
 ### Doğrulama
 
-Doğrulama step-05.12'nin belgesinde (`arch/steps/step-05.12.md`).
+Ayrıntılar step-05.12'nin belgesinde (`arch/steps/step-05.12.md`).
+
+* `AbstractServiceCallIT`, beş serviste: yavaş servis ve gövdesi geciken yanıt `ApiCallException` `PLT-API-0001`
+  (2,0 saniyede, kök neden `IOException`), kullanıcıya 502 (önce 500 `PLT-SYS-0001`); bozuk JSON `PLT-API-0003`.
+* `BookingExpiryIT`: ulaşılamayan inventory'de süre işi kendini yeniden planlıyor. Eski kodda tetik silinmişti.
+* `ProxyFailureIT` (gateway): kapalı port ve yavaş servis 502 `PLT-API-0001`, servisin kendi 409'u olduğu gibi.
+* `ConcurrencyTranslationTest`: commit'te çıkan sürüm hatası 409. Kır ve gör: transaction advisor'ı dışa alınınca
+  hata çevrilmeden geçti.
+* Kır ve gör: dekoratörler kaldırılınca gateway'de 2, booking'de 7 test kırıldı; handler'a Spring tipi için yöntem
+  ve `CannotAcquireLockException` yakalaması eklenince üç kural da kırıldı.
+* CI (`d13976f`): build, imajlar, `kubernetes (kind)` ve smoke yeşil.
 
 ## Seçeneklerin Artıları ve Eksileri
 
