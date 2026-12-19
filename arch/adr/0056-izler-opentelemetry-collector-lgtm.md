@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-19
 decision-makers: [proje ekibi]
 ---
@@ -171,6 +171,9 @@ sınıflı fixture JUnit'in test keşfinde `NoClassDefFoundError` verdi.
 * Koşul raporu: OTLP iz exporter'ı kuruldu; log exporter'ı kurulmadı (`management.logging.export.otlp.enabled is false`).
 * `datasource-micrometer-opentelemetry` olmadan sorgu metni olduğu gibi span'e yazıldı (`jdbc.query[0]=select 'secret' ...`).
 * Collector'ın `validate`'i ve compose ile kind'daki Tempo denetimi CI'da (yerel ağ imajları indiremedi).
+* CI (5cb17c0) yeşil: kalite kapısı, build, imaj, Collector `validate`'i, Trivy. Ödemenin izi Tempo'da tek iz, dört servis,
+  PostgreSQL ve Redis span'leri; compose'da ve kind'da aynı: 75 span (gateway 7, booking 26, inventory 23, payment 19).
+  İlk kind kurulumunda LGTM açılmadı (root olmayan Tempo, `/var/tempo`); düzeltmeden sonra geçti.
 
 ## Seçeneklerin Artıları ve Eksileri
 

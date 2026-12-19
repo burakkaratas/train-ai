@@ -235,13 +235,33 @@ Bellekte (`TracingIT`, her serviste, yerel makinede):
 | Bir readiness yoklamasının izi (süzgeç kapalıyken) | 7 span: sunucu, 4 Spring Security, 2 JDBC bağlantısı |
 | Aynı yoklama, süzgeç açık | 0 span |
 | Collector'a ulaşılamazken (`localhost:1`), 7 test boyunca | 7/7 geçti; 1 `ERROR` satırı (`HttpExporter`, OpenTelemetry tekrarları kısar) |
-| Log ve metrik exporter'ı | kurulmadı (koşul raporu: `management.logging.export.otlp.enabled is false`) |
+| Log exporter'ı | kurulmadı (koşul raporu: `management.logging.export.otlp.enabled is false`) |
 
-compose ve kind'da smoke ödemenin izini Tempo'dan okur ve servis başına span sayısını yazar (CI günlüğü).
+Tempo'da, ödemenin izi (smoke, CI; compose ve kind aynı sonucu verdi):
+
+| Servis | Span |
+|---|---|
+| api-gateway | 7 |
+| booking-service | 26 |
+| inventory-service | 23 |
+| payment-service | 19 |
+| toplam, tek iz | 75 |
+
+```text
+Ödemenin izi (http://localhost:3200, 073d5c0bc44155daafdc99ddd73847ee)
+  ok  tek iz dört serviste
+  ok  PostgreSQL sorguları izde
+  ok  Redis komutları izde
+  ok  dört sunucu span'i
+  span'ler: api-gateway=7 booking-service=26 inventory-service=23 payment-service=19
+```
+
+CI (5cb17c0): 18 iş başarılı, 2 iş yalnızca PR'da çalışır. İlk iki koşu düştü: önce Sonar (bir testin doğrulaması
+yardımcı metodun içindeydi, `java:S2699`), sonra kind (aşağıda: root olmayan Tempo).
 
 **Yerel ağ notu:** Bu makinede Docker imaj çekimi saniyede 60 KB civarındaydı. Collector (97 MB) ve otel-lgtm
 (971 MB) imajları indirilemedi. Collector'ın `validate`'i, compose'daki ve kind'daki Tempo denetimi bu yüzden ilk kez CI'da
-çalıştı. Sonuçları aşağıdaki "CI" satırında.
+çalıştı.
 
 ## Kır ve gör
 
