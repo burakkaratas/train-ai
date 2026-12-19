@@ -1,0 +1,99 @@
+{{- /*
+Servislerin Redis'i (ADR-0029): tek Redis, servis başına ACL kullanıcısı ve anahtar öneki. Başlatma betiği
+compose'unkinin aynısı (infra/redis/start.sh, --set-file): ACL dosyasını /tmp'ye yazar ve redis-server'ı başlatır.
+Kalıcılık yok. Parolalar redis-secrets'ta: REDIS_ADMIN_PASSWORD, INVENTORY_REDIS_PASSWORD, ...
+*/ -}}
+{{- $labels := dict "name" "redis" "root" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: redis-start
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+data:
+  start.sh: {{ required "redis.startScript gerekli: --set-file redis.startScript=infra/redis/start.sh" .Values.redis.startScript | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "infra.selectorLabels" $labels | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "infra.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "infra.labels" $labels | nindent 8 }}
+      annotations:
+        checksum/start: {{ .Values.redis.startScript | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "infra.podSecurity" (dict "uid" 999) | nindent 8 }}
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "/usr/local/etc/redis/start.sh"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            - name: REDIS_MAXMEMORY
+              value: {{ .Values.redis.maxmemory | quote }}
+          envFrom:
+            - secretRef:
+                name: redis-secrets
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "redis-cli --no-auth-warning --user admin --pass \"$REDIS_ADMIN_PASSWORD\" ping | grep -q PONG"]
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 320Mi
+            limits:
+              memory: 320Mi
+          securityContext:
+            {{- include "infra.containerSecurity" (dict "readOnly" true) | nindent 12 }}
+          volumeMounts:
+            - name: start
+              mountPath: /usr/local/etc/redis/start.sh
+              subPath: start.sh
+              readOnly: true
+            # ACL dosyası buraya yazılır.
+            - name: tmp
+              mountPath: /tmp
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: start
+          configMap:
+            name: redis-start
+        - name: tmp
+          emptyDir: {}
+        - name: data
+          emptyDir: {}

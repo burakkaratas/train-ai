@@ -7,7 +7,16 @@
 #       statement: "Açık X özelliğinde; servis onu kullanmıyor (kod araması: ...). Düzeltme 1.2.4'te, Spring Boot yamasıyla gelecek."
 #       expired_at: 2027-01-31
 #
-# Bugün istisna yok.
 vulnerabilities: []
-misconfigurations: []
+misconfigurations:
+  # Kubernetes'teki altyapı (ADR-0050): yalnızca dev ve test chart'ı. Yol glob'la: depo taraması chart'ın şablonunu,
+  # CI'ın render edilmiş manifest taraması helm template --output-dir çıktısını görür.
+  - id: KSV-0014
+    paths: ["**/reservation-infra/templates/keycloak.yaml"]
+    statement: "Keycloak start-dev açılışta Quarkus'u yeniden derler (/opt/keycloak/lib/quarkus); kök dosya sistemi salt okunur olamaz. Yalnızca dev ve test; prod'da Keycloak harici (yönetilen), önceden derlenmiş imajla 'start'."
+    expired_at: 2027-06-30
+  - id: KSV-0109
+    paths: ["**/reservation-infra/templates/postgres.yaml", "**/reservation-infra/templates/redis.yaml"]
+    statement: "ConfigMap'teki hazırlık betikleri (infra/postgres/init, infra/redis/start.sh) parola değişkenlerinin ADLARINI içerir, değerlerini değil; değerler Secret'tan ortam değişkeni olarak gelir. Betikler compose ve testlerle ortak."
+    expired_at: 2027-06-30
 secrets: []

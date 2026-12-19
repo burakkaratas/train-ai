@@ -12,6 +12,9 @@ import org.springframework.core.env.StandardEnvironment;
 
 class ServiceClientDefaultsEnvironmentPostProcessorTest {
 
+    private static final String ISSUER = "spring.security.oauth2.resourceserver.jwt.issuer-uri";
+    private static final String TOKEN_URI = "spring.security.oauth2.client.provider.reservation.token-uri";
+
     private final ServiceClientDefaultsEnvironmentPostProcessor postProcessor =
             new ServiceClientDefaultsEnvironmentPostProcessor();
 
@@ -50,6 +53,33 @@ class ServiceClientDefaultsEnvironmentPostProcessorTest {
 
         assertThat(environment.getProperty(ServiceClientDefaultsEnvironmentPostProcessor.CLIENT_SECRET))
                 .isNull();
+    }
+
+    /** ADR-0050: servis token'ı realm'in ağdaki adresinden; verilmezse issuer'dan. */
+    @Test
+    void theTokenComesFromTheInternalAddressOrTheIssuer() {
+        var withoutInternal = named("booking-service");
+        withoutInternal
+                .getPropertySources()
+                .addLast(new MapPropertySource("issuer", Map.of(ISSUER, "http://localhost:8180/realms/reservation")));
+        var withInternal = named("booking-service");
+        withInternal
+                .getPropertySources()
+                .addLast(new MapPropertySource(
+                        "issuer",
+                        Map.of(
+                                ISSUER,
+                                "http://localhost:8180/realms/reservation",
+                                "reservation.keycloak.internal-uri",
+                                "http://keycloak:8080/realms/reservation")));
+
+        postProcessor.postProcessEnvironment(withoutInternal, new SpringApplication());
+        postProcessor.postProcessEnvironment(withInternal, new SpringApplication());
+
+        assertThat(withoutInternal.getProperty(TOKEN_URI))
+                .isEqualTo("http://localhost:8180/realms/reservation/protocol/openid-connect/token");
+        assertThat(withInternal.getProperty(TOKEN_URI))
+                .isEqualTo("http://keycloak:8080/realms/reservation/protocol/openid-connect/token");
     }
 
     private static StandardEnvironment named(String name) {

@@ -1,0 +1,154 @@
+{{- /*
+Kimlik sağlayıcı (ADR-0012) ve kendi veritabanı. compose.yaml'daki ayarların aynısı: start-dev (HTTP), realm dosyası
+ilk açılışta içe aktarılır, token'ın "iss" değeri dışarıdaki adres (KC_HOSTNAME), servisler cluster'ın içinden
+gelir (KC_HOSTNAME_BACKCHANNEL_DYNAMIC). Parolalar keycloak-secrets'ta: KC_DB_PASSWORD, KC_BOOTSTRAP_ADMIN_PASSWORD.
+
+Kök dosya sistemi yazılabilir: start-dev açılışta Quarkus'u yeniden derler (/opt/keycloak/lib/quarkus). Bu yalnızca
+dev ve test chart'ı; istisna infra/trivy/trivyignore.yaml'da gerekçesiyle.
+*/ -}}
+{{ include "infra.postgres" (dict
+  "root" .
+  "name" "keycloak-db"
+  "image" .Values.keycloakDb.image
+  "storage" .Values.keycloakDb.storage
+  "user" "keycloak"
+  "database" "keycloak"
+  "env" (list
+    (dict "name" "POSTGRES_DB" "value" "keycloak")
+    (dict "name" "POSTGRES_USER" "value" "keycloak")
+    (dict "name" "POSTGRES_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" "keycloak-secrets" "key" "KC_DB_PASSWORD"))))
+) }}
+---
+{{- $labels := dict "name" "keycloak" "root" . }}
+# Realm dosyası Secret'ta, ConfigMap'te değil: istemcilerin gizli anahtarları ve test kullanıcılarının parolaları
+# içinde (yerel değerler de olsa).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: keycloak-realm
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+type: Opaque
+data:
+  reservation-realm.json: {{ required "keycloak.realm gerekli: --set-file keycloak.realm=infra/keycloak/reservation-realm.json" .Values.keycloak.realm | b64enc }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "infra.selectorLabels" $labels | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "infra.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "infra.labels" $labels | nindent 8 }}
+      annotations:
+        checksum/realm: {{ .Values.keycloak.realm | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "infra.podSecurity" (dict "uid" 1000) | nindent 8 }}
+      containers:
+        - name: keycloak
+          image: {{ .Values.keycloak.image | quote }}
+          imagePullPolicy: IfNotPresent
+          args: ["start-dev", "--import-realm"]
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          env:
+            - name: KC_DB
+              value: postgres
+            - name: KC_DB_URL
+              value: jdbc:postgresql://keycloak-db:5432/keycloak
+            - name: KC_DB_USERNAME
+              value: keycloak
+            - name: KC_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secrets
+                  key: KC_DB_PASSWORD
+            - name: KC_HOSTNAME
+              value: {{ .Values.keycloak.hostname | quote }}
+            - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+              value: "true"
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              value: admin
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-secrets
+                  key: KC_BOOTSTRAP_ADMIN_PASSWORD
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: management
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              memory: 1Gi
+          securityContext:
+            {{- include "infra.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+          volumeMounts:
+            - name: realm
+              mountPath: /opt/keycloak/data/import/reservation-realm.json
+              subPath: reservation-realm.json
+              readOnly: true
+      volumes:
+        - name: realm
+          secret:
+            secretName: keycloak-realm
+---
+# Tarayıcı ve istemciler Keycloak'a Gateway'in "keycloak" dinleyicisinden gelir (kind'da localhost:8180).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: keycloak
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      sectionName: keycloak
+  rules:
+    - backendRefs:
+        - name: keycloak
+          port: 8080

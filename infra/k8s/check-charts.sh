@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Chart'ların kalitesi (ADR-0050): bağımlılıklar, helm lint --strict, her ortamın render edilmiş manifestleri ve
+# Kubernetes şemasına karşı doğrulama (kubeconform). Çıktı build/k8s/env-<ortam>/ altında; CI Trivy'yi bu klasörde çalıştırır.
+#
+#   infra/k8s/check-charts.sh
+#
+# Render hatası (eksik zorunlu değer, şablon hatası) betiği düşürür. Trivy'nin depo taramasında render edilemeyen
+# chart yalnızca bir uyarıyla atlanır; burada atlanmaz.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT"
+
+KUBERNETES_VERSION=1.36.4
+# kubeconform imajından: yerelde ve CI'da aynı sürüm. Windows'ta Go'nun DNS istemcisi bağdaştırıcıların bütün DNS
+# sunucularını dener; biri erişilemezse (burada Wi-Fi'ın ikinci sunucusu) şema indirilemiyordu. Docker'ın DNS'i host'unkini kullanır.
+KUBECONFORM_IMAGE=ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
+SERVICES=(api-gateway inventory-service booking-service payment-service notification-service)
+OUT=build/k8s
+SCHEMA_CACHE=build/kubeconform-cache
+INFRA_FILES=(
+  --set-file postgres.initScript=infra/postgres/init/10-service-schemas.sh
+  --set-file redis.startScript=infra/redis/start.sh
+  --set-file keycloak.realm=infra/keycloak/reservation-realm.json
+)
+
+echo "==> Bağımlılıklar"
+for service in "${SERVICES[@]}"; do
+  helm dependency build "$service/helm" >/dev/null
+done
+helm dependency build infra/helm/reservation >/dev/null
+
+echo "==> helm lint --strict"
+helm lint --strict infra/helm/reservation-lib
+helm lint --strict infra/helm/reservation-infra "${INFRA_FILES[@]}"
+for environment in dev test prod; do
+  helm lint --strict infra/helm/reservation -f "infra/helm/reservation/values-$environment.yaml"
+done
+# Servis chart'ı tek başına da kurulabilmeli: umbrella'nın global değerleriyle.
+for service in "${SERVICES[@]}"; do
+  helm lint --strict "$service/helm" -f infra/helm/reservation/values.yaml -f infra/helm/reservation/values-test.yaml
+done
+
+echo "==> Render ($OUT)"
+rm -rf "$OUT"
+# Ortam klasörü "env-" ile başlar: Trivy kök dosya sistemindeki gibi "dev" adlı klasörü (/dev) sessizce atlar.
+for environment in dev test prod; do
+  helm template reservation infra/helm/reservation -n reservation --kube-version "$KUBERNETES_VERSION" \
+    -f "infra/helm/reservation/values-$environment.yaml" --set global.image.tag=check \
+    --output-dir "$OUT/env-$environment" >/dev/null
+done
+helm template reservation-infra infra/helm/reservation-infra -n reservation --kube-version "$KUBERNETES_VERSION" \
+  "${INFRA_FILES[@]}" --output-dir "$OUT/infra" >/dev/null
+cp infra/k8s/gateway.yaml "$OUT/infra/"
+
+echo "==> kubeconform (Kubernetes $KUBERNETES_VERSION)"
+# Gateway API ve Envoy Gateway kaynaklarının şemaları CRD kataloğundan. İndirilen şemalar önbellekte kalır.
+mkdir -p "$SCHEMA_CACHE"
+host_path() { if command -v cygpath >/dev/null; then cygpath -m "$ROOT/$1"; else echo "$ROOT/$1"; fi; }
+MSYS_NO_PATHCONV=1 docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$(host_path "$OUT"):/manifests:ro" -v "$(host_path "$SCHEMA_CACHE"):/cache" \
+  "$KUBECONFORM_IMAGE" -cache /cache -strict -summary -kubernetes-version "$KUBERNETES_VERSION" \
+  -schema-location default \
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+  /manifests

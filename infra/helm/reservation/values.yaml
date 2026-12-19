@@ -1,0 +1,21 @@
+# Bütün ortamların ortak değerleri (ADR-0050). Ortama göre değişenler values-<ortam>.yaml'da; burada boş bırakılan
+# zorunlu değerler (adresler) verilmezse "helm template" hata verir.
+global:
+  # Ortam profili (ADR-0045). Varsayılan en sıkısı: values dosyası unutulursa sistem gevşemez.
+  profile: prod
+  image:
+    # Etiket kurulumda verilir (infra/k8s/up.sh imajın kimliğinden üretir); servis bazında <servis>.image.tag.
+    tag: ""
+    pullPolicy: IfNotPresent
+  keycloak:
+    # Token'ın "iss" değeri: dışarıdaki adres.
+    issuerUri: ""
+    # Servislerin anahtarları ve servis token'ını aldığı cluster içi adres.
+    internalUri: ""
+  datasource:
+    url: ""
+  redis:
+    host: ""
+  # HTTPRoute'ların bağlandığı Gateway (aynı namespace'te).
+  gateway:
+    name: reservation

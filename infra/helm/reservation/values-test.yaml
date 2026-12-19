@@ -1,0 +1,22 @@
+# test (ADR-0045): JSON log, API belgesi açık, sırlar zorunlu. CI'daki cluster ve smoke testi bununla.
+# Her servisten iki kopya: Quartz cluster'ı (ADR-0044), hata kataloğunun Redis duyurusu (ADR-0030) ve bir kopya
+# silinince isteklerin sürmesi burada sınanır.
+global:
+  profile: test
+  keycloak:
+    issuerUri: http://localhost:8180/realms/reservation
+    internalUri: http://keycloak:8080/realms/reservation
+  datasource:
+    url: jdbc:postgresql://postgres:5432/reservation
+  redis:
+    host: redis
+api-gateway:
+  replicaCount: 2
+inventory-service:
+  replicaCount: 2
+booking-service:
+  replicaCount: 2
+payment-service:
+  replicaCount: 2
+notification-service:
+  replicaCount: 2

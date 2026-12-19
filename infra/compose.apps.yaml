@@ -29,9 +29,9 @@ x-environment: &environment
   SPRING_PROFILES_ACTIVE: test
   THC_PATH: /actuator/health
   # Token'ın "iss" değeri http://localhost:8180/realms/reservation (compose.yaml, KC_HOSTNAME); servisler Keycloak'a
-  # compose ağının içinden gider. Anahtarlar ve servis token'ı keycloak:8080'den, "iss" denetimi yine localhost:8180.
-  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/reservation/protocol/openid-connect/certs
-  SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_RESERVATION_TOKEN_URI: http://keycloak:8080/realms/reservation/protocol/openid-connect/token
+  # compose ağının içinden gider: anahtarlar ve servis token'ı bu adresten (platform türetir, ADR-0050), "iss" denetimi
+  # yine localhost:8180.
+  RESERVATION_KEYCLOAK_INTERNALURI: http://keycloak:8080/realms/reservation
   SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reservation
   SPRING_DATA_REDIS_HOST: redis
 
@@ -106,8 +106,7 @@ services:
       SPRING_PROFILES_ACTIVE: test
       THC_PATH: /actuator/health
       THC_PORT: "8080"
-      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/reservation/protocol/openid-connect/certs
-      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_RESERVATION_TOKEN_URI: http://keycloak:8080/realms/reservation/protocol/openid-connect/token
+      RESERVATION_KEYCLOAK_INTERNALURI: http://keycloak:8080/realms/reservation
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${API_GATEWAY_CLIENT_SECRET:-api-gateway}
       SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
       SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082

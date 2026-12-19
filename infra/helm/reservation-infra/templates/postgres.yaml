@@ -1,0 +1,28 @@
+{{- /*
+Servislerin veritabanı (ADR-0022): tek veritabanı, servis başına rol ve şema. Hazırlık betiği compose'unkinin aynısı
+(infra/postgres/init/10-service-schemas.sh, --set-file); yalnızca veri klasörü boşken, ilk açılışta çalışır.
+Parolalar postgres-secrets'ta: POSTGRES_PASSWORD (yönetici) ve rollerinkiler (INVENTORY_DB_PASSWORD, ...).
+*/ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  labels:
+    {{- include "infra.labels" (dict "name" "postgres" "root" .) | nindent 4 }}
+data:
+  10-service-schemas.sh: {{ required "postgres.initScript gerekli: --set-file postgres.initScript=infra/postgres/init/10-service-schemas.sh" .Values.postgres.initScript | quote }}
+---
+{{ include "infra.postgres" (dict
+  "root" .
+  "name" "postgres"
+  "image" .Values.postgres.image
+  "storage" .Values.postgres.storage
+  "user" "postgres"
+  "database" "reservation"
+  "initConfigMap" "postgres-init"
+  "checksum" (.Values.postgres.initScript | sha256sum)
+  "env" (list
+    (dict "name" "POSTGRES_DB" "value" "reservation")
+    (dict "name" "POSTGRES_USER" "value" "postgres"))
+  "envFrom" (list (dict "secretRef" (dict "name" "postgres-secrets")))
+) }}

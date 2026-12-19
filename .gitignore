@@ -28,3 +28,8 @@ Thumbs.db
 # Ortam / gizli bilgiler
 .env
 *.log
+
+# Helm (ADR-0050): "helm dependency build"in paketlediği bağımlılıklar; kaynakları depoda (library ve servis chart'ları).
+# Chart.lock depoda kalır: bağımlılığın sürümü ve özeti.
+**/helm/charts/
+infra/helm/*/charts/

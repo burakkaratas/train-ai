@@ -1,0 +1,75 @@
+# Cluster'a giriş (ADR-0050): Gateway API ve Envoy Gateway, kind'a özgü kısım. Chart'lar yalnızca HTTPRoute üretir;
+# Gateway ortamın: prod'da bulut sağlayıcısının yük dengeleyicisiyle, burada sabit NodePort'larla.
+#
+#   infra/k8s/up.sh bunu Envoy Gateway kurulduktan sonra uygular.
+#
+# kind'da LoadBalancer tipi Service'e dışarıdan IP verilmez; Envoy'un Service'i NodePort olur ve portları sabittir.
+# kind-cluster.yaml'daki port eşlemesi onları host'a bağlar: 30080 -> localhost:8080, 30180 -> localhost:8180.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: reservation
+  labels:
+    app.kubernetes.io/part-of: reservation
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: kind-node-ports
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: NodePort
+        # Port eşlemesi kontrol düğümünde, Envoy'un pod'u bir işçi düğümünde. Envoy Gateway'in varsayılanı "Local":
+        # trafik yalnızca aynı düğümdeki pod'a gider, kontrol düğümüne gelen istek düşer. "Cluster" onu Envoy'un
+        # pod'una iletir; bedeli, istemcinin kaynak adresinin Envoy'a maskelenmiş gelmesi.
+        externalTrafficPolicy: Cluster
+        # Envoy Gateway Service'in portlarını dinleyicilerden üretir; NodePort'u burada sabitlenir (port alanına göre
+        # birleşir).
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              ports:
+                - port: 8080
+                  nodePort: 30080
+                - port: 8180
+                  nodePort: 30180
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: kind-node-ports
+    namespace: envoy-gateway-system
+---
+# İki dinleyici, compose'daki iki adres: "api" gateway servisine, "keycloak" Keycloak'a. Rotalar yalnızca aynı
+# namespace'ten bağlanır.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: reservation
+  namespace: reservation
+spec:
+  gatewayClassName: envoy
+  listeners:
+    - name: api
+      protocol: HTTP
+      port: 8080
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: keycloak
+      protocol: HTTP
+      port: 8180
+      allowedRoutes:
+        namespaces:
+          from: Same

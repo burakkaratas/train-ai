@@ -1,0 +1,12 @@
+# booking-service değerleri (ADR-0050). Ortam farkı (profil, adresler, kopya sayısı, imaj etiketi) burada değil, umbrella
+# chart'ın values-<ortam>.yaml dosyalarında.
+image:
+  repository: reservation/booking-service
+port: 8082
+# Veritabanı ve Redis adresi global'den (global.datasource.url, global.redis.host).
+database: true
+redis: true
+# Karşı servisler cluster içi adresleriyle (Service adı ve portu).
+env:
+  SPRING_HTTP_SERVICECLIENT_INVENTORY_BASE_URL: http://inventory-service:8081
+  SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL: http://payment-service:8083

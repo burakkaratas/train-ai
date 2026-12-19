@@ -1,0 +1,8 @@
+Rezervasyon sistemi kuruldu: ortam {{ .Values.global.profile }}, namespace {{ .Release.Namespace }}.
+
+  kubectl -n {{ .Release.Namespace }} get pods
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/booking-service
+
+Dışarıdan giriş Gateway "{{ .Values.global.gateway.name }}" üzerinden (kind'da http://localhost:8080). Smoke testi:
+
+  infra/smoke/smoke.sh

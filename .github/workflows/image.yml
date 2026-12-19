@@ -1,9 +1,12 @@
 # Konteyner imajı, Trivy ve smoke test (ADR-0049): her push'ta ve her PR'da.
 #
 #   image (servis)  bootBuildImage -> Trivy imaj taraması (kritik açık düşürür) -> imaj artifact'e
-#   config          Trivy depo taraması: Kubernetes, Helm, Terraform, Dockerfile yanlış yapılandırması ve sırlar
+#   config          chart'lar (helm lint, her ortamın manifestleri, kubeconform; ADR-0050) ve Trivy: depo taraması
+#                   (Kubernetes, Helm, Terraform, Dockerfile yanlış yapılandırması ve sırlar), render edilmiş manifestler
 #   smoke           beş imaj + compose altyapısı (PostgreSQL, Redis, Keycloak); gateway üzerinden token -> rezervasyon
 #                   -> ödeme (infra/smoke/smoke.sh)
+#   kubernetes      beş imaj kind cluster'ında (infra/k8s/up.sh, test ortamı, iki kopya); aynı smoke testi Gateway API
+#                   üzerinden, ardından kesinti testi (infra/k8s/disruption.sh)
 #
 # Trivy, trivy-action'ın tam commit SHA'sıyla çalışır. Mart 2026'da trivy-action'ın 77 etiketinden 76'sı zararlı
 # commit'lere taşındı (CVE-2026-33634); etiket değil SHA. Trivy'nin sürümü de sabit (action'ın varsayılanı değil).
@@ -114,14 +117,24 @@ jobs:
           retention-days: 1
 
   config:
-    name: config (Trivy)
+    name: config (Helm, Trivy)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Araçlar (sürüm ve sağlama toplamı sabit)
+        run: |
+          infra/k8s/install-tools.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      # Bağımlılıklar, helm lint --strict, her ortamın manifestleri (build/k8s/env-<ortam>), kubeconform (ADR-0050).
+      - name: Chart'lar
+        run: infra/k8s/check-charts.sh
+
+      # Depo: chart'lar test ortamının değerleriyle render edilir (config.yaml); bağımlılıklar bir önceki adımda.
       - name: Trivy yapılandırma ve sır taraması
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -129,6 +142,17 @@ jobs:
           scan-type: fs
           scan-ref: .
           trivy-config: infra/trivy/config.yaml
+
+      # Her ortamın gerçekten kurulacak manifestleri (dev, test, prod, altyapı). Depo taraması render edemediği chart'ı
+      # uyarıyla atlar; bu adım atlamaz.
+      - name: Trivy, render edilmiş manifestler
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: config
+          scan-ref: build/k8s
+          trivy-config: infra/trivy/config.yaml
+          skip-setup-trivy: true
 
   smoke:
     name: smoke
@@ -168,4 +192,58 @@ jobs:
         with:
           name: smoke-logs
           path: ${{ runner.temp }}/compose.log
+          retention-days: 7
+
+  # Beş imaj kind cluster'ında (ADR-0050): yerelde çalışan komutların aynısı (infra/k8s/up.sh), test ortamı, her
+  # servisten iki kopya; smoke testi Gateway API üzerinden.
+  kubernetes:
+    name: kubernetes (kind)
+    needs: [image, config]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Araçlar (sürüm ve sağlama toplamı sabit)
+        run: |
+          infra/k8s/install-tools.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+
+      - name: İmajları yükle
+        run: for f in "$RUNNER_TEMP"/images/*.tar.gz; do gunzip -c "$f" | docker load; done
+
+      - name: Cluster ve sistem
+        run: |
+          start=$(date +%s)
+          infra/k8s/up.sh
+          echo "Cluster ve sistem $(( $(date +%s) - start )) saniyede hazır" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test
+        run: infra/smoke/smoke.sh
+
+      - name: Kesinti testi
+        run: infra/k8s/disruption.sh
+
+      - name: Durum ve loglar
+        if: ${{ failure() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/k8s"
+          kubectl get all,events -A -o wide > "$RUNNER_TEMP/k8s/state.txt" 2>&1 || true
+          for pod in $(kubectl get pods -n reservation -o name); do
+            kubectl logs -n reservation "$pod" --all-containers --prefix > "$RUNNER_TEMP/k8s/${pod#pod/}.log" 2>&1 || true
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: kubernetes-logs
+          path: ${{ runner.temp }}/k8s
           retention-days: 7

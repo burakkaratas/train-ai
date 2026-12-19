@@ -1,0 +1,31 @@
+{{/*
+Servisin sır olmayan yapılandırması, ortam değişkeni olarak (ADR-0050). Sırlar burada değil: Secret, /run/secrets'a
+dosya olarak bağlanır (ADR-0045). Ortam farkı values'tan gelir (global.*), şablon her ortamda aynı.
+*/}}
+{{- define "reservation-lib.configmap" -}}
+{{- $global := .Values.global | default dict -}}
+{{- $keycloak := $global.keycloak | default dict -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "reservation-lib.name" . }}
+  labels:
+    {{- include "reservation-lib.labels" . | nindent 4 }}
+data:
+  # Ortam profili (ADR-0045): dev, test ya da prod. Bilinmeyen ad servisi açmaz.
+  SPRING_PROFILES_ACTIVE: {{ required "global.profile gerekli (dev, test, prod)" $global.profile | quote }}
+  # Token'ın "iss" değeri dışarıdaki adres (tarayıcı ve istemci onu görür). Anahtarlar ve servis token'ı realm'in
+  # cluster içindeki adresinden: platform ikisini bundan türetir (reservation.keycloak.internal-uri). compose.apps.yaml'daki
+  # ayrımın aynısı.
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: {{ required "global.keycloak.issuerUri gerekli" $keycloak.issuerUri | quote }}
+  RESERVATION_KEYCLOAK_INTERNALURI: {{ required "global.keycloak.internalUri gerekli" $keycloak.internalUri | quote }}
+  {{- if .Values.database }}
+  SPRING_DATASOURCE_URL: {{ required "global.datasource.url gerekli" ($global.datasource | default dict).url | quote }}
+  {{- end }}
+  {{- if .Values.redis }}
+  SPRING_DATA_REDIS_HOST: {{ required "global.redis.host gerekli" ($global.redis | default dict).host | quote }}
+  {{- end }}
+  {{- range $name, $value := .Values.env }}
+  {{ $name }}: {{ tpl (toString $value) $ | quote }}
+  {{- end }}
+{{- end -}}

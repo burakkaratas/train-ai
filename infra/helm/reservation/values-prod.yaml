@@ -1,0 +1,21 @@
+# prod (ADR-0045): en sıkı profil. Altyapı cluster'da değil, harici (yönetilen veritabanı, Redis, Keycloak); adresler
+# örnek, gerçeğini step-05.11'de Terraform verir. Bu dosya CI'da yalnızca "helm template" ile sınanır, kurulmaz.
+global:
+  profile: prod
+  keycloak:
+    issuerUri: https://auth.reservation.example/realms/reservation
+    internalUri: https://auth.reservation.example/realms/reservation
+  datasource:
+    url: jdbc:postgresql://db.reservation.example:5432/reservation?sslmode=verify-full
+  redis:
+    host: redis.reservation.example
+api-gateway:
+  replicaCount: 3
+inventory-service:
+  replicaCount: 3
+booking-service:
+  replicaCount: 3
+payment-service:
+  replicaCount: 2
+notification-service:
+  replicaCount: 2

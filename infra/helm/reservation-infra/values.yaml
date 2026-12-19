@@ -1,0 +1,22 @@
+# Sürümler compose.yaml'dakilerle aynı (ADR-0050).
+postgres:
+  image: postgres:18.7
+  storage: 2Gi
+  # --set-file ile: infra/postgres/init/10-service-schemas.sh
+  initScript: ""
+redis:
+  image: redis:8.12.2
+  maxmemory: 256mb
+  # --set-file ile: infra/redis/start.sh
+  startScript: ""
+keycloak:
+  image: quay.io/keycloak/keycloak:26.8.2
+  # Token'ların "iss" değeri ve tarayıcının gördüğü adres: Gateway'in "keycloak" dinleyicisi (kind'da localhost:8180).
+  hostname: http://localhost:8180
+  # --set-file ile: infra/keycloak/reservation-realm.json
+  realm: ""
+keycloakDb:
+  image: postgres:18.7
+  storage: 1Gi
+gateway:
+  name: reservation

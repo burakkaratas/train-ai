@@ -1,0 +1,18 @@
+dependencies:
+- name: api-gateway
+  repository: file://../../../api-gateway/helm
+  version: 0.1.0
+- name: inventory-service
+  repository: file://../../../inventory-service/helm
+  version: 0.1.0
+- name: booking-service
+  repository: file://../../../booking-service/helm
+  version: 0.1.0
+- name: payment-service
+  repository: file://../../../payment-service/helm
+  version: 0.1.0
+- name: notification-service
+  repository: file://../../../notification-service/helm
+  version: 0.1.0
+digest: sha256:c0e14402ceb9c6d3393e5efe260223c8786dd9920a167a1bf5369e8363a2dccb
+generated: "2026-12-19T08:59:15.7593884+03:00"

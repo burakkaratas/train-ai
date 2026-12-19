@@ -63,4 +63,21 @@ class ManagementDefaultsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty(ManagementDefaultsEnvironmentPostProcessor.EXPOSURE))
                 .isEqualTo("health");
     }
+
+    /** ADR-0050: probe grupları her ortamda; veritabanı olan serviste readiness onu bekler, liveness beklemez. */
+    @Test
+    void readinessWaitsForTheDatabaseWhenThereIsOne() {
+        var environment = new StandardEnvironment();
+
+        var withDatabase = ManagementDefaultsEnvironmentPostProcessor.defaults(environment, true);
+        var withoutDatabase = ManagementDefaultsEnvironmentPostProcessor.defaults(environment, false);
+
+        assertThat(withDatabase)
+                .containsEntry(ManagementDefaultsEnvironmentPostProcessor.PROBES, true)
+                .containsEntry(ManagementDefaultsEnvironmentPostProcessor.READINESS, "readinessState,db")
+                .doesNotContainKey("management.endpoint.health.group.liveness.include");
+        assertThat(withoutDatabase)
+                .containsEntry(ManagementDefaultsEnvironmentPostProcessor.PROBES, true)
+                .doesNotContainKey(ManagementDefaultsEnvironmentPostProcessor.READINESS);
+    }
 }

@@ -2,9 +2,13 @@
 #
 #   trivy fs --config infra/trivy/config.yaml .
 #
-# Yanlış yapılandırma (misconfig): Kubernetes manifest'leri ve Helm chart'ları (step-05.10), Terraform (step-05.11),
-# Dockerfile'lar. Bugün depoda bunlardan yok; kapı dosyalar gelmeden kurulur. Sır (secret): depoya yazılmış anahtar,
-# token, parola kalıpları. Yüksek ve kritik bulgu CI'ı düşürür.
+# Yanlış yapılandırma (misconfig): Kubernetes manifest'leri ve Helm chart'ları (ADR-0050), Terraform (step-05.11),
+# Dockerfile'lar. Sır (secret): depoya yazılmış anahtar, token, parola kalıpları. Yüksek ve kritik bulgu CI'ı düşürür.
+#
+# Helm chart'ları önce render edilir. Render edilemeyen chart'ı Trivy yalnızca bir uyarıyla ATLAR, kapı yine geçer
+# (ADR-0050'deki kır ve gör): zorunlu değerler (adresler, betikler) bu yüzden burada, test ortamınınkiler. Umbrella
+# chart'ın bağımlılıkları (charts/*.tgz) taramadan önce "helm dependency build" ile kurulur. CI ayrıca her ortamın
+# render edilmiş manifestlerini tarar; orada render hatası işi düşürür.
 severity:
   - HIGH
   - CRITICAL
@@ -20,3 +24,13 @@ scan:
     - "**/.gradle"
     - "**/node_modules"
     - .cache
+misconfiguration:
+  helm:
+    kube-version: "1.36.4"
+    values:
+      - infra/helm/reservation/values.yaml
+      - infra/helm/reservation/values-test.yaml
+    set-file:
+      - postgres.initScript=infra/postgres/init/10-service-schemas.sh
+      - redis.startScript=infra/redis/start.sh
+      - keycloak.realm=infra/keycloak/reservation-realm.json

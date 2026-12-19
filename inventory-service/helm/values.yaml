@@ -1,0 +1,8 @@
+# inventory-service değerleri (ADR-0050). Ortam farkı (profil, adresler, kopya sayısı, imaj etiketi) burada değil, umbrella
+# chart'ın values-<ortam>.yaml dosyalarında.
+image:
+  repository: reservation/inventory-service
+port: 8081
+# Veritabanı ve Redis adresi global'den (global.datasource.url, global.redis.host).
+database: true
+redis: true

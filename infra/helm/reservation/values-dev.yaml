@@ -1,0 +1,10 @@
+# dev (ADR-0045): okunur log, geliştirme actuator uçları (token'la). Tek kopya: makinede en az bellek.
+global:
+  profile: dev
+  keycloak:
+    issuerUri: http://localhost:8180/realms/reservation
+    internalUri: http://keycloak:8080/realms/reservation
+  datasource:
+    url: jdbc:postgresql://postgres:5432/reservation
+  redis:
+    host: redis

@@ -1,6 +1,7 @@
 package com.reservation.platform.client;
 
 import com.reservation.platform.profile.ReservationProfiles;
+import com.reservation.platform.security.SecurityDefaultsEnvironmentPostProcessor;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.EnvironmentPostProcessor;
@@ -18,7 +19,8 @@ import org.springframework.core.env.MapPropertySource;
  *       ADR-0045); öbür ortamlarda {@code SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET}
  *       ortamdan ya da {@code /run/secrets}'tan gelir. Verilmezse servis açılır ama token alamaz, başka servise çağrısı
  *       başarısız olur.
- *   <li><b>Token adresi</b> token doğrulamanın issuer'ından türetilir: issuer değişince (testte Testcontainers) ikisi
+ *   <li><b>Token adresi</b> realm'in servislerin ağındaki adresinden ({@code reservation.keycloak.internal-uri}, yoksa
+ *       issuer; ADR-0050) türetilir: issuer değişince (testte Testcontainers) ikisi
  *       birlikte değişir. {@code issuer-uri} verilseydi Spring açılışta Keycloak'a giderdi; Keycloak kapalıyken servis
  *       açılmazdı (ADR-0013: servis Keycloak'tan bağımsız açılır).
  *   <li><b>Zaman aşımı:</b> bağlantı 1 saniye, okuma 2 saniye. Yanıt vermeyen bir servis çağıranı da tutmasın;
@@ -41,7 +43,7 @@ public final class ServiceClientDefaultsEnvironmentPostProcessor implements Envi
             REGISTRATION + "provider",
             "reservation",
             "spring.security.oauth2.client.provider.reservation.token-uri",
-            "${spring.security.oauth2.resourceserver.jwt.issuer-uri}/protocol/openid-connect/token",
+            SecurityDefaultsEnvironmentPostProcessor.INTERNAL_URI_PLACEHOLDER + "/protocol/openid-connect/token",
             "spring.http.clients.connect-timeout",
             "1s",
             "spring.http.clients.read-timeout",

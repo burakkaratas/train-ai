@@ -1,0 +1,30 @@
+# Beş servisi tek kurulumda toplayan umbrella chart (ADR-0050). Servislerin chart'ları kendi klasörlerinde
+# (<servis>/helm); ortam farkı bu klasördeki values-<ortam>.yaml dosyalarında.
+#
+#   infra/k8s/up.sh                       cluster, giriş, altyapı ve servisler (varsayılan ortam: test)
+#   helm dependency build infra/helm/reservation
+#   helm template reservation infra/helm/reservation -f infra/helm/reservation/values-test.yaml
+#
+# Altyapı (PostgreSQL, Redis, Keycloak) burada değil: ayrı bir release (infra/helm/reservation-infra), önce kurulur.
+apiVersion: v2
+name: reservation
+description: Rezervasyon sisteminin beş servisi
+type: application
+version: 0.1.0
+appVersion: "0.0.1-SNAPSHOT"
+dependencies:
+  - name: api-gateway
+    version: 0.1.0
+    repository: file://../../../api-gateway/helm
+  - name: inventory-service
+    version: 0.1.0
+    repository: file://../../../inventory-service/helm
+  - name: booking-service
+    version: 0.1.0
+    repository: file://../../../booking-service/helm
+  - name: payment-service
+    version: 0.1.0
+    repository: file://../../../payment-service/helm
+  - name: notification-service
+    version: 0.1.0
+    repository: file://../../../notification-service/helm

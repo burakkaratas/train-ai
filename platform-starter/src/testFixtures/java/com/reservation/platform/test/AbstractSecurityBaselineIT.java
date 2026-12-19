@@ -48,6 +48,13 @@ public abstract class AbstractSecurityBaselineIT {
         client.get().uri("/actuator/health").exchange().expectStatus().isOk();
     }
 
+    /** Kubernetes'in probe'ları (ADR-0050) token istemez ve her ortamda açık; gateway veritabanısız hazır olur. */
+    @Test
+    void probesNeedNoToken() {
+        client.get().uri("/actuator/health/liveness").exchange().expectStatus().isOk();
+        client.get().uri("/actuator/health/readiness").exchange().expectStatus().isOk();
+    }
+
     @Test
     void apiRejectsRequestWithoutToken() {
         client.get()

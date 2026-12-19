@@ -1,0 +1,13 @@
+# api-gateway değerleri (ADR-0050). Ortam farkı (profil, adresler, kopya sayısı, imaj etiketi) burada değil, umbrella
+# chart'ın values-<ortam>.yaml dosyalarında.
+image:
+  repository: reservation/api-gateway
+port: 8080
+# Veritabanı ve Redis yok. Yönlendirilen servisler cluster içi adresleriyle.
+env:
+  SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
+  SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
+# Dışarıya açılan tek servis: Gateway'in "api" dinleyicisi (8080) buraya gelir.
+route:
+  enabled: true
+  listener: api

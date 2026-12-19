@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -44,6 +45,9 @@ public abstract class AbstractStartsWithoutRedisIT {
     @Autowired
     private RetryingSubscriptionStarter subscription;
 
+    @Autowired
+    private Environment environment;
+
     @Test
     void theServiceStartsAndRetriesTheSubscription() {
         assertThat(subscription.isRunning()).isTrue();
@@ -61,5 +65,24 @@ public abstract class AbstractStartsWithoutRedisIT {
                 .expectBody()
                 .jsonPath("$.status")
                 .isEqualTo("DOWN");
+    }
+
+    /**
+     * Genel sağlık DOWN olsa da kopya hazır kalır (ADR-0050): readiness'ta Redis yok, servis Redis'siz yolla çalışır
+     * (ADR-0032). Kubernetes trafiği kesmez, liveness kopyayı yeniden başlatmaz. Readiness veritabanını bekler.
+     */
+    @Test
+    void probesStayUpWithoutRedis() {
+        client.get().uri("/actuator/health/liveness").exchange().expectStatus().isOk();
+        client.get()
+                .uri("/actuator/health/readiness")
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.status")
+                .isEqualTo("UP");
+        assertThat(environment.getProperty("management.endpoint.health.group.readiness.include"))
+                .isEqualTo("readinessState,db");
     }
 }

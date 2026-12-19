@@ -1,0 +1,11 @@
+# Servis chart'larının ortak şablonları (ADR-0050). Library chart: kendi başına kurulmaz, kaynak üretmez; servis
+# chart'ları (<servis>/helm) bağımlılık olarak alır ve "reservation-lib.service" şablonunu çağırır.
+#
+# Güvenlik ayarları (root değil, salt okunur kök dosya sistemi, yetenekler kapalı, seccomp), probe'lar, kapanış ve
+# etiketler yalnızca burada: bir servis onları atlayamaz. Trivy'nin yapılandırma kapısı (ADR-0049) üretilen manifestleri
+# tarar.
+apiVersion: v2
+name: reservation-lib
+description: Rezervasyon servislerinin ortak Kubernetes şablonları
+type: library
+version: 0.1.0
