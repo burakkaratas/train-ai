@@ -36,8 +36,10 @@ sleep 5
 
 echo "==> Birer kopya silinir"
 for deployment in api-gateway inventory-service; do
-  pod="$(kubectl get pods -n "$NAMESPACE" -l "app.kubernetes.io/name=$deployment" -o name | head -1)"
-  kubectl delete -n "$NAMESPACE" "$pod" --wait=false
+  # İlk kopyanın adı kubectl'den, borusuz: "| head -1" ilk satırdan sonra boruyu kapatır, iki kopyalı Deployment'ta
+  # kubectl ikinci satırı yazarken SIGPIPE alır ve pipefail betiği 141 ile düşürür (CI, 02162a5).
+  pod="$(kubectl get pods -n "$NAMESPACE" -l "app.kubernetes.io/name=$deployment" -o jsonpath='{.items[0].metadata.name}')"
+  kubectl delete -n "$NAMESPACE" "pod/$pod" --wait=false
 done
 for deployment in api-gateway inventory-service; do
   kubectl rollout status -n "$NAMESPACE" "deployment/$deployment" --timeout=300s
