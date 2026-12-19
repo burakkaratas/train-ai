@@ -47,7 +47,7 @@ bağlanır.
   * Stream Gatherers, Stable Values.
 
   Adımın rehberindeki "Java özellikleri" bölümü kullanılanları JEP numarasıyla ve neden orada olduğuyla yazar.
-  Önizleme özellikleri de kullanılır (`--enable-preview`, build-logic'ten bütün projelere; step-06.5). Value class'lar
+  Önizleme özellikleri de kullanılır (`--enable-preview`, build-logic'ten bütün projelere; step-06.7). Value class'lar
   (Valhalla, JEP 401) JDK 28'de önizleme olarak gelir; o zamana kadar değer nesneleri kimliğe dayanmayan
   record'lardır (`==`, `synchronized`, kimlik hash'i yok).
 * **Uygulanmış göç değişmez** ([ADR-0023](0023-sema-gocleri-flyway.md)); düzeltme yeni bir göçtür.

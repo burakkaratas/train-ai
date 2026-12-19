@@ -35,7 +35,7 @@ import org.springframework.web.client.RestClient;
  *
  * <p>Isınma readiness'ı hiçbir zaman sonsuza kadar tutmaz ve açılışı düşürmez: süresi sınırlıdır
  * ({@code reservation.warmup.timeout}, varsayılan 30 saniye), adımlardaki hata yalnızca günlüğe yazılır. Keycloak
- * kapalıyken servis yine açılır (ADR-0013), yalnızca ısınmamış olur. JIT derlemesini ısıtmaz; o step-06.7'nin konusu.
+ * kapalıyken servis yine açılır (ADR-0013), yalnızca ısınmamış olur. JIT derlemesini ısıtmaz; o step-06.9'un konusu.
  */
 public final class ReadinessWarmup implements ApplicationRunner {
 
