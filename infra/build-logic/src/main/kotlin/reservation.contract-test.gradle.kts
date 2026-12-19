@@ -71,6 +71,13 @@ tasks.named<Checkstyle>("checkstyleContractTest") {
 dependencies {
     "contractTestImplementation"(platform(library("spring-boot-bom")))
     "contractTestImplementation"(platform(library("stubborn-contract-bom")))
+    // WireMock'un getirdiği Guava'nın tabanı (catalog'daki "guava-contract-test" notu). Testlerin üretildiği sınıf yolu
+    // (contractTestGeneratorRuntimeClasspath) da WireMock'u getirir ve orada hiçbir BOM yok.
+    constraints {
+        listOf("contractTestImplementation", "contractTestGeneratorRuntimeClasspath").forEach { configuration ->
+            add(configuration, library("guava-contract-test")) { because("WireMock 3.13.2 açıklı Guava 33.5.0'ı getirir") }
+        }
+    }
     "contractTestImplementation"(project())
     // Üreticinin taban sınıfı ve tüketicinin dilimi; RestAssured, stub runner ve MockMvc'yi de getirir.
     "contractTestImplementation"(library("platform-starter")) {

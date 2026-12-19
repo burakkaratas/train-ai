@@ -106,6 +106,10 @@ dependencies {
     "contractTestFixturesApi"(project())
     "contractTestFixturesImplementation"(platform(libs.spring.boot.bom))
     "contractTestFixturesImplementation"(platform(libs.stubborn.contract.bom))
+    // WireMock'un getirdiği Guava'nın tabanı (catalog'daki "guava-contract-test" notu).
+    constraints {
+        "contractTestFixturesImplementation"(libs.guava.contract.test) { because("WireMock 3.13.2 açıklı Guava 33.5.0'ı getirir") }
+    }
     // Üreticide MockMvc'nin RestAssured'a bağlanması, tüketicide stub runner ve HTTP istemcisi dilimi.
     "contractTestFixturesApi"(libs.stubborn.contract.starter.verifier)
     "contractTestFixturesApi"(libs.stubborn.contract.starter.stub.runner)

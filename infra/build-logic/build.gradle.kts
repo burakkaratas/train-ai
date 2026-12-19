@@ -5,6 +5,11 @@ plugins {
 }
 
 dependencies {
+    // Derleme ve çalışma sınıf yolu ayrı çözülür: stubborn eklentisi Jackson 3.1.5 ister; çalışırken Spring Boot eklentisi
+    // onu 3.1.8'e çeker, derlerken çeken olmaz ve açıklı 3.1.5 kalır. BOM ikisine de aynı tabanı koyar.
+    // consistentResolution { useRuntimeClasspathVersions() } işe yaramaz: Gradle'ın gömülü Kotlin'ini (kotlin-stdlib
+    // strictly 1.9.10) derleme tarafına da dayatır, kotlin-dsl kırılır.
+    implementation(platform(libs.jackson.build.logic.bom))
     // Convention plugin'lerin uyguladığı üçüncü taraf eklentiler build-logic'in classpath'inde olmalı.
     // Burada (normal bir build dosyasında) catalog erişimcileri çalışır.
     implementation(libs.spring.boot.gradle.plugin)

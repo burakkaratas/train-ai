@@ -44,6 +44,13 @@ gatling-gradle-plugin = "3.16.1"
 # Sözleşme testi (ADR-0048). Spring Cloud Contract'ın devamı (Temmuz 2026'da Spring Cloud'dan çıktı); Spring Cloud BOM'u
 # artık yönetmez. Kütüphaneler ve Gradle eklentisi Maven Central'da (sh.stubborn).
 stubborn-contract = "0.2.5"
+# Sözleşme testinin Guava tabanı: stubborn BOM'unun seçtiği WireMock 3.13.2 açıklı Guava 33.5.0'ı getirir; Spring Boot
+# BOM'u Guava'yı yönetmez. Kısıt doğrudan Guava'ya konur: WireMock'a konan kısıt, stubborn'un WireMock'tan dışladığı
+# Jetty 11 modüllerini geri getirir (dışlama, modüle gelen bütün yollarda olmalı). Stubborn WireMock'u yükseltince silinir.
+guava-contract-test = "33.8.0-jre"
+# build-logic'in sınıf yolundaki Jackson 3 tabanı: stubborn eklentisi açıklı 3.1.5'i ister. Spring Boot eklentisinin
+# çalışırken getirdiği sürümle aynı tutulur (Boot yükseltilince bakılır).
+jackson-build-logic = "3.1.8"
 # Konteyner imajı (ADR-0049): Paketo builder'ı ve run image'ı (Ubuntu 26.04, Spring Boot 4.2'nin varsayılanı). Sürüm
 # sabit: aynı kaynaktan aynı imaj. Dependabot bunları görmez; Trivy kritik bir OS açığı bulunca elle yükseltilir.
 paketo-builder = "0.1.89"
@@ -129,6 +136,7 @@ testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak
 stubborn-contract-bom = { module = "sh.stubborn:stubborn-contract-dependencies", version.ref = "stubborn-contract" }
 stubborn-contract-starter-verifier = { module = "sh.stubborn:stubborn-contract-starter-verifier" }
 stubborn-contract-starter-stub-runner = { module = "sh.stubborn:stubborn-contract-starter-stub-runner" }
+guava-contract-test = { module = "com.google.guava:guava", version.ref = "guava-contract-test" }
 
 # --- Gradle eklentileri (build-logic'in bağımlılıkları, ADR-0007) ---
 # Convention plugin'lerin uyguladığı eklentiler burada "kütüphane" olarak tanımlanır: build-logic bunları
@@ -141,6 +149,7 @@ dependency-check-gradle-plugin = { module = "org.owasp:dependency-check-gradle",
 pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-plugin", version.ref = "pitest-gradle-plugin" }
 gatling-gradle-plugin = { module = "io.gatling.gradle:io.gatling.gradle.gradle.plugin", version.ref = "gatling-gradle-plugin" }
 stubborn-contract-gradle-plugin = { module = "sh.stubborn:stubborn-contract-gradle-plugin", version.ref = "stubborn-contract" }
+jackson-build-logic-bom = { module = "tools.jackson:jackson-bom", version.ref = "jackson-build-logic" }
 
 # --- Kod stili araçları (ADR-0008) ---
 # Doğrudan bağımlılık olarak eklenmezler; convention plugin sürümü catalog.findVersion(...) ile okur.
