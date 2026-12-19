@@ -20,7 +20,7 @@ misconfigurations:
   # seçer; istisna orada biter.
   - id: KSV-0014
     paths: ["**/reservation-infra/templates/otel.yaml"]
-    statement: "grafana/otel-lgtm yalnızca geliştirme ve test içindir (imajın kendi belgesi); salt okunur kök dosya sistemiyle çalıştığı belgelenmemiş. Collector aynı dosyada ve salt okunur. Yalnızca dev ve test; prod'da arka uç ayrı kurulur (step-06.5)."
+    statement: "grafana/otel-lgtm yalnızca geliştirme ve test içindir (imajın kendi belgesi); salt okunur kök dosya sistemiyle çalıştığı belgelenmemiş (bilinen yazma yerleri emptyDir: /data, Tempo için /var/tempo; ayrıca /tmp). Collector aynı dosyada ve salt okunur. Yalnızca dev ve test; prod'da arka uç ayrı kurulur (step-06.5)."
     expired_at: 2027-03-31
   - id: KSV-0109
     paths: ["**/reservation-infra/templates/postgres.yaml", "**/reservation-infra/templates/redis.yaml"]

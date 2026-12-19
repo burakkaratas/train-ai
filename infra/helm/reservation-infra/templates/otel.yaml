@@ -137,7 +137,8 @@ spec:
         {{- include "infra.labels" $lgtm | nindent 8 }}
     spec:
       automountServiceAccountToken: false
-      # İmaj root olmadan, rastgele bir kullanıcıyla ve 0 grubuyla açılır; veri /data'ya (otel-lgtm belgesi).
+      # İmaj root olmadan, rastgele bir kullanıcıyla ve 0 grubuyla açılır; veri /data'ya (otel-lgtm belgesi), Tempo'nun
+      # çalışma dizini /var/tempo'ya.
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -156,6 +157,10 @@ spec:
               containerPort: 3200
             - name: otlp-http
               containerPort: 4318
+          env:
+            # Tempo'nun logu pod logunda: çökerse nedeni görünür (imaj bileşenlerin logunu varsayılan olarak kapatır).
+            - name: ENABLE_LOGS_TEMPO
+              value: "true"
           # İmajın kendi betiği (compose ile aynı): Grafana, Loki, Tempo, Prometheus ve imajın içindeki Collector.
           readinessProbe:
             exec:
@@ -175,13 +180,21 @@ spec:
             limits:
               memory: 1536Mi
           securityContext:
-            # Salt okunur kökle çalıştığı belgelenmemiş (yalnızca /data yazılabilir olmalı); gerekçeli istisna:
-            # infra/trivy/trivyignore.yaml.
+            # Salt okunur kökle çalıştığı belgelenmemiş (bilinen yazma yerleri: /data, /var/tempo, /tmp);
+            # gerekçeli istisna: infra/trivy/trivyignore.yaml.
             {{- include "infra.containerSecurity" (dict "readOnly" false) | nindent 12 }}
           volumeMounts:
             - name: data
               mountPath: /data
+            # Tempo 3'ün live-store'u ve backend-scheduler'ı varsayılan olarak /var/tempo'ya yazar; imajın Tempo
+            # yapılandırması bu yolları /data'ya taşımıyor. Root'ta (compose) dizin oluşur, uid 10001'de oluşmaz:
+            # ilk kurulumda Tempo açılışta çıktı ("Tempo exited before the stack became ready").
+            - name: tempo-work
+              mountPath: /var/tempo
       volumes:
         - name: data
           emptyDir:
             sizeLimit: 2Gi
+        - name: tempo-work
+          emptyDir:
+            sizeLimit: 1Gi

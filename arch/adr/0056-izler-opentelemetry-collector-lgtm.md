@@ -110,6 +110,10 @@ dosyada (`infra/otel/collector.yaml`): compose onu bağlar, Helm `--set-file` il
   `127.0.0.1`'e açılır, kind'da Service `ClusterIP` (`port-forward`). Keycloak ile giriş step-06.2'de.
 * **Salt okunur kök yok (LGTM):** imajın `/data` dışında nereye yazdığı belgelenmemiş; Trivy'nin KSV-0014 bulgusu süreli bir
   istisna (`infra/trivy/trivyignore.yaml`, 2027-03-31). Collector salt okunur kökle çalışır.
+* **LGTM root olmadan:** imaj uid 10001 ve 0 grubuyla, veri `/data`'da (emptyDir) açılır. Tempo 3.1.2'nin live-store'u
+  ve backend-scheduler'ı varsayılan olarak `/var/tempo`'ya yazar, imajın Tempo yapılandırması bu yolları taşımaz: ilk kind
+  kurulumunda Tempo açılışta çıktı, pod `CrashLoopBackOff`'a düştü (compose'da root olduğu için görünmedi). `/var/tempo`
+  ayrı bir emptyDir; Tempo'nun logu açık (`ENABLE_LOGS_TEMPO`).
 
 ### 4. Span'ler
 

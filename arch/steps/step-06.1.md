@@ -350,6 +350,31 @@ tests="7" failures="0"
 İstekler etkilenmedi; izler kayboldu, log tek satır. Varsayılan gönderim aralığıyla (5 saniye) hata satırı test bitmeden
 yazılmamıştı. Kısa aralıkla yazıldı. Ortam değişkeni Gradle daemon'ına değil test JVM'ine geçsin diye `--no-daemon`.
 
+### LGTM kind'da açılmadı: root olmayan Tempo
+
+İlk CI koşusunda compose smoke'u geçti, kind'da `reservation-infra` release'i zaman aşımına uğradı:
+
+```text
+pod/lgtm-...   0/1   CrashLoopBackOff   6
+[lgtm] Otelcol is up and running. Startup time: 1 seconds
+[lgtm] Error: Tempo exited before the stack became ready.
+[lgtm] Re-run with ENABLE_LOGS_TEMPO=true (or ENABLE_LOGS_ALL=true) to see its output.
+```
+
+Fark güvenlik bağlamındaydı. compose'da imaj root (imajda `User` yok), kind'da uid 10001 ve 0 grubu; imajın belgesindeki
+gibi `/data` yazılabilir (emptyDir). Tempo'nun yapılandırması (`docker/tempo-config.yaml`) WAL'ı ve blokları `/data/tempo`'ya
+koyuyor. Ama Tempo 3.1.2'nin kaynağında başka varsayılanlar da var:
+
+```text
+modules/livestore/config.go         /var/tempo/live-store/traces, /var/tempo/live-store/shutdown-marker
+modules/backendscheduler/config.go  /var/tempo   (local-work-path)
+```
+
+Root `/var/tempo`'yu oluşturabiliyor, uid 10001 oluşturamıyor. Düzeltme `/var/tempo` için ayrı bir emptyDir. Bir dahaki
+sefere kör kalınmasın diye Tempo'nun logu da açık (`ENABLE_LOGS_TEMPO=true`). Ders: imajın "root olmadan çalışır" notu
+bileşenlerin bütün varsayılan yollarını kapsamıyor; root olmayan kurulum gerçekten çalıştırılmadan bilinmez. Hata yerelde görülemedi: imaj
+indirilemiyordu, kind ilk kez CI'da kuruldu.
+
 ### Yan bulgu: kesinti testi SIGPIPE
 
 Bu adımın ilk push'undan önce ana dalda kind işi `Kesinti testi` adımında 141 ile düşüyordu:
