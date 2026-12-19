@@ -4,7 +4,8 @@
 # Gradle bağımlılıkları build betiğinden okunamaz (sürüm BOM'dan ve katalogdan gelir), Gradle'ın çözmesi gerekir.
 # GitHub grafiği bu yüzden build'den gönderilir. Grafik şunları besler:
 #   * Dependabot uyarıları: main'deki bir bağımlılıkta açık yayımlanınca.
-#   * dependency-review.yml: PR'a açıklı bir bağımlılık giriyorsa.
+#   * ci.yml'deki dependency-review işi: PR'a açıklı bir bağımlılık giriyorsa. O iş grafiği bekler; grafik bu yüzden CI'ın
+#     içinde değil, ayrı ve kısa bir iş akışında (CI'ın içinde olsaydı gönderim ancak bütün CI bitince olurdu).
 #
 # Göndermek (yazma yetkisi) dependency-submit.yml'nin işi. Burada token yalnızca okur: fork'tan gelen bir PR'ın
 # kodu bu işte çalışsa da depoya yazamaz. Gradle'ın önerdiği "generate-and-upload / download-and-submit" deseni.

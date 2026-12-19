@@ -3,7 +3,7 @@
 #
 # Neden her PR'da değil: tarama NVD veritabanına ve ağa bağlı. NVD yavaşlarsa ya da kapanırsa PR'lar takılmasın.
 # Yeni bir açık çoğu zaman kod değişmeden çıkar; onu ancak düzenli tarama yakalar. PR'a giren yeni bağımlılığı
-# dependency-review.yml denetler.
+# ci.yml'deki dependency-review işi denetler.
 #
 # Önbellek: NVD veritabanı (~/.gradle/dependency-check-data) bir koşudan diğerine taşınır, her gün yalnızca fark
 # iner. Geri yükleme ve kaydetme ayrı adımlar: açık bulunup iş kırılsa da güncellenen veritabanı kaydedilir.

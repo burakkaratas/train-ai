@@ -17,12 +17,17 @@ Karar: [ADR-0055](../adr/0055-sonarqube-cloud-kalite-kapisi.md) · Kapsam eşiğ
   yazıldı.
 * Build işinde her denetim kendi adımında: derleme, stil, mimari, sözleşme, testler, kapsam, mutasyon. Görevler
   build-logic'te (`compileAll`, `codeStyle`, `architectureTest`).
+* İmaj, Trivy, smoke, kurulum kodu, kind ve PR denetimleri de CI iş akışında ve kapıdan sonra. Push başına dört yerine
+  üç koşu, PR başına yedi yerine dört.
 
 ```text
 sonar-project.properties                         tek proje: kaynak, test, derlenmiş sınıflar, SQL dışarıda
 infra/sonar/quality-gate.sh                      kapı: açık Medium, High, Blocker bulguları sayar, iş özetine yazar
 infra/sonar/setup.sh                             bir kerelik: otomatik analizi kapatır
-.github/workflows/ci.yml                         sonar işi (build'den önce); build işinde adım adım denetimler
+.github/workflows/ci.yml                         sonar işi (build'den önce); build işinde adım adım denetimler;
+                                                 image, config, smoke, terraform, kind ve PR denetimleri de burada
+.github/workflows/image.yml, migrations.yml,     silindi: işleri ci.yml'de
+  dependency-review.yml
 infra/build-logic/.../reservation.error-prone    compileAll: bütün kaynak kümeleri, test yok
 infra/build-logic/.../reservation.code-style     codeStyle: spotlessCheck ve bütün Checkstyle görevleri
 infra/build-logic/.../reservation.java-conventions architectureTest: ArchitectureTest test'ten ayrıldı
@@ -139,6 +144,30 @@ koşulu yok ve panoda yanıltıcı %0 görünmesin diye kapsam bütünüyle dı�
 `ArchitectureTest` bir JUnit sınıfı ve önceden `test` görevinde çalışıyordu. Ayrı adımda görünsün diye
 `architectureTest` adlı kendi `Test` görevine taşındı; `test` görevi onu dışlıyor, iki kez koşmuyor. Sonraki adımlar
 öncekinin çıktısını yeniden üretmez: Gradle görevi up-to-date görür.
+
+### Bir push, tek CI koşusu
+
+Önceden her push dört iş akışı başlatıyordu (CI, image, dependency-graph, dependency-submit), her PR yedi. image
+kapıyı beklemiyordu: Sonar düşse de imajlar üretiliyor, kind cluster'ı kuruluyordu. Şimdi `ci.yml` hepsini topluyor:
+
+```text
+sonar ──┬── build (sekiz build, adım adım)
+        ├── image (beş servis) ──┬── smoke
+        ├── config ──────────────┤
+        └── terraform ───────────┴── kubernetes (kind)
+PR'da ayrıca: migrations, dependency-review
+```
+
+Üç iş akışı bilerek ayrı kaldı:
+
+* **dependency-graph ve dependency-submit.** `workflow_run` bir iş akışı *bitince* tetiklenir, içindeki bir iş bitince
+  değil. Grafik CI'ın içinde olsaydı gönderim bütün CI bitince olurdu. CI'ın içindeki `dependency-review` ise PR'ın
+  grafiğini bekliyor; beklerken zaman aşımına düşerdi. Grafiği CI'ın kendi işinde göndermek mümkündü, ama o iş PR'ın
+  Gradle betiklerini yazma token'ıyla çalıştırırdı (ADR-0021'in kaçındığı şey).
+* **openapi.** `breaking-change` etiketi eklenince yalnızca kırıcı değişiklik denetimi yeniden çalışsın; sekiz build
+  ve kind değil.
+
+Sonuç: push'ta üç koşu, PR'da dört.
 
 ## Java özellikleri
 

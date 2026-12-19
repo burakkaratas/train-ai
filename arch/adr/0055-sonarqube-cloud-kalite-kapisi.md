@@ -64,6 +64,12 @@ Kapı:
 * Sonar way (varsayılan): yeni kodda bulgu yok, kapsam en az %80, tekrar en çok %3, güvenlik noktaları gözden geçirilmiş
 * Sonar way ve CI'da bulgu sayımı: analizden sonra açık Medium, High ve Blocker bulgular API'den sayılır
 
+İş akışları:
+
+* Bugünkü gibi ayrı (CI, image, PR denetimleri ayrı dosyalarda)
+* Tek CI, bağımlılık grafiği ve OpenAPI ayrı
+* Tam tek koşu: grafik CI'ın kendi işinde, yazma yetkisiyle gönderilir
+
 ## Karar
 
 Seçilenler:
@@ -73,7 +79,8 @@ Seçilenler:
 * analiz **build'den önce**;
 * kapı **CI'da**: analizden sonra `infra/sonar/quality-gate.sh` açık Medium, High ve Blocker bulguları sayar, biri bile
   varsa iş düşer; Sonar'ın kendi kapısı Sonar way de çalışır;
-* kapsam Sonar'a **gönderilmez**.
+* kapsam Sonar'a **gönderilmez**;
+* imaj, Trivy, smoke, kurulum kodu, kind ve PR denetimleri de **tek CI iş akışında** ve kapıdan sonra (bölüm 7).
 
 ### 1. CI: `sonar` işi, build'den önce
 
@@ -193,11 +200,31 @@ Görevler build-logic'te; yerelde `./gradlew build` hepsini birlikte çalıştı
 artık `test`'te değil, kendi görevinde çalışır: iki kez koşmaz. Sonraki adım öncekinin çıktısını yeniden üretmez
 (up-to-date).
 
+### 7. Tek CI iş akışı
+
+Bu adıma kadar her push dört, her PR yedi ayrı iş akışı başlatıyordu (CI, image, dependency-graph, dependency-submit;
+PR'da ayrıca dependency-review, Migrations, OpenAPI). image kalite kapısını beklemiyordu: kapı düşse de imajlar
+üretiliyor, kind cluster'ı kuruluyordu. Artık:
+
+| İş akışı | İşler | Neden |
+|---|---|---|
+| `ci.yml` | `sonar`; ondan sonra `build` (sekiz), `image` (beş), `config`, `terraform`; `smoke`, `kubernetes`; PR'da `migrations`, `dependency-review` | bir push'un sonucu tek koşuda; imaj ve kurulum da kapıyı bekler |
+| `dependency-graph.yml` | grafik, salt okuma | ayrı kalmalı: `dependency-review` PR'ın grafiğini bekler ve `workflow_run` bir iş akışı **bitince** tetiklenir. Grafik CI'ın içinde olsaydı gönderim bütün CI bitince olurdu; CI'ın içindeki inceleme onu beklerken zaman aşımına düşerdi |
+| `dependency-submit.yml` | grafiği gönderir, yazma yetkisi | ADR-0021'in güvenlik ayrımı: yazma token'ı PR'ın kodunu çalıştırmayan işte. Grafiği CI'ın kendi işinde göndermek tek koşu yapardı ama PR'ın Gradle betiklerini yazma token'ıyla çalıştırırdı; değerlendirildi, seçilmedi |
+| `openapi.yml` | kırıcı değişiklik (PR) | `breaking-change` etiketi eklenince yalnızca bu denetim yeniden çalışır, sekiz build ve kind değil |
+| `dependency-check.yml`, `load-test.yml` | zamanlanmış | push'a bağlı değil |
+
+Sonuç: push'ta üç koşu (CI ve grafiğin iki yarısı), PR'da dört (artı OpenAPI). İş adları değişmedi (dal koruması yok,
+zorunlu denetim adı yok).
+
 ### Sonuçlar
 
 * İyi, çünkü build'in kurallarının görmediği hatalar yakalanıyor. İlk analizde biri gerçek bir hata, biri kullanıcı
   girdisinde geri izleme riskiydi.
-* İyi, çünkü kapı build'den önce: kalite sorunu olan bir commit dakikalarca test çalıştırmaz.
+* İyi, çünkü kapı build'den önce: kalite sorunu olan bir commit dakikalarca test çalıştırmaz, imaj üretmez, cluster
+  kurmaz.
+* İyi, çünkü bir push'un sonucu tek CI koşusunda; iş akışları listesinde push başına üç satır (önce dört, PR'da yedi).
+* Kötü, çünkü imaj ve kind işleri artık Sonar'ı da bekler: push'tan kind'ın bitişine kadar süre analiz kadar uzar.
 * İyi, çünkü kapının kuralı depoda; panoda değiştirilemez, değişikliği PR'da görünür.
 * Kötü, çünkü iki kapı var: projenin kuralı ve Sonar way. Sonar way yeni koddaki tekrar ya da gözden geçirilmemiş bir
   güvenlik noktası için de işi düşürür.
@@ -295,6 +322,25 @@ artık `test`'te değil, kendi görevinde çalışır: iki kez koşmaz. Sonraki 
 * İyi, çünkü ücretsiz planda çalışır; kural istendiği gibi: Medium ve üstü bir bulgu, ana dalda bütün kodda.
 * İyi, çünkü kural depoda, kırk satırlık bir betik; bulgular iş özetinde.
 * Kötü, çünkü iki kapı; panodaki rozet projenin kuralını göstermez.
+
+### Ayrı iş akışları
+
+* İyi, çünkü her dosya küçük ve tek konulu.
+* Kötü, çünkü push başına dört, PR başına yedi koşu; imaj ve kind kalite kapısını beklemez.
+
+### Tek CI, grafik ve OpenAPI ayrı (seçilen)
+
+[workflow_run](https://docs.github.com/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)
+
+* İyi, çünkü push'un sonucu tek koşuda ve her şey kapıdan sonra.
+* İyi, çünkü yazma token'ı yine PR kodunu çalıştırmayan işte (ADR-0021).
+* Kötü, çünkü hâlâ üç satır: `workflow_run` iş akışı bitince tetiklenir, grafik ayrı kalmak zorunda.
+
+### Tam tek koşu
+
+* İyi, çünkü push başına bir koşu.
+* Kötü, çünkü grafiği gönderen iş PR'ın Gradle betiklerini yazma token'ıyla çalıştırır; fork PR'ında token salt okur
+  olduğundan gönderim ve inceleme hiç çalışmaz.
 
 ## Ek Bilgiler
 

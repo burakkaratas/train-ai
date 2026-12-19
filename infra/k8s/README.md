@@ -477,7 +477,7 @@ terraform test                         # tests/plan.tftest.hcl: sahte sağlayıc
 `terraform init -lockfile=readonly` kilit dosyasını değiştirmez: indirilen sağlayıcının sağlama toplamı
 `.terraform.lock.hcl`'dekilerle tutmazsa durur. Sağlayıcı sürümünü Dependabot yükseltir, kilit dosyasıyla birlikte.
 
-CI'da (`.github/workflows/image.yml`): `config` işi chart denetimini ve iki Trivy taramasını, `terraform` işi yukarıdaki
+CI'da (`.github/workflows/ci.yml`): `config` işi chart denetimini ve iki Trivy taramasını, `terraform` işi yukarıdaki
 dört Terraform denetimini, `kubernetes (kind)` işi `terraform plan` (özeti işin sayfasında), `apply`, smoke, kesinti
 testini ve her durumda `destroy`'u çalıştırır. Düşerse pod'ların durumu ve logları `kubernetes-logs` artifact'ında.
 
