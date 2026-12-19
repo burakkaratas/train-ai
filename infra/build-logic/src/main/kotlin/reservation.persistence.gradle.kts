@@ -36,5 +36,8 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(library("spring-boot-starter-data-jpa-test"))
         // Göç testi (ör. inventory-service VenueMigrationIT, ADR-0031): Flyway kendi boş veritabanında, hedef sürüme kadar.
         implementation(library("spring-boot-starter-flyway"))
+        // Şema denetimi (AbstractSchemaIT, ADR-0052): göçlerden sonra katalogda indekssiz yabancı anahtar, geçersiz ve
+        // yinelenen indeks, PK'siz tablo arar.
+        implementation(library("pg-index-health-core"))
     }
 }

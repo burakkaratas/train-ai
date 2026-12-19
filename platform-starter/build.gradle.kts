@@ -45,6 +45,8 @@ dependencies {
     testImplementation(libs.spring.boot.starter.data.redis)
     // ADR-0044: iş tanımı yardımcılarının birim testi.
     testImplementation(libs.spring.boot.starter.quartz)
+    // ADR-0052: partition bakımının auto-configuration testi (Flyway sahte, sınıfları gerçek).
+    testImplementation(libs.spring.boot.starter.flyway)
     testImplementation(libs.spring.boot.starter.actuator)
     testImplementation(libs.spring.boot.starter.webmvc.test)
     testImplementation(libs.spring.boot.starter.security.oauth2.resource.server.test)
@@ -60,6 +62,8 @@ dependencies {
     // gateway'in testlerine JdbcTemplate ve DataSource auto-configuration'ı girmesin; servis kendi JDBC'sini getirir.
     testFixturesApi(libs.testcontainers.postgresql)
     testFixturesCompileOnly(libs.spring.jdbc)
+    // ADR-0052: şema denetimi (AbstractSchemaIT). Yalnızca derleme için; veritabanlı servis build-logic'ten alır.
+    testFixturesCompileOnly(libs.pg.index.health.core)
     // ADR-0025: SQL sayacı ve sorgu planı (SqlStatements, QueryPlan) Hibernate'e dayanır. Yine yalnızca derleme için:
     // JPA'yı servis kendi getirir (build-logic reservation.persistence), gateway'in testlerine girmez.
     testFixturesCompileOnly(libs.spring.boot.starter.data.jpa.test)
@@ -88,6 +92,8 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.spring.boot.starter.actuator)
         // ADR-0028: eşzamanlı değişiklik hatası (spring-tx, ConcurrencyFailureException). Starter değil: DataSource yok.
         implementation(libs.spring.jdbc)
+        // MonthlyPartitionsIT: şemanın sahibiyle doğrudan bağlantı, Spring'siz (ADR-0052).
+        implementation(libs.postgresql)
     }
 }
 

@@ -29,6 +29,12 @@ server:
 reservation:
   persistence:
     schema: booking
+    # Aylık partition'lar (ADR-0052): booking kimliğe (UUIDv7) göre bölünmüş (V4). Platform içinde bulunulan ayı ve
+    # sonraki üç ayı açar: göçlerden hemen sonra ve her gün.
+    partitions:
+      tables:
+        booking:
+          months-ahead: 3
   # Redis (ADR-0029): kullanıcı ve anahtar öneki "booking". Bağlantı ayarları platform-starter'dan; üretimde
   # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:

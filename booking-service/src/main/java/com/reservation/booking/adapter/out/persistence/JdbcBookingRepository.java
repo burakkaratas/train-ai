@@ -23,6 +23,11 @@ import org.springframework.stereotype.Repository;
 /**
  * {@link BookingRepository} portunun PostgreSQL gerçekleştirimi: {@code booking} tablosu, düz SQL ile (ADR-0046).
  *
+ * <p><b>Partition (ADR-0052).</b> {@code booking} kimliğe (UUIDv7) göre aylık partition'lara bölünmüş. Tutma başına tek
+ * rezervasyon kuralı bölünmemiş {@code booking_hold} tablosunda: bölünmüş tablonun tekil kısıtı partition anahtarını
+ * içermek zorunda. Yazma iki tabloya tek cümlede ({@code with ... insert}); tutmayla okuma koruma tablosundan kimliğe,
+ * kimlikle tek partition'a gider.
+ *
  * <p><b>Neden JPA değil?</b> Yazma tek bir {@code insert ... on conflict (hold_id) do nothing}: aynı tutmanın iki
  * isteğinden biri yazar, öbürü 0 satır görür. JPA'da aynı iş kısıt ihlaliyle ({@code DataIntegrityViolationException})
  * öğrenilirdi; ihlal işlemi bozar, akış hatayla yönetilirdi. Ödeme (ADR-0047) satırı bir kez değiştirir: koşullu
@@ -36,6 +41,18 @@ class JdbcBookingRepository implements BookingRepository {
             id, customer_id, kind, hold_id, event_id, section, resource_id, price_amount, price_currency, status,
             expires_at, created_at, payment_id""";
 
+    /** Tutmanın rezervasyonu: kimlik koruma tablosundan, rezervasyon kimlikle (tek partition). */
+    static final String FIND_BY_HOLD = "select " + COLUMNS
+            + " from booking where id = (select booking_id from booking_hold where hold_id = :hold)";
+
+    /** Müşterinin ilk sayfası. */
+    static final String LIST_FIRST =
+            "select " + COLUMNS + " from booking where customer_id = :customer order by id limit :limit";
+
+    /** Müşterinin sonraki sayfası: imleçten sonra. */
+    static final String LIST_AFTER = "select " + COLUMNS
+            + " from booking where customer_id = :customer and id > :after order by id limit :limit";
+
     private final JdbcClient jdbc;
 
     JdbcBookingRepository(JdbcClient jdbc) {
@@ -44,10 +61,21 @@ class JdbcBookingRepository implements BookingRepository {
 
     @Override
     public boolean insert(Booking booking) {
-        return jdbc.sql("insert into booking (" + COLUMNS + """
-                        ) values (:id, :customer, :kind, :hold, :event, :section, :resource, :amount, :currency,
-                                  :status, :expiresAt, :createdAt, :payment)
-                        on conflict (hold_id) do nothing""")
+        // Önce koruma satırı: tutma zaten alınmışsa 0 satır döner, rezervasyon da yazılmaz. Tek cümle: ikisi birlikte
+        // yazılır ya da hiçbiri; yabancı anahtar gerekmez. SELECT listesindeki tipsiz parametre (null) text sayılır:
+        // boş
+        // olabilenler açıkça tiplenir.
+        return jdbc.sql("""
+                        with claimed as (
+                            insert into booking_hold (hold_id, booking_id) values (:hold, :id)
+                            on conflict (hold_id) do nothing
+                            returning booking_id)
+                        insert into booking (""" + COLUMNS + """
+                        )
+                        select booking_id, :customer, :kind, :hold, cast(:event as uuid), cast(:section as varchar),
+                               cast(:resource as uuid), :amount, :currency, :status, :expiresAt, :createdAt,
+                               cast(:payment as uuid)
+                          from claimed""")
                         .param("id", booking.id().value())
                         .param("customer", booking.customerId())
                         .param("kind", booking.hold().kind().name())
@@ -87,7 +115,7 @@ class JdbcBookingRepository implements BookingRepository {
 
     @Override
     public Optional<Booking> findByHold(UUID holdId) {
-        return jdbc.sql("select " + COLUMNS + " from booking where hold_id = :hold")
+        return jdbc.sql(FIND_BY_HOLD)
                 .param("hold", holdId)
                 .query(JdbcBookingRepository::booking)
                 .optional();
@@ -95,11 +123,11 @@ class JdbcBookingRepository implements BookingRepository {
 
     @Override
     public List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit) {
-        return jdbc.sql("select " + COLUMNS + """
-                         from booking
-                        where customer_id = :customer and (cast(:after as uuid) is null or id > :after)
-                        order by id
-                        limit :limit""")
+        // İlk sayfa ve sonraki sayfalar iki ayrı sorgu (ADR-0025, ADR-0052). Tek sorgu "after boşsa ya da id > after"
+        // derdi. Sürücü birkaç çalıştırmadan sonra hazırlanmış sorguya geçer; PostgreSQL o zaman genel planı
+        // seçebilir. Genel planda "id > ?" indeks koşulu değil süzgeçtir: her sayfa müşterinin ilk satırından okunur,
+        // önceki sayfalar atılır (BookingQueryPlanIT).
+        return jdbc.sql(after == null ? LIST_FIRST : LIST_AFTER)
                 .param("customer", customerId)
                 .param("after", after == null ? null : after.value())
                 .param("limit", limit)

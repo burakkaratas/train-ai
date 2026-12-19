@@ -1,6 +1,7 @@
 package com.reservation.platform.persistence;
 
 import org.flywaydb.core.Flyway;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 
 /**
@@ -16,11 +17,20 @@ import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
  * olmayan dolu bir şemaya migration uygulamaz ("Found non-empty schema(s) ... but no schema history table"). Bu yüzden
  * {@code baselineOnMigrate}: geçmiş tablosu açılır ve bir başlangıç satırı yazılır. Başlangıç sürümü {@code 0}:
  * varsayılan {@code 1} olsaydı Flyway platformun {@code V1}'ini "zaten uygulanmış" sayıp atlardı.
+ *
+ * <p>Sonra, servis partition'lı tablo bildirdiyse, eksik aylık partition'lar açılır ({@link MonthlyPartitions}): ilk
+ * istek gelmeden önce yazılacak ayın partition'ı hazırdır.
  */
 final class PlatformMigrations implements FlywayMigrationStrategy {
 
     static final String HISTORY = "platform_schema_history";
     static final String LOCATION = "classpath:com/reservation/platform/persistence/migration";
+
+    private final ObjectProvider<MonthlyPartitions> partitions;
+
+    PlatformMigrations(ObjectProvider<MonthlyPartitions> partitions) {
+        this.partitions = partitions;
+    }
 
     @Override
     public void migrate(Flyway flyway) {
@@ -34,5 +44,7 @@ final class PlatformMigrations implements FlywayMigrationStrategy {
                 .baselineDescription("platform")
                 .load()
                 .migrate();
+        // ADR-0052: partition'lı tablo varsa içinde bulunulan ay ve ileriki aylar, trafik gelmeden önce.
+        partitions.ifAvailable(MonthlyPartitions::ensure);
     }
 }

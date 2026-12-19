@@ -36,7 +36,7 @@ seccompProfile:
 {{/*
 PostgreSQL (servislerin ve Keycloak'ın veritabanı aynı şablondan). Resmi imaj root olmadan da açılır: veri klasörü
 yazılabilir olmalı (PersistentVolumeClaim), soket klasörü (/var/run/postgresql) ve /tmp boş klasör; kök dosya sistemi
-salt okunur.
+salt okunur. "settings" (isteğe bağlı): sunucu ayarları, "-c ad=değer" olarak.
 */}}
 {{- define "infra.postgres" -}}
 {{- $labels := dict "name" .name "root" .root -}}
@@ -83,6 +83,13 @@ spec:
         - name: postgres
           image: {{ .image | quote }}
           imagePullPolicy: IfNotPresent
+          {{- with .settings }}
+          args:
+            {{- range . }}
+            - -c
+            - {{ . | quote }}
+            {{- end }}
+          {{- end }}
           ports:
             - name: postgres
               containerPort: 5432

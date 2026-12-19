@@ -17,6 +17,7 @@ data:
   "name" "postgres"
   "image" .Values.postgres.image
   "storage" .Values.postgres.storage
+  "settings" .Values.postgres.settings
   "user" "postgres"
   "database" "reservation"
   "initConfigMap" "postgres-init"

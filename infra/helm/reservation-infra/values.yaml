@@ -4,6 +4,10 @@ postgres:
   storage: 2Gi
   # --set-file ile: infra/postgres/init/10-service-schemas.sh
   initScript: ""
+  # Sorgu gözlemi (ADR-0052), compose ile aynı: pg_stat_statements ve 250 ms'yi aşan sorgunun planı (auto_explain).
+  settings:
+    - shared_preload_libraries=pg_stat_statements,auto_explain
+    - auto_explain.log_min_duration=250ms
 redis:
   image: redis:8.12.2
   maxmemory: 256mb

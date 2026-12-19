@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.reservation.platform.test.ReservationPostgres;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
@@ -235,6 +236,9 @@ class DataMigrationIT {
                 .dataSource(postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword())
                 .locations("classpath:db/migration")
                 .target(target)
+                // Platformun varsayılanı (ADR-0052): Flyway'in transaction'lı kilidi açık bir transaction bırakır,
+                // CREATE INDEX CONCURRENTLY (V11) onun bitmesini sonsuza dek bekler.
+                .configuration(Map.of("flyway.postgresql.transactional.lock", "false"))
                 .load();
     }
 

@@ -39,6 +39,10 @@ psql_admin <<'SQL'
 CREATE SCHEMA extensions;
 REVOKE ALL ON SCHEMA extensions FROM PUBLIC;
 CREATE EXTENSION btree_gist SCHEMA extensions;
+-- Sorgu istatistikleri (ADR-0052): her sorgu kalıbının çağrı sayısı, toplam ve ortalama süresi. Sunucu kütüphaneyi
+-- açılışta yükler (shared_preload_libraries: compose, Helm, ReservationPostgres); görünümü yönetici okur:
+--   select calls, round(mean_exec_time::numeric, 2) ms, query from extensions.pg_stat_statements order by 2 desc;
+CREATE EXTENSION pg_stat_statements SCHEMA extensions;
 SQL
 
 for service in "${services[@]}"; do

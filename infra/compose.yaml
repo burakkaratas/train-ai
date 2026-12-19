@@ -77,6 +77,14 @@ services:
   # destekliyor (ADR-0022).
   postgres:
     image: postgres:18.7
+    # Sorgu gözlemi (ADR-0052): pg_stat_statements sorgu kalıplarının süresini sayar, auto_explain 250 ms'yi aşan
+    # sorgunun planını sunucu günlüğüne yazar (docker compose logs postgres). Aynı ayar Helm'de ve testlerde var.
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements,auto_explain
+      - -c
+      - auto_explain.log_min_duration=250ms
     environment:
       POSTGRES_DB: reservation
       # Yönetici: yalnızca hazırlık betiği ve elle bakım için. Servisler kendi rolleriyle bağlanır.

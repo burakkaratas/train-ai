@@ -38,7 +38,18 @@ public final class ReservationPostgres {
                     // Hazırlık betiği compose'daki gibi yönetici olarak, veritabanı ilk açılırken çalışır.
                     .withCopyFileToContainer(
                             MountableFile.forClasspathResource("postgres/init/10-service-schemas.sh", 0755),
-                            "/docker-entrypoint-initdb.d/10-service-schemas.sh");
+                            "/docker-entrypoint-initdb.d/10-service-schemas.sh")
+                    // Sunucu ayarları compose'daki gibi (ADR-0052); hazırlık betiğinin kurduğu pg_stat_statements
+                    // yüklenmiş kütüphane ister. withCommand Testcontainers'ın varsayılanının (fsync=off: test
+                    // verisi diske yazılmayı beklemez) yerine geçer, o yüzden o da burada.
+                    .withCommand(
+                            "postgres",
+                            "-c",
+                            "fsync=off",
+                            "-c",
+                            "shared_preload_libraries=pg_stat_statements,auto_explain",
+                            "-c",
+                            "auto_explain.log_min_duration=250ms");
             container.start();
             return container;
         }

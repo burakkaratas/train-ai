@@ -447,6 +447,23 @@ public final class ReservationArchitectureRules {
         }
     }
 
+    /**
+     * Göçler var olan bir tabloya indeksi kilitlemeden kurar (ADR-0052): {@code CREATE INDEX CONCURRENTLY}, tekil kısıt
+     * için {@code ADD CONSTRAINT ... UNIQUE USING INDEX}. Düz {@code CREATE INDEX} indeks bitene kadar tabloya yazmayı
+     * durdurur; yalnızca aynı göçte açılan (boş) tabloda serbest. Partition'lı tabloda {@code CONCURRENTLY} yok: indeks
+     * önce {@code ON ONLY} ile üst tabloya, sonra her partition'a {@code CONCURRENTLY} ile kurulup bağlanır.
+     *
+     * <p>Sınıflar değil {@code db/migration} altındaki dosyalar taranır; veritabanı olmayan serviste kural boş geçer.
+     */
+    @ArchTest
+    public static void migrationsBuildIndexesWithoutLocking(JavaClasses classes) {
+        List<String> locking = MigrationIndexes.find(Thread.currentThread().getContextClassLoader());
+        if (!locking.isEmpty()) {
+            throw new AssertionError("Göç var olan tabloya kilitleyerek indeks kuruyor; CONCURRENTLY kullanın"
+                    + " (ADR-0052):\n  " + String.join("\n  ", locking));
+        }
+    }
+
     private static JavaClass topLevelClass(JavaClass javaClass) {
         JavaClass current = javaClass;
         while (current.getEnclosingClass().isPresent()) {

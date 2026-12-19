@@ -99,6 +99,12 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
         defaults.put("spring.flyway.locations", "classpath:db/migration," + PLATFORM_CALLBACKS);
         // Adı kurala uymayan dosya (V1_create.sql: tek alt çizgi) sessizce atlanmaz, uygulama açılmaz.
         defaults.put("spring.flyway.validate-migration-naming", true);
+        // ADR-0052: Flyway iki kopya aynı anda açılırken göçü bir kez çalıştırmak için PostgreSQL'de advisory kilit
+        // alır.
+        // Varsayılan kilit işleme bağlıdır; işlem dışında çalışan göçte (CREATE INDEX CONCURRENTLY) Flyway takılabilir:
+        // CONCURRENTLY, açık işlemlerin bitmesini bekler, kilidi tutan işlem de Flyway'in kendisidir. Oturum kilidi
+        // göçlerin işlemine bağlı değildir.
+        defaults.put("spring.flyway.postgresql.transactional-lock", false);
         // Migration'larda ${application_role}: uygulamanın rolü (ör. GRANT için). afterMigrate.sql de kullanır.
         // Köşeli parantez: Boot, Map anahtarındaki alt çizgiyi parantezsiz yazılınca siler.
         defaults.put("spring.flyway.placeholders[application_role]", schema);

@@ -28,6 +28,9 @@ archunit = "1.5.1"
 testcontainers-keycloak = "4.4.1"
 # API belgesi (ADR-0015). springdoc Spring Boot BOM'unda yok. 3.x hattı Spring Boot 4 içindir; 3.3.0, Boot 4.2.0 üzerine kurulu.
 springdoc = "3.3.0"
+# Şema denetimi (ADR-0052): indekssiz yabancı anahtar, geçersiz ve yinelenen indeks, PK'siz tablo...; Spring'siz çekirdek
+# kütüphane; Spring starter'ı Spring Boot 4.0 için, 4.2 uyumu belirtilmemiş. En az PostgreSQL 15.
+pg-index-health = "0.60.0"
 # Test kapsamı (ADR-0019). Java 25 class dosyalarını 0.8.14'ten beri resmi olarak okur.
 jacoco = "0.8.16"
 # Bağımlılıklardaki bilinen açıklar (ADR-0021). Eklenti, tarayıcı çekirdeğiyle aynı sürüm numarasını taşır.
@@ -132,6 +135,8 @@ spring-boot-starter-security-oauth2-resource-server-test = { module = "org.sprin
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
 testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainers-keycloak" }
+# Şema denetimi (ADR-0052): yalnızca veritabanlı servislerin testlerinde (build-logic reservation.persistence).
+pg-index-health-core = { module = "io.github.mfvanek:pg-index-health-core", version.ref = "pg-index-health" }
 # Sözleşme testi (ADR-0048): BOM, üreticide sözleşmeden üretilen testler, tüketicide stub runner (WireMock).
 stubborn-contract-bom = { module = "sh.stubborn:stubborn-contract-dependencies", version.ref = "stubborn-contract" }
 stubborn-contract-starter-verifier = { module = "sh.stubborn:stubborn-contract-starter-verifier" }
