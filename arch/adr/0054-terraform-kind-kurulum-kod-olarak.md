@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-19
 decision-makers: [proje ekibi]
 ---
@@ -233,7 +233,10 @@ Ayrıntılar ve süreler step-05.13'ün belgesinde (`arch/steps/step-05.13.md`).
 * `terraform test` 7 çalıştırma geçti. Kır ve gör: port `0.0.0.0`'a açılınca test düşer; kilit dosyasındaki
   hash'lerin hepsi bozulunca `init -lockfile=readonly` düşer.
 * Kır ve gör: ilk kurulumda iki eksik bağımlılık çıktı ve düzeltildi. CI'daki ilk sıfırdan kurulumda üçüncüsü: umbrella
-  library chart'sız paketlendi (sağlayıcı bağımlılıkları plan anında paketliyor); paketleme Terraform'dan önceye alındı. Disk dolunca dış imajların yüklemesi
+  library chart'sız paketlendi (sağlayıcı bağımlılıkları plan anında paketliyor); paketleme Terraform'dan önceye alındı.
+* CI (`ce8aeb4`): `CI` ve `image` iş akışları yeşil. `terraform` işi (fmt, `init -lockfile=readonly`, validate,
+  tflint, test) geçti. `kubernetes (kind)` işinde sıfırdan `apply` 5 dakika 42 saniye; smoke 10 saniye, kesinti testi
+  1 dakika 54 saniye; `destroy` 1 dakika 18 saniye, ardından kind düğümü kalmadı. Disk dolunca dış imajların yüklemesi
   düştü; altyapı release'i Gateway API CRD'lerinden önce kurulmaya çalıştı.
 
 ## Seçeneklerin Artıları ve Eksileri

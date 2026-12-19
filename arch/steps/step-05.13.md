@@ -177,7 +177,11 @@ Bu makinede (Windows 11, Docker Desktop, WSL 2). Kurulum üç denemede tamamland
 | `terraform destroy` (40 kaynak) | 1 dk 17 s |
 
 Dış imajlar artık servis imajlarından önce yükleniyor. Parçaların toplamı yaklaşık 11 dakika; `up.sh`'ın ilk
-kurulumu da 11 dakikaydı. Sıfırdan tek seferlik süre CI'ın `kubernetes (kind)` işinde.
+kurulumu da 11 dakikaydı.
+
+CI'da (GitHub'ın Linux makinesi, `ce8aeb4`) sıfırdan tek seferlik `apply` 5 dakika 42 saniye. Ardından smoke 10
+saniye, kesinti testi 1 dakika 54 saniye, `destroy` 1 dakika 18 saniye. İlk CI çalıştırmasının raporunda (`6f5e14a`)
+dış imajların yüklemesi 21–46 saniye, servis imajlarınınki 55 saniye – 1 dakika 5 saniye.
 
 | Denetim | Sonuç |
 |---|---|
