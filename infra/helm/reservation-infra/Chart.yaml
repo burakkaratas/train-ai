@@ -9,7 +9,7 @@
 #     --set-file keycloak.realm=infra/keycloak/reservation-realm.json --wait
 #
 # Parolalar Secret'larda (postgres-secrets, redis-secrets, keycloak-secrets); chart onları yaratmaz, yalnızca adlarını
-# bilir. infra/k8s/secrets.sh compose'un yerel varsayılanlarıyla yaratır.
+# bilir. Terraform compose'un yerel varsayılanlarıyla yaratır (infra/terraform/kind/secrets.tf).
 apiVersion: v2
 name: reservation-infra
 description: Yerel ve CI için PostgreSQL, Redis ve Keycloak

@@ -4,7 +4,7 @@ global:
   # Ortam profili (ADR-0045). Varsayılan en sıkısı: values dosyası unutulursa sistem gevşemez.
   profile: prod
   image:
-    # Etiket kurulumda verilir (infra/k8s/up.sh imajın kimliğinden üretir); servis bazında <servis>.image.tag.
+    # Etiket kurulumda verilir (infra/terraform/kind imajın kimliğinden üretir); servis bazında <servis>.image.tag.
     tag: ""
     pullPolicy: IfNotPresent
   keycloak:

@@ -1,7 +1,7 @@
 # Beş servisi tek kurulumda toplayan umbrella chart (ADR-0050). Servislerin chart'ları kendi klasörlerinde
 # (<servis>/helm); ortam farkı bu klasördeki values-<ortam>.yaml dosyalarında.
 #
-#   infra/k8s/up.sh                       cluster, giriş, altyapı ve servisler (varsayılan ortam: test)
+#   (cd infra/terraform/kind && terraform apply)   cluster, giriş, altyapı ve servisler (varsayılan ortam: test)
 #   helm dependency build infra/helm/reservation
 #   helm template reservation infra/helm/reservation -f infra/helm/reservation/values-test.yaml
 #

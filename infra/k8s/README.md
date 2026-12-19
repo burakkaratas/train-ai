@@ -1,7 +1,8 @@
 # Kubernetes el kitabı: yerel cluster (kind)
 
 Bu el kitabı rezervasyon sistemini kendi bilgisayarında Kubernetes'te çalıştırmak, içine bakmak, değiştirmek ve
-bozulduğunda onarmak için. Kararların gerekçesi ADR-0050'de; burada yalnızca "nasıl".
+bozulduğunda onarmak için. Kararların gerekçesi ADR-0050'de (Kubernetes, Helm, kind) ve ADR-0054'te (kurulumun
+Terraform'la kod olması); burada yalnızca "nasıl". Kurulumun kodu `infra/terraform/kind`'da.
 
 İçindekiler
 
@@ -31,13 +32,16 @@ done
 docker compose -f infra/compose.yaml -f infra/compose.apps.yaml stop
 
 # 3. Cluster ve bütün sistem
-infra/k8s/up.sh
+cd infra/terraform/kind
+terraform init                 # bir kez: sağlayıcılar, kilit dosyasındaki sağlama toplamlarıyla
+terraform apply                # planı gösterir, onay ister
+cd ../../..
 
 # 4. Çalışıyor mu?
 infra/smoke/smoke.sh
 
 # 5. İş bitince
-infra/k8s/down.sh
+(cd infra/terraform/kind && terraform destroy)
 ```
 
 Açıldıktan sonra:
@@ -64,7 +68,7 @@ docker info -f '{{.MemTotal}}'          # bayt; 10737418240 = 10 GiB
 ```
 
 Windows'ta sınır `%UserProfile%\.wslconfig`'deki `[wsl2]` altında `memory=12GB` gibi bir satırla değişir; değişiklikten
-sonra `wsl --shutdown` ve Docker Desktop'ı yeniden başlat. Bellek dar gelirse `ENVIRONMENT=dev` ile her servis tek
+sonra `wsl --shutdown` ve Docker Desktop'ı yeniden başlat. Bellek dar gelirse `-var environment=dev` ile her servis tek
 kopya açılır (bkz. [Ortam seçimi](#ortam-seçimi)).
 
 ### cgroup v2 (Windows'ta önemli)
@@ -97,25 +101,27 @@ ve volume'ler bu işlemde silinmez.
 | Araç | Sürüm | Neden |
 |---|---|---|
 | Docker (Docker Desktop ya da Engine) | 29.x | düğümler container olarak çalışır |
-| [kind](https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0) | v0.33.0 | cluster'ı açar ve siler |
+| [Terraform](https://developer.hashicorp.com/terraform/install) | 1.17.3 | cluster'ı açar, imajları yükler, release'leri kurar, siler |
+| [tflint](https://github.com/terraform-linters/tflint/releases/tag/v0.66.0) | v0.66.0 | Terraform kodunun denetimi (isteğe bağlı) |
 | [kubectl](https://kubernetes.io/releases/download/) | 1.36.x | cluster'la konuşur (cluster 1.36.4) |
-| [Helm](https://github.com/helm/helm/releases/tag/v4.3.3) | 4.3.x | chart'ları kurar |
+| [Helm](https://github.com/helm/helm/releases/tag/v4.3.3) | 4.3.x | servis chart'larının bağımlılıkları, denetimler |
 | `curl`, `jq` | | smoke ve kesinti testi |
 
-kubeconform ve Trivy kurulmaz: denetim betikleri onları sürümü ve digest'i sabit Docker imajlarından çalıştırır.
+kind CLI gerekmez: cluster'ı Terraform'un kind sağlayıcısı açar. kubeconform ve Trivy de kurulmaz: denetim betikleri
+onları sürümü ve digest'i sabit Docker imajlarından çalıştırır.
 
-**Linux'ta** (CI'daki gibi) üç araç tek komutla, sağlama toplamı denetlenerek kurulur:
+**Linux'ta** (CI'daki gibi) araçlar tek komutla, sağlama toplamı denetlenerek kurulur:
 
 ```bash
 infra/k8s/install-tools.sh "$HOME/.local/bin"
 ```
 
 **Windows'ta** ikili dosyaları elle indir ve PATH'teki bir klasöre (ör. `~/bin`) koy. İndirdiğinin yayıncınınki
-olduğunu doğrula: kind için yayın sayfasındaki `kind-windows-amd64.sha256sum`,
-`certutil -hashfile kind.exe SHA256` ile karşılaştırılır. Sonra:
+olduğunu doğrula: Terraform için `terraform_1.17.3_SHA256SUMS` dosyasındaki `windows_amd64.zip` satırı,
+`certutil -hashfile terraform_1.17.3_windows_amd64.zip SHA256` ile karşılaştırılır. Sonra:
 
 ```bash
-kind version && kubectl version --client && helm version
+terraform version && kubectl version --client && helm version
 ```
 
 ---
@@ -149,7 +155,7 @@ Portlar yalnızca `127.0.0.1`'de açılır: ağdaki başka bir makine erişemez.
 
 | Namespace | Bileşen | Kopya (test) | Nereden |
 |---|---|---|---|
-| `envoy-gateway-system` | Envoy Gateway denetleyicisi, Envoy proxy | 1 + 1 | Envoy Gateway chart'ı (`up.sh`) |
+| `envoy-gateway-system` | Envoy Gateway denetleyicisi, Envoy proxy | 1 + 1 | Envoy Gateway chart'ı ve `infra/helm/reservation-kind-gateway` |
 | `reservation` | `api-gateway` (8080) | 2 | `infra/helm/reservation` |
 | `reservation` | `inventory-service` (8081), `booking-service` (8082), `payment-service` (8083), `notification-service` (8084) | 2'şer | `infra/helm/reservation` |
 | `reservation` | `postgres-0`, `keycloak-db-0` (StatefulSet), `redis`, `keycloak` | 1'er | `infra/helm/reservation-infra` |
@@ -182,17 +188,19 @@ anahtar ve token adreslerini ondan türetir.
 ### Veri
 
 PostgreSQL'in ve Keycloak veritabanının diskleri (PVC) kind'ın `local-path` sağlayıcısıyla işçi düğümü container'ının
-içindeki bir klasörde. `down.sh` cluster'la birlikte veriyi de siler; compose'un volume'leri etkilenmez. Her yeni
+içindeki bir klasörde. `terraform destroy` cluster'la birlikte veriyi de siler; compose'un volume'leri etkilenmez. Her yeni
 cluster boş veritabanıyla açılır, şemayı Flyway kurar, realm'i Keycloak içe aktarır.
 
 ### İmajlar
 
-Registry yok. `up.sh` imajları host'un Docker'ından düğümlere `kind load docker-image` ile kopyalar:
+Registry yok. Terraform imajları host'un Docker'ından düğümlere `kind_load` kaynağıyla kopyalar (`images.tf`):
 
 * **Servis imajları** `reservation/<servis>:latest`'ten `reservation/<servis>:local-<imaj kimliğinin ilk 12 hanesi>`
-  etiketiyle. İmaj değişince etiket değişir, Helm yalnızca o servisin pod'larını yeniler.
+  etiketiyle. İmajın kimliğini `docker image inspect` okur (`external` veri kaynağı). İmaj değişince etiket değişir,
+  Terraform yalnızca o imajı yeniden yükler, Helm yalnızca o servisin pod'larını yeniler.
 * **Dış imajlar** (Envoy Gateway ve proxy'si, PostgreSQL, Redis, Keycloak) host'ta yoksa bir kez çekilir, sonra
-  yüklenir. Düğüm Docker Hub'dan kendisi çekmez; düğümde zaten olan imajı kind atlar.
+  yüklenir. Düğüm Docker Hub'dan kendisi çekmez. Dış imajlar servis imajlarından önce yüklenir: her yükleme host'ta
+  geçici bir tar dosyası açar, hepsi birden diski doldurabilir.
 
 ```bash
 docker exec reservation-worker crictl images | grep -E 'reservation|envoy|postgres|redis|keycloak'
@@ -202,35 +210,50 @@ docker exec reservation-worker crictl images | grep -E 'reservation|envoy|postgr
 
 ## 4. Kurulum adım adım
 
-`infra/k8s/up.sh` tekrar çalıştırmaya güvenlidir: var olan cluster kullanılır, release'ler güncellenir.
+`terraform apply` tekrar çalıştırmaya güvenlidir: Terraform state'teki kaynaklarla istenen durumu karşılaştırır, yalnızca
+farkı uygular. Hiçbir şey değişmediyse plan `No changes` der. Sırayı kaynaklar arasındaki bağımlılıklar belirler:
 
-| Adım | Ne yapar |
-|---|---|
-| Cluster | `reservation` yoksa `infra/k8s/kind-cluster.yaml` ile açar; önce 8080 ve 8180 boş mu bakar |
-| Dış imajlar | Envoy, PostgreSQL, Redis, Keycloak imajlarını düğümlere yükler; altyapı imajlarının listesi altyapı chart'ının render çıktısından |
-| Envoy Gateway | `oci://docker.io/envoyproxy/gateway-helm` v1.10.1 (Gateway API CRD'leri dahil), sonra `infra/k8s/gateway.yaml`: GatewayClass, EnvoyProxy (sabit NodePort'lar), Gateway |
-| Sırlar | `infra/k8s/secrets.sh`: altyapının ve servislerin Secret'ları |
-| Altyapı | `reservation-infra` release'i; compose'un betikleri `--set-file` ile (`infra/postgres/init`, `infra/redis/start.sh`, `infra/keycloak/reservation-realm.json`); hazır olması beklenir |
-| Servis imajları | etiketleme ve `kind load` |
-| Servisler | chart bağımlılıkları (`helm dependency build`), sonra `reservation` release'i `values-<ortam>.yaml` ile; bütün pod'lar hazır olana kadar beklenir |
+| Kaynak | Dosya | Ne yapar |
+|---|---|---|
+| `kind_cluster.this` | `main.tf` | bir kontrol, iki işçi düğümü; 8080 ve 8180 yalnızca `127.0.0.1`'de; node imajı digest'iyle sabit |
+| `kind_load.external` | `images.tf` | Envoy, PostgreSQL, Redis, Keycloak imajları; altyapınınkiler `reservation-infra/values.yaml`'dan okunur |
+| `helm_release.envoy_gateway`, `kind_gateway` | `releases.tf` | `oci://docker.io/envoyproxy/gateway-helm` v1.10.1 (Gateway API CRD'leri dahil), sonra `infra/helm/reservation-kind-gateway`: GatewayClass, EnvoyProxy (sabit NodePort'lar), Gateway; Gateway `Programmed` olana kadar beklenir |
+| `kubernetes_secret_v1.this` | `secrets.tf` | `reservation` namespace'i, altyapının ve servislerin sekiz Secret'ı |
+| `helm_release.infra` | `releases.tf` | `reservation-infra`; compose'un betikleri değer olarak (`infra/postgres/init`, `infra/redis/start.sh`, `infra/keycloak/reservation-realm.json`); hazır olması beklenir |
+| `kind_load.service` | `images.tf` | servis imajlarının `local-...` etiketi ve yüklenmesi |
+| `helm_release.services` | `releases.tf` | chart bağımlılıkları (`helm dependency build`), sonra `reservation` release'i `values-<ortam>.yaml` ile; bütün pod'lar hazır olana kadar beklenir |
 
-İlk kurulum bu makinede (dış imajların düğümlere yüklenmesi dahil) 11 dakika sürdü. Envoy'un ve altyapının hazır
-olması, servislerin açılışı (on JVM aynı anda) sürenin çoğu.
+Ne kurulacağını kurmadan görmek: `terraform plan`. Bağımlılık grafiği: `terraform graph | dot -Tsvg > graph.svg`.
+Sürenin çoğu imajların düğümlere yüklenmesi (her imaj üç düğüme), Envoy'un ve altyapının hazır olması ve servislerin
+açılışı (on JVM aynı anda). Ölçümler step-05.13 belgesinde.
+
+State (`terraform.tfstate`) yerelde, git'e girmez: cluster'ın istemci anahtarını ve kubeconfig'i tutar. Kind sağlayıcısı
+aynı kubeconfig'i `infra/terraform/kind/reservation-config`'e de yazar ve `~/.kube/config`'e `kind-reservation`
+bağlamını ekler.
 
 ### Ortam seçimi
 
 ```bash
-infra/k8s/up.sh                       # test: her servis iki kopya (varsayılan)
-ENVIRONMENT=dev infra/k8s/up.sh       # dev: tek kopya, daha az bellek
+terraform apply                          # test: her servis iki kopya (varsayılan)
+terraform apply -var environment=dev     # dev: tek kopya, daha az bellek
 ```
 
-`prod` değerleri (`values-prod.yaml`) örnek dış adresler taşır; kind'da kurulmaz, yalnızca render edilip denetlenir.
+`-var` yalnızca o komut için geçerli; bir sonraki düz `terraform apply` test'e döner. Kalıcı yapmak için
+`infra/terraform/kind/local.auto.tfvars` dosyasına `environment = "dev"` yaz (git'e girmez, Terraform kendiliğinden okur).
+
+`prod` değerleri (`values-prod.yaml`) örnek dış adresler taşır; kind'da kurulmaz (değişkenin doğrulaması reddeder),
+yalnızca render edilip denetlenir.
 
 ### Parolalar
 
-`secrets.sh` compose'un yerel varsayılanlarını kullanır (`inventory` / `inventory_owner`, Keycloak `admin`, ...).
-`infra/.env` varsa (compose'un okuduğu, git'e girmeyen dosya) oradaki değerler geçer. Secret'lar dosya olarak bağlanır:
-servisin pod'unda `/run/secrets/spring.datasource.password` gibi; anahtar, ayarın adı.
+`secrets.tf` compose'un yerel varsayılanlarını kullanır (`inventory` / `inventory_owner`, Keycloak `admin`, ...).
+`infra/.env` varsa (compose'un okuduğu, git'e girmeyen dosya) oradaki değerler geçer; başka bir dosya için
+`-var env_file=<yol>`. Secret'lar dosya olarak bağlanır: servisin pod'unda `/run/secrets/spring.datasource.password`
+gibi; anahtar, ayarın adı.
+
+Parolalar state'e yazılmaz: Secret'lar **write-only** alanla (`data_wo`) gönderilir, Terraform değeri cluster'a iletir
+ama saklamaz. Bedeli: Terraform değerin değiştiğini göremez; yeniden göndermesi için `secrets_revision` artırılır
+(bkz. [Parola değiştirmek](#parola-değiştirmek)).
 
 ---
 
@@ -250,10 +273,11 @@ kubectl get events -n reservation --sort-by=.lastTimestamp | tail
 
 ```bash
 (cd inventory-service && ./gradlew bootBuildImage)
-infra/k8s/up.sh
+(cd infra/terraform/kind && terraform apply)
 ```
 
-Yalnızca imajı değişen servisin pod'ları yenilenir, kesintisiz (`maxUnavailable: 0`):
+Plan yalnızca o servisin etiketini, yüklemesini ve release'in değerini değiştirir. Yalnızca imajı değişen servisin
+pod'ları yenilenir, kesintisiz (`maxUnavailable: 0`):
 
 ```bash
 kubectl rollout status deployment/inventory-service -n reservation
@@ -303,19 +327,22 @@ helm upgrade reservation infra/helm/reservation -n reservation --reuse-values \
   --set inventory-service.replicaCount=3 --wait
 ```
 
-Kalıcı değişiklik `values-<ortam>.yaml`'a yazılır. `kubectl scale` da çalışır, ama bir sonraki `up.sh` chart'taki
-değere geri döner.
+Kalıcı değişiklik `values-<ortam>.yaml`'a yazılır. Elle `helm upgrade` ya da `kubectl scale` da çalışır, ama bir
+sonraki `terraform apply` chart'taki değere geri döner.
 
 ### Parola değiştirmek
 
 ```bash
-# infra/.env'de değeri değiştir, sonra:
-infra/k8s/secrets.sh
+# infra/.env'de değeri değiştir, sonra sürümü bir artır:
+(cd infra/terraform/kind && terraform apply -var secrets_revision=2)
 kubectl rollout restart deployment -n reservation        # servisler yeni dosyaları okusun
 ```
 
+Sürüm artmadıkça Terraform parolayı yeniden göndermez (değeri bilmez). Sonraki `apply`'larda da aynı sürümü ver ya da
+`local.auto.tfvars`'a `secrets_revision = 2` yaz; düz `apply` 1'e dönünce Secret'lar bir kez daha yazılır.
+
 PostgreSQL'in rolleri yalnızca ilk açılışta yaratılır; veritabanı parolasını değiştirmenin en kısa yolu
-`down.sh` + `up.sh`.
+`terraform destroy` + `terraform apply`.
 
 ### Testler
 
@@ -329,7 +356,7 @@ Servislerin entegrasyon testlerini (Testcontainers) çalıştırmadan önce clus
 ### Kapatmak
 
 ```bash
-infra/k8s/down.sh             # cluster ve içindeki veri silinir; host'taki imajlar kalır
+(cd infra/terraform/kind && terraform destroy)   # cluster ve içindeki veri silinir; host'taki imajlar kalır
 docker compose -f infra/compose.yaml start                 # compose'a dönmek için
 ```
 
@@ -348,7 +375,8 @@ infra/helm/reservation-lib/        library chart: şablonlar, tek başına kurul
 <servis>/helm/                     servisin chart'ı: lib'e bağımlı, yalnızca servise özgü değerler
 infra/helm/reservation/            umbrella: beş servis chart'ı, ortam başına values
 infra/helm/reservation-infra/      PostgreSQL, Redis, Keycloak (yalnızca dev ve test)
-infra/k8s/gateway.yaml             GatewayClass, EnvoyProxy, Gateway (kind'a özgü, chart değil)
+infra/helm/reservation-kind-gateway/  GatewayClass, EnvoyProxy, Gateway (yalnızca kind)
+infra/terraform/kind/              cluster'ı ve bu chart'ları kuran Terraform kodu
 ```
 
 ### Değerlerin sırası
@@ -368,7 +396,7 @@ Umbrella'da bir servisin değeri servis adının altına yazılır (`inventory-s
 | Anahtar | Varsayılan | Ne |
 |---|---|---|
 | `image.repository` | | `reservation/<servis>` |
-| `image.tag` | `global.image.tag`, yoksa `appVersion` | `up.sh` `local-...` verir |
+| `image.tag` | `global.image.tag`, yoksa `appVersion` | Terraform `local-...` verir |
 | `image.pullPolicy` | `global.image.pullPolicy` | `IfNotPresent` |
 | `port` | | servisin HTTP portu |
 | `replicaCount` | `1` | kopya sayısı; 1'den büyükse PDB da yaratılır |
@@ -399,9 +427,10 @@ helm get values reservation -n reservation              # kurulu release'in değ
 2. `<yeni-servis>/helm/templates/service.yaml`: tek satır, `{{ include "reservation-lib.service" . }}`.
 3. `<yeni-servis>/helm/values.yaml`: `image.repository`, `port`, gerekiyorsa `database`, `redis`, `env`.
 4. `infra/helm/reservation/Chart.yaml`'a bağımlılık; ortam values dosyalarına kopya sayısı.
-5. Secret: `infra/k8s/secrets.sh`'a `<yeni-servis>-secrets`.
-6. `up.sh`, `check-charts.sh` ve `disruption.sh`'taki `SERVICES` listeleri.
-7. `infra/k8s/check-charts.sh` ve `infra/k8s/up.sh` ile dene.
+5. Secret: `infra/terraform/kind/secrets.tf`'in `secret_data`'sına `<yeni-servis>-secrets` (veritabanı varsa
+   `db_services`'e), `tests/plan.tftest.hcl`'deki Secret listesine.
+6. `infra/terraform/kind/images.tf`'teki `services`, `check-charts.sh` ve `disruption.sh`'taki `SERVICES` listeleri.
+7. `terraform test`, `infra/k8s/check-charts.sh` ve `terraform apply` ile dene.
 
 ---
 
@@ -427,8 +456,21 @@ MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W 2>/dev/null || pwd):/src:ro" -v 
 Kapı HIGH ve CRITICAL bulguda düşer. İstisnalar `infra/trivy/trivyignore.yaml`'da, gerekçeli ve süreli. Geçen bir
 taramanın her dosyayı taradığını raporun dosya listesinden doğrula (bkz. [Sorun giderme](#8-sorun-giderme)).
 
-CI'da (`.github/workflows/image.yml`): `config` işi chart denetimini ve iki Trivy taramasını, `kubernetes (kind)` işi
-`up.sh`, smoke ve kesinti testini çalıştırır. Düşerse pod'ların durumu ve logları `kubernetes-logs` artifact'ında.
+Terraform kodu (`infra/terraform/kind` içinde):
+
+```bash
+terraform fmt -check -recursive        # biçim
+terraform validate                     # sözdizimi ve tipler
+tflint --init && tflint                # adlandırma, kullanılmayan değişken, sürüm kısıtı
+terraform test                         # tests/plan.tftest.hcl: sahte sağlayıcılarla plan, cluster açılmaz
+```
+
+`terraform init -lockfile=readonly` kilit dosyasını değiştirmez: indirilen sağlayıcının sağlama toplamı
+`.terraform.lock.hcl`'dekilerle tutmazsa durur. Sağlayıcı sürümünü Dependabot yükseltir, kilit dosyasıyla birlikte.
+
+CI'da (`.github/workflows/image.yml`): `config` işi chart denetimini ve iki Trivy taramasını, `terraform` işi yukarıdaki
+dört Terraform denetimini, `kubernetes (kind)` işi `terraform plan` (özeti işin sayfasında), `apply`, smoke, kesinti
+testini ve her durumda `destroy`'u çalıştırır. Düşerse pod'ların durumu ve logları `kubernetes-logs` artifact'ında.
 
 ---
 
@@ -454,32 +496,42 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8180/realms/reservatio
 
 | Belirti | Neden | Çözüm |
 |---|---|---|
-| `kind create cluster` düşer; `--retain` ile bakınca kubelet günlüğünde "kubelet is configured to not run on a host using cgroup v1" | Docker cgroup v1'de | [cgroup v2](#cgroup-v2-windowsta-önemli) |
-| `HATA: localhost:8080 kullanımda` | compose'daki gateway ya da Keycloak açık | `docker compose -f infra/compose.yaml -f infra/compose.apps.yaml stop` |
-| Envoy kurulumu `failed pre-install: … certgen not ready` ile düşer | imaj düğümün içinden zamanında inmedi (yavaş ağ) | `up.sh` dış imajları zaten önceden yükler; yine olursa `docker pull` ile host'a çek, `up.sh`'ı yeniden çalıştır |
-| Her şey hazır ama `localhost:8080` / `:8180` yanıt vermiyor, düğümün içinden NodePort 200 | Envoy Service'i `externalTrafficPolicy: Local`: trafik kontrol düğümüne gelir, Envoy pod'u işçi düğümünde | `infra/k8s/gateway.yaml`'daki `externalTrafficPolicy: Cluster` uygulanmış mı: `kubectl get svc -n envoy-gateway-system -o wide` |
-| Pod `Pending`, olaylarda `Insufficient memory` | Docker'ın belleği az | [Bellek](#bellek); ya da `ENVIRONMENT=dev` |
-| Pod `ContainerCreating`, olaylarda `FailedMount … secret "…" not found` | Secret yok | `infra/k8s/secrets.sh`; rollout kendiliğinden tamamlanır, eski kopyalar bu arada hizmet verir |
-| Pod `ErrImagePull` / `ImagePullBackOff`, imaj `reservation/...` | imaj düğüme yüklenmemiş (registry yok) | `up.sh`; ya da `kind load docker-image reservation/<servis>:<etiket> --name reservation` |
+| `kind_cluster.this` oluşturulurken düşer; kubelet günlüğünde "kubelet is configured to not run on a host using cgroup v1" | Docker cgroup v1'de | [cgroup v2](#cgroup-v2-windowsta-önemli) |
+| `kind_cluster.this` düşer: `address already in use` / `port is already allocated` (8080, 8180) | compose'daki gateway ya da Keycloak açık | `docker compose -f infra/compose.yaml -f infra/compose.apps.yaml stop` |
+| Envoy kurulumu `failed pre-install: … certgen not ready` ile düşer | imaj düğümün içinden zamanında inmedi (yavaş ağ) | Terraform dış imajları zaten önceden yükler; yine olursa `docker pull` ile host'a çek, `terraform apply`'ı yeniden çalıştır |
+| `kind_load` düşer: `failed to save image … docker save … exit status 1` | host'un diski doldu (her yükleme geçici bir tar açar) | `docker system df`; yer aç, `terraform apply`'ı yeniden çalıştır: yüklenmiş imajlar atlanır |
+| `helm_release.infra` düşer: `no matches for kind "HTTPRoute" … ensure CRDs are installed first` | Gateway API CRD'leri henüz kurulmamış (bağımlılık eksik) | `releases.tf`'te release'in `depends_on`'unda `terraform_data.gateway_programmed` olmalı |
+| Her şey hazır ama `localhost:8080` / `:8180` yanıt vermiyor, düğümün içinden NodePort 200 | Envoy Service'i `externalTrafficPolicy: Local`: trafik kontrol düğümüne gelir, Envoy pod'u işçi düğümünde | `reservation-kind-gateway` chart'ındaki `externalTrafficPolicy: Cluster` uygulanmış mı: `kubectl get svc -n envoy-gateway-system -o wide` |
+| Pod `Pending`, olaylarda `Insufficient memory` | Docker'ın belleği az | [Bellek](#bellek); ya da `-var environment=dev` |
+| Pod `ContainerCreating`, olaylarda `FailedMount … secret "…" not found` | Secret yok (elle silindi) | `terraform apply -var secrets_revision=<bir fazlası>`; rollout kendiliğinden tamamlanır, eski kopyalar bu arada hizmet verir |
+| Pod `ErrImagePull` / `ImagePullBackOff`, imaj `reservation/...` | imaj düğüme yüklenmemiş (registry yok) | `terraform apply`; yükleme state'te var ama düğümde yoksa `terraform apply -replace='kind_load.service["<servis>"]'` |
 | Pod `CrashLoopBackOff` | uygulama açılışta düşüyor (yanlış adres, parola, göç hatası) | `kubectl logs --previous`; en çok: veritabanı parolası Secret'la PostgreSQL'deki rol arasında farklı |
 | Pod `Running` ama `0/1`, uzun süre | readiness düşük: veritabanına ulaşamıyor ya da açılış sürüyor | `kubectl port-forward` ile `/actuator/health/readiness`'a bak; açılış on JVM birlikteyken bir dakikayı bulabilir |
 | Rollout'tan hemen sonra tek tük 502 (`PLT-API-0001`) ya da 500 (`PLT-SYS-0001`), servis logunda `Request cancelled` ya da `IOException: closed` | yeni kopya ısınmamış, servisler arası çağrının 2 saniyesi doldu | ısınma açık mı: pod logunda `Isınma bitti (… ms): token alındı, 3 istekten 3 yanıt` olmalı (ADR-0051); `RESERVATION_WARMUP_ENABLED=false` varsa kaldır. step-05.12'den beri 500 yerine 502 `PLT-API-0001` (ADR-0053); kalan JIT ısınması step-06.4'te (#40) |
 | `check-charts.sh`'ta `failed downloading schema … lookup raw.githubusercontent.com … i/o timeout` | kubeconform'un ikili dosyası doğrudan bir DNS sunucusuna soruyor | betik kubeconform'u imajdan çalıştırır; Docker'ın DNS'i host'unkini kullanır |
 | Trivy geçti ama bir ortamın dosyaları raporda yok | Trivy `dev` adlı klasörü `/dev` sanıp atlar | render klasörleri `env-<ortam>`; `--debug` çıktısında `Skipping path` ara |
 | Trivy depo taramasında `WARN … chart …` ve kapı geçer | chart render edilemedi (zorunlu değer eksik), taranmadı | `infra/trivy/config.yaml`'daki `values` ve `set-file`; render edilmiş manifest taraması bunu yakalar |
-| Docker Desktop yeniden başladı, cluster tuhaf | düğüm container'ları yeniden başladı | `infra/k8s/down.sh && infra/k8s/up.sh`: imajlar host'ta olduğu için indirme yok |
+| Docker Desktop yeniden başladı, cluster tuhaf | düğüm container'ları yeniden başladı | `terraform destroy && terraform apply`: imajlar host'ta olduğu için indirme yok |
+| `terraform plan` her seferinde Secret'ları değiştirmek istiyor | `secrets_revision` bir komutta verildi, sonrakinde verilmedi | aynı sürümü hep ver ya da `local.auto.tfvars`'a yaz |
+| `Error acquiring the state lock` | başka bir `terraform` komutu sürüyor ya da yarıda kesildi | öbürü bitsin; kesildiyse `terraform force-unlock <kimlik>` |
 
 ---
 
 ## 9. Komut özeti
 
 ```bash
-infra/k8s/up.sh                                  # kur / güncelle (test ortamı)
-ENVIRONMENT=dev infra/k8s/up.sh                  # tek kopya
+cd infra/terraform/kind
+terraform init                                   # bir kez
+terraform plan                                   # ne değişecek
+terraform apply                                  # kur / güncelle (test ortamı)
+terraform apply -var environment=dev             # tek kopya
+terraform output                                 # adresler, kubectl bağlamı, imajlar
+terraform destroy                                # sil
+cd ../../..
+
 infra/smoke/smoke.sh                             # uçtan uca
 infra/k8s/disruption.sh                          # kesintisiz mi
 infra/k8s/check-charts.sh                        # lint, render, kubeconform
-infra/k8s/down.sh                                # sil
 
 kubectl get pods -n reservation -o wide
 kubectl describe pod -n reservation <pod>

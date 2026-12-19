@@ -33,6 +33,7 @@ helm dependency build infra/helm/reservation >/dev/null
 echo "==> helm lint --strict"
 helm lint --strict infra/helm/reservation-lib
 helm lint --strict infra/helm/reservation-infra "${INFRA_FILES[@]}"
+helm lint --strict infra/helm/reservation-kind-gateway
 for environment in dev test prod; do
   helm lint --strict infra/helm/reservation -f "infra/helm/reservation/values-$environment.yaml"
 done
@@ -51,7 +52,9 @@ for environment in dev test prod; do
 done
 helm template reservation-infra infra/helm/reservation-infra -n reservation --kube-version "$KUBERNETES_VERSION" \
   "${INFRA_FILES[@]}" --output-dir "$OUT/infra" >/dev/null
-cp infra/k8s/gateway.yaml "$OUT/infra/"
+# kind'ın Gateway'i (EnvoyProxy, GatewayClass, Gateway); şemaları CRD kataloğundan.
+helm template reservation-kind-gateway infra/helm/reservation-kind-gateway -n reservation \
+  --kube-version "$KUBERNETES_VERSION" --output-dir "$OUT/infra" >/dev/null
 
 echo "==> kubeconform (Kubernetes $KUBERNETES_VERSION)"
 # Gateway API ve Envoy Gateway kaynaklarının şemaları CRD kataloğundan. İndirilen şemalar önbellekte kalır.

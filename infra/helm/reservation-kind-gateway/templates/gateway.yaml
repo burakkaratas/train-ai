@@ -1,17 +1,9 @@
-# Cluster'a giriş (ADR-0050): Gateway API ve Envoy Gateway, kind'a özgü kısım. Chart'lar yalnızca HTTPRoute üretir;
-# Gateway ortamın: prod'da bulut sağlayıcısının yük dengeleyicisiyle, burada sabit NodePort'larla.
-#
-#   infra/k8s/up.sh bunu Envoy Gateway kurulduktan sonra uygular.
+# Cluster'a giriş (ADR-0050): Gateway API ve Envoy Gateway, kind'a özgü kısım. reservation namespace'ini Terraform
+# yaratır (infra/terraform/kind/secrets.tf); sırlar da ona bağlı.
 #
 # kind'da LoadBalancer tipi Service'e dışarıdan IP verilmez; Envoy'un Service'i NodePort olur ve portları sabittir.
-# kind-cluster.yaml'daki port eşlemesi onları host'a bağlar: 30080 -> localhost:8080, 30180 -> localhost:8180.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: reservation
-  labels:
-    app.kubernetes.io/part-of: reservation
----
+# Cluster'ın port eşlemesi (infra/terraform/kind/main.tf) onları host'a bağlar: 30080 -> localhost:8080,
+# 30180 -> localhost:8180.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
 metadata:

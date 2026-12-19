@@ -39,7 +39,7 @@ spec:
 {{- end -}}
 
 {{/*
-Dışarıdan giriş (Gateway API). Gateway'in kendisi chart'ta değil (kind'da infra/k8s/gateway.yaml, prod'da ortamın);
+Dışarıdan giriş (Gateway API). Gateway'in kendisi chart'ta değil (kind'da infra/helm/reservation-kind-gateway, prod'da ortamın);
 chart yalnızca rota üretir. Yalnızca gateway servisi açılır.
 */}}
 {{- define "reservation-lib.httproute" -}}

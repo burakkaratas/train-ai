@@ -81,3 +81,22 @@ updates:
       # Keycloak 26.8 PostgreSQL 14-18'i destekler. Büyük sürüm Keycloak'la birlikte, elle.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
+
+  # Terraform sağlayıcıları (ADR-0054): versions.tf'deki sabit sürümler ve kilit dosyası (.terraform.lock.hcl)
+  # birlikte; Dependabot kilit dosyasını yeniden üretir. HCSEC-2026-64'ten (Aralık 2026) sonra HashiCorp otomatik
+  # yükseltmeyi şimdilik durdurmayı öneriyor: bekleme uzun, PR birleştirilmeden önce sürümün yayım tarihine bakılır.
+  # Terraform'un kendi sürümü (required_version, install-tools.sh) elle yükseltilir.
+  - package-ecosystem: terraform
+    directory: "/infra/terraform/kind"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Istanbul
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: deps
+    groups:
+      terraform-providers:
+        patterns: ["*"]

@@ -1,0 +1,11 @@
+# kind cluster'ına giriş (ADR-0050, ADR-0054): Gateway API ve Envoy Gateway'in kind'a özgü kısmı. Chart'lar yalnızca
+# HTTPRoute üretir; Gateway ortamındır: prod'da bulut sağlayıcısının yük dengeleyicisiyle, burada sabit NodePort'larla.
+#
+# Envoy Gateway'den sonra kurulur: kaynakları onun CRD'leri (EnvoyProxy, GatewayClass, Gateway). Terraform kurar
+# (infra/terraform/kind); kubernetes_manifest değil, çünkü o CRD'leri plan anında ister ve boş bir cluster'da onlar
+# henüz yoktur.
+apiVersion: v2
+name: reservation-kind-gateway
+description: kind cluster'ında Envoy Gateway'in NodePort'ları ve reservation Gateway'i
+type: application
+version: 0.1.0

@@ -3,7 +3,7 @@
 # başarısız olmamalı. readiness probe'u, preStop'taki bekleme, graceful shutdown, iki kopya ve PodDisruptionBudget
 # birlikte sınanır.
 #
-#   infra/k8s/up.sh && infra/k8s/disruption.sh
+#   (cd infra/terraform/kind && terraform apply) && infra/k8s/disruption.sh
 #
 # İstek: gateway -> inventory-service (GET /api/v1/events, müşteri token'ıyla), saniyede yaklaşık on. Kesintiler:
 #   1. gateway'in ve inventory'nin birer kopyası silinir (kubectl delete pod)

@@ -5,8 +5,9 @@
 #                   (Kubernetes, Helm, Terraform, Dockerfile yanlış yapılandırması ve sırlar), render edilmiş manifestler
 #   smoke           beş imaj + compose altyapısı (PostgreSQL, Redis, Keycloak); gateway üzerinden token -> rezervasyon
 #                   -> ödeme (infra/smoke/smoke.sh)
-#   kubernetes      beş imaj kind cluster'ında (infra/k8s/up.sh, test ortamı, iki kopya); aynı smoke testi Gateway API
-#                   üzerinden, ardından kesinti testi (infra/k8s/disruption.sh)
+#   terraform       kind kurulumunun kodu (ADR-0054): fmt, kilit dosyasıyla init, validate, tflint, terraform test
+#   kubernetes      beş imaj kind cluster'ında: Terraform planı (iş özetinde), apply (test ortamı, iki kopya); aynı
+#                   smoke testi Gateway API üzerinden, ardından kesinti testi (infra/k8s/disruption.sh), destroy
 #
 # Trivy, trivy-action'ın tam commit SHA'sıyla çalışır. Mart 2026'da trivy-action'ın 77 etiketinden 76'sı zararlı
 # commit'lere taşındı (CVE-2026-33634); etiket değil SHA. Trivy'nin sürümü de sabit (action'ın varsayılanı değil).
@@ -194,11 +195,63 @@ jobs:
           path: ${{ runner.temp }}/compose.log
           retention-days: 7
 
-  # Beş imaj kind cluster'ında (ADR-0050): yerelde çalışan komutların aynısı (infra/k8s/up.sh), test ortamı, her
-  # servisten iki kopya; smoke testi Gateway API üzerinden.
+  # Kurulumun kodu (ADR-0054). Cluster gerekmez: testler sahte sağlayıcılarla yalnızca plan yapar.
+  terraform:
+    name: terraform
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform/kind
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugins
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Araçlar (sürüm ve sağlama toplamı sabit)
+        working-directory: .
+        run: |
+          infra/k8s/install-tools.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+      # Önbellek yalnızca indirmeyi kısaltır: init paketlerin hash'ini kilit dosyasıyla yine karşılaştırır.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.TF_PLUGIN_CACHE_DIR }}
+          key: terraform-${{ hashFiles('infra/terraform/kind/.terraform.lock.hcl') }}
+
+      - name: Biçim
+        run: terraform fmt -check -recursive -diff
+
+      # -lockfile=readonly: kilit dosyasında olmayan sürüm ya da tutmayan hash init'i düşürür.
+      - name: Init
+        run: terraform init -input=false -lockfile=readonly
+
+      - name: Validate
+        run: terraform validate -no-color
+
+      # tflint eklentiyi GitHub'dan indirir; token istek sınırı içindir (yalnızca okuma).
+      - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init
+          tflint --format compact
+
+      - name: terraform test
+        run: terraform test -no-color
+
+  # Beş imaj kind cluster'ında (ADR-0050, ADR-0054): yereldeki komutun aynısı (terraform apply), test ortamı, her
+  # servisten iki kopya; smoke testi Gateway API üzerinden. State ve cluster işin makinesinde kalır ve onunla silinir:
+  # artifact'e ya da depoya konmaz (kubeconfig ve istemci anahtarı içerir). İş iptal edilirse makine de gider; yarım
+  # kalan bir state başka bir işi etkilemez, bu yüzden PR'da iptal serbest.
   kubernetes:
     name: kubernetes (kind)
-    needs: [image, config]
+    needs: [image, config, terraform]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -220,10 +273,36 @@ jobs:
       - name: İmajları yükle
         run: for f in "$RUNNER_TEMP"/images/*.tar.gz; do gunzip -c "$f" | docker load; done
 
-      - name: Cluster ve sistem
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.terraform-plugins
+          key: terraform-${{ hashFiles('infra/terraform/kind/.terraform.lock.hcl') }}
+
+      - name: Terraform init
+        working-directory: infra/terraform/kind
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform-plugins
+        run: |
+          mkdir -p "$TF_PLUGIN_CACHE_DIR"
+          terraform init -input=false -lockfile=readonly
+
+      # Plan iş özetinde: PR'da neyin kurulacağı görünür. Özetin sınırı adım başına 1 MiB; plan ondan çok küçük.
+      - name: Plan
+        working-directory: infra/terraform/kind
+        run: |
+          terraform plan -input=false -no-color -out=kind.tfplan > plan.txt
+          {
+            echo "### Terraform planı (kind)"
+            echo '```text'
+            sed -n '/Terraform will perform/,$p' plan.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cluster ve sistem (apply)
+        working-directory: infra/terraform/kind
         run: |
           start=$(date +%s)
-          infra/k8s/up.sh
+          terraform apply -input=false -no-color kind.tfplan
           echo "Cluster ve sistem $(( $(date +%s) - start )) saniyede hazır" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Smoke test
@@ -247,3 +326,15 @@ jobs:
           name: kubernetes-logs
           path: ${{ runner.temp }}/k8s
           retention-days: 7
+
+      # Kabul kriterinin son yarısı: destroy her şeyi kaldırır. Hata olsa da çalışır.
+      - name: Destroy
+        if: ${{ always() }}
+        working-directory: infra/terraform/kind
+        run: |
+          terraform destroy -input=false -no-color -auto-approve
+          # kind düğümlerini adla değil, kind'ın kendi etiketiyle arar (compose konteynerleri de reservation- ile başlar).
+          if [ -n "$(docker ps -aq --filter label=io.x-k8s.kind.cluster=reservation)" ]; then
+            echo "HATA: destroy'dan sonra kind düğümü kaldı" >&2
+            exit 1
+          fi

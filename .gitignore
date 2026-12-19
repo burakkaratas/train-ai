@@ -33,3 +33,16 @@ Thumbs.db
 # Chart.lock depoda kalır: bağımlılığın sürümü ve özeti.
 **/helm/charts/
 infra/helm/*/charts/
+
+# Terraform (ADR-0054): sağlayıcılar, state ve plan yerelde kalır; state kubeconfig'i ve cluster'ın istemci anahtarını
+# tutar. Kilit dosyası (.terraform.lock.hcl) depoda.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+# kind sağlayıcısının cluster açıkken yazdığı kubeconfig (istemci anahtarı dahil)
+infra/terraform/kind/reservation-config
+# Kişisel değişken değerleri (environment, secrets_revision): Terraform *.auto.tfvars dosyalarını kendiliğinden okur
+infra/terraform/kind/*.auto.tfvars
