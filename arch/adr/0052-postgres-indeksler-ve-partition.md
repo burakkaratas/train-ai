@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-19
 decision-makers: [proje ekibi]
 ---
@@ -228,6 +228,8 @@ Gerekçe:
   UNIQUE` yazılan bir göç kuralı kırdı, ikisi de raporlandı.
 * `pg_stat_statements` ve `auto_explain` geçici bir kapsayıcıda denendi: `select pg_sleep($1)` kalıbı sayıldı. 300
   ms'lik sorgunun planı günlükte (`duration: 300.404 ms plan: ...`).
+* CI (`1cb1819`): build, imajlar, `kubernetes (kind)` ve smoke yeşil; kind'daki PostgreSQL yeni ayarlarla
+  (`settings`) açıldı.
 
 ## Seçeneklerin Artıları ve Eksileri
 
