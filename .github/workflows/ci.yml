@@ -585,7 +585,8 @@ jobs:
         if: ${{ always() }}
         working-directory: infra/terraform/kind
         run: |
-          terraform destroy -input=false -no-color -auto-approve
+          # İş iptal edilince kesilen apply state kilidini bir süre daha tutar: destroy onu bekler, hemen düşmez.
+          terraform destroy -input=false -no-color -auto-approve -lock-timeout=2m
           # kind düğümlerini adla değil, kind'ın kendi etiketiyle arar (compose konteynerleri de reservation- ile başlar).
           if [ -n "$(docker ps -aq --filter label=io.x-k8s.kind.cluster=reservation)" ]; then
             echo "HATA: destroy'dan sonra kind düğümü kaldı" >&2

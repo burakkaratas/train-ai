@@ -291,3 +291,10 @@ Eski eşikte (satır %80, dal %70) aynı kod geçiyordu. Testler geri gelince `B
 ### Geri izleme
 
 Ölçüm bölümündeki tablo: eski `If-Match` deseni 40 000 boşluklu bir başlıkta 11.6 saniye, yenisi 1 ms.
+
+### İptal edilen kind işi
+
+Birleşik CI'ın ilk koşusu `apply` sırasında elle iptal edildi. Her durumda çalışan `Destroy` adımı hemen düştü:
+`Error acquiring the state lock: resource temporarily unavailable`. Kesilen `apply` yerel state'in kilidini hâlâ
+tutuyordu. Makine geçici olduğu için bir şey sızmadı, ama adım kırmızıydı. `destroy` artık kilidi iki dakika bekliyor
+(`-lock-timeout=2m`).
