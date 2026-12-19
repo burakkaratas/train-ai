@@ -157,6 +157,22 @@ Otomatik analiz 15 bulgu buldu; hepsi MAJOR ya da BLOCKER.
 | `java:S2077` ×2 | `MonthlyPartitions` | DDL'de tablo adı parametre olamaz; adlar kurucuda `IDENTIFIER`'a karşı doğrulanıyor. Gerekçesiyle `@SuppressWarnings("java:S2077")` |
 | `plsql:*` ×7 | Flyway göçleri | Sonar'ın SQL çözümleyicisi Oracle'ın PL/SQL'i, göçler PostgreSQL (CHAR yerine VARCHAR2 önerisi). `**/*.sql` analiz dışı; göçler zaten değiştirilmez |
 
+İlk CI analizi 12 bulgu daha buldu. Otomatik analiz derlenmiş sınıfları, test kodunu, kabuk betiklerini ve Gradle
+dosyalarını görmüyordu. Sonar way de yeni kodun güvenlik notu C olduğu için düştü.
+
+| Kural | Nerede | Ne yapıldı |
+|---|---|---|
+| `java:S4502` ×2 | ana güvenlik zinciri, belge zinciri | CSRF kapalı: kimlik `Authorization` başlığındaki token, oturum ve çerez yok (`STATELESS`). Gerekçesiyle `@SuppressWarnings("java:S4502")` |
+| `java:S8745` ×2 | iki sözleşme taban sınıfı (`BookingBase`) | iki `@BeforeEach`: JUnit sıralarını garanti etmez. Tek `@BeforeEach`, hazırlık sırayla |
+| `java:S6856` | `ThreadInfoController` | `{version}` metot düzeyindeydi; diğer controller'lar gibi sınıf düzeyinde (`@RequestMapping`) |
+| `java:S5845` | `ThreadInfoControllerWebTest` | JSON değeri `false` ile `isEqualTo`: `asBoolean().isFalse()` |
+| `shell:S7688` ×5 | `infra/sonar/quality-gate.sh` | `[` yerine `[[` |
+| `text:S8569` | `build.gradle.kts` | Gradle lock dosyası yok. Sürümler katalogda sabit, dinamik sürüm yok, geçişliler BOM'larda (ADR-0004). Kilitleme ve doğrulama ayrı karar (step-05.16); o zamana kadar `sonar-project.properties`'te gerekçeli istisna |
+
+İstisnalar iki yerde ve ikisi de depoda: koda ait olan `@SuppressWarnings("java:...")` ile kodun yanında, koda
+bağlanamayan (Gradle dosyası) `sonar.issue.ignore.multicriteria` ile `sonar-project.properties`'te. Panoda "kabul"
+işaretlemek kapıyı geçirir ama gerekçesi depoda görünmez; bu yüzden kullanılmaz.
+
 ### 6. Build işinde her denetim ayrı adım
 
 Build işi tek bir `./gradlew build` değil; her denetim kendi adımında, CI'da adıyla görünür. Hangi denetimin

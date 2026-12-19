@@ -42,7 +42,7 @@ class ThreadInfoControllerWebTest {
                         "$.javaVersion", v -> assertThat(v).asString().startsWith("25"))
                 // DİKKAT: MockMvc'de gerçek Tomcat olmadığı için istek test thread'inde işlenir.
                 // Sanal thread davranışı bu seviyede GÖRÜLEMEZ, onu integration testi doğrular.
-                .hasPathSatisfying("$.virtual", v -> assertThat(v).isEqualTo(false));
+                .hasPathSatisfying("$.virtual", v -> assertThat(v).asBoolean().isFalse());
     }
 
     /** Teşhis bilgisi sadece yöneticiye (ADR-0014). */

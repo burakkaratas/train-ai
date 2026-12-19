@@ -77,8 +77,14 @@ abstract class BookingBase extends AbstractProducerContractBase {
         return "booking-service";
     }
 
+    // JUnit aynı sınıftaki birden çok @BeforeEach'in sırasını garanti etmez: hazırlık tek metotta, sırayla.
     @BeforeEach
-    void quotes() {
+    void stubs() {
+        quotes();
+        sales();
+    }
+
+    private void quotes() {
         given(slots.quote(EVENT, SLOT_HOLD, HOLDER)).willReturn(new HoldQuote(SLOT_HOLD, HOLDER, SLOT_PRICE, EXPIRES));
         given(slots.quote(EVENT, MISSING_SLOT_HOLD, HOLDER))
                 .willThrow(new BusinessException(Reason.NOT_FOUND, "INV-BUS-0012", MISSING_SLOT_HOLD.value()));
@@ -96,8 +102,7 @@ abstract class BookingBase extends AbstractProducerContractBase {
                 .willThrow(new BusinessException(Reason.NOT_FOUND, "INV-BUS-0006", MISSING_RESOURCE.value()));
     }
 
-    @BeforeEach
-    void sales() {
+    private void sales() {
         given(slots.confirm(EVENT, SLOT_HOLD, HOLDER, consumer()))
                 .willReturn(new SlotSale(
                         SLOT_HOLD, EVENT, HOLDER, List.of(new SlotId(id("71"))), SLOT_PRICE, consumer(), SOLD));

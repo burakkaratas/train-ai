@@ -18,7 +18,7 @@ SEVERITIES=BLOCKER,HIGH,MEDIUM
 
 query=(-d "organization=$ORGANIZATION" -d "projects=$PROJECT" -d "impactSeverities=$SEVERITIES"
   -d "issueStatuses=OPEN,CONFIRMED" -d "ps=100")
-if [ -n "${SONAR_PULL_REQUEST:-}" ]; then
+if [[ -n "${SONAR_PULL_REQUEST:-}" ]]; then
   # PR analizinde Sonar yalnızca PR'ın değiştirdiği kodun bulgularını kaydeder.
   query+=(-d "pullRequest=$SONAR_PULL_REQUEST")
   scope="PR #$SONAR_PULL_REQUEST"
@@ -32,11 +32,11 @@ total=$(jq -r .total <<<"$result")
 report() {
   echo "### SonarQube Cloud: $total bulgu ($scope)"
   echo
-  if [ "$total" -gt 0 ]; then
+  if [[ "$total" -gt 0 ]]; then
     echo "| Etki | Kural | Yer | Bulgu |"
     echo "|---|---|---|---|"
     jq -r '.issues[] | "| \([.impacts[] | "\(.softwareQuality) \(.severity)"] | join(", ")) | `\(.rule)` | `\(.component | sub("^[^:]*:"; "")):\(.line // "-")` | \(.message | gsub("\\|"; "/")) |"' <<<"$result"
-    if [ "$total" -gt 100 ]; then
+    if [[ "$total" -gt 100 ]]; then
       echo
       echo "İlk 100 bulgu gösterildi."
     fi
@@ -48,9 +48,9 @@ report() {
 }
 
 report
-if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then report >>"$GITHUB_STEP_SUMMARY"; fi
+if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then report >>"$GITHUB_STEP_SUMMARY"; fi
 
-if [ "$total" -gt 0 ]; then
+if [[ "$total" -gt 0 ]]; then
   echo "::error title=SonarQube Cloud::$total Blocker, High ya da Medium bulgu ($scope)"
   exit 1
 fi

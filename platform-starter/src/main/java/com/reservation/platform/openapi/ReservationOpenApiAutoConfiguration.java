@@ -158,9 +158,13 @@ public final class ReservationOpenApiAutoConfiguration {
     /**
      * Belge yolları için ayrı ve önce çalışan bir zincir. Ana zincir ({@link ReservationSecurityAutoConfiguration})
      * değişmez: belge kapatılınca bu bean yok olur, yollar ana zincirdeki "her istek token ister" kuralına düşer.
+     *
+     * <p>CSRF kapalı (Sonar {@code java:S4502}): bu yollar yalnızca okunur ({@code GET}), oturum ve çerez yok
+     * ({@code STATELESS}); CSRF korumasının koruyacağı, tarayıcının kendiliğinden gönderdiği bir kimlik bilgisi yok.
      */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
+    @SuppressWarnings("java:S4502")
     SecurityFilterChain reservationApiDocsSecurityFilterChain(HttpSecurity http, Environment environment) {
         String apiDocs = environment.getProperty("springdoc.api-docs.path", "/v3/api-docs");
         String swaggerUi = environment.getProperty("springdoc.swagger-ui.path", "/swagger-ui.html");

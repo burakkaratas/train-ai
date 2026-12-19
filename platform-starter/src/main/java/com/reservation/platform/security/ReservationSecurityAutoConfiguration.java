@@ -62,7 +62,15 @@ public final class ReservationSecurityAutoConfiguration {
     /** Token istemeyen yollar. Yalnızca altyapı içindir; iş uç noktası bu listeye girmez. */
     static final String[] PUBLIC_PATHS = {"/actuator/health", "/actuator/health/**", "/actuator/info"};
 
+    /**
+     * Ana zincir: her istek Bearer token ister (resource server).
+     *
+     * <p>CSRF kapalı (Sonar {@code java:S4502}): kimlik yalnızca {@code Authorization} başlığındaki token, oturum ve
+     * çerez yok ({@code STATELESS}). CSRF saldırısı tarayıcının kendiliğinden gönderdiği bir kimliğe (çerez) dayanır;
+     * başlığı tarayıcı kendiliğinden eklemez.
+     */
     @Bean
+    @SuppressWarnings("java:S4502")
     SecurityFilterChain reservationSecurityFilterChain(
             HttpSecurity http,
             ProblemAuthenticationEntryPoint authenticationEntryPoint,

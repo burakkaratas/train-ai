@@ -11,7 +11,7 @@ Karar: [ADR-0055](../adr/0055-sonarqube-cloud-kalite-kapisi.md) · Kapsam eşiğ
 * Kapı depoda kod olarak duruyor ve analizden sonra CI'da çalışıyor: `infra/sonar/quality-gate.sh`. Açık bir Blocker,
   High ya da Medium bulgu (eski adlarıyla BLOCKER, CRITICAL, MAJOR) işi düşürür. Ana dalda bütün koda, PR'da yalnızca
   PR'ın koduna bakılır. Sonar'ın kendi kapısı Sonar way de çalışıyor.
-* Otomatik analizin bulduğu 15 bulgu temizlendi. Biri gerçek bir hataydı, biri kullanıcı girdisinde geri izleme
+* Otomatik analizin bulduğu 15 ve ilk CI analizinin bulduğu 12 bulgu temizlendi (biri gerekçeli istisna). İlk 15'ten biri gerçek bir hataydı, biri kullanıcı girdisinde geri izleme
   riskiydi (ADR-0055, bölüm 5).
 * Kapsam eşiği satırda ve dalda %87 (önce satır %80, dal %70). Eşiğin altında kalan platform-starter'a eksik testler
   yazıldı.
@@ -84,12 +84,31 @@ SONAR_TOKEN=<token> SONAR_PULL_REQUEST=42 infra/sonar/quality-gate.sh    # PR
 ```
 
 Sayı sıfırdan büyükse betik 1 ile çıkar ve bulgular iş özetinde bir tablo olur. PR analizinde Sonar yalnızca PR'ın
-değiştirdiği kodun bulgularını kaydeder; ana dalda ise bütün koda bakılır. "Yanlış alarm" ya da "kabul" işaretlenen bir
-bulgu (`issueStatuses` `OPEN` ve `CONFIRMED` dışında) sayılmaz. İşaretleme panoda yapılır, kod incelemesinin bir
-parçasıdır.
+değiştirdiği kodun bulgularını kaydeder; ana dalda ise bütün koda bakılır.
 
 Sonar way de çalışmaya devam eder: tarayıcı sonucunu bekler (`sonar.qualitygate.wait=true`). Bu bekleme ayrıca gerekli,
 çünkü betik bulguları ancak analiz işlendikten sonra okuyabilir.
+
+### İstisna da kod
+
+Bir bulgu bazen yanlış alarmdır ya da bilerek kabul edilir. Panoda "kabul" işaretlemek kapıyı geçirir, ama gerekçesi
+depoda görünmez ve kod incelemesinden geçmez. Bu yüzden istisnalar depoda:
+
+* koda ait olan, kodun yanında: `@SuppressWarnings("java:S4502")` ve üstünde nedeni. Örnek: güvenlik zincirinde CSRF
+  kapalı, çünkü kimlik `Authorization` başlığındaki token; çerez yok, tarayıcı başlığı kendiliğinden eklemez;
+* koda bağlanamayan, `sonar-project.properties`'te (`sonar.issue.ignore.multicriteria`): kural, dosya deseni, gerekçe.
+  Örnek: Gradle lock dosyası yok (`text:S8569`); kilitleme ayrı bir karar, step-05.16.
+
+### Otomatik analiz neyi görmüyordu?
+
+Otomatik analiz (Sonar'ın depoyu kendisinin okuması) 15 bulgu bulmuştu. Aynı kodun CI analizi 12 bulgu daha buldu.
+Fark, CI'da tarayıcının elinde olanlar:
+
+* **derlenmiş sınıflar ve kütüphaneler:** Spring'in güvenlik zinciri, JUnit'in `@BeforeEach`'i, AssertJ'nin tipleri
+  ancak tip bilgisiyle tanınır (`java:S4502`, `java:S8745`, `java:S5845`, `java:S6856`);
+* **kabuk betikleri ve Gradle dosyaları** (`shell:S7688`, `text:S8569`).
+
+Ders: otomatik analizin "temiz" demesi CI analizinin de temiz diyeceği anlamına gelmiyor. İlk CI koşusu kırmızıydı.
 
 ### Analiz neden build'den önce?
 

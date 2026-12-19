@@ -64,15 +64,20 @@ abstract class BookingBase extends AbstractProducerContractBase {
         return "booking-service";
     }
 
+    // JUnit aynı sınıftaki birden çok @BeforeEach'in sırasını garanti etmez: hazırlık tek metotta, sırayla.
     @BeforeEach
-    void firstRequest() {
+    void stubs() {
+        firstRequest();
+        payments();
+    }
+
+    private void firstRequest() {
         given(idempotent.run(anyString(), any(IdempotencyKey.class), any(), eq(PaymentId.class), any()))
                 .willAnswer(invocation -> new Outcome<>(
                         invocation.<Supplier<PaymentId>>getArgument(4).get(), false));
     }
 
-    @BeforeEach
-    void payments() {
+    private void payments() {
         Payment captured = payment(CAPTURED, CAPTURED_BOOKING, "card", PaymentStatus.CAPTURED, null);
         Payment declined =
                 payment(DECLINED, DECLINED_BOOKING, "card-insufficient", PaymentStatus.DECLINED, "INSUFFICIENT_FUNDS");
