@@ -1,0 +1,43 @@
+// Convention plugin: servisin konteyner imajı (ADR-0049), Spring Boot'un bootBuildImage görevi ve Paketo buildpacks ile.
+// reservation.spring-boot-service uygular; beş servis aynı yoldan, Dockerfile'sız.
+//
+//   ./gradlew bootBuildImage   -> reservation/<servis>:<sürüm> ve reservation/<servis>:latest (yerel Docker'a)
+//
+// Buildpack'ler imajı root olmayan kullanıcıyla (cnb) kurar ve çalıştırır; jar'ın katmanlarını (layers.idx) ayrı imaj
+// katmanlarına koyar; JVM belleğini konteynerin sınırından hesaplar (memory calculator); SBOM'u imaja yazar.
+
+import org.springframework.boot.gradle.tasks.bundling.BootBuildImage
+
+plugins {
+    id("org.springframework.boot")
+}
+
+tasks.named<BootBuildImage>("bootBuildImage") {
+    // Sürümler katalogda sabit: builder ve run image her gün yeniden yayımlanır, "latest" aynı kaynaktan başka imaj
+    // üretirdi. Run image "tiny": kabuk ve paket yöneticisi yok, saldırı yüzeyi ve Trivy'nin bulacağı paket az.
+    builder.set("paketobuildpacks/ubuntu-resolute-builder:${versionOf("paketo-builder")}")
+    runImage.set("paketobuildpacks/ubuntu-resolute-run-tiny:${versionOf("paketo-run-image")}")
+    imageName.set("reservation/${project.name}:${project.version}")
+    tags.set(listOf("reservation/${project.name}:latest"))
+    // Liste yazılınca builder'ın kendi seçimi (detect) yerine bu sıra çalışır: önce builder'daki Java grubu, sonra
+    // health-checker. Builder'da health-checker yok; olmadan BP_HEALTH_CHECKER_ENABLED sessizce hiçbir şey yapmaz.
+    buildpacks.set(
+        listOf(
+            "urn:cnb:builder:paketo-buildpacks/java",
+            "docker.io/paketobuildpacks/health-checker:${versionOf("paketo-health-checker")}",
+        ),
+    )
+    environment.putAll(
+        mapOf(
+            // Spring Boot 4.2: Paketo'nun Spring Cloud Bindings kütüphanesi açılışı düşürür (4.2 sürüm notları).
+            // Bağlamalar (binding) kullanılmıyor; ayarlar ortamdan ve /run/secrets'tan gelir (ADR-0045).
+            "BP_SPRING_CLOUD_BINDINGS_DISABLED" to "true",
+            // Kabuksuz imajda sağlık denetimi için küçük bir HTTP istemcisi (thc):
+            // /layers/paketo-buildpacks_health-checker/thc/bin/thc (compose.apps.yaml).
+            "BP_HEALTH_CHECKER_ENABLED" to "true",
+            // bootRun'daki gibi (JEP 519): nesne başlığı 12 bayttan 8 bayta.
+            "BPE_DELIM_JAVA_TOOL_OPTIONS" to " ",
+            "BPE_APPEND_JAVA_TOOL_OPTIONS" to "-XX:+UseCompactObjectHeaders",
+        ),
+    )
+}

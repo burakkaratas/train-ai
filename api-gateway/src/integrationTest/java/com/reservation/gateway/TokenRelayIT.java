@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.jspecify.annotations.Nullable;
@@ -35,6 +36,9 @@ class TokenRelayIT {
 
     /** Sahte servisin gördüğü Authorization başlıkları (başlık yoksa boş metin). */
     static final List<String> RECEIVED = new CopyOnWriteArrayList<>();
+
+    /** Servisten servise tek çağrının süresinden (2 saniye) uzun. */
+    static final Duration SLOW_SERVICE = Duration.ofSeconds(3);
 
     static final HttpServer BACKEND = startBackend();
 
@@ -92,12 +96,42 @@ class TokenRelayIT {
         assertThat(RECEIVED).isEmpty();
     }
 
+    /**
+     * ADR-0049: gateway servisi platformun 2 saniyesinden (ADR-0041) uzun bekler; arkasında bir zincir olabilir. Servis 3
+     * saniyede yanıt verir: gateway'in proxy'si 10 saniye bekler, istek geçer.
+     */
+    @Test
+    void theGatewayWaitsLongerThanOneServiceCall() {
+        String token = ReservationKeycloak.accessToken("ayse");
+        long start = System.nanoTime();
+
+        client.get()
+                .uri("/api/v1/events/slow")
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isOk();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(SLOW_SERVICE);
+    }
+
+    private static void sleep(Duration duration) {
+        try {
+            Thread.sleep(duration);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private static HttpServer startBackend() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
             server.createContext("/", exchange -> {
                 @Nullable String authorization = exchange.getRequestHeaders().getFirst("Authorization");
                 RECEIVED.add(authorization == null ? "" : authorization);
+                if (exchange.getRequestURI().getPath().endsWith("/slow")) {
+                    sleep(SLOW_SERVICE);
+                }
                 byte[] body = "{\"items\":[],\"next\":null}".getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
                 exchange.sendResponseHeaders(200, body.length);

@@ -1,0 +1,122 @@
+# Servislerin imajları (ADR-0049), altyapının (compose.yaml) üstüne. İmajlar önce üretilir:
+#
+#   (cd <servis> && ./gradlew bootBuildImage)                 her serviste: reservation/<servis>:latest
+#   docker compose -f infra/compose.yaml -f infra/compose.apps.yaml up -d --wait
+#   infra/smoke/smoke.sh                                       gateway üzerinden token -> rezervasyon -> ödeme
+#   docker compose -f infra/compose.yaml -f infra/compose.apps.yaml down -v
+#
+# Servisler "test" profiliyle çalışır (ADR-0045): JSON log, API belgesi açık, parolalar ve servis istemcisinin gizli
+# anahtarı ortamdan, zorunlu. Buradaki değerler compose.yaml'daki yerel varsayılanlar; imajda sır yok.
+#
+# Dışarıya yalnızca gateway açılır (8080): servisler birbirine compose ağının içinden ulaşır. bootRun'la açılan
+# servislerle aynı anda çalışmaz (aynı port).
+
+x-service: &service
+  # Kapanışta Spring Boot'un bekleyişi (graceful shutdown) bitsin: varsayılan 10 saniye yetmeyebilir.
+  stop_grace_period: 30s
+  # JVM yığını bu sınırdan hesaplanır (Paketo memory calculator).
+  mem_limit: 768m
+  healthcheck:
+    # Kabuksuz imajdaki küçük HTTP istemcisi (Paketo health-checker, Tiny Health Checker); THC_PORT ve THC_PATH
+    # serviste. health-checker 2.x süreç tipi (/cnb/process/health-check) eklemiyor; ikili dosya katmanında.
+    test: ["CMD", "/layers/paketo-buildpacks_health-checker/thc/bin/thc"]
+    interval: 5s
+    timeout: 3s
+    retries: 30
+    start_period: 20s
+
+x-environment: &environment
+  SPRING_PROFILES_ACTIVE: test
+  THC_PATH: /actuator/health
+  # Token'ın "iss" değeri http://localhost:8180/realms/reservation (compose.yaml, KC_HOSTNAME); servisler Keycloak'a
+  # compose ağının içinden gider. Anahtarlar ve servis token'ı keycloak:8080'den, "iss" denetimi yine localhost:8180.
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/reservation/protocol/openid-connect/certs
+  SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_RESERVATION_TOKEN_URI: http://keycloak:8080/realms/reservation/protocol/openid-connect/token
+  SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reservation
+  SPRING_DATA_REDIS_HOST: redis
+
+x-depends-on: &depends-on
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  keycloak:
+    condition: service_healthy
+
+services:
+  inventory-service:
+    <<: *service
+    image: reservation/inventory-service:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      <<: *environment
+      THC_PORT: "8081"
+      SPRING_DATASOURCE_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory}
+      SPRING_FLYWAY_PASSWORD: ${INVENTORY_OWNER_DB_PASSWORD:-inventory_owner}
+      SPRING_DATA_REDIS_PASSWORD: ${INVENTORY_REDIS_PASSWORD:-inventory}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${INVENTORY_CLIENT_SECRET:-inventory-service}
+    depends_on: *depends-on
+
+  booking-service:
+    <<: *service
+    image: reservation/booking-service:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      <<: *environment
+      THC_PORT: "8082"
+      SPRING_DATASOURCE_PASSWORD: ${BOOKING_DB_PASSWORD:-booking}
+      SPRING_FLYWAY_PASSWORD: ${BOOKING_OWNER_DB_PASSWORD:-booking_owner}
+      SPRING_DATA_REDIS_PASSWORD: ${BOOKING_REDIS_PASSWORD:-booking}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${BOOKING_CLIENT_SECRET:-booking-service}
+      SPRING_HTTP_SERVICECLIENT_INVENTORY_BASE_URL: http://inventory-service:8081
+      SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL: http://payment-service:8083
+    depends_on:
+      <<: *depends-on
+      inventory-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+
+  payment-service:
+    <<: *service
+    image: reservation/payment-service:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      <<: *environment
+      THC_PORT: "8083"
+      SPRING_DATASOURCE_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment}
+      SPRING_FLYWAY_PASSWORD: ${PAYMENT_OWNER_DB_PASSWORD:-payment_owner}
+      SPRING_DATA_REDIS_PASSWORD: ${PAYMENT_REDIS_PASSWORD:-payment}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${PAYMENT_CLIENT_SECRET:-payment-service}
+    depends_on: *depends-on
+
+  notification-service:
+    <<: *service
+    image: reservation/notification-service:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      <<: *environment
+      THC_PORT: "8084"
+      SPRING_DATASOURCE_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification}
+      SPRING_FLYWAY_PASSWORD: ${NOTIFICATION_OWNER_DB_PASSWORD:-notification_owner}
+      SPRING_DATA_REDIS_PASSWORD: ${NOTIFICATION_REDIS_PASSWORD:-notification}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET:-notification-service}
+    depends_on: *depends-on
+
+  api-gateway:
+    <<: *service
+    image: reservation/api-gateway:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: test
+      THC_PATH: /actuator/health
+      THC_PORT: "8080"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/reservation/protocol/openid-connect/certs
+      SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_RESERVATION_TOKEN_URI: http://keycloak:8080/realms/reservation/protocol/openid-connect/token
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${API_GATEWAY_CLIENT_SECRET:-api-gateway}
+      SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
+      SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
+    ports:
+      - "8080:8080"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy

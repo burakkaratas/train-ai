@@ -1,0 +1,13 @@
+# Trivy istisnaları (ADR-0049). Her istisna gerekçeli ve süreli: "statement" neden kabul edildiğini, "expired_at" ne
+# zaman yeniden bakılacağını söyler; süre dolunca istisna kendiliğinden düşer ve bulgu CI'ı yeniden kırar.
+#
+#   vulnerabilities:
+#     - id: CVE-2026-00000
+#       paths: ["workspace/BOOT-INF/lib/ornek-1.2.3.jar"]
+#       statement: "Açık X özelliğinde; servis onu kullanmıyor (kod araması: ...). Düzeltme 1.2.4'te, Spring Boot yamasıyla gelecek."
+#       expired_at: 2027-01-31
+#
+# Bugün istisna yok.
+vulnerabilities: []
+misconfigurations: []
+secrets: []

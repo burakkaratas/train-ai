@@ -1,0 +1,171 @@
+# Konteyner imajı, Trivy ve smoke test (ADR-0049): her push'ta ve her PR'da.
+#
+#   image (servis)  bootBuildImage -> Trivy imaj taraması (kritik açık düşürür) -> imaj artifact'e
+#   config          Trivy depo taraması: Kubernetes, Helm, Terraform, Dockerfile yanlış yapılandırması ve sırlar
+#   smoke           beş imaj + compose altyapısı (PostgreSQL, Redis, Keycloak); gateway üzerinden token -> rezervasyon
+#                   -> ödeme (infra/smoke/smoke.sh)
+#
+# Trivy, trivy-action'ın tam commit SHA'sıyla çalışır. Mart 2026'da trivy-action'ın 77 etiketinden 76'sı zararlı
+# commit'lere taşındı (CVE-2026-33634); etiket değil SHA. Trivy'nin sürümü de sabit (action'ın varsayılanı değil).
+# Kurallar depoda (infra/trivy/*.yaml): yerelde aynı komut aynı sonucu verir.
+name: image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TRIVY_VERSION: v0.77.0
+
+jobs:
+  image:
+    name: image (${{ matrix.service }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+          cache-provider: external
+
+      - name: Gradle önbelleği (geri yükle)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-home-v1-${{ runner.os }}-${{ matrix.service }}-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
+          restore-keys: gradle-home-v1-${{ runner.os }}-${{ matrix.service }}-
+
+      - name: İmaj
+        working-directory: ${{ matrix.service }}
+        run: |
+          start=$(date +%s)
+          ./gradlew bootBuildImage
+          echo "IMAGE_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+
+      # Rapor: kritik ve yüksek bulgular düşürmeden listelenir (iş özetinde).
+      - name: Trivy raporu
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: reservation/${{ matrix.service }}:latest
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+          format: table
+          output: trivy-report.txt
+
+      # Kapı: düzeltmesi olan kritik açık işi düşürür (infra/trivy/image.yaml).
+      - name: Trivy kapısı
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: reservation/${{ matrix.service }}:latest
+          trivy-config: infra/trivy/image.yaml
+          skip-setup-trivy: true
+
+      - name: Özet
+        if: ${{ !cancelled() }}
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          size=$(docker image inspect "reservation/$SERVICE:latest" --format '{{.Size}}')
+          {
+            echo "### $SERVICE"
+            echo "İmaj: $(( size / 1024 / 1024 )) MB, üretim ${IMAGE_SECONDS:-?} s"
+            echo '```'
+            cat trivy-report.txt 2>/dev/null || echo "rapor yok"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: İmajı kaydet
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: docker save "reservation/$SERVICE:latest" | gzip -1 > "$RUNNER_TEMP/$SERVICE.tar.gz"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.service }}
+          path: ${{ runner.temp }}/${{ matrix.service }}.tar.gz
+          retention-days: 1
+
+  config:
+    name: config (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Trivy yapılandırma ve sır taraması
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: fs
+          scan-ref: .
+          trivy-config: infra/trivy/config.yaml
+
+  smoke:
+    name: smoke
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+
+      - name: İmajları yükle
+        run: for f in "$RUNNER_TEMP"/images/*.tar.gz; do gunzip -c "$f" | docker load; done
+
+      # --wait: her servisin sağlık denetimi (Paketo health-checker, /actuator/health) tutana kadar bekler.
+      - name: Sistem
+        run: |
+          start=$(date +%s)
+          docker compose -f infra/compose.yaml -f infra/compose.apps.yaml up -d --wait --wait-timeout 300
+          echo "Sistem $(( $(date +%s) - start )) saniyede hazır" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke test
+        run: infra/smoke/smoke.sh
+
+      - name: Loglar
+        if: ${{ failure() }}
+        run: docker compose -f infra/compose.yaml -f infra/compose.apps.yaml logs --no-color > "$RUNNER_TEMP/compose.log"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: smoke-logs
+          path: ${{ runner.temp }}/compose.log
+          retention-days: 7

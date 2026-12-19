@@ -44,6 +44,12 @@ gatling-gradle-plugin = "3.16.1"
 # Sözleşme testi (ADR-0048). Spring Cloud Contract'ın devamı (Temmuz 2026'da Spring Cloud'dan çıktı); Spring Cloud BOM'u
 # artık yönetmez. Kütüphaneler ve Gradle eklentisi Maven Central'da (sh.stubborn).
 stubborn-contract = "0.2.5"
+# Konteyner imajı (ADR-0049): Paketo builder'ı ve run image'ı (Ubuntu 26.04, Spring Boot 4.2'nin varsayılanı). Sürüm
+# sabit: aynı kaynaktan aynı imaj. Dependabot bunları görmez; Trivy kritik bir OS açığı bulunca elle yükseltilir.
+paketo-builder = "0.1.89"
+paketo-run-image = "0.0.66"
+# Builder'ın Java grubunda yok; kabuksuz imajda sağlık denetimi için ayrıca eklenir (ADR-0049).
+paketo-health-checker = "2.14.6"
 
 [libraries]
 # --- BOM'lar ---

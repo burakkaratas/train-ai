@@ -12,6 +12,8 @@ plugins {
     id("org.springframework.boot")
     // ADR-0048: servisler arası HTTP sözleşme testi (contractTest suite'i).
     id("reservation.contract-test")
+    // ADR-0049: konteyner imajı (bootBuildImage, Paketo buildpacks).
+    id("reservation.container-image")
 }
 
 dependencies {

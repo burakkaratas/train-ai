@@ -55,5 +55,12 @@ services:
   booking-service:
     url: http://localhost:8082
 
+# ADR-0049: gateway'in servise ilettiği isteği ne kadar beklediği (ProxyTimeoutConfiguration). Arkasındaki zincirden
+# (booking -> payment -> inventory, her biri 2 saniyeye kadar) uzun; servis istemcileri platformun 2 saniyesinde kalır.
+reservation:
+  gateway:
+    proxy:
+      read-timeout: 10s
+
 server:
   port: 8080

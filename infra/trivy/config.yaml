@@ -1,0 +1,22 @@
+# Trivy: deponun yapılandırma ve sır taraması (ADR-0049). CI'da ve yerelde aynı kurallar:
+#
+#   trivy fs --config infra/trivy/config.yaml .
+#
+# Yanlış yapılandırma (misconfig): Kubernetes manifest'leri ve Helm chart'ları (step-05.10), Terraform (step-05.11),
+# Dockerfile'lar. Bugün depoda bunlardan yok; kapı dosyalar gelmeden kurulur. Sır (secret): depoya yazılmış anahtar,
+# token, parola kalıpları. Yüksek ve kritik bulgu CI'ı düşürür.
+severity:
+  - HIGH
+  - CRITICAL
+exit-code: 1
+ignorefile: infra/trivy/trivyignore.yaml
+scan:
+  scanners:
+    - misconfig
+    - secret
+  # Derleme çıktıları ve araç önbellekleri taranmaz: depodaki kaynak taranır.
+  skip-dirs:
+    - "**/build"
+    - "**/.gradle"
+    - "**/node_modules"
+    - .cache

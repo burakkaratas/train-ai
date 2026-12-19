@@ -1,0 +1,17 @@
+# Trivy: servis imajının taraması (ADR-0049). CI'da ve yerelde aynı kurallar:
+#
+#   trivy image --config infra/trivy/image.yaml reservation/inventory-service:latest
+#
+# İmajdaki işletim sistemi paketleri ve jar'ların içindeki Java bağımlılıkları taranır. Düzeltmesi yayımlanmış kritik
+# bir açık CI'ı düşürür; düzeltmesi olmayan açık düşürmez (yükseltilecek sürüm yok), raporda görünür.
+severity:
+  - CRITICAL
+exit-code: 1
+# İstisnalar gerekçeli ve süreli: her satırda açığın kimliği, neden kabul edildiği ve ne zamana kadar.
+ignorefile: infra/trivy/trivyignore.yaml
+scan:
+  scanners:
+    - vuln
+    - secret
+vulnerability:
+  ignore-unfixed: true
