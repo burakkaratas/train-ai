@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Yerel ve CI cluster'ının sırları (ADR-0050). Chart'lar Secret yaratmaz, yalnızca adlarını bilir; burada compose'un
 # yerel varsayılanlarıyla (infra/compose.yaml) yaratılır. Değiştirmek için ortam değişkeni (INVENTORY_DB_PASSWORD, ...)
-# ya da infra/.env (compose'la aynı dosya, git'e girmez). Üretimde Secret'ları Terraform yaratır (step-05.11).
+# ya da infra/.env (compose'la aynı dosya, git'e girmez). Üretimde Secret'ları Terraform yaratır (step-05.13).
 #
 #   infra/k8s/secrets.sh            reservation namespace'inde; var olan Secret güncellenir
 #

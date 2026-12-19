@@ -2,6 +2,7 @@ package com.reservation.platform.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.reservation.platform.management.ReadinessWarmup;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +54,14 @@ public abstract class AbstractSecurityBaselineIT {
     void probesNeedNoToken() {
         client.get().uri("/actuator/health/liveness").exchange().expectStatus().isOk();
         client.get().uri("/actuator/health/readiness").exchange().expectStatus().isOk();
+    }
+
+    /** Isınma (ADR-0051) bu serviste var ve readiness'tan önce çalıştı: ilk isteği 503 (henüz hazır değil) aldı. */
+    @Test
+    void warmupRunsBeforeReadiness() {
+        ReadinessWarmup.Result result = context.getBean(ReadinessWarmup.class).result();
+        assertThat(result.requests()).isPositive();
+        assertThat(result.firstStatus()).isEqualTo(503);
     }
 
     @Test

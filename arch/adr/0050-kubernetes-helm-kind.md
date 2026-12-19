@@ -9,7 +9,7 @@ decision-makers: [proje ekibi]
 ## Bağlam ve Problem
 
 step-05.9'dan beri servislerin imajı var ve compose'da birlikte çalışıyorlar. Hedef ortam Kubernetes (issue #19);
-step-05.11 kurulumu Terraform'la koda bağlayacak, step-06.4 JVM ayarlarını Kubernetes'te ölçecek. Bu adım beş servisi
+step-05.13 kurulumu Terraform'la koda bağlayacak, step-06.4 JVM ayarlarını Kubernetes'te ölçecek. Bu adım beş servisi
 bir cluster'da, birden fazla kopyayla, ortam profilleriyle (ADR-0045) çalıştırır. Sistem **yerelde de** tek komutla
 kurulmalı: geliştirici kendi makinesinde CI'daki cluster'ın aynısını açabilmeli.
 
@@ -99,7 +99,7 @@ Giriş:
    Gateway kind'a özgü olduğu için `infra/k8s/`'de; chart'lar yalnızca HTTPRoute üretir (prod'un kendi Gateway'i olur).
 5. **Sırlar** servis başına bir Kubernetes Secret'ta, chart'ta değil. Anahtar ayarın adı
    (`spring.datasource.password`), Secret `/run/secrets`'a dosya olarak bağlanır; platform onu okur (ADR-0045). Secret'ı
-   yerelde ve CI'da kurulum betiği compose'un yerel varsayılanlarıyla yaratır; step-05.11'de Terraform yaratır.
+   yerelde ve CI'da kurulum betiği compose'un yerel varsayılanlarıyla yaratır; step-05.13'te Terraform yaratır.
    Keycloak'un realm dosyası da (istemci sırlarını içerir) ConfigMap'te değil, Secret'ta.
 6. **Probe'lar** Spring Boot'un liveness ve readiness gruplarından; açılış için ayrı `startupProbe`. Readiness'ta
    veritabanı var, Redis yok: veritabanı olmadan servis iş yapamaz; Redis kapalıyken servis Redis'siz yolla çalışır
@@ -153,7 +153,7 @@ Giriş:
   `helm dependency build` gerekir.
 * Kötü: eski bir WSL çekirdeğiyle Docker Desktop cgroup v1'de kalır ve cluster açılmaz; WSL güncellenip
   `~/.wslconfig`'e `kernelCommandLine = cgroup_no_v1=all` yazılmalı (ilk kurulumda bu makinede yaşandı).
-* Kötü: altyapı chart'ı üretim için değil; prod'da harici servisler gerekir (step-05.11'de Terraform).
+* Kötü: altyapı chart'ı üretim için değil; prod'da harici servisler gerekir (step-05.13'te Terraform).
 
 ### Doğrulama
 

@@ -1,6 +1,6 @@
 # step-05.10: Kubernetes ve Helm, yerelde kind ile
 
-Karar: [ADR-0050](../adr/0050-kubernetes-helm-kind.md) · İmaj ve Trivy: [ADR-0049](../adr/0049-konteyner-imaji-trivy-smoke.md) ·
+Karar: [ADR-0050](../adr/0050-kubernetes-helm-kind.md), ısınma [ADR-0051](../adr/0051-readiness-isinmadan-sonra.md) · El kitabı: [infra/k8s/README.md](../../infra/k8s/README.md) · İmaj ve Trivy: [ADR-0049](../adr/0049-konteyner-imaji-trivy-smoke.md) ·
 Ortam profilleri: [ADR-0045](../adr/0045-ortam-profilleri.md) · Bağımsız build: [ADR-0005](../adr/0005-mikroservisler-monorepo-bagimsiz-build.md)
 
 ## Bu adımda ne yaptık?
@@ -39,6 +39,8 @@ infra/helm/reservation-infra/          PostgreSQL, Redis, Keycloak (yalnızca de
    Keycloak'un iç adresi tek ayardan (`reservation.keycloak.internal-uri`): anahtar ve token adresi ondan türer.
 8. **Kalite.** `check-charts.sh`: lint, render, kubeconform; Trivy depoyu ve render edilmiş manifestleri tarar; CI'da
    kind'da kurulum, smoke ve kesinti testi.
+9. **Isınma readiness'tan önce (ADR-0051).** Platformun `ReadinessWarmup`'ı servisin token'ını alır, kendi readiness
+   ucunu üç kez çağırır; kopya ancak sonra trafik alır. CI'daki ilk kırmızının (soğuk kopya, 502) düzeltmesi.
 
 ## Cluster nerede çalışıyor?
 
@@ -114,6 +116,17 @@ kubectl get pods -n reservation -o wide     # hangi pod hangi düğümde
   ancak hazır olunca trafik verir; `preStop`'taki bekleme, kopya Service'ten çıkarılırken gelen istekleri karşılar;
   sonra graceful shutdown işlenen istekleri bitirir. Birini kaldır, `disruption.sh` hatayı sayar.
 
+## Java özellikleri
+
+| Özellik | Nerede | Neden |
+|---|---|---|
+| Sanal thread (Loom, [JEP 444](https://openjdk.org/jeps/444)) | `ReadinessWarmup`: ısınma `Thread.ofVirtual()` ile ayrı bir thread'de | açılış thread'i ısınmayı sınırlı süre bekler (`Thread.join(Duration)`); süre dolunca ısınma kesilir (`interrupt`), açılış sürer |
+| Record ([JEP 395](https://openjdk.org/jeps/395)) | `ReadinessWarmup.Result` | ısınmanın sonucu değiştirilemez bir değer; testler `equals` ile karşılaştırır |
+
+Bir sonraki biçim step-06.5'te: "bir işi süreyle çalıştır, süre dolunca iptal et" Structured Concurrency'nin
+([JEP 505](https://openjdk.org/jeps/505), Java 25'te önizleme) `StructuredTaskScope`'u ve zaman aşımıyla doğrudan
+yazılır; elle `join` ve `interrupt` gerekmez.
+
 ## Kendin dene
 
 Önce imajlar (step-05.9), sonra cluster:
@@ -141,9 +154,9 @@ Bu makinede (Docker Desktop, WSL 2, 15,5 GiB), test ortamı: beş servis ikişer
 
 | Ölçülen | Sonuç |
 |---|---|
-| `up.sh`, ilk kurulum (dış imajlar host'tan yüklenerek) | 670 s |
-| Smoke testi | 15 s |
-| Kesinti testi (iki pod silme, iki rollout) | 127 s, 338 istek, 0 hata |
+| `up.sh`, ilk kurulum (dış imajlar host'tan yüklenerek) | 670 s; ısınmalı imajlarla 668 s |
+| Smoke testi | 15 s; ısınmalı imajlarla 8,6 s |
+| Kesinti testi (iki pod silme, iki rollout) | 127 s, 338 istek, 0 hata; ısınmalı imajlarla 131 s, 362 istek, 0 hata |
 | Düğümlerin belleği | kontrol 1,3 GiB, işçiler 2,5 ve 2,9 GiB |
 | Açılış, on kopya aynı anda | gateway 7 s; booking, payment, notification 53–58 s |
 | Açılış, tek kopya (rollout) | inventory 24 s |
@@ -151,9 +164,36 @@ Bu makinede (Docker Desktop, WSL 2, 15,5 GiB), test ortamı: beş servis ikişer
 
 Açılışların uzunluğu CPU paylaşımından: istek 100m, sınır yok; on JVM aynı anda derleme yapar.
 
-**Açık bulgu: ısınmamış kopya.** Rollout'tan hemen sonra smoke'un bir isteği 502 döndü: booking'in inventory'den
-tutma okuması 2 saniyelik istemci süresini aştı (`Request cancelled`), inventory kopyaları yeni açılmıştı. Readiness
-"istek alabilir" der, "hızlı yanıt verir" demez. Isınmayı kısaltmak (AOT önbelleği, CDS) step-06.4'ün konusu (#40).
+### Isınmamış kopya ve readiness (ADR-0051)
+
+İlk commit'te CI'daki kind işi smoke'ta düştü: booking'in inventory'den tutma okuması 2 saniyelik istemci süresini
+aştı (`Request cancelled`), 502. inventory 4 saniye önce açılmıştı. Yerelde de rollout'tan hemen sonra görüldü.
+Readiness "istek alabilir" der, "hızlı yanıt verir" demez.
+
+Düzeltme platformda: `ReadinessWarmup` bir `ApplicationRunner`. Spring Boot onu web sunucusu açıldıktan sonra,
+readiness `ACCEPTING_TRAFFIC` olmadan önce çalıştırır. Servisin kendi token'ını alır, o token'la kendi readiness
+ucuna üç istek atar. Bu istekler Tomcat'i, güvenlik zincirini, imza anahtarlarını (JWKS) ve veritabanı havuzunu
+ısıtır. Isınma sırasında readiness 503 döner, Kubernetes kopyaya trafik göndermez. Süre sınırlı (30 saniye); Keycloak
+kapalıysa token alınamaz, servis yine açılır.
+
+Ölçüm, inventory'nin her rollout'undan hemen sonra (`kubectl set env ... RESERVATION_WARMUP_ENABLED=false|true`,
+`rollout status`, ardından smoke ve gateway üzerinden dört `GET /api/v1/events`), üçer tur:
+
+| Isınma | Smoke | İlk dört isteğin en uzunu |
+|---|---|---|
+| kapalı | 3 turda 1 geçti: bir 502 (`Request cancelled`), bir 500 | 2,6 s |
+| açık | 3 turda 3 geçti | 0,96 s |
+
+Isınma kopya başına 2,6–7,5 saniye sürdü (on kopya aynı anda açılırken). İlk kurulumda smoke 15 saniyeden 8,6
+saniyeye indi.
+
+**Yeni bulgu: 500.** Isınmasız turlardan biri 502 değil 500 `PLT-SYS-0001` döndü. Süre başlıklar geldikten sonra,
+gövde okunurken doldu. Spring bunu `ResourceAccessException` olarak değil, gövdeyi çözemeyen bir
+`RestClientException` olarak atar (altında `IOException: closed`); handler onu tanımaz. Doğru yer handler'a bir
+yöntem daha eklemek değil: istemci hatası kaynağında açık tipe (`ApiCallException`) çevrilmeli (ADR-0016'nın dört
+tipi). step-05.12'nin konusu (#43). Isınma bu yolu rollout'ta seyrekleştirir, kaldırmaz.
+
+Kalan ısınma, JIT'in henüz derlemediği kod, step-06.4'te AOT önbelleğiyle ölçülecek (#40).
 
 ## Kır ve gör
 
@@ -165,6 +205,7 @@ tutma okuması 2 saniyelik istemci süresini aştı (`Request cancelled`), inven
 | Trivy'yi `--ignorefile /dev/null` ile | düşer: KSV-0014 (keycloak), KSV-0109 (postgres, redis), istisnaların tam karşılığı |
 | `check-charts.sh`'ta klasör adını `env-dev` yerine `dev` yap | Trivy dev ortamını taramaz, kapı geçer (`--debug`: `Skipping path path="dev"`) |
 | `gateway.yaml`'dan `externalTrafficPolicy: Cluster`'ı kaldır | `localhost:8080` ve `:8180` yanıt vermez; düğümün içinden NodePort 200 döner |
+| Isınmayı kapat (`kubectl set env deployment/inventory-service RESERVATION_WARMUP_ENABLED=false`), rollout bitince smoke | 3 turda 2 kez düşer: 502 (`Request cancelled`) ve 500 (gövde okunurken süre doldu, #43); ısınma açıkken 3 turda 3 geçer |
 | `infra/trivy/config.yaml`'dan `set-file` satırlarını kaldır, `trivy fs --config infra/trivy/config.yaml .` | altyapı chart'ı render edilemez, yalnızca WARN; kapı geçer (render edilmiş manifest taraması bu yüzden var) |
 | Docker cgroup v1'deyken `infra/k8s/up.sh` | `kind create cluster` düşer; `--retain` ve düğümdeki kubelet günlüğü: "kubelet is configured to not run on a host using cgroup v1" |
 | `up.sh`'tan "Dış imajlar" adımını çıkar, yavaş bir ağda (Envoy kurulumu `--timeout 5m` iken) | `failed pre-install: … eg-gateway-helm-certgen not ready`: imaj düğümün içinden 5 dakikada inmedi (ilk kurulumda yaşandı) |

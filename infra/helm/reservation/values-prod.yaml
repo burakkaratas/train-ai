@@ -1,5 +1,5 @@
 # prod (ADR-0045): en sıkı profil. Altyapı cluster'da değil, harici (yönetilen veritabanı, Redis, Keycloak); adresler
-# örnek, gerçeğini step-05.11'de Terraform verir. Bu dosya CI'da yalnızca "helm template" ile sınanır, kurulmaz.
+# örnek, gerçeğini step-05.13'te Terraform verir. Bu dosya CI'da yalnızca "helm template" ile sınanır, kurulmaz.
 global:
   profile: prod
   keycloak:

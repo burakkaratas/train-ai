@@ -28,7 +28,7 @@ infra/trivy/trivyignore.yaml                                    istisnalar: gere
    (Tiny Health Checker) ekler; compose onu `THC_PORT` ve `THC_PATH=/actuator/health` ile çağırır.
 5. **Trivy iki iş.** İmaj taraması açık ve sır arar, düzeltmesi yayımlanmış CRITICAL açıkta düşer; HIGH bulgular iş
    özetinde listelenir. Depo taraması yanlış yapılandırma ve sır arar: bugün depoda K8s, Helm ya da Terraform yok,
-   step-05.10 ve step-05.11'le geldiklerinde zaten denetlenecekler.
+   step-05.10 ve step-05.13'le geldiklerinde zaten denetlenecekler.
 6. **Trivy commit SHA'sıyla.** trivy-action'ın etiketleri Mart 2026'da zararlı commit'lere taşındı; iş akışı etiketi
    değil, imzalı commit'in tam SHA'sını kullanır. Trivy'nin sürümü de sabit (0.77.0).
 7. **Smoke testi.** `infra/compose.apps.yaml` beş servisi altyapının üstüne ekler (`test` profili, parolalar ortamdan).

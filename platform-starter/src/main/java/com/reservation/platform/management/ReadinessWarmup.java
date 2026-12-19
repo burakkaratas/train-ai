@@ -1,0 +1,165 @@
+package com.reservation.platform.management;
+
+import com.reservation.platform.client.ServiceClients;
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.core.env.Environment;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.web.client.RestClient;
+
+/**
+ * Readiness'tan önce ısınma (ADR-0051). Spring Boot {@link ApplicationRunner}'ları web sunucusu açıldıktan sonra, ama
+ * readiness "trafik alabilir" ({@code ACCEPTING_TRAFFIC}) olmadan önce çalıştırır: Kubernetes kopyaya istek göndermeye
+ * ısınma bitince başlar.
+ *
+ * <p>Isınma, ilk isteğin yavaşlığının tembel başlangıçlardan gelen kısmını öne alır:
+ *
+ * <ol>
+ *   <li><b>Servisin kendi token'ı</b> (client credentials): Keycloak'a ilk bağlantı, OAuth2 istemcisinin sınıfları.
+ *   <li><b>Kendi readiness ucuna ({@code /actuator/health/readiness}) birkaç istek, o token'la:</b> Tomcat, filtre zinciri, token doğrulama
+ *       (Keycloak'ın imza anahtarları ilk kez burada indirilir ve önbelleğe girer), JSON, veritabanı bağlantı havuzu
+ *       (sağlık denetimi bir bağlantı açar).
+ * </ol>
+ *
+ * <p>Isınma readiness'ı hiçbir zaman sonsuza kadar tutmaz ve açılışı düşürmez: süresi sınırlıdır
+ * ({@code reservation.warmup.timeout}, varsayılan 30 saniye), adımlardaki hata yalnızca günlüğe yazılır. Keycloak
+ * kapalıyken servis yine açılır (ADR-0013), yalnızca ısınmamış olur. JIT derlemesini ısıtmaz; o step-06.4'ün konusu.
+ */
+public final class ReadinessWarmup implements ApplicationRunner {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ReadinessWarmup.class);
+
+    static final String TIMEOUT = "reservation.warmup.timeout";
+    static final String REQUESTS = "reservation.warmup.requests";
+
+    private final ObjectProvider<OAuth2AuthorizedClientManager> clients;
+    private final Environment environment;
+    private volatile Result result = new Result(false, 0, 0, 0, false);
+
+    ReadinessWarmup(ObjectProvider<OAuth2AuthorizedClientManager> clients, Environment environment) {
+        this.clients = clients;
+        this.environment = environment;
+    }
+
+    /**
+     * Son ısınmanın sonucu: token alındı mı, kaç istek atıldı, kaçı yanıt aldı, süre doldu mu.
+     *
+     * @param tokenObtained servisin kendi token'ı alındı
+     * @param requests atılan istek sayısı
+     * @param answered yanıt alan (durumu ne olursa olsun) istek sayısı
+     * @param firstStatus ilk isteğin durum kodu (yanıt yoksa 0); ısınma readiness'tan önce çalıştığı için 503
+     * @param timedOut süre doldu, ısınma yarıda bırakıldı
+     */
+    public record Result(boolean tokenObtained, int requests, int answered, int firstStatus, boolean timedOut) {}
+
+    public Result result() {
+        return result;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) throws InterruptedException {
+        Duration timeout = Binder.get(environment).bind(TIMEOUT, Duration.class).orElse(Duration.ofSeconds(30));
+        long start = System.nanoTime();
+        var progress = new Progress();
+        Thread worker = Thread.ofVirtual().name("readiness-warmup").start(() -> warm(progress));
+        boolean finished = worker.join(timeout);
+        if (!finished) {
+            worker.interrupt();
+        }
+        result = new Result(
+                progress.tokenObtained,
+                progress.requests.get(),
+                progress.answered.get(),
+                progress.firstStatus.get(),
+                !finished);
+        long millis = Duration.ofNanos(System.nanoTime() - start).toMillis();
+        if (finished) {
+            LOG.info(
+                    "Isınma bitti ({} ms): token {}, {} istekten {} yanıt",
+                    millis,
+                    progress.tokenObtained ? "alındı" : "alınamadı",
+                    progress.requests.get(),
+                    progress.answered.get());
+        } else {
+            LOG.warn("Isınma {} sonunda yarıda bırakıldı; kopya ısınmadan hazır sayılacak", timeout);
+        }
+    }
+
+    private void warm(Progress progress) {
+        @Nullable String token = serviceToken();
+        progress.tokenObtained = token != null;
+        RestClient self = selfClient();
+        int count = Binder.get(environment).bind(REQUESTS, Integer.class).orElse(3);
+        for (int i = 0; i < count && !Thread.currentThread().isInterrupted(); i++) {
+            progress.requests.incrementAndGet();
+            try {
+                // Readiness grubu: hazır olmadan önce 503 (OUT_OF_SERVICE) döner; veritabanı olan serviste bağlantı da
+                // açılır (ADR-0050). Durum önemli değil, yolun kendisi ısınır.
+                var entity = self.get()
+                        .uri("/actuator/health/readiness")
+                        .headers(headers -> {
+                            if (token != null) {
+                                headers.setBearerAuth(token);
+                            }
+                        })
+                        .retrieve()
+                        .onStatus(status -> true, (request, response) -> {})
+                        .toBodilessEntity();
+                progress.firstStatus.compareAndSet(0, entity.getStatusCode().value());
+                progress.answered.incrementAndGet();
+            } catch (RuntimeException e) {
+                LOG.info("Isınma isteği yanıtsız kaldı: {}", e.getMessage());
+            }
+        }
+    }
+
+    private @Nullable String serviceToken() {
+        OAuth2AuthorizedClientManager manager = clients.getIfAvailable();
+        if (manager == null) {
+            return null;
+        }
+        try {
+            OAuth2AuthorizedClient client =
+                    manager.authorize(OAuth2AuthorizeRequest.withClientRegistrationId(ServiceClients.REGISTRATION_ID)
+                            .principal(environment.getProperty("spring.application.name", "application"))
+                            .build());
+            return client == null ? null : client.getAccessToken().getTokenValue();
+        } catch (RuntimeException e) {
+            LOG.info("Isınma: servisin token'ı alınamadı: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private RestClient selfClient() {
+        // Actuator ayrı bir portta da olabilir (management.server.port).
+        String port =
+                environment.getProperty("local.management.port", environment.getProperty("local.server.port", "8080"));
+        var factory = new JdkClientHttpRequestFactory(
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(1)).build());
+        factory.setReadTimeout(Duration.ofSeconds(10));
+        return RestClient.builder()
+                .requestFactory(factory)
+                .baseUrl("http://localhost:" + port)
+                .defaultHeader(HttpHeaders.USER_AGENT, "readiness-warmup")
+                .build();
+    }
+
+    private static final class Progress {
+        volatile boolean tokenObtained;
+        final AtomicInteger requests = new AtomicInteger();
+        final AtomicInteger answered = new AtomicInteger();
+        final AtomicInteger firstStatus = new AtomicInteger();
+    }
+}

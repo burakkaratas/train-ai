@@ -2,7 +2,7 @@
 #
 #   trivy fs --config infra/trivy/config.yaml .
 #
-# Yanlış yapılandırma (misconfig): Kubernetes manifest'leri ve Helm chart'ları (ADR-0050), Terraform (step-05.11),
+# Yanlış yapılandırma (misconfig): Kubernetes manifest'leri ve Helm chart'ları (ADR-0050), Terraform (step-05.13),
 # Dockerfile'lar. Sır (secret): depoya yazılmış anahtar, token, parola kalıpları. Yüksek ve kritik bulgu CI'ı düşürür.
 #
 # Helm chart'ları önce render edilir. Render edilemeyen chart'ı Trivy yalnızca bir uyarıyla ATLAR, kapı yine geçer
