@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-19
 decision-makers: [proje ekibi]
 ---
@@ -248,6 +248,11 @@ zorunlu denetim adı yok).
 ### Doğrulama
 
 Ölçümler step-05.14'ün belgesinde (`arch/steps/step-05.14.md`).
+
+CI (e52c7e8, [koşu 50515192788](https://github.com/burakkaratas/train-ai/actions/runs/50515192788)): 18 iş yeşil,
+2 iş atlandı (`migrations` ve `dependency-review` yalnızca PR'da çalışır). `sonar` (Sonar way ve "Medium ve üstü bulgu
+yok" kapısı), `build` (her denetim ayrı adım, JaCoCo satır ve dal %87), `image`, `config`, `terraform`, `smoke` ve
+`kubernetes` yeşil.
 
 ## Seçeneklerin Artıları ve Eksileri
 
