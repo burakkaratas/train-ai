@@ -36,7 +36,10 @@ class FakePayment {
 
     record Amount(BigDecimal amount, String currency) {}
 
-    record NewPayment(UUID bookingId, UUID customerId, Amount amount, String method) {}
+    record NewPayment(
+            UUID bookingId, UUID customerId, @Nullable UUID providerId, Amount amount, String method) {}
+
+    record ProviderAssignment(UUID bookingId, UUID providerId) {}
 
     record Payment(
             UUID id,
@@ -51,6 +54,7 @@ class FakePayment {
         private final Map<UUID, Payment> captured = new ConcurrentHashMap<>();
         private final List<Map.Entry<String, NewPayment>> requests = new CopyOnWriteArrayList<>();
         private final List<Payment> refunds = new CopyOnWriteArrayList<>();
+        private final List<ProviderAssignment> assignments = new CopyOnWriteArrayList<>();
 
         /** Rezervasyon için gelen anahtarlar, sırayla (tekrarlar dahil). Uygulama testler arasında paylaşılır: hep süzülür. */
         List<String> keys(UUID booking) {
@@ -65,6 +69,18 @@ class FakePayment {
                     .map(Map.Entry::getValue)
                     .filter(request -> request.bookingId().equals(booking))
                     .toList();
+        }
+
+        /** Rezervasyonun ödemelerine yazılan sağlayıcılar (ADR-0057), sırayla. */
+        List<UUID> assignedProviders(UUID booking) {
+            return assignments.stream()
+                    .filter(assignment -> assignment.bookingId().equals(booking))
+                    .map(ProviderAssignment::providerId)
+                    .toList();
+        }
+
+        void assign(ProviderAssignment body) {
+            assignments.add(body);
         }
 
         /** Rezervasyonun iade edilen ödemeleri. */
@@ -180,6 +196,13 @@ class FakePayment {
         @PreAuthorize("hasRole('SERVICE')")
         Map<String, List<Payment>> list(@RequestParam UUID bookingId) {
             return ledger.list(bookingId);
+        }
+
+        @PostMapping("/provider-assignments")
+        @PreAuthorize("hasRole('SERVICE')")
+        ResponseEntity<Void> assignProvider(@RequestBody ProviderAssignment body) {
+            ledger.assign(body);
+            return ResponseEntity.noContent().build();
         }
 
         @PostMapping("/{id}/refund")

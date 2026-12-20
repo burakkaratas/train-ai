@@ -114,8 +114,12 @@ class EventController {
         return ResponseEntity.created(location).eTag(etag(event)).body(EventResponse.from(event));
     }
 
+    /**
+     * SERVICE da okur (ADR-0057): booking, sağlayıcısı yazılmamış eski rezervasyonları etkinliğin sağlayıcısıyla
+     * doldurur. Servis yönetici değil: başkasının taslağı ona da "yok".
+     */
     @GetMapping(path = "/{id}", version = "1")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'SERVICE')")
     @Operation(operationId = "getEvent", summary = "Tek etkinliği döner")
     @ApiResponse(responseCode = "200", description = "Etkinlik", headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(

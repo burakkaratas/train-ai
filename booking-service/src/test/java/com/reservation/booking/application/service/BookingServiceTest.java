@@ -43,6 +43,9 @@ class BookingServiceTest {
     static final Instant NOW = Instant.parse("2026-12-18T10:00:00Z");
     static final UUID AYSE = UUID.randomUUID();
     static final UUID JOHN = UUID.randomUUID();
+    /** Satan sağlayıcı (ADR-0057): sahte inventory'nin her teklifinde. */
+    static final UUID ORHAN = UUID.randomUUID();
+
     static final Money PRICE = Money.of(new BigDecimal("750.00"), "TRY");
 
     final Bookings bookings = new Bookings();
@@ -64,6 +67,7 @@ class BookingServiceTest {
         assertThat(placement.created()).isTrue();
         assertThat(placement.booking().price()).isEqualTo(PRICE);
         assertThat(placement.booking().expiresAt()).isEqualTo(NOW.plus(Duration.ofMinutes(10)));
+        assertThat(placement.booking().providerId()).isEqualTo(ORHAN);
         assertThat(bookings.findByHold(hold.holdId())).contains(placement.booking());
         assertThat(inventory.asked).containsExactly(AYSE);
     }
@@ -108,7 +112,7 @@ class BookingServiceTest {
                 BookingId.newId(NOW.toEpochMilli()),
                 JOHN,
                 hold,
-                new HoldQuote(hold.holdId(), JOHN, PRICE, NOW.plus(Duration.ofMinutes(10))),
+                new HoldQuote(hold.holdId(), JOHN, ORHAN, PRICE, NOW.plus(Duration.ofMinutes(10))),
                 NOW);
 
         notFound(() -> service.place(hold, AYSE), "BKG-BUS-0001");
@@ -158,6 +162,8 @@ class BookingServiceTest {
             assertThat(paid.paymentId()).isEqualTo(payments.lastPayment);
             assertThat(bookings.findById(booking.id())).contains(paid);
             assertThat(payments.calls).containsExactly("charge " + booking.id() + " card 750.00 TRY");
+            // Sağlayıcı ödemeye de gider (ADR-0057): payment raporlamanın kapsamını kendi satırında tutar.
+            assertThat(payments.chargedProviders).containsExactly(ORHAN);
             assertThat(inventory.sold).containsExactly(booking.hold().holdId());
             assertThat(payments.refunded).isEmpty();
         }
@@ -459,6 +465,38 @@ class BookingServiceTest {
                     .limit(limit)
                     .toList();
         }
+
+        @Override
+        public List<Booking> findWithoutProvider(@Nullable BookingId after, int limit) {
+            return rows.values().stream()
+                    .filter(booking -> booking.providerId() == null)
+                    .filter(booking -> booking.status() != BookingStatus.PENDING_PAYMENT)
+                    .filter(booking -> after == null || booking.id().value().compareTo(after.value()) > 0)
+                    .sorted(Comparator.comparing(booking -> booking.id().value()))
+                    .limit(limit)
+                    .toList();
+        }
+
+        @Override
+        public boolean assignProvider(BookingId id, UUID providerId) {
+            Booking current = rows.get(id);
+            if (current == null || current.providerId() != null) {
+                return false;
+            }
+            rows.put(
+                    id,
+                    new Booking(
+                            id,
+                            current.customerId(),
+                            providerId,
+                            current.hold(),
+                            current.price(),
+                            current.status(),
+                            current.expiresAt(),
+                            current.createdAt(),
+                            current.paymentId()));
+            return true;
+        }
     }
 
     /** Sahte inventory: tuttuğu tutmalar için teklif verir, kimin adına sorulduğunu yazar. */
@@ -467,6 +505,10 @@ class BookingServiceTest {
         final Map<UUID, UUID> holders = new LinkedHashMap<>();
         final List<UUID> asked = new ArrayList<>();
         final List<UUID> sold = new ArrayList<>();
+        /** Etkinliğin ya da kaynağın sağlayıcısı (ADR-0057); yoksa "yok". */
+        final Map<UUID, UUID> providers = new LinkedHashMap<>();
+        /** {@link #providerOf} ile sorulan yerler. */
+        final List<UUID> placesAsked = new ArrayList<>();
 
         @Nullable
         Supplier<BusinessException> rejectSale;
@@ -486,7 +528,7 @@ class BookingServiceTest {
             if (!holderId.equals(holders.get(hold.holdId()))) {
                 throw Booking.holdNotFound(hold);
             }
-            return new HoldQuote(hold.holdId(), holderId, PRICE, NOW.plus(Duration.ofMinutes(10)));
+            return new HoldQuote(hold.holdId(), holderId, ORHAN, PRICE, NOW.plus(Duration.ofMinutes(10)));
         }
 
         @Override
@@ -501,6 +543,21 @@ class BookingServiceTest {
             }
             sold.add(hold.holdId());
         }
+
+        @Override
+        public Optional<UUID> providerOf(HoldRef hold) {
+            UUID place = switch (hold) {
+                case HoldRef.Slot slot -> slot.eventId();
+                case HoldRef.Quantity quantity -> quantity.eventId();
+                case HoldRef.Range range -> range.resourceId();
+            };
+            placesAsked.add(place);
+            ApiCallException down = unreachable;
+            if (down != null) {
+                throw down;
+            }
+            return Optional.ofNullable(providers.get(place));
+        }
     }
 
     /** Sahte payment: anahtarları ve çağrıları yazar; {@link #decline} doluysa reddeder. */
@@ -512,6 +569,10 @@ class BookingServiceTest {
         final Map<String, UUID> byKey = new LinkedHashMap<>();
         final Map<BookingId, ActivePayment> active = new LinkedHashMap<>();
         final List<BookingId> activeAsked = new ArrayList<>();
+        /** Ödemesine sağlayıcı yazılan rezervasyonlar (ADR-0057). */
+        final Map<BookingId, UUID> assigned = new LinkedHashMap<>();
+        /** Ödeme isteğindeki sağlayıcılar. */
+        final List<@Nullable UUID> chargedProviders = new ArrayList<>();
 
         @Nullable
         ApiCallException unreachable;
@@ -526,6 +587,7 @@ class BookingServiceTest {
             calls.add("charge " + booking.id() + " " + paymentMethod + " "
                     + booking.price().amount() + " " + booking.price().currency());
             keys.add(idempotencyKey);
+            chargedProviders.add(booking.providerId());
             lastPayment = byKey.computeIfAbsent(idempotencyKey, key -> UUID.randomUUID());
             return new Charge(lastPayment, decline);
         }
@@ -547,6 +609,15 @@ class BookingServiceTest {
                 throw down;
             }
             return Optional.ofNullable(active.get(booking));
+        }
+
+        @Override
+        public void assignProvider(BookingId booking, UUID providerId) {
+            ApiCallException down = unreachable;
+            if (down != null) {
+                throw down;
+            }
+            assigned.putIfAbsent(booking, providerId);
         }
     }
 

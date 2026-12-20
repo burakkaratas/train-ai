@@ -41,7 +41,10 @@ class FakeInventory {
 
     record Price(BigDecimal amount, String currency) {}
 
-    record Quote(UUID holdId, UUID holderId, Price price, Instant expiresAt) {}
+    /** Sahte teklifte sağlayıcı (ADR-0057): her tutmada aynı. */
+    static final UUID PROVIDER = UUID.fromString("11111111-1111-4111-8111-111111111111");
+
+    record Quote(UUID holdId, UUID holderId, @Nullable UUID providerId, Price price, Instant expiresAt) {}
 
     /** Bir tutmanın sahte yanıtı: teklif ya da hata. */
     record Answer(
@@ -57,13 +60,15 @@ class FakeInventory {
         private final Map<UUID, AtomicInteger> sales = new ConcurrentHashMap<>();
         private final Map<UUID, Answer> saleRejections = new ConcurrentHashMap<>();
         private final Map<UUID, Boolean> slowSales = new ConcurrentHashMap<>();
+        private final Map<UUID, UUID> providers = new ConcurrentHashMap<>();
+        private final Map<UUID, AtomicInteger> placeCalls = new ConcurrentHashMap<>();
 
         UUID held(UUID holder, String amount, Instant expiresAt) {
             UUID hold = UUID.randomUUID();
             answers.put(
                     hold,
                     new Answer(
-                            new Quote(hold, holder, new Price(new BigDecimal(amount), "TRY"), expiresAt),
+                            new Quote(hold, holder, PROVIDER, new Price(new BigDecimal(amount), "TRY"), expiresAt),
                             200,
                             null,
                             false));
@@ -114,6 +119,23 @@ class FakeInventory {
             }
             sales.computeIfAbsent(hold, id -> new AtomicInteger()).incrementAndGet();
             return ResponseEntity.ok(Map.of("holdId", hold, "price", quote.price(), "soldAt", Instant.now()));
+        }
+
+        /** Etkinliğin ya da kaynağın sağlayıcısı (ADR-0057); verilmemişse "yok" (404). */
+        void provider(UUID place, UUID provider) {
+            providers.put(place, provider);
+        }
+
+        /** Etkinliğin ya da kaynağın kaç kez okunduğu. */
+        int placeCalls(UUID place) {
+            AtomicInteger count = placeCalls.get(place);
+            return count == null ? 0 : count.get();
+        }
+
+        ResponseEntity<?> place(UUID place, String field, String errorCode) {
+            placeCalls.computeIfAbsent(place, id -> new AtomicInteger()).incrementAndGet();
+            UUID provider = providers.get(place);
+            return provider == null ? problem(404, errorCode) : ResponseEntity.ok(Map.of("id", place, field, provider));
         }
 
         int calls(UUID hold) {
@@ -205,6 +227,18 @@ class FakeInventory {
                 AuthenticatedService caller)
                 throws InterruptedException {
             return holds.answer("resources/" + resourceId, holdId, holderId, caller.clientId());
+        }
+
+        @GetMapping("/events/{eventId}")
+        @PreAuthorize("hasRole('SERVICE')")
+        ResponseEntity<?> event(@PathVariable UUID eventId) {
+            return holds.place(eventId, "providerId", "INV-BUS-0001");
+        }
+
+        @GetMapping("/resources/{resourceId}")
+        @PreAuthorize("hasRole('SERVICE')")
+        ResponseEntity<?> resource(@PathVariable UUID resourceId) {
+            return holds.place(resourceId, "ownerId", "INV-BUS-0006");
         }
 
         record Confirmation(UUID holderId) {}

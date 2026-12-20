@@ -22,6 +22,7 @@ class PaymentTest {
             PaymentId.newId(NOW.toEpochMilli()),
             UUID.randomUUID(),
             UUID.randomUUID(),
+            UUID.randomUUID(),
             Money.of(new BigDecimal("750.00"), "TRY"),
             "card",
             NOW);

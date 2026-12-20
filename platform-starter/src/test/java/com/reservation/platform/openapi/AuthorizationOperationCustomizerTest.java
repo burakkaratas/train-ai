@@ -29,6 +29,12 @@ class AuthorizationOperationCustomizerTest {
         @PreAuthorize("hasRole('ADMIN')")
         void diagnose() {}
 
+        @PreAuthorize("hasAnyRole('CUSTOMER', 'SERVICE')")
+        void readOrService() {}
+
+        @PreAuthorize("hasAnyRole('ADMIN','AUDITOR')")
+        void audit() {}
+
         @PreAuthorize("isAuthenticated()")
         void me() {}
 
@@ -53,6 +59,27 @@ class AuthorizationOperationCustomizerTest {
                         AuthorizationOperationCustomizer.ROLES_EXTENSION,
                         java.util.List.of("CUSTOMER", "PROVIDER", "ADMIN"));
         assertThat(operation.getDescription()).isEqualTo("**Yetki:** CUSTOMER, PROVIDER, ADMIN");
+    }
+
+    /** ADR-0057: servislere de açılan okuma. Her rolün ulaştıkları birleşir, sıra Roles.ALL'ın. */
+    @Test
+    void anyOfSeveralRolesIsTheUnionOfWhatEachReaches() {
+        Operation operation = customize(SampleController.class, "readOrService", new Operation());
+
+        assertThat(operation.getExtensions())
+                .containsEntry(
+                        AuthorizationOperationCustomizer.ROLES_EXTENSION,
+                        java.util.List.of("CUSTOMER", "PROVIDER", "ADMIN", "SERVICE"));
+        assertThat(operation.getDescription()).isEqualTo("**Yetki:** CUSTOMER, PROVIDER, ADMIN, SERVICE");
+    }
+
+    /** Bilinmeyen rol de görünür, boşluksuz yazılsa bile. */
+    @Test
+    void anUnknownRoleAmongSeveralIsKept() {
+        Operation operation = customize(SampleController.class, "audit", new Operation());
+
+        assertThat(operation.getExtensions())
+                .containsEntry(AuthorizationOperationCustomizer.ROLES_EXTENSION, java.util.List.of("ADMIN", "AUDITOR"));
     }
 
     @Test

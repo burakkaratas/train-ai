@@ -4,6 +4,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import io.restassured.module.mockmvc.RestAssuredMockMvc;
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,9 +45,16 @@ public abstract class AbstractProducerContractBase {
         RestAssuredMockMvc.reset();
     }
 
-    /** Keycloak'a gitmeden bir servisin token'ı (client credentials): rol {@code SERVICE}, istemci {@code azp}. */
+    /**
+     * Keycloak'a gitmeden bir servisin token'ı (client credentials): rol {@code SERVICE}, istemci {@code azp}. {@code sub}
+     * Keycloak'taki gibi servis hesabının kullanıcı kimliği, bir UUID (istemcinin adından türer): kullanıcıyı da okuyan
+     * bir uç nokta ({@code AuthenticatedUser}, ADR-0057: SERVICE'e açılan okumalar) sözleşme testinde de çalışır.
+     */
     public static JwtRequestPostProcessor service(String clientId) {
-        return jwt().jwt(token -> token.subject("service-account-" + clientId).claim("azp", clientId))
+        UUID account = UUID.nameUUIDFromBytes(("service-account-" + clientId).getBytes(StandardCharsets.UTF_8));
+        return jwt().jwt(token -> token.subject(account.toString())
+                        .claim("preferred_username", "service-account-" + clientId)
+                        .claim("azp", clientId))
                 .authorities(new SimpleGrantedAuthority("ROLE_SERVICE"));
     }
 }

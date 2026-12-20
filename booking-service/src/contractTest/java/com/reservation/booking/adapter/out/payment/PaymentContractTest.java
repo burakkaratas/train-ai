@@ -25,7 +25,7 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 
 /**
  * booking'in payment istemcisi ({@link HttpPayments}), payment'ın booking için yazdığı sözleşmeye karşı (ADR-0048;
- * {@code payment-service/src/contractTest/resources/contracts/booking}): ödeme, iade, rezervasyonun ödemeleri. Kimlikler
+ * {@code payment-service/src/contractTest/resources/contracts/booking}): ödeme, iade, rezervasyonun ödemeleri, eski ödemelerin sağlayıcısı (ADR-0057). Kimlikler
  * sözleşmedeki ({@code BookingBase}); Idempotency-Key booking'in ürettiği biçimde (UUID).
  */
 @ServiceClientContractTest
@@ -37,6 +37,7 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 class PaymentContractTest {
 
     static final UUID CUSTOMER = UUID.fromString("44444444-4444-4444-8444-444444444444");
+    static final UUID PROVIDER = UUID.fromString("11111111-1111-4111-8111-111111111111");
     static final UUID CAPTURED = id("80");
 
     @Autowired
@@ -79,11 +80,19 @@ class PaymentContractTest {
         assertThat(payments.active(new BookingId(id("60")))).contains(new ActivePayment(CAPTURED, true));
     }
 
+    /** Eski ödemelerin sağlayıcısı (ADR-0057). */
+    @Test
+    void theProviderIsAssignedToTheBookingsPayments() {
+        assertThatCode(() -> payments.assignProvider(new BookingId(id("60")), PROVIDER))
+                .doesNotThrowAnyException();
+    }
+
     private static Booking booking(String suffix) {
         Instant now = Instant.parse("2026-12-14T10:00:00Z");
         return new Booking(
                 new BookingId(id(suffix)),
                 CUSTOMER,
+                PROVIDER,
                 new HoldRef.Slot(id("10"), id("20")),
                 Money.of(new BigDecimal("250.00"), "TRY"),
                 BookingStatus.PENDING_PAYMENT,

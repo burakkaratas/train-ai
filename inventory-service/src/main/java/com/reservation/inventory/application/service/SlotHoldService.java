@@ -148,7 +148,8 @@ class SlotHoldService implements SlotHoldCommands {
 
     /**
      * Onaydaki sıra, yazmadan (ADR-0046): etkinlik, tutma (Redis, yoksa tablo), tutan, etkinliğin durumu, fiyat.
-     * Satılmış tutma artık tutma değil: 404.
+     * Satılmış tutma artık tutma değil: 404. Sağlayıcı etkinliğin sağlayıcısı (ADR-0057): satan odur, kaynağın sahibi
+     * değil.
      */
     @Override
     public HoldQuote quote(EventId eventId, HoldId id, UUID holderId) {
@@ -160,7 +161,7 @@ class SlotHoldService implements SlotHoldCommands {
                 .orElseThrow(() -> notFound(id));
         event.requireSellable();
         Money price = SlotSale.priceOf(hold, event, eventSlots.findByIds(eventId, hold.slots(), now));
-        return new HoldQuote(hold.id(), hold.holderId(), price, hold.expiresAt());
+        return new HoldQuote(hold.id(), hold.holderId(), event.providerId(), price, hold.expiresAt());
     }
 
     /**

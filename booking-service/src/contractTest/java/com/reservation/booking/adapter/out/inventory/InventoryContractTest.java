@@ -37,6 +37,7 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 class InventoryContractTest {
 
     static final UUID HOLDER = UUID.fromString("44444444-4444-4444-8444-444444444444");
+    static final UUID PROVIDER = UUID.fromString("11111111-1111-4111-8111-111111111111");
     static final Instant EXPIRES = Instant.parse("2026-12-14T10:10:00Z");
     static final UUID EVENT = id("10");
     static final UUID CANCELLED_EVENT = id("18");
@@ -83,12 +84,26 @@ class InventoryContractTest {
         assertBookingCode(() -> inventory.confirm(new HoldRef.Quantity(EVENT, "A", id("41")), HOLDER), "BKG-BUS-0006");
     }
 
+    // Eski rezervasyonun sağlayıcısı (ADR-0057): etkinlikten ya da kaynağın sahibinden; yeri yoksa boş.
+    @Test
+    void theProviderOfAPlaceIsRead() {
+        assertThat(inventory.providerOf(new HoldRef.Slot(EVENT, id("20")))).contains(PROVIDER);
+        assertThat(inventory.providerOf(new HoldRef.Quantity(EVENT, "A", id("40"))))
+                .contains(PROVIDER);
+        assertThat(inventory.providerOf(new HoldRef.Range(RESOURCE, id("50")))).contains(PROVIDER);
+        assertThat(inventory.providerOf(new HoldRef.Slot(MISSING_EVENT, id("29"))))
+                .isEmpty();
+        assertThat(inventory.providerOf(new HoldRef.Range(MISSING_RESOURCE, id("59"))))
+                .isEmpty();
+    }
+
     private void assertQuote(HoldRef hold, String amount) {
         assertThat(inventory.quote(hold, HOLDER))
                 .usingRecursiveComparison()
                 // Stub tutarı sayı olarak yazar (250.0); ölçek değil değer karşılaştırılır.
                 .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
-                .isEqualTo(new HoldQuote(hold.holdId(), HOLDER, Money.of(new BigDecimal(amount), "TRY"), EXPIRES));
+                .isEqualTo(new HoldQuote(
+                        hold.holdId(), HOLDER, PROVIDER, Money.of(new BigDecimal(amount), "TRY"), EXPIRES));
     }
 
     private static void assertBookingCode(ThrowingCallable call, String code) {

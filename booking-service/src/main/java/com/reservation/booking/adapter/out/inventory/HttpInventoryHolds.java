@@ -10,6 +10,7 @@ import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.RemoteError;
 import com.reservation.platform.error.ReservationException;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -30,6 +31,9 @@ class HttpInventoryHolds implements InventoryHolds {
 
     /** Etkinlik yok, kaynak yok, tutma yok (ya da süresi doldu, satıldı, başkasının). */
     private static final Set<String> NOT_FOUND = Set.of("INV-BUS-0001", "INV-BUS-0006", "INV-BUS-0012");
+
+    /** Etkinlik ya da kaynak yok: sağlayıcısı da yok. */
+    private static final Set<String> PLACE_NOT_FOUND = Set.of("INV-BUS-0001", "INV-BUS-0006");
 
     /** Etkinlik yayında değil (iptal edildi). */
     private static final String NOT_SELLABLE = "INV-BUS-0019";
@@ -59,6 +63,7 @@ class HttpInventoryHolds implements InventoryHolds {
         return new HoldQuote(
                 quote.holdId(),
                 quote.holderId(),
+                quote.providerId(),
                 Money.of(quote.price().amount(), quote.price().currency()),
                 quote.expiresAt());
     }
@@ -75,6 +80,31 @@ class HttpInventoryHolds implements InventoryHolds {
             }
         } catch (ApiCallException failed) {
             throw translate(failed, hold);
+        }
+    }
+
+    /**
+     * Slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın sahibi (ADR-0057). Etkinlik ya da kaynak yoksa (404,
+     * {@code INV-BUS-0001}, {@code INV-BUS-0006}) boş; başka bir hata çağırana kalır.
+     */
+    @Override
+    public Optional<UUID> providerOf(HoldRef hold) {
+        try {
+            return Optional.of(
+                    switch (hold) {
+                        case HoldRef.Slot slot -> client.event(slot.eventId()).providerId();
+                        case HoldRef.Quantity quantity ->
+                            client.event(quantity.eventId()).providerId();
+                        case HoldRef.Range range ->
+                            client.resource(range.resourceId()).ownerId();
+                    });
+        } catch (ApiCallException failed) {
+            RemoteError remote = failed.remote();
+            @Nullable String code = remote == null ? null : remote.errorCode();
+            if (remote != null && code != null && remote.status() == 404 && PLACE_NOT_FOUND.contains(code)) {
+                return Optional.empty();
+            }
+            throw failed;
         }
     }
 

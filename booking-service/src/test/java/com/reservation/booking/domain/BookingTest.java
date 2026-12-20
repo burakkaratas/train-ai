@@ -15,14 +15,16 @@ class BookingTest {
 
     static final Instant NOW = Instant.parse("2026-12-18T10:00:00.123456789Z");
     static final UUID CUSTOMER = UUID.randomUUID();
+    static final UUID PROVIDER = UUID.randomUUID();
     static final HoldRef HOLD = new HoldRef.Slot(UUID.randomUUID(), UUID.randomUUID());
     static final Money PRICE = Money.of(new BigDecimal("750.00"), "TRY");
     static final Instant EXPIRES = NOW.plus(Duration.ofMinutes(10));
 
     @Test
     void aBookingTakesThePriceAndTheExpiryOfTheQuote() {
-        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
 
+        assertThat(booking.providerId()).isEqualTo(PROVIDER);
         assertThat(booking.price()).isEqualTo(PRICE);
         assertThat(booking.expiresAt()).isEqualTo(EXPIRES);
         assertThat(booking.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
@@ -31,25 +33,45 @@ class BookingTest {
 
     @Test
     void aQuoteOfAnotherHoldOrCustomerOpensNothing() {
-        notFound(new HoldQuote(UUID.randomUUID(), CUSTOMER, PRICE, EXPIRES));
-        notFound(new HoldQuote(HOLD.holdId(), UUID.randomUUID(), PRICE, EXPIRES));
+        notFound(new HoldQuote(UUID.randomUUID(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
+        notFound(new HoldQuote(HOLD.holdId(), UUID.randomUUID(), PROVIDER, PRICE, EXPIRES));
     }
 
     @Test
     void aPendingBookingExpiresWithItsHold() {
-        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
 
         assertThat(booking.statusAt(EXPIRES.minusNanos(1))).isEqualTo(BookingStatus.PENDING_PAYMENT);
         assertThat(booking.statusAt(EXPIRES)).isEqualTo(BookingStatus.EXPIRED);
         Booking expired = new Booking(
-                booking.id(), CUSTOMER, HOLD, PRICE, BookingStatus.EXPIRED, EXPIRES, booking.createdAt(), null);
+                booking.id(),
+                CUSTOMER,
+                PROVIDER,
+                HOLD,
+                PRICE,
+                BookingStatus.EXPIRED,
+                EXPIRES,
+                booking.createdAt(),
+                null);
         assertThat(expired.statusAt(NOW)).isEqualTo(BookingStatus.EXPIRED);
+    }
+
+    /**
+     * Sağlayıcısız teklif (ADR-0057): step-05.15'ten eski bir inventory. Rezervasyon yine açılır, sağlayıcısı boş;
+     * doldurma işi yazar. Reddetmek booking'i inventory'den önce dağıtılamaz yapardı.
+     */
+    @Test
+    void aQuoteWithoutAProviderStillOpensABooking() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, null, PRICE, EXPIRES));
+
+        assertThat(booking.providerId()).isNull();
+        assertThat(booking.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
     }
 
     /** Süre aşımı işi (ADR-0044) yalnızca ödeme bekleyen rezervasyonu düşürür; ödemesi olmaz. */
     @Test
     void onlyAPendingBookingIsWrittenExpired() {
-        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
 
         Booking expired = booking.expired();
 
@@ -62,7 +84,7 @@ class BookingTest {
 
     @Test
     void aPendingBookingIsPayableUntilItsHoldExpires() {
-        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
 
         booking.requirePayable(EXPIRES.minusNanos(1));
         notPayable(booking, EXPIRES, BookingStatus.EXPIRED);
@@ -70,7 +92,7 @@ class BookingTest {
 
     @Test
     void aPaidBookingKeepsItsPaymentAndIsNotPaidAgain() {
-        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
         UUID payment = UUID.randomUUID();
 
         Booking confirmed = booking.confirmed(payment);
@@ -108,7 +130,7 @@ class BookingTest {
 
     @Test
     void theSameRequestIsTheSameCustomerAndAddress() {
-        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PRICE, EXPIRES));
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
 
         assertThat(booking.isTheSameRequest(CUSTOMER, HOLD)).isTrue();
         assertThat(booking.isTheSameRequest(UUID.randomUUID(), HOLD)).isFalse();

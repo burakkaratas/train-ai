@@ -33,6 +33,7 @@ class PaymentApiIT {
             String id,
             String bookingId,
             String customerId,
+            @Nullable String providerId,
             Amount amount,
             String method,
             String status,
@@ -375,6 +376,72 @@ class PaymentApiIT {
     void customersCannotPayDirectly() {
         pay(ayse, UUID.randomUUID().toString(), body("card")).expectStatus().isForbidden();
         assertThat(statuses()).isEmpty();
+    }
+
+    /** Ödemenin sağlayıcısı (ADR-0057): booking tekliften gelen sağlayıcıyı isteğe koyar, ödeme onu saklar. */
+    @Test
+    void theProviderIsKeptWithThePayment() {
+        UUID provider = UUID.randomUUID();
+        String body = """
+                {"bookingId": "%s", "customerId": "%s", "providerId": "%s",
+                 "amount": {"amount": 750.00, "currency": "TRY"}, "method": "card"}""".formatted(bookingId, customerId, provider);
+
+        assertThat(paid(UUID.randomUUID().toString(), body).providerId()).isEqualTo(provider.toString());
+        assertThat(providers()).containsExactly(provider);
+    }
+
+    /**
+     * Eski ödemelerin sağlayıcısı (ADR-0057, geçiş uç noktası): rezervasyonun sağlayıcısız bütün ödemelerine yazılır,
+     * yazılmış olan değişmez, başka rezervasyonun ödemesine dokunulmaz.
+     */
+    @Test
+    void oldPaymentsGetTheProviderOfTheirBooking() {
+        UUID provider = UUID.randomUUID();
+        paid(UUID.randomUUID().toString(), body("card-declined"));
+        paid(UUID.randomUUID().toString(), body("card"));
+        UUID other = UUID.randomUUID();
+        paid(UUID.randomUUID().toString(), body(other, "card", "750.00", "TRY"));
+
+        assignProvider(booking, bookingId, provider).expectStatus().isNoContent();
+        assignProvider(booking, bookingId, UUID.randomUUID()).expectStatus().isNoContent();
+
+        assertThat(providers()).containsExactly(provider, provider);
+        assertThat(jdbc.sql("select provider_id from payment where booking_id = :booking")
+                        .param("booking", other)
+                        .query(UUID.class)
+                        .list())
+                .containsOnlyNulls();
+    }
+
+    @Test
+    void onlyAServiceAssignsAProviderAndBothIdsAreRequired() {
+        assignProvider(ayse, bookingId, UUID.randomUUID()).expectStatus().isForbidden();
+        client.post()
+                .uri("/api/v1/payments/provider-assignments")
+                .headers(headers -> headers.setBearerAuth(booking))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"bookingId": "%s"}""".formatted(bookingId))
+                .exchange()
+                .expectStatus()
+                .isBadRequest();
+    }
+
+    private RestTestClient.ResponseSpec assignProvider(String token, UUID booking, UUID provider) {
+        return client.post()
+                .uri("/api/v1/payments/provider-assignments")
+                .headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("""
+                        {"bookingId": "%s", "providerId": "%s"}""".formatted(booking, provider))
+                .exchange();
+    }
+
+    private List<@Nullable UUID> providers() {
+        return jdbc.sql("select provider_id from payment where booking_id = :booking order by id")
+                .param("booking", bookingId)
+                .query(UUID.class)
+                .list();
     }
 
     private RestTestClient.ResponseSpec refund(String id) {

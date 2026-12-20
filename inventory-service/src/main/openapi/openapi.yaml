@@ -963,7 +963,7 @@ paths:
       - SERVICE
   /api/v1/events/{id}:
     get:
-      description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN"
+      description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN, SERVICE"
       operationId: getEvent
       parameters:
       - in: path
@@ -1012,6 +1012,7 @@ paths:
       - CUSTOMER
       - PROVIDER
       - ADMIN
+      - SERVICE
   /api/v1/events/{id}/cancel:
     post:
       description: "**Yetki:** PROVIDER, ADMIN"
@@ -1400,7 +1401,7 @@ paths:
       - ADMIN
   /api/v1/resources/{id}:
     get:
-      description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN"
+      description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN, SERVICE"
       operationId: getResource
       parameters:
       - in: path
@@ -1443,6 +1444,7 @@ paths:
       - CUSTOMER
       - PROVIDER
       - ADMIN
+      - SERVICE
   /api/v1/resources/{id}/schedule:
     get:
       description: |-
@@ -1988,11 +1990,18 @@ components:
           format: uuid
         price:
           $ref: "#/components/schemas/PriceResponse"
+        providerId:
+          type: string
+          format: uuid
+          description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
+            layıcısı, aralıkta kaynağın sahibi. booking rezervasyona, payment ödemeye\
+            \ yazar."
       required:
       - expiresAt
       - holdId
       - holderId
       - price
+      - providerId
     HoldRangeRequest:
       type: object
       properties:

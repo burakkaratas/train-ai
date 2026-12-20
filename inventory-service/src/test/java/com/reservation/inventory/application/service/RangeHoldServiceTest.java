@@ -270,7 +270,7 @@ class RangeHoldServiceTest {
         RangeHold expiring = service.hold(room.id(), at(18, 19), AYSE);
 
         assertThat(service.quote(room.id(), hold.id(), AYSE.userId()))
-                .isEqualTo(new HoldQuote(hold.id(), AYSE.userId(), hold.price(), hold.expiresAt()));
+                .isEqualTo(new HoldQuote(hold.id(), AYSE.userId(), ORHAN.asProvider(), hold.price(), hold.expiresAt()));
         assertThat(occupancy.findSale(hold.id())).isEmpty();
         assertRejected(() -> service.quote(room.id(), hold.id(), ZEYNEP.userId()), Reason.NOT_FOUND, "INV-BUS-0012");
         assertRejected(

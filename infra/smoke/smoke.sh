@@ -83,6 +83,8 @@ ENDS_AT="$(date -u -d '+30 days 2 hours' +%Y-%m-%dT%H:00:00Z)"
 call POST /api/v1/events "$PROVIDER" 201 \
   "{\"name\":\"Smoke\",\"resourceId\":\"$RESOURCE_ID\",\"startsAt\":\"$STARTS_AT\",\"endsAt\":\"$ENDS_AT\",\"prices\":[{\"section\":\"SAHA\",\"amount\":300,\"currency\":\"TRY\"}]}"
 EVENT_ID="$(jq -er .id "$RESPONSE")"
+# Etkinliğin sağlayıcısı orhan'ın sub'ı: rezervasyon onu teklifle alır (ADR-0057).
+PROVIDER_ID="$(jq -er .providerId "$RESPONSE")"
 call POST "/api/v1/events/$EVENT_ID/publish" "$PROVIDER" 200
 echo "  ok  etkinlik $EVENT_ID yayında"
 
@@ -96,6 +98,7 @@ call POST /api/v1/bookings "$CUSTOMER" 201 \
 BOOKING_ID="$(jq -er .id "$RESPONSE")"
 expect .status PENDING_PAYMENT "rezervasyon $BOOKING_ID ödeme bekliyor"
 expect ".price.amount == 600" true "fiyat inventory'den (2 x 300; sayı olarak: yanıt 600.00)"
+expect .providerId "$PROVIDER_ID" "sağlayıcı tekliften (etkinliğin sağlayıcısı, ADR-0057)"
 
 echo "Ödeme (booking -> payment -> inventory)"
 call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 422 '{"paymentMethod":"card-insufficient"}' \

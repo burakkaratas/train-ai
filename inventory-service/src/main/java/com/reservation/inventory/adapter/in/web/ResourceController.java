@@ -89,8 +89,9 @@ class ResourceController {
         return ScheduleResponse.from(id, from, to, queries.schedule(new ResourceId(id), from, to));
     }
 
+    /** SERVICE da okur (ADR-0057): booking, sağlayıcısı yazılmamış eski kiralamaları kaynağın sahibiyle doldurur. */
     @GetMapping(path = "/{id}", version = "1")
-    @PreAuthorize("hasRole('CUSTOMER')")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'SERVICE')")
     @Operation(operationId = "getResource", summary = "Kaynağın oturma planını döner")
     @ApiResponse(responseCode = "200", description = "Kaynak")
     @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")

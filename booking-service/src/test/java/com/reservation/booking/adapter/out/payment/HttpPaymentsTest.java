@@ -27,12 +27,13 @@ class HttpPaymentsTest {
 
     static final Instant NOW = Instant.parse("2026-12-18T10:00:00Z");
     static final UUID AYSE = UUID.randomUUID();
+    static final UUID ORHAN = UUID.randomUUID();
     static final HoldRef HOLD = new HoldRef.Slot(UUID.randomUUID(), UUID.randomUUID());
     static final Booking BOOKING = Booking.open(
             BookingId.newId(NOW.toEpochMilli()),
             AYSE,
             HOLD,
-            new HoldQuote(HOLD.holdId(), AYSE, Money.of(new BigDecimal("750.00"), "TRY"), NOW.plusSeconds(600)),
+            new HoldQuote(HOLD.holdId(), AYSE, ORHAN, Money.of(new BigDecimal("750.00"), "TRY"), NOW.plusSeconds(600)),
             NOW);
 
     final Client client = new Client();
@@ -49,6 +50,7 @@ class HttpPaymentsTest {
                         + new PaymentClient.NewPayment(
                                 BOOKING.id().value(),
                                 AYSE,
+                                ORHAN,
                                 new PaymentClient.Amount(new BigDecimal("750.00"), "TRY"),
                                 "card"));
     }
@@ -162,6 +164,19 @@ class HttpPaymentsTest {
         assertThatThrownBy(() -> payments.active(BOOKING.id())).isSameAs(unreachable);
     }
 
+    /** Eski ödemelerin sağlayıcısı (ADR-0057): rezervasyonun kimliğiyle; hata çevrilmez, tur yarıda kalır. */
+    @Test
+    void theProviderIsAssignedToTheBookingsPayments() {
+        payments.assignProvider(BOOKING.id(), ORHAN);
+
+        assertThat(client.calls).containsExactly("assign " + BOOKING.id().value() + " " + ORHAN);
+
+        ApiCallException unreachable =
+                new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+        client.failure = unreachable;
+        assertThatThrownBy(() -> payments.assignProvider(BOOKING.id(), ORHAN)).isSameAs(unreachable);
+    }
+
     /** payment'ın yerine: çağrıları yazar, verilen durumu döner ya da verilen hatayı atar. */
     static class Client implements PaymentClient {
 
@@ -186,6 +201,15 @@ class HttpPaymentsTest {
         public Payment refund(UUID paymentId) {
             calls.add("refund " + paymentId);
             return answer();
+        }
+
+        @Override
+        public void assignProvider(ProviderAssignment body) {
+            calls.add("assign " + body.bookingId() + " " + body.providerId());
+            ApiCallException thrown = failure;
+            if (thrown != null) {
+                throw thrown;
+            }
         }
 
         @Override

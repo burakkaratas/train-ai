@@ -373,7 +373,11 @@ class QuantityHoldServiceTest {
 
             assertThat(service.quote(event.id(), SAHA, hold.id(), AYSE.userId()))
                     .isEqualTo(new HoldQuote(
-                            hold.id(), AYSE.userId(), Money.of(new BigDecimal("200"), "TRY"), hold.expiresAt()));
+                            hold.id(),
+                            AYSE.userId(),
+                            ORHAN.asProvider(),
+                            Money.of(new BigDecimal("200"), "TRY"),
+                            hold.expiresAt()));
             assertThat(available()).isEqualTo(3);
             assertThat(pools.findSale(hold.id())).isEmpty();
         }

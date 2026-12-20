@@ -52,6 +52,7 @@ class HttpPayments implements Payments {
                     new PaymentClient.NewPayment(
                             booking.id().value(),
                             booking.customerId(),
+                            booking.providerId(),
                             new PaymentClient.Amount(
                                     booking.price().amount(),
                                     booking.price().currency().getCurrencyCode()),
@@ -86,6 +87,11 @@ class HttpPayments implements Payments {
                 .filter(payment -> ACTIVE.contains(payment.status()))
                 .findFirst()
                 .map(payment -> new ActivePayment(payment.id(), payment.status().equals("CAPTURED")));
+    }
+
+    @Override
+    public void assignProvider(BookingId booking, UUID providerId) {
+        client.assignProvider(new PaymentClient.ProviderAssignment(booking.value(), providerId));
     }
 
     private static ReservationException translate(ApiCallException failed, @Nullable Booking booking) {

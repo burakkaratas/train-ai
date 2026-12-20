@@ -154,7 +154,8 @@ class QuantityHoldService implements QuantityHoldCommands {
 
     /**
      * Onaydaki sıra, yazmadan (ADR-0046): etkinlik, tutma (Redis, yoksa tablo), tutan, etkinliğin durumu, fiyat.
-     * Satılmış tutma artık tutma değil: 404.
+     * Satılmış tutma artık tutma değil: 404. Sağlayıcı etkinliğin sağlayıcısı (ADR-0057): satan odur, kaynağın sahibi
+     * değil.
      */
     @Override
     public HoldQuote quote(EventId eventId, SectionCode section, HoldId id, UUID holderId) {
@@ -165,7 +166,8 @@ class QuantityHoldService implements QuantityHoldCommands {
                 .filter(found -> found.holderId().equals(holderId))
                 .orElseThrow(() -> notFound(id));
         event.requireSellable();
-        return new HoldQuote(hold.id(), hold.holderId(), QuantitySale.priceOf(hold, event), hold.expiresAt());
+        return new HoldQuote(
+                hold.id(), hold.holderId(), event.providerId(), QuantitySale.priceOf(hold, event), hold.expiresAt());
     }
 
     /**

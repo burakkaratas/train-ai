@@ -30,6 +30,9 @@ class PaymentServiceTest {
     static final Instant NOW = Instant.parse("2026-12-18T10:00:00Z");
     static final UUID BOOKING = UUID.randomUUID();
     static final UUID AYSE = UUID.randomUUID();
+    /** Rezervasyonun sağlayıcısı (ADR-0057). */
+    static final UUID ORHAN = UUID.randomUUID();
+
     static final Money PRICE = Money.of(new BigDecimal("750.00"), "TRY");
     static final Duration STALE_AFTER = Duration.ofMinutes(1);
 
@@ -40,10 +43,11 @@ class PaymentServiceTest {
 
     @Test
     void theMoneyIsCapturedAndRecorded() {
-        Payment payment = service.pay(BOOKING, AYSE, PRICE, "card");
+        Payment payment = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
 
         assertThat(payment.status()).isEqualTo(PaymentStatus.CAPTURED);
         assertThat(payment.providerReference()).isEqualTo("ref-" + payment.id());
+        assertThat(payment.providerId()).isEqualTo(ORHAN);
         assertThat(payments.findById(payment.id())).contains(payment);
         assertThat(provider.charged).containsExactly(payment.id());
         // Sağlayıcıya gitmeden önce PENDING yazılmıştı.
@@ -54,7 +58,7 @@ class PaymentServiceTest {
     void aDeclineIsRecordedWithItsReason() {
         provider.decline = "INSUFFICIENT_FUNDS";
 
-        Payment payment = service.pay(BOOKING, AYSE, PRICE, "card");
+        Payment payment = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
 
         assertThat(payment.status()).isEqualTo(PaymentStatus.DECLINED);
         assertThat(payment.declineReason()).isEqualTo("INSUFFICIENT_FUNDS");
@@ -66,21 +70,22 @@ class PaymentServiceTest {
     void anUnreachableProviderFailsThePaymentAndAllowsAnother() {
         provider.unreachable = true;
 
-        assertThatThrownBy(() -> service.pay(BOOKING, AYSE, PRICE, "card")).isInstanceOf(ApiCallException.class);
+        assertThatThrownBy(() -> service.pay(BOOKING, AYSE, ORHAN, PRICE, "card"))
+                .isInstanceOf(ApiCallException.class);
         assertThat(payments.rows.values())
                 .singleElement()
                 .extracting(Payment::status)
                 .isEqualTo(PaymentStatus.FAILED);
 
         provider.unreachable = false;
-        assertThat(service.pay(BOOKING, AYSE, PRICE, "card").status()).isEqualTo(PaymentStatus.CAPTURED);
+        assertThat(service.pay(BOOKING, AYSE, ORHAN, PRICE, "card").status()).isEqualTo(PaymentStatus.CAPTURED);
     }
 
     @Test
     void aBookingWithAnActivePaymentIsNotChargedAgain() {
-        service.pay(BOOKING, AYSE, PRICE, "card");
+        service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
 
-        assertThatThrownBy(() -> service.pay(BOOKING, AYSE, PRICE, "card"))
+        assertThatThrownBy(() -> service.pay(BOOKING, AYSE, ORHAN, PRICE, "card"))
                 .isInstanceOfSatisfying(BusinessException.class, e -> {
                     assertThat(e.code()).isEqualTo("PAY-BUS-0001");
                     assertThat(e.reason()).isEqualTo(BusinessException.Reason.CONFLICT);
@@ -91,15 +96,15 @@ class PaymentServiceTest {
     @Test
     void aDeclinedBookingCanBePaidAgain() {
         provider.decline = "CARD_DECLINED";
-        service.pay(BOOKING, AYSE, PRICE, "card-declined");
+        service.pay(BOOKING, AYSE, ORHAN, PRICE, "card-declined");
         provider.decline = null;
 
-        assertThat(service.pay(BOOKING, AYSE, PRICE, "card").status()).isEqualTo(PaymentStatus.CAPTURED);
+        assertThat(service.pay(BOOKING, AYSE, ORHAN, PRICE, "card").status()).isEqualTo(PaymentStatus.CAPTURED);
     }
 
     @Test
     void aCapturedPaymentIsRefundedOnce() {
-        Payment payment = service.pay(BOOKING, AYSE, PRICE, "card");
+        Payment payment = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
 
         Payment refunded = service.refund(payment.id());
         Payment again = service.refund(payment.id());
@@ -113,7 +118,7 @@ class PaymentServiceTest {
     @Test
     void aDeclinedPaymentIsNotRefunded() {
         provider.decline = "CARD_DECLINED";
-        Payment payment = service.pay(BOOKING, AYSE, PRICE, "card");
+        Payment payment = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
 
         assertThatThrownBy(() -> service.refund(payment.id()))
                 .isInstanceOfSatisfying(
@@ -124,7 +129,7 @@ class PaymentServiceTest {
     /** İade sağlayıcıya ulaşamazsa ödeme alınmış kalır; yeniden denenebilir. */
     @Test
     void anUnreachableRefundKeepsThePaymentCaptured() {
-        Payment payment = service.pay(BOOKING, AYSE, PRICE, "card");
+        Payment payment = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
         provider.unreachable = true;
 
         assertThatThrownBy(() -> service.refund(payment.id())).isInstanceOf(ApiCallException.class);
@@ -137,7 +142,7 @@ class PaymentServiceTest {
     /** Okumayla yazma arasında başka bir istek iade ettiyse onun sonucu döner; sağlayıcıya ikinci kez gidilmez. */
     @Test
     void aRefundThatLosesTheRaceReturnsTheWinner() {
-        Payment payment = service.pay(BOOKING, AYSE, PRICE, "card");
+        Payment payment = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
         payments.beforeUpdate = () -> {
             payments.beforeUpdate = null;
             payments.rows.put(payment.id(), payment.refunded(NOW));
@@ -160,10 +165,39 @@ class PaymentServiceTest {
                         BusinessException.class, e -> assertThat(e.code()).isEqualTo("PAY-BUS-0002"));
     }
 
+    /**
+     * Eski ödemelerin sağlayıcısı (ADR-0057): rezervasyonun sağlayıcısız ödemelerinin hepsine (reddedilen de) yazılır;
+     * yazılmışa ve başka rezervasyona dokunulmaz.
+     */
+    @Test
+    void theProviderIsAssignedOnlyToTheBookingsPaymentsWithoutOne() {
+        UUID booking = UUID.randomUUID();
+        Payment declined = stuck(Duration.ZERO, "card", booking);
+        payments.rows.put(declined.id(), declined.declined("CARD_DECLINED", NOW));
+        Payment open = stuck(Duration.ZERO, "card", booking);
+        Payment other = stuck(Duration.ZERO, "card", UUID.randomUUID());
+        Payment known = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
+
+        assertThat(service.assignProvider(booking, ORHAN)).isEqualTo(2);
+        assertThat(service.assignProvider(booking, UUID.randomUUID())).isZero();
+        assertThat(service.assignProvider(BOOKING, UUID.randomUUID())).isZero();
+
+        assertThat(service.get(declined.id()).providerId()).isEqualTo(ORHAN);
+        assertThat(service.get(declined.id()).status()).isEqualTo(PaymentStatus.DECLINED);
+        assertThat(service.get(open.id()).providerId()).isEqualTo(ORHAN);
+        assertThat(service.get(other.id()).providerId()).isNull();
+        assertThat(service.get(known.id()).providerId()).isEqualTo(ORHAN);
+    }
+
     /** Sağlayıcıya gitmiş ama yanıtı yazılamamış ödeme: {@code PENDING}, {@code age} önce açılmış. */
     private Payment stuck(Duration age, String method) {
+        return stuck(age, method, UUID.randomUUID());
+    }
+
+    /** step-05.15'ten önceki biçimde: sağlayıcı yok. */
+    private Payment stuck(Duration age, String method, UUID booking) {
         Payment pending = Payment.pending(
-                PaymentId.newId(NOW.toEpochMilli()), UUID.randomUUID(), AYSE, PRICE, method, NOW.minus(age));
+                PaymentId.newId(NOW.toEpochMilli()), booking, AYSE, null, PRICE, method, NOW.minus(age));
         payments.rows.put(pending.id(), pending);
         return pending;
     }
@@ -202,7 +236,7 @@ class PaymentServiceTest {
         service.settleStalePayments();
 
         assertThat(service.get(pending.id()).status()).isEqualTo(PaymentStatus.FAILED);
-        assertThat(service.pay(pending.bookingId(), AYSE, PRICE, "card").status())
+        assertThat(service.pay(pending.bookingId(), AYSE, ORHAN, PRICE, "card").status())
                 .isEqualTo(PaymentStatus.CAPTURED);
     }
 
@@ -231,10 +265,11 @@ class PaymentServiceTest {
     @Test
     void theBookingsPaymentsAreListedInOrder() {
         provider.unreachable = true;
-        assertThatThrownBy(() -> service.pay(BOOKING, AYSE, PRICE, "card")).isInstanceOf(ApiCallException.class);
+        assertThatThrownBy(() -> service.pay(BOOKING, AYSE, ORHAN, PRICE, "card"))
+                .isInstanceOf(ApiCallException.class);
         provider.unreachable = false;
-        Payment second = service.pay(BOOKING, AYSE, PRICE, "card");
-        service.pay(UUID.randomUUID(), AYSE, PRICE, "card");
+        Payment second = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
+        service.pay(UUID.randomUUID(), AYSE, ORHAN, PRICE, "card");
 
         assertThat(service.listByBooking(BOOKING))
                 .extracting(Payment::status)
@@ -299,6 +334,33 @@ class PaymentServiceTest {
                             && row.createdAt().isBefore(cutoff))
                     .limit(limit)
                     .toList();
+        }
+
+        @Override
+        public int assignProvider(UUID bookingId, UUID providerId) {
+            int assigned = 0;
+            for (Payment row : List.copyOf(rows.values())) {
+                if (row.bookingId().equals(bookingId) && row.providerId() == null) {
+                    rows.put(row.id(), withProvider(row, providerId));
+                    assigned++;
+                }
+            }
+            return assigned;
+        }
+
+        private static Payment withProvider(Payment row, UUID providerId) {
+            return new Payment(
+                    row.id(),
+                    row.bookingId(),
+                    row.customerId(),
+                    providerId,
+                    row.amount(),
+                    row.method(),
+                    row.status(),
+                    row.declineReason(),
+                    row.providerReference(),
+                    row.createdAt(),
+                    row.updatedAt());
         }
     }
 

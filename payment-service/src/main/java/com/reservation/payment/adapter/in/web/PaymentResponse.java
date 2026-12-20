@@ -16,6 +16,13 @@ record PaymentResponse(
         UUID id,
         UUID bookingId,
         UUID customerId,
+
+        @Schema(
+                description = "Rezervasyonun sağlayıcısı (ADR-0057); ödeme sağlayıcısı değil. Eski ödemede"
+                        + " doldurulana kadar yok.")
+        @Nullable
+        UUID providerId,
+
         AmountResponse amount,
         String method,
         PaymentStatus status,
@@ -31,6 +38,7 @@ record PaymentResponse(
                 payment.id().value(),
                 payment.bookingId(),
                 payment.customerId(),
+                payment.providerId(),
                 AmountResponse.from(payment.amount()),
                 payment.method(),
                 payment.status(),

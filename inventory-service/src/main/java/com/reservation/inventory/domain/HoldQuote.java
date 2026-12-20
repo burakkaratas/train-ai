@@ -10,13 +10,17 @@ import java.util.UUID;
  * {@link RangeHold#price()}); satış yine onay anında kendi fiyatını yazar.
  *
  * @param holderId tutmayı yapan kullanıcı
+ * @param providerId satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın sahibi.
+ *     booking rezervasyona, payment ödemeye yazar; raporlamanın kapsamı ({@code provider_id = sub}) servisler arası
+ *     birleştirme olmadan kurulur
  * @param expiresAt bu andan sonra tutma düşer; rezervasyon da ödemeyi bu ana kadar bekler
  */
-public record HoldQuote(HoldId holdId, UUID holderId, Money price, Instant expiresAt) {
+public record HoldQuote(HoldId holdId, UUID holderId, ProviderId providerId, Money price, Instant expiresAt) {
 
     public HoldQuote {
         Objects.requireNonNull(holdId, "holdId");
         Objects.requireNonNull(holderId, "holderId");
+        Objects.requireNonNull(providerId, "providerId");
         Objects.requireNonNull(price, "price");
         Objects.requireNonNull(expiresAt, "expiresAt");
     }

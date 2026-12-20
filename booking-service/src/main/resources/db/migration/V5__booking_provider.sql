@@ -1,0 +1,17 @@
+-- step-05.15 (ADR-0057): rezervasyonun sağlayıcısı, raporlamanın güvenlik anahtarı. PROVIDER rolündeki kullanıcı
+-- yalnızca kendi satışlarını görür (provider_id = token'daki sub); anahtar kaynakta durur, okuma modeli onu
+-- servisler arası birleştirmeyle aramaz.
+--
+-- Genişlet, doldur, daralt (parallel change). Sütun şimdilik boş olabilir: eski satırların sağlayıcısı inventory'de
+-- (etkinliğin sağlayıcısı, kaynağın sahibi) ve bir göç başka servisin verisini okuyamaz (ADR-0022). Yeni rezervasyon
+-- sağlayıcıyı inventory'nin teklifinden alır; eski satırları booking'in doldurma işi (ProviderBackfillService) inventory'ye
+-- sorarak yazar. NOT NULL, doldurma bittikten sonraki bir göçte (daraltma; ADR-0057).
+--
+-- Bölünmüş tabloda ADD COLUMN her partition'a iner. Varsayılansız ve boş olabilen sütun yalnızca katalogda değişir:
+-- tablo yeniden yazılmaz, satırlar taranmaz.
+--
+-- Doldurma sorgusu için indeks yok: bölünmüş tabloda indeks CONCURRENTLY kurulamaz (önce ON ONLY, sonra partition
+-- partition; ADR-0052), indeks de yalnızca geçiş süresince işe yarardı. Bedeli: doldurma işinin her turu tabloyu tarar
+-- (saatte bir). Eski satırların sınırı da yok: dağıtım sırasında eski kodun kopyaları bu göçten sonra da sağlayıcısız
+-- rezervasyon yazar (rolling update).
+alter table booking add column provider_id uuid;

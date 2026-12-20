@@ -27,8 +27,8 @@ import org.springframework.stereotype.Repository;
 class JdbcPaymentRepository implements PaymentRepository {
 
     private static final String COLUMNS = """
-            id, booking_id, customer_id, amount, currency, method, status, decline_reason, provider_reference,
-            created_at, updated_at""";
+            id, booking_id, customer_id, provider_id, amount, currency, method, status, decline_reason,
+            provider_reference, created_at, updated_at""";
 
     private final JdbcClient jdbc;
 
@@ -39,12 +39,13 @@ class JdbcPaymentRepository implements PaymentRepository {
     @Override
     public boolean insert(Payment payment) {
         return jdbc.sql("insert into payment (" + COLUMNS + """
-                        ) values (:id, :booking, :customer, :amount, :currency, :method, :status, :reason, :reference,
-                                  :createdAt, :updatedAt)
+                        ) values (:id, :booking, :customer, :provider, :amount, :currency, :method, :status, :reason,
+                                  :reference, :createdAt, :updatedAt)
                         on conflict (booking_id) where status in ('PENDING', 'CAPTURED') do nothing""")
                         .param("id", payment.id().value())
                         .param("booking", payment.bookingId())
                         .param("customer", payment.customerId())
+                        .param("provider", payment.providerId())
                         .param("amount", payment.amount().amount())
                         .param("currency", payment.amount().currency().getCurrencyCode())
                         .param("method", payment.method())
@@ -101,11 +102,22 @@ class JdbcPaymentRepository implements PaymentRepository {
                 .list();
     }
 
+    @Override
+    public int assignProvider(UUID bookingId, UUID providerId) {
+        return jdbc.sql("""
+                        update payment set provider_id = :provider
+                         where booking_id = :booking and provider_id is null""")
+                .param("provider", providerId)
+                .param("booking", bookingId)
+                .update();
+    }
+
     private static Payment payment(ResultSet rs, int row) throws SQLException {
         return new Payment(
                 new PaymentId(Objects.requireNonNull(rs.getObject("id", UUID.class))),
                 Objects.requireNonNull(rs.getObject("booking_id", UUID.class)),
                 Objects.requireNonNull(rs.getObject("customer_id", UUID.class)),
+                rs.getObject("provider_id", UUID.class),
                 Money.of(
                         Objects.requireNonNull(rs.getBigDecimal("amount")),
                         Objects.requireNonNull(rs.getString("currency"))),

@@ -150,6 +150,7 @@ class BookingPaymentIT {
             assertThat(request.customerId()).isEqualTo(ayseId);
             assertThat(request.amount()).isEqualTo(new FakePayment.Amount(new BigDecimal("750.00"), "TRY"));
             assertThat(request.method()).isEqualTo("card");
+            assertThat(request.providerId()).isEqualTo(FakeInventory.PROVIDER);
         });
         // Müşterinin anahtarı payment'a olduğu gibi gitmez: rezervasyondan türetilmiş bir UUID.
         assertThat(payments.keys(placed.booking()))

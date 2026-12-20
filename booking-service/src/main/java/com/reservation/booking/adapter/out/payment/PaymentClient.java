@@ -32,8 +32,20 @@ interface PaymentClient {
     @GetExchange
     PaymentList list(@RequestParam UUID bookingId);
 
-    /** payment'ın {@code CreatePaymentRequest}'i. */
-    record NewPayment(UUID bookingId, UUID customerId, Amount amount, String method) {}
+    /** Eski ödemelerin sağlayıcısı (ADR-0057): yalnızca boş olanlara yazılır. */
+    @PostExchange("/provider-assignments")
+    void assignProvider(@RequestBody ProviderAssignment body);
+
+    /**
+     * payment'ın {@code CreatePaymentRequest}'i.
+     *
+     * @param providerId rezervasyonun sağlayıcısı (ADR-0057); step-05.15'ten önce açılmış rezervasyonda boş
+     */
+    record NewPayment(
+            UUID bookingId, UUID customerId, @Nullable UUID providerId, Amount amount, String method) {}
+
+    /** payment'ın {@code ProviderAssignmentRequest}'i. */
+    record ProviderAssignment(UUID bookingId, UUID providerId) {}
 
     record Amount(BigDecimal amount, String currency) {}
 

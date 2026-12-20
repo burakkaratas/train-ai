@@ -46,3 +46,7 @@ booking:
   expiry:
     grace: 1m
     retry: 1m
+  # Sağlayıcısı yazılmamış eski rezervasyonlar (ADR-0057): tekrarlayan iş inventory'ye sorar, ödemelere ve
+  # rezervasyona yazar. Her tur tabloyu bir kez tarar (indeks yok, V5); daraltmada iş kaldırılır.
+  provider-backfill:
+    interval: 1h

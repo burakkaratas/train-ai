@@ -12,11 +12,19 @@ import org.jspecify.annotations.Nullable;
 /**
  * Bir rezervasyon. Müşterinin kimliği yazılmaz: istemci zaten kendisi.
  *
+ * @param providerId satan sağlayıcı (ADR-0057)
  * @param status okunduğu andaki durum: ödeme bekleyen rezervasyonun tutması düştüyse {@code EXPIRED}
  * @param expiresAt ödeme bu ana kadar; sonra tutma düşer
  */
 record BookingResponse(
         UUID id,
+
+        @Schema(
+                description = "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın"
+                        + " sahibi. step-05.15'ten önce açılmış rezervasyonda doldurulana kadar yok.")
+        @Nullable
+        UUID providerId,
+
         HoldKind kind,
         UUID holdId,
         @Nullable UUID eventId,
@@ -34,6 +42,7 @@ record BookingResponse(
         HoldRef hold = booking.hold();
         return new BookingResponse(
                 booking.id().value(),
+                booking.providerId(),
                 hold.kind(),
                 hold.holdId(),
                 switch (hold) {

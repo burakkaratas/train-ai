@@ -425,7 +425,11 @@ class SlotHoldServiceTest {
 
             assertThat(quote)
                     .isEqualTo(new HoldQuote(
-                            hold.id(), AYSE.userId(), Money.of(new BigDecimal("200"), "TRY"), hold.expiresAt()));
+                            hold.id(),
+                            AYSE.userId(),
+                            ORHAN.asProvider(),
+                            Money.of(new BigDecimal("200"), "TRY"),
+                            hold.expiresAt()));
             assertThat(statuses().subList(0, 2)).containsExactly(SlotStatus.HELD, SlotStatus.HELD);
             assertThat(eventSlots.findSale(hold.id())).isEmpty();
         }

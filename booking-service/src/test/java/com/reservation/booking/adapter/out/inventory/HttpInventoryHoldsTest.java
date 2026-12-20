@@ -23,6 +23,7 @@ class HttpInventoryHoldsTest {
 
     static final UUID HOLDER = UUID.randomUUID();
     static final UUID EVENT = UUID.randomUUID();
+    static final UUID PROVIDER = UUID.randomUUID();
     static final Instant EXPIRES = Instant.parse("2026-12-18T10:10:00Z");
 
     final Client client = new Client();
@@ -37,7 +38,8 @@ class HttpInventoryHoldsTest {
         holds.quote(new HoldRef.Quantity(EVENT, "SAHA", hold), HOLDER);
         holds.quote(new HoldRef.Range(resource, hold), HOLDER);
 
-        assertThat(quote).isEqualTo(new HoldQuote(hold, HOLDER, Money.of(new BigDecimal("750.00"), "TRY"), EXPIRES));
+        assertThat(quote)
+                .isEqualTo(new HoldQuote(hold, HOLDER, PROVIDER, Money.of(new BigDecimal("750.00"), "TRY"), EXPIRES));
         assertThat(client.calls)
                 .containsExactly(
                         "slot " + EVENT + " " + hold + " " + HOLDER,
@@ -103,6 +105,45 @@ class HttpInventoryHoldsTest {
                 .isSameAs(unreachable);
     }
 
+    /** Eski rezervasyonun sağlayıcısı (ADR-0057): slot ve adette etkinlikten, aralıkta kaynağın sahibinden. */
+    @Test
+    void theProviderOfEachKindIsReadFromItsPlace() {
+        UUID resource = UUID.randomUUID();
+
+        assertThat(holds.providerOf(new HoldRef.Slot(EVENT, UUID.randomUUID()))).contains(PROVIDER);
+        assertThat(holds.providerOf(new HoldRef.Quantity(EVENT, "SAHA", UUID.randomUUID())))
+                .contains(PROVIDER);
+        assertThat(holds.providerOf(new HoldRef.Range(resource, UUID.randomUUID())))
+                .contains(PROVIDER);
+        assertThat(client.calls).containsExactly("event " + EVENT, "event " + EVENT, "resource " + resource);
+    }
+
+    /** Etkinlik ya da kaynak yoksa sağlayıcı da yok; başka bir hata (ör. yetki) çağırana kalır, tur yarıda kalır. */
+    @Test
+    void aMissingPlaceHasNoProvider() {
+        for (String code : new String[] {"INV-BUS-0001", "INV-BUS-0006"}) {
+            client.failure = new ApiCallException(
+                    PlatformErrorCodes.DOWNSTREAM_REJECTED, new RemoteError("inventory", 404, code, null));
+            assertThat(holds.providerOf(new HoldRef.Slot(EVENT, UUID.randomUUID())))
+                    .isEmpty();
+        }
+        for (RemoteError remote : new RemoteError[] {
+            new RemoteError("inventory", 403, "PLT-SEC-0002", null),
+            new RemoteError("inventory", 404, "PLT-API-0404", null),
+            new RemoteError("inventory", 404, null, null)
+        }) {
+            ApiCallException failure = new ApiCallException(PlatformErrorCodes.DOWNSTREAM_REJECTED, remote);
+            client.failure = failure;
+            assertThatThrownBy(() -> holds.providerOf(new HoldRef.Range(UUID.randomUUID(), UUID.randomUUID())))
+                    .isSameAs(failure);
+        }
+        ApiCallException unreachable =
+                new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+        client.failure = unreachable;
+        assertThatThrownBy(() -> holds.providerOf(new HoldRef.Slot(EVENT, UUID.randomUUID())))
+                .isSameAs(unreachable);
+    }
+
     private void rejected(int status, String code, Reason reason, String bookingCode) {
         client.failure = new ApiCallException(
                 PlatformErrorCodes.DOWNSTREAM_REJECTED, new RemoteError("inventory", status, code, null));
@@ -144,6 +185,27 @@ class HttpInventoryHoldsTest {
         }
 
         @Override
+        public Event event(UUID eventId) {
+            calls.add("event " + eventId);
+            failIfAsked();
+            return new Event(eventId, PROVIDER);
+        }
+
+        @Override
+        public Resource resource(UUID resourceId) {
+            calls.add("resource " + resourceId);
+            failIfAsked();
+            return new Resource(resourceId, PROVIDER);
+        }
+
+        private void failIfAsked() {
+            ApiCallException thrown = failure;
+            if (thrown != null) {
+                throw thrown;
+            }
+        }
+
+        @Override
         public Sale confirmSlotHold(UUID eventId, UUID holdId, Confirmation body) {
             return sold("confirm slot " + eventId + " " + holdId + " " + body.holderId(), holdId);
         }
@@ -173,7 +235,7 @@ class HttpInventoryHoldsTest {
             if (thrown != null) {
                 throw thrown;
             }
-            return new Quote(holdId, holderId, new Price(new BigDecimal("750.00"), "TRY"), EXPIRES);
+            return new Quote(holdId, holderId, PROVIDER, new Price(new BigDecimal("750.00"), "TRY"), EXPIRES);
         }
     }
 }

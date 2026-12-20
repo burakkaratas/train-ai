@@ -103,16 +103,19 @@ class RangeHoldService implements RangeHoldCommands {
         return soldTo(occupancy.findSale(id).orElseThrow(() -> notFound(id)), resourceId, holderId);
     }
 
-    /** Onaydaki sıra, yazmadan (ADR-0046): kaynak, tutma, tutan. Fiyat tutmada; müşteri o fiyatı gördü. */
+    /**
+     * Onaydaki sıra, yazmadan (ADR-0046): kaynak, tutma, tutan. Fiyat tutmada; müşteri o fiyatı gördü. Sağlayıcı
+     * kaynağın sahibi (ADR-0057): doğrudan kiralamada satan odur.
+     */
     @Override
     public HoldQuote quote(ResourceId resourceId, HoldId id, UUID holderId) {
         Instant now = clock.instant();
-        ResourceService.find(resources, resourceId);
+        Resource resource = ResourceService.find(resources, resourceId);
         RangeHold hold = occupancy
                 .findHold(resourceId, id, now)
                 .filter(found -> found.holderId().equals(holderId))
                 .orElseThrow(() -> notFound(id));
-        return new HoldQuote(hold.id(), hold.holderId(), hold.price(), hold.expiresAt());
+        return new HoldQuote(hold.id(), hold.holderId(), resource.ownerId(), hold.price(), hold.expiresAt());
     }
 
     /** Satış bu kaynağın ve bu müşterinin değilse "yok": başkasının satışı sızmaz. */

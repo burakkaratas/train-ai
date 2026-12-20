@@ -2,6 +2,7 @@ package com.reservation.booking.application.port.out;
 
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Çıkış portu: inventory-service'teki tutmalar (ADR-0046). */
@@ -21,4 +22,11 @@ public interface InventoryHolds {
      * ulaşılamazsa ya da başka bir hatası çağırana kalır (502).
      */
     void confirm(HoldRef hold, UUID holderId);
+
+    /**
+     * Tutmanın bağlı olduğu yerin sağlayıcısı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın
+     * sahibi. Sağlayıcısı yazılmamış eski rezervasyonu doldurmak için; yeni rezervasyon onu teklifle alır. Etkinlik ya da
+     * kaynak yoksa boş; inventory'ye ulaşılamazsa ya da başka bir hatası çağırana kalır.
+     */
+    Optional<UUID> providerOf(HoldRef hold);
 }

@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -22,6 +23,8 @@ import org.springframework.web.method.HandlerMethod;
  * <ul>
  *   <li>Açıklamaya "Yetki: CUSTOMER, PROVIDER, ADMIN" satırı eklenir. Roller hiyerarşiden hesaplanır (ADR-0014):
  *       {@code hasRole('CUSTOMER')} yazan uç noktaya PROVIDER ve ADMIN de girer, belge de bunu söyler.
+ *       {@code hasAnyRole('CUSTOMER', 'SERVICE')} her rolün ulaştıklarının birleşimidir (ADR-0057: servislere açılan
+ *       okumalar).
  *   <li>Aynı bilgi makinenin okuyacağı biçimde {@code x-required-roles} uzantısına yazılır. OpenAPI'de rol için standart
  *       bir alan yoktur ({@code x-} ile başlayan alanlar spesifikasyonun izin verdiği uzantılardır).
  *   <li>401 ve 403 yanıtları eklenir. İkisi de güvenlik zincirinden gelir, controller'da görünmez; belgede yazmazsa
@@ -34,8 +37,13 @@ final class AuthorizationOperationCustomizer implements GlobalOperationCustomize
 
     static final String ROLES_EXTENSION = "x-required-roles";
 
-    /** Yalnızca tek rol isteyen basit ifade çözülür; diğerleri belgeye olduğu gibi yazılır. */
-    private static final Pattern SINGLE_ROLE = Pattern.compile("hasRole\\('([A-Z_]+)'\\)");
+    /**
+     * Yalnızca rol isteyen basit ifadeler çözülür: {@code hasRole('A')} ve {@code hasAnyRole('A', 'B')}. Diğerleri
+     * belgeye olduğu gibi yazılır.
+     */
+    private static final Pattern ROLES = Pattern.compile("has(?:Any)?Role\\(('[A-Z_]+'(?:\\s*,\\s*'[A-Z_]+')*)\\)");
+
+    private static final Pattern ROLE = Pattern.compile("'([A-Z_]+)'");
 
     private final RoleHierarchy roleHierarchy;
 
@@ -51,10 +59,13 @@ final class AuthorizationOperationCustomizer implements GlobalOperationCustomize
             return operation;
         }
         String expression = rule.value();
-        var matcher = SINGLE_ROLE.matcher(expression);
+        var matcher = ROLES.matcher(expression);
         String access;
         if (matcher.matches()) {
-            List<String> roles = rolesReaching(matcher.group(1));
+            List<String> roles = rolesReaching(ROLE.matcher(matcher.group(1))
+                    .results()
+                    .map(role -> role.group(1))
+                    .toList());
             operation.addExtension(ROLES_EXTENSION, roles);
             access = String.join(", ", roles);
         } else if ("isAuthenticated()".equals(expression)) {
@@ -91,19 +102,25 @@ final class AuthorizationOperationCustomizer implements GlobalOperationCustomize
                 : AnnotatedElementUtils.findMergedAnnotation(handlerMethod.getBeanType(), PreAuthorize.class);
     }
 
-    /** {@code required} rolüne ulaşan bütün roller: rolün kendisi ve hiyerarşide onu kapsayanlar. */
-    private List<String> rolesReaching(String required) {
-        var requiredAuthority = new SimpleGrantedAuthority("ROLE_" + required);
+    /**
+     * {@code required} rollerinden birine ulaşan bütün roller: rollerin kendileri ve hiyerarşide onları kapsayanlar,
+     * {@link Roles#ALL} sırasıyla.
+     */
+    private List<String> rolesReaching(List<String> required) {
+        List<String> requiredAuthorities =
+                required.stream().map(role -> "ROLE_" + role).toList();
         List<String> roles = Roles.ALL.stream()
                 .filter(role ->
                         roleHierarchy
                                 .getReachableGrantedAuthorities(List.of(new SimpleGrantedAuthority("ROLE_" + role)))
                                 .stream()
                                 .map(GrantedAuthority::getAuthority)
-                                .anyMatch(requiredAuthority.getAuthority()::equals))
+                                .anyMatch(requiredAuthorities::contains))
                 .toList();
         // Bilinmeyen bir rol (Roles'ta olmayan) yazıldıysa en azından kendisi görünsün.
-        return roles.isEmpty() ? List.of(required) : roles;
+        List<String> unknown =
+                required.stream().filter(role -> !Roles.ALL.contains(role)).toList();
+        return Stream.concat(roles.stream(), unknown.stream()).toList();
     }
 
     private static String appendLine(@Nullable String text, String line) {

@@ -122,7 +122,11 @@ class BookingPartitionIT {
         written.add(id.value());
         UUID customer = UUID.randomUUID();
         HoldQuote quote = new HoldQuote(
-                hold, customer, Money.of(new BigDecimal("10.00"), "EUR"), at.plus(Duration.ofMinutes(10)));
+                hold,
+                customer,
+                UUID.randomUUID(),
+                Money.of(new BigDecimal("10.00"), "EUR"),
+                at.plus(Duration.ofMinutes(10)));
         return Booking.open(id, customer, new HoldRef.Slot(EVENT, hold), quote, at);
     }
 

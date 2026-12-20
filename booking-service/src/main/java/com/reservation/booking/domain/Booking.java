@@ -15,6 +15,9 @@ import org.jspecify.annotations.Nullable;
  * bir rezervasyonu olur; tekrarlanan istek aynı rezervasyonu bulur.
  *
  * @param customerId rezervasyonu yapan ve tutmayı yapan kullanıcı (token'daki {@code sub})
+ * @param providerId satan sağlayıcı (ADR-0057), inventory'nin teklifinden: raporlamanın güvenlik anahtarı. Yalnızca
+ *     step-05.15'ten önce açılmış (ya da teklifi sağlayıcısız eski bir inventory'den gelmiş) ve henüz doldurulmamış
+ *     rezervasyonda boş ({@code ProviderBackfill})
  * @param price inventory'nin teklifindeki fiyat; satış da aynı fiyatı yazar
  * @param expiresAt tutmanın bitişi; ödeme bu ana kadar
  * @param paymentId payment-service'teki ödeme: rezervasyon ödendiyse ({@code CONFIRMED}) ya da ödenip satılamadıysa
@@ -23,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 public record Booking(
         BookingId id,
         UUID customerId,
+        @Nullable UUID providerId,
         HoldRef hold,
         Money price,
         BookingStatus status,
@@ -51,6 +55,7 @@ public record Booking(
         return new Booking(
                 id,
                 customerId,
+                quote.providerId(),
                 hold,
                 quote.price(),
                 BookingStatus.PENDING_PAYMENT,
@@ -90,7 +95,7 @@ public record Booking(
             // Use case yalnızca ödeme bekleyen rezervasyonla çağırır: buraya gelmek bir programlama hatası.
             throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
         }
-        return new Booking(id, customerId, hold, price, BookingStatus.EXPIRED, expiresAt, createdAt, null);
+        return new Booking(id, customerId, providerId, hold, price, BookingStatus.EXPIRED, expiresAt, createdAt, null);
     }
 
     /** Para alındı, inventory sattı. */
@@ -105,7 +110,7 @@ public record Booking(
 
     private Booking paid(BookingStatus next, UUID payment) {
         Objects.requireNonNull(payment, "payment");
-        return new Booking(id, customerId, hold, price, next, expiresAt, createdAt, payment);
+        return new Booking(id, customerId, providerId, hold, price, next, expiresAt, createdAt, payment);
     }
 
     /** Bu müşterinin bu tutma için açtığı rezervasyon mu: tekrarlanan istek ancak öyleyse aynı rezervasyonu alır. */

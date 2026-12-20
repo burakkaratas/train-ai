@@ -1,0 +1,26 @@
+# booking-service, sağlayıcısı yazılmamış eski kiralamaları (aralık) kaynağın sahibiyle doldurur (ADR-0057). booking
+# yalnızca kimliği ve sahibi okur; yanıtın gerisi sözleşmede yok.
+name: getResource
+description: Kaynak var; sahibi.
+request:
+  method: GET
+  url: /api/v1/resources/019b1c3e-0000-7000-8000-000000000030
+response:
+  status: 200
+  headers:
+    Content-Type: application/json
+  body:
+    id: 019b1c3e-0000-7000-8000-000000000030
+    ownerId: 11111111-1111-4111-8111-111111111111
+---
+name: getResourceNotFound
+description: Kaynak yok; booking rezervasyonu boş bırakır, sonraki turda yeniden dener.
+request:
+  method: GET
+  url: /api/v1/resources/019b1c3e-0000-7000-8000-000000000039
+response:
+  status: 404
+  headers:
+    Content-Type: application/problem+json
+  body:
+    errorCode: INV-BUS-0006

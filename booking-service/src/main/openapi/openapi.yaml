@@ -488,6 +488,14 @@ components:
           description: "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda"
         price:
           $ref: "#/components/schemas/PriceResponse"
+        providerId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
+            layıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda\
+            \ doldurulana kadar yok."
         resourceId:
           type:
           - string

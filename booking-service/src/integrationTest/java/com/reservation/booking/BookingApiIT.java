@@ -47,6 +47,7 @@ class BookingApiIT {
 
     record Booking(
             String id,
+            @Nullable String providerId,
             String kind,
             String holdId,
             @Nullable String eventId,
@@ -104,6 +105,13 @@ class BookingApiIT {
         assertThat(booking.status()).isEqualTo("PENDING_PAYMENT");
         assertThat(booking.expiresAt()).isEqualTo(expiresAt);
         assertThat(inventory.caller(hold)).contains("booking-service");
+        // Sağlayıcı tekliften (ADR-0057): yanıtta ve satırda.
+        assertThat(booking.providerId()).isEqualTo(FakeInventory.PROVIDER.toString());
+        assertThat(jdbc.sql("select provider_id from booking where id = ?::uuid")
+                        .param(booking.id())
+                        .query(UUID.class)
+                        .single())
+                .isEqualTo(FakeInventory.PROVIDER);
         assertThat(inventory.path(hold)).contains("events/" + event);
         assertThat(get(ayse, booking.id())
                         .expectStatus()
