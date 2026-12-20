@@ -73,12 +73,22 @@ unutulursa o araç sessizce kilitsiz kalır. `STRICT`te ise build düşer: kilid
 
 ```bash
 ./gradlew dependencies --write-locks          # bir build'in bütün yapılandırmaları
+./gradlew lockAll               # depo kökünden dokuz build birden
 ```
 
-Katalogda sürüm değişince kilit de aynı commit'te değişir. Kilit tutmazsa build düşer ve hangi modülün hangi sürümünün
-kilitte olmadığını söyler. Dependabot Gradle lock dosyalarını Haziran 2025'ten beri kendisi günceller (GA). Her
-dizini ayrı işlediği için build-logic `dependabot.yml`'ın dizinlerine eklendi. Böylece build-logic'in kilidi de
-Dependabot PR'ında güncellenir.
+Katalog ortak (`infra/gradle/libs.versions.toml`): bir sürüm değişikliği dokuz kilidi birden değiştirir ve hepsi aynı
+commit'te değişmeli. Kökteki `lockAll` her included build'de `dependencies`'i çalıştırır; `--write-locks` bütün
+çağrıya uygulanır, build-logic'in kilidi de yazılır. Kilit tutmazsa build düşer ve hangi modülün hangi sürümünün
+kilitte olmadığını söyler.
+
+Dependabot Gradle lock dosyalarını Haziran 2025'ten beri kendisi günceller (GA), dizin dizin: her dizinin kilidini o
+dizinin işi yazar. Bu yüzden build-logic `dependabot.yml`'ın dizinlerine eklendi ve bir sürüm değişikliği dokuz
+dizinin tek bir grup PR'ında gelmeli. Tek dizinlik bir PR yetmez: step-05.16'da eski bir tek dizinlik PR (#48)
+api-gateway'in kilidini güncelledi, build-logic'inki eski sürümü dayattı ve sekiz build de düştü (adım dokümanı,
+Bulunanlar). Grup PR'ının dokuz kilidi birlikte güncellediği bir sonraki Dependabot koşusunda doğrulanır; yetmezse
+Dependabot PR'ında `lockAll` çalıştırıp commit'leyen bir iş akışı eklenir. Bu, doğrulama
+metadata'sındaki sakınca değildir (4. bölüm): kilit çözümün sonucudur, yeni sürümü zaten PR getirmiştir ve kilidin
+diff'i PR'da görünür.
 
 ### 4. Doğrulama metadata'sı şimdilik yok
 
@@ -114,6 +124,9 @@ desteklediğinde ya da bir imzalı yayın zinciri (Sigstore) Maven Central'da ya
 |---|---|
 | Kilit dosyaları | dokuz build, 3 203 satır; servis başına 477 modül ve 22 yapılandırma (api-gateway 417), build-logic 163 modül ve 21 yapılandırma |
 | Kök composite build | `dependencies --write-locks`: "No configurations", kilit dosyası yazılmaz; Sonar'ın `text:S8569` istisnası yalnızca ona |
+| Dependabot, tek dizinlik PR (#48) | `api-gateway/gradle.lockfile` güncellendi (+6/−6); build-logic'in kilidi eski (`jackson-bom:{strictly 3.1.8}`), PR'da sekiz build düştü |
+| Dependabot, grup PR'ı (dokuz dizin) | ilk koşu Maven Central 429; bir sonraki koşuda doğrulanacak (#54) |
+| `./gradlew lockAll` (kökten) | dokuz build 81 s; hiçbir kilit dosyası değişmedi (idempotent); her build kendi dizininde, wrapper jar'ı doğrudan |
 | Yalnızca araç yapılandırmasında çözülen modül | serviste 29 (`pitest` 15, `checkstyle` 8, `jacocoAnt` 6): hiçbir BOM'un sabitlemediği, kilidin kapattığı boşluk |
 | Kilit yeniden yazılınca | booking-service'te dosya bayt bayt aynı (`cmp`) |
 | Kilitte olmayan bağımlılık (jsoup) | build düşer: "Resolved 'org.jsoup:jsoup:1.18.3' which is not part of the dependency lock state" |

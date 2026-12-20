@@ -22,8 +22,10 @@ updates:
       - "/payment-service"
       - "/notification-service"
       - "/infra/load-tests"
-      # build-logic'in kendi kilidi (eklentiler ve geçişlileri, ADR-0058): Dependabot her dizinin lock dosyasını ayrı
-      # günceller.
+      # build-logic'in kendi kilidi (eklentiler ve geçişlileri, ADR-0058). Dependabot lock dosyasını dizin dizin
+      # günceller; katalog ortak olduğu için bir sürüm değişikliği buradaki her dizinin kilidini değiştirir. Grup PR'ı
+      # bütün dizinleri birlikte işlemeli: tek dizinlik bir PR (#48) yalnızca api-gateway'in kilidini güncelledi,
+      # build-logic'in kilidi eski sürümü dayattı ve sekiz build de düştü. Elle yenileme: ./gradlew lockAll
       - "/infra/build-logic"
     schedule:
       interval: weekly

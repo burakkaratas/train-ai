@@ -14,7 +14,9 @@ Her build'in çözdüğü bütün sürümler, geçişliler dahil, artık depoda 
 * **Dokuz kilit dosyası.** Her build'in kökünde bir `gradle.lockfile` var, toplam 3 203 satır. Kök composite build'in
   yapılandırması yok ("No configurations"), Gradle ona kilit yazmaz. Yanında ayarların sınıf
   yolu için bir `settings-gradle.lockfile` duruyor; o boş.
-* **Dependabot.** Lock dosyalarını Dependabot kendisi güncelliyor. build-logic'in dizini `dependabot.yml`'a eklendi.
+* **Dependabot.** Lock dosyalarını Dependabot kendisi güncelliyor, dizin dizin. build-logic'in dizini
+  `dependabot.yml`'a eklendi. Katalog ortak olduğu için tek dizinlik bir PR yetmiyor (Bulunanlar).
+* **Kökten tek komut.** `./gradlew lockAll` dokuz kilidi birden yeniler.
 * **Sonar istisnası daraldı.** `text:S8569` ("Gradle lock dosyası yok") artık yalnızca kök `build.gradle.kts` için
   susturuluyor; onun kilitlenecek bir şeyi yok (Bulunanlar).
 * **Doğrulama metadata'sı yok.** `verification-metadata.xml` Dependabot PR'larını kırardı; gerekçesi ADR'de.
@@ -24,6 +26,7 @@ infra/build-logic/src/main/kotlin/reservation.dependency-locking.gradle.kts   ki
 infra/build-logic/src/main/kotlin/reservation.java-conventions.gradle.kts     uygular
 infra/build-logic/src/main/kotlin/reservation.load-test.gradle.kts            uygular
 infra/build-logic/build.gradle.kts                                            build-logic'in kendi kilidi
+build.gradle.kts                                                              lockAll: dokuz kilit tek komutla
 */gradle.lockfile, */settings-gradle.lockfile                                 dokuz build
 .github/dependabot.yml                                                        /infra/build-logic dizini
 sonar-project.properties                                                      e1 (text:S8569) yalnızca kök build.gradle.kts
@@ -66,13 +69,16 @@ o araç sessizce kilitsiz kalır. `STRICT`te bunun yerine build düşer. Kır ve
 ### Güncelleme
 
 ```bash
+# Tek build
 cd booking-service && ./gradlew dependencies --write-locks
-# build-logic'in kendi wrapper'ı yok, bir servisinkiyle:
-cd booking-service && ./gradlew -p ../infra/build-logic dependencies --write-locks
+# Hepsi birden, depo kökünden
+./gradlew lockAll
 ```
 
-`dependencies` görevi bütün yapılandırmaları çözer; `--write-locks` her birinin sonucunu yazar. Katalogda bir sürüm
-değişince kilit dosyaları da aynı commit'te değişmeli.
+`dependencies` görevi bütün yapılandırmaları çözer; `--write-locks` her birinin sonucunu yazar. Katalog ortak: bir
+sürüm değişikliği dokuz kilidi birden değiştirir ve hepsi aynı commit'te değişmeli. Kökteki `lockAll` her included
+build'de `dependencies`'i çalıştırır; `--write-locks` bütün çağrıya uygulanır, servislerin kaynaktan derlediği
+build-logic'in kilidi de yazılır.
 
 ## Java özellikleri
 
@@ -120,7 +126,8 @@ Gradle ve Kotlin'in kendi sınıf yolları (`kotlinCompilerClasspath`, `precompi
 
 booking-service'te `./gradlew dependencies --write-locks` yeniden çalıştırıldı ve dosya öncekiyle `cmp` ile
 karşılaştırıldı: bayt bayt aynı. Kilit çözümün çıktısıdır; aynı katalog ve aynı BOM'dan aynı dosya çıkar. Bir
-Dependabot PR'ında yalnızca değişen sürümün satırları değişir, dosyanın kalanı gürültü üretmez.
+Dependabot PR'ında yalnızca değişen sürümün satırları değişir, dosyanın kalanı gürültü üretmez. Kökten `./gradlew lockAll` de
+(dokuz build, 81 s) hiçbir dosyayı değiştirmedi.
 
 ### Testler
 
@@ -226,3 +233,12 @@ Uyarı bile yok. DEFAULT kipte kilitsiz yapılandırma o anki sürümlerle çöz
   `dependencies --write-locks` çalıştırıldı: "No configurations", dosya yazılmadı; kökün bağımlılığı yok, yalnızca
   included build'lerin görevlerini toplar. Kural metinsel: build betiğinin yanında dosya arıyor. İstisna yalnızca kök
   `build.gradle.kts` için geri geldi, gerekçesi `sonar-project.properties`'te.
+* Dependabot kilidi güncelliyor, ama dizin dizin. Adım push edilince `dependabot.yml` değişikliği bütün Dependabot
+  işlerini tetikledi. Tek dizinlik eski PR (#48, `/api-gateway`: jackson-bom 3.1.8 → 3.3.1, error_prone_core)
+  yenilendi ve `api-gateway/gradle.lockfile`'ı güncelledi (+6/−6): Dependabot'un kilit desteği çalışıyor. Ama katalog
+  ortak. build-logic'in kilidi hâlâ `jackson-bom:{strictly 3.1.8}` diyordu ("Dependency version enforced by Dependency
+  Locking") ve PR'ın CI'ında sekiz build de build-logic'i derlerken düştü. Kilit işini yaptı: eski sürümü dayatan bir
+  dosya varken build geçmedi. Dokuz dizini birlikte işleyen grup işi aynı anda Maven Central'dan 429 aldı ve bu tür
+  koşu yeniden çalıştırılamıyor. Beklenen: grup PR'ı her dizinin kilidini birlikte günceller; bir sonraki Dependabot
+  koşusunda doğrulanacak (#54). Elle yol `./gradlew lockAll`; grup PR'ı da yetmezse Dependabot PR'ında
+  kilitleri yenileyip commit'leyen bir iş akışı eklenir (ADR-0058, Sonuçlar).
