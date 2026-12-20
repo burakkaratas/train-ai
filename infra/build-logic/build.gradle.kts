@@ -4,6 +4,13 @@ plugins {
     `kotlin-dsl`
 }
 
+// ADR-0058: build-logic'in sınıf yolu (eklentiler ve onların geçişlileri) de kilitli; servislerin build'leri bu
+// sınıf yoluyla çalışır. Güncelleme: (cd infra/build-logic && ../../booking-service/gradlew dependencies --write-locks).
+dependencyLocking {
+    lockAllConfigurations()
+    lockMode = LockMode.STRICT
+}
+
 dependencies {
     // Derleme ve çalışma sınıf yolu ayrı çözülür: stubborn eklentisi Jackson 3.1.5 ister; çalışırken Spring Boot eklentisi
     // onu 3.1.8'e çeker, derlerken çeken olmaz ve açıklı 3.1.5 kalır. BOM ikisine de aynı tabanı koyar.

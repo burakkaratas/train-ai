@@ -13,6 +13,8 @@ plugins {
     id("reservation.dependency-check")
     // ADR-0028: mutasyon testi (PIT): testler kodun yalnızca çalıştığını değil, sonucunun doğru olduğunu da sınıyor mu.
     id("reservation.mutation-testing")
+    // ADR-0058: çözülen sürümler, geçişliler dahil, gradle.lockfile'da kilitli.
+    id("reservation.dependency-locking")
 }
 
 group = "com.reservation"

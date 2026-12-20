@@ -20,6 +20,8 @@ plugins {
     id("reservation.error-prone")
     // ADR-0021: kökteki dependencyCheckAll her included build'de bu görevi arar.
     id("reservation.dependency-check")
+    // ADR-0058: Gatling ve simülasyonların bağımlılıkları da kilitli.
+    id("reservation.dependency-locking")
     id("io.gatling.gradle")
 }
 

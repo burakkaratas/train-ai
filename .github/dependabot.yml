@@ -22,6 +22,9 @@ updates:
       - "/payment-service"
       - "/notification-service"
       - "/infra/load-tests"
+      # build-logic'in kendi kilidi (eklentiler ve geçişlileri, ADR-0058): Dependabot her dizinin lock dosyasını ayrı
+      # günceller.
+      - "/infra/build-logic"
     schedule:
       interval: weekly
       day: monday
