@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-20
 decision-makers: [proje ekibi]
 ---
@@ -191,7 +191,7 @@ süresi en az 24 saat olmalı.
   `reason="stream_limit"` ile atıldı; `container` operatörü `add_metadata_from_filepath` açıkken her satırda hata; Docker
   Desktop'ın `local` sürücüsü okunamadı; başka projenin eski konteyneri (`crm-postgres`, 2 414 satır) süzgeçsiz
   `unknown_service` olarak geliyordu.
-* CI: adım sonunda eklenir.
+* CI: üç koşu. a2070ef: smoke geçti (Loki denetimleri ok) ama config işi Helm şablonundaki çift `annotations` anahtarıyla düştü (kubeconform); fc3bc9e: config işi `redaction-test.sh` çalıştırma izni olmadan commit'lendiği için düştü (Windows'ta `chmod +x` git moduna yansımadı, `git update-index --chmod=+x`); 8912504: 21 iş yeşil (sonar, terraform, config, 8 build, 5 imaj, smoke, kind), 24 dk
 
 ## Seçeneklerin Artı ve Eksileri
 

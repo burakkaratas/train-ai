@@ -166,6 +166,7 @@ Admin; anonim istek 401.
 | `redaction-test.sh` | 13 denetim, 4-5 s |
 | Collector `validate` | katmanla ve katmansız geçerli |
 | Grafana girişi | `ada` Admin, `ayse` reddedildi, anonim 401; pano ve veri kaynağı bağlantıları hazır |
+| CI smoke (a2070ef) | ödemenin satırı Loki'de payment-service akışında, sahte sağlayıcı mesajı; etiketler tam üç (`deployment_environment_name`, `log_type`, `service_name`); `trace_id`, `user_id`, `errorCode` etiket değil; iz denetimi aynen (75 span) |
 | Yerel build | `bootBuildImage` IDE'nin Gradle daemon'ıyla çakıştı (bilinen tuzak); var olan inventory imajı kullanıldı, CI kendi imajını üretir |
 
 ## Kır ve gör
