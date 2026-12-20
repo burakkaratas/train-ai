@@ -70,8 +70,9 @@ tasks.register<Test>("updateOpenApi") {
 }
 
 tasks.named<BootRun>("bootRun") {
-    // JEP 519 (JDK 25): Compact Object Headers. Nesne başlığı 12 bayttan 8 bayta iner.
-    jvmArgs("-XX:+UseCompactObjectHeaders")
+    // JEP 519 (JDK 25): Compact Object Headers. Nesne başlığı 12 bayttan 8 bayta iner. JEP 472: Pyroscope'un async-profiler'ı
+    // yerel kütüphanesini System::load ile yükler (ADR-0063); yerel erişim açıkça verilir, imajda da (container-image).
+    jvmArgs("-XX:+UseCompactObjectHeaders", "--enable-native-access=ALL-UNNAMED")
     // ADR-0045: geliştirici makinesi "dev" profiliyle çalışır: okunur log, compose'daki parolalar, API belgesi ve
     // geliştirmeye yarayan actuator uçları açık. Profilsiz çalışma (container, CI, üretim) "prod" kadar sıkıdır.
     // Varsayılan profil: --spring.profiles.active=... verilirse o geçerli olur.

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prometheus yapılandırmasını ve kural dosyalarını imajdaki promtool ile denetler (ADR-0062). CI'da config işinde.
+# Prometheus yapılandırmasını ve kural dosyalarını imajdaki promtool ile denetler (ADR-0062; kurallar ADR-0063'ü de kapsar).
+# CI'da config işinde.
 #   infra/lgtm/validate.sh
 set -euo pipefail
 # Git Bash (Windows) konteyner yollarını C:/Program Files/Git/... yapar; kapatılır. pwd -W Windows yolunu verir (Docker Desktop).

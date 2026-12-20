@@ -217,6 +217,8 @@ services:
       - "127.0.0.1:3200:3200"
       # Prometheus arayüzü ve API'si (ADR-0062): smoke ve "kendin dene".
       - "127.0.0.1:9090:9090"
+      # Pyroscope (ADR-0063): servislerin Java SDK'sı profilleri buraya iter (compose.apps.yaml PYROSCOPE_SERVER_ADDRESS); smoke okur.
+      - "127.0.0.1:4040:4040"
     volumes:
       # Loki: üç etiket ve saklama (ADR-0059); imajın dosyasının üstüne. Helm aynı dosyayı ConfigMap ile bağlar.
       - ./lgtm/loki-config.yaml:/otel-lgtm/loki-config.yaml:ro
@@ -224,7 +226,9 @@ services:
       # dosyaları ConfigMap ile bağlar.
       - ./lgtm/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
       - ./lgtm/rules:/otel-lgtm/rules:ro
-      # Grafana: "Reservation: ..." panoları (hatalar, servisler, JVM, veritabanı, iş metrikleri) provisioning ile.
+      # Grafana veri kaynakları (ADR-0063): imajınkiler + Tempo'dan Pyroscope'a geçiş (tracesToProfiles).
+      - ./lgtm/grafana-datasources.yaml:/otel-lgtm/grafana/conf/provisioning/datasources/grafana-datasources.yaml:ro
+      # Grafana: "Reservation: ..." panoları (hatalar, servisler, JVM, veritabanı, iş metrikleri, servis haritası) provisioning ile.
       - ./lgtm/grafana/provisioning/dashboards/reservation.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/reservation.yaml:ro
       - ./lgtm/grafana/dashboards:/otel-lgtm/grafana/dashboards/reservation:ro
     healthcheck:

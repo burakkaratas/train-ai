@@ -50,3 +50,24 @@ groups:
         annotations:
           summary: "{{ $labels.service_name }} bağlantı havuzunda bekleyen istek var"
           description: "HikariCP havuzu iki dakikadır dolu: istekler bağlantı bekliyor ({{ $labels.db_client_connection_pool_name }})."
+      # İz tabanlı (ADR-0063): Tempo metrics-generator'ın servis grafiği serileri; kenar = çağıran -> çağrılan. Sanal düğüm
+      # kenarları (kullanıcı, veritabanı) dışarıda: oralarda hata sunucu span'inden değil istemciden okunur.
+      - alert: DependencyErrorRate
+        expr: |
+          sum by (client, server) (rate(traces_service_graph_request_failed_total{connection_type!="virtual_node"}[5m]))
+            / sum by (client, server) (rate(traces_service_graph_request_total{connection_type!="virtual_node"}[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.client }} -> {{ $labels.server }} çağrılarının %5'ten fazlası hatalı"
+          description: "Servis grafiğinde bu kenarın son 5 dakikadaki hata oranı {{ $value | humanizePercentage }} (izlerden türetilir; HTTP metriği servis başınadır, bu kural çağıranı da söyler)."
+      - alert: SlowDependency
+        expr: |
+          histogram_quantile(0.99, sum by (le, client, server) (rate(traces_service_graph_request_server_seconds_bucket{connection_type!="virtual_node"}[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.client }} -> {{ $labels.server }} p99 1 saniyenin üstünde"
+          description: "Çağrılan tarafın sunucu span'lerine göre p99 {{ $value | humanizeDuration }}; yavaşlayan bağımlılık (kır ve gör: inventory'ye gecikme)."

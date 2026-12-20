@@ -23,6 +23,10 @@ dependencies {
     implementation(libs.opentelemetry.spring.web)
     // ADR-0062: JVM metrikleri her serviste.
     implementation(libs.opentelemetry.runtime.telemetry)
+    // ADR-0063: sürekli profil (Pyroscope Java SDK'sı, programatik başlatma) ve span profilleri; adres yoksa kapalı.
+    implementation(libs.pyroscope.agent)
+    implementation(libs.pyroscope.otel)
+    compileOnly(libs.errorprone.annotations)
     // ADR-0017: Bean Validation beş projede de var ve alan mesajları aynı hata kataloğundan, isteğin dilinde gelir.
     api(libs.spring.boot.starter.validation)
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.

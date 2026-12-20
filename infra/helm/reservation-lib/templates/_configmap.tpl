@@ -35,6 +35,10 @@ data:
   MANAGEMENT_TRACING_SAMPLING_PROBABILITY: {{ . | quote }}
   {{- end }}
   {{- end }}
+  {{- with ($global.profiling | default dict).serverAddress }}
+  # Profiller (ADR-0063): Pyroscope Java SDK'sı doğrudan bu adrese iter (Collector'dan geçmez); boşsa profil alınmaz.
+  PYROSCOPE_SERVER_ADDRESS: {{ . | quote }}
+  {{- end }}
   {{- range $name, $value := .Values.env }}
   {{ $name }}: {{ tpl (toString $value) $ | quote }}
   {{- end }}

@@ -4,6 +4,9 @@ düzenin aynısı. Collector'ın yapılandırması compose'unkiyle aynı dosya (
 kopyası yok. LGTM tek imajda, yalnızca dev ve test için; veri kalıcı değil (emptyDir).
 Metrikler (ADR-0062): servisler OTLP ile Collector'a iter, LGTM'in iç Collector'ı Prometheus'un OTLP alıcısına yazar; scrape ve
 pod keşfi yok. Prometheus'un yapılandırması ve uyarı kuralları compose ile aynı dosyalar (infra/lgtm, --set-file).
+APM (ADR-0063): Tempo'nun metrics-generator'ı servis grafiğini ve span metriklerini Prometheus'a yazar (imajın kendi Tempo
+ayarıyla); Grafana veri kaynakları Tempo'dan Pyroscope'a geçişle; servislerin Pyroscope SDK'sı profilleri doğrudan lgtm:4040'a
+iter.
 */ -}}
 {{- $collector := dict "name" "otel-collector" "root" . }}
 {{- $lgtm := dict "name" "lgtm" "root" . }}
@@ -134,6 +137,9 @@ spec:
     - name: prometheus
       port: 9090
       targetPort: prometheus
+    - name: pyroscope
+      port: 4040
+      targetPort: pyroscope
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -153,6 +159,7 @@ spec:
       annotations:
         checksum/loki-config: {{ .Values.otel.lokiConfig | sha256sum }}
         checksum/prometheus-config: {{ print .Values.otel.prometheusConfig .Values.otel.prometheusRules | sha256sum }}
+        checksum/grafana-datasources: {{ .Values.otel.grafanaDatasources | sha256sum }}
     spec:
       automountServiceAccountToken: false
       # İmaj root olmadan, rastgele bir kullanıcıyla ve 0 grubuyla açılır; veri /data'ya (otel-lgtm belgesi), Tempo'nun
@@ -179,6 +186,8 @@ spec:
               containerPort: 3100
             - name: prometheus
               containerPort: 9090
+            - name: pyroscope
+              containerPort: 4040
           env:
             # Anonim erişim kapalı (ADR-0059); imaj varsayılanı anonim Admin'di. Keycloak girişi kind'da yok (Keycloak'ın
             # tarayıcıdan görünen adresi yok): yerel admin, parola values'tan (yalnızca dev ve test).
@@ -234,6 +243,11 @@ spec:
               mountPath: /otel-lgtm/rules/reservation.yaml
               subPath: rules-reservation.yaml
               readOnly: true
+            # Grafana veri kaynakları (ADR-0063): imajın dosyasının üstüne (compose'da aynı yol).
+            - name: grafana-datasources
+              mountPath: /otel-lgtm/grafana/conf/provisioning/datasources/grafana-datasources.yaml
+              subPath: grafana-datasources.yaml
+              readOnly: true
       volumes:
         - name: data
           emptyDir:
@@ -247,6 +261,9 @@ spec:
         - name: prometheus-config
           configMap:
             name: lgtm-prometheus
+        - name: grafana-datasources
+          configMap:
+            name: lgtm-grafana-datasources
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -266,3 +283,12 @@ metadata:
 data:
   prometheus.yaml: {{ required "otel.prometheusConfig gerekli: --set-file otel.prometheusConfig=infra/lgtm/prometheus.yaml" .Values.otel.prometheusConfig | quote }}
   rules-reservation.yaml: {{ required "otel.prometheusRules gerekli: --set-file otel.prometheusRules=infra/lgtm/rules/reservation.yaml" .Values.otel.prometheusRules | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lgtm-grafana-datasources
+  labels:
+    {{- include "infra.labels" $lgtm | nindent 4 }}
+data:
+  grafana-datasources.yaml: {{ required "otel.grafanaDatasources gerekli: --set-file otel.grafanaDatasources=infra/lgtm/grafana-datasources.yaml" .Values.otel.grafanaDatasources | quote }}

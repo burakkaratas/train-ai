@@ -70,6 +70,9 @@ paketo-health-checker = "2.14.6"
 # Lettuce ve Quartz enstrümantasyon modülleri bu BOM'dan gelir. 2.34.0 SDK 1.68.0'ı hedefler, alpha BOM'u aynı SDK sürümünü
 # import eder (Boot'unkiyle çakışmaz). Modüller "-alpha" ekiyle yayımlanır: API kararlı sayılmaz, sürüm yükseltmede bakılır.
 opentelemetry-instrumentation = "2.34.0-alpha"
+# ADR-0063: Pyroscope Java SDK'sı (async-profiler gömülü; Linux x64/arm64 ve macOS) ve OpenTelemetry span işlemcisi (span profilleri).
+pyroscope = "2.10.0"
+pyroscope-otel = "2.2.0"
 
 [libraries]
 # --- BOM'lar ---
@@ -110,6 +113,9 @@ opentelemetry-quartz = { module = "io.opentelemetry.instrumentation:opentelemetr
 # ADR-0062: JVM metrikleri (bellek, GC, thread, CPU, sınıf; JMX) ve HikariCP havuz metrikleri (db.client.connection.*).
 opentelemetry-runtime-telemetry = { module = "io.opentelemetry.instrumentation:opentelemetry-runtime-telemetry" }
 opentelemetry-hikaricp = { module = "io.opentelemetry.instrumentation:opentelemetry-hikaricp-3.0" }
+# ADR-0063: sürekli profil; agent jar'ı -javaagent ile değil, platformun auto-configuration'ında PyroscopeAgent.start ile.
+pyroscope-agent = { module = "io.pyroscope:agent", version.ref = "pyroscope" }
+pyroscope-otel = { module = "io.pyroscope:otel", version.ref = "pyroscope-otel" }
 # HikariCP sürümü Boot BOM'undan; platformda yalnızca derleme için (havuz metrik kancası, ADR-0062).
 hikaricp = { module = "com.zaxxer:HikariCP" }
 
@@ -198,6 +204,8 @@ checkstyle = { module = "com.puppycrawl.tools:checkstyle", version.ref = "checks
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
 errorprone-slf4j = { module = "jp.skypencil.errorprone.slf4j:errorprone-slf4j", version.ref = "errorprone-slf4j" }
+# Yalnızca derlemede: @FormatMethod gibi Error Prone'a niyet bildiren anotasyonlar (ADR-0063'te SDK log köprüsü).
+errorprone-annotations = { module = "com.google.errorprone:error_prone_annotations", version.ref = "errorprone" }
 # @NullMarked ve @Nullable anotasyonları. Sürüm Spring Boot BOM'undan.
 jspecify = { module = "org.jspecify:jspecify" }
 

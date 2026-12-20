@@ -90,6 +90,11 @@ run "external_images_come_from_the_infra_chart" {
     condition     = yamldecode(helm_release.infra.values[0]).otel.prometheusConfig == file("${local.root}/infra/lgtm/prometheus.yaml")
     error_message = "Prometheus'un yapılandırması infra/lgtm/prometheus.yaml'dan okunmalı (ADR-0062)."
   }
+
+  assert {
+    condition     = yamldecode(helm_release.infra.values[0]).otel.grafanaDatasources == file("${local.root}/infra/lgtm/grafana-datasources.yaml")
+    error_message = "Grafana veri kaynakları infra/lgtm/grafana-datasources.yaml'dan okunmalı (ADR-0063)."
+  }
 }
 
 run "every_secret_is_write_only" {

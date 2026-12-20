@@ -20,6 +20,9 @@ global:
   tracing:
     endpoint: ""
     samplingProbability: ""
+  # Profiller (ADR-0063): Pyroscope'un adresi. Boşsa profil alınmaz (prod'da yönetilen Pyroscope ya da boş).
+  profiling:
+    serverAddress: ""
   # HTTPRoute'ların bağlandığı Gateway (aynı namespace'te).
   gateway:
     name: reservation

@@ -262,6 +262,10 @@ API'ler jar'lardan `javap` ile doğrulandı: `SpringWebMvcTelemetry.create(otel)
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0063](0063-apm-grafana-yigini-servis-grafigi-profiller.md)):** sürekli profil Pyroscope Java
+  SDK'sıyla, `PyroscopeAgent.start(Config)` kütüphane çağrısıyla (platformun auto-configuration'ı); `-javaagent` yok, "ajan yok"
+  kararı sürer. `PyroscopeOtelSpanProcessor` bir `SpanProcessor` bean'i olarak sağlayıcıya eklenir (bu ADR'nin "her
+  `SpanProcessor` bean'i bağlanır" kuralı).
 * **ADR-0056 superseded:** "izi ne üretsin" (Boot'un starter'ı, Micrometer Observation) ve "hangi span'ler"
   (datasource-micrometer, Lettuce gözlemi, güvenlik span'leri, iki `ObservationPredicate`) bu ADR ile değişti; Collector,
   LGTM, OTLP/HTTP yolu, ebeveyne göre örnekleme ve üç katlı doğrulama sürer.

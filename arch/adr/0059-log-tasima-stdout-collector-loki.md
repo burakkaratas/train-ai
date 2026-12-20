@@ -299,6 +299,10 @@ kurar ama Logback'i ona **köprülemez**; appender ve `OpenTelemetryAppender.ins
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0063](0063-apm-grafana-yigini-servis-grafigi-profiller.md)):** SigNoz APM adayı olarak
+  yeniden ele alındı ve yine kurulmadı (açık çekirdek `ee/`, ClickHouse, ikinci yığın); LGTM imajının Tempo metrics-generator'ı,
+  Drilldown uygulamaları ve Pyroscope'u APM ihtiyacını karşılıyor. Grafana veri kaynakları artık `infra/lgtm/grafana-datasources.yaml`
+  ile bağlanır (imajınkiler + Tempo → Pyroscope).
 * **Güncelleme (2026-12-20, [ADR-0060](0060-loglama-standardi.md)):** Collector `log.type`'ı `event.action`'ın
   varlığından değil ECS `tags` dizisinden türetir (`security`, `access`): iş olayları da `event.action` taşır, güvenlik
   akışına düşmemeli. Dördüncü tür `access` (gateway'in erişim satırı) eklendi; saklaması uygulama loguyla aynı.

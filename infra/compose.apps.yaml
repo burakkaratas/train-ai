@@ -47,6 +47,8 @@ x-environment: &environment
   SPRING_DATA_REDIS_HOST: redis
   # İzler Collector'a (ADR-0056, ADR-0061); Spring Boot adrese /v1/traces ekler. test profili her isteği örnekler.
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  # Profiller (ADR-0063): Pyroscope Java SDK'sı doğrudan LGTM'deki Pyroscope'a iter (Collector'dan geçmez); adres yoksa kapalı.
+  PYROSCOPE_SERVER_ADDRESS: http://lgtm:4040
 
 x-depends-on: &depends-on
   postgres:
@@ -124,6 +126,8 @@ services:
       SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
       SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      # Gateway'in environment bloğu x-service'inkini bütünüyle ezer (YAML merge derin birleştirmez): profil adresi burada yinelenir.
+      PYROSCOPE_SERVER_ADDRESS: http://lgtm:4040
     ports:
       - "8080:8080"
     depends_on:

@@ -12,6 +12,8 @@ global:
     host: redis
   tracing:
     endpoint: http://otel-collector:4318
+  profiling:
+    serverAddress: http://lgtm:4040
 api-gateway:
   replicaCount: 2
 inventory-service:

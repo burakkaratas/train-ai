@@ -35,9 +35,10 @@ tasks.named<BootBuildImage>("bootBuildImage") {
             // Kabuksuz imajda sağlık denetimi için küçük bir HTTP istemcisi (thc):
             // /layers/paketo-buildpacks_health-checker/thc/bin/thc (compose.apps.yaml).
             "BP_HEALTH_CHECKER_ENABLED" to "true",
-            // bootRun'daki gibi (JEP 519): nesne başlığı 12 bayttan 8 bayta.
+            // bootRun'daki gibi (JEP 519): nesne başlığı 12 bayttan 8 bayta. Pyroscope'un async-profiler'ı yerel kütüphanesini
+            // System::load ile yükler (ADR-0063); JEP 472 bunu uyarıyla karşılıyor, ilerde hata: yerel erişim açıkça verilir.
             "BPE_DELIM_JAVA_TOOL_OPTIONS" to " ",
-            "BPE_APPEND_JAVA_TOOL_OPTIONS" to "-XX:+UseCompactObjectHeaders",
+            "BPE_APPEND_JAVA_TOOL_OPTIONS" to "-XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED",
         ),
     )
 }

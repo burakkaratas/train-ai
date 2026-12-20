@@ -493,8 +493,8 @@ jobs:
           terraform apply -input=false -no-color kind.tfplan
           echo "Cluster ve sistem $(( $(date +%s) - start )) saniyede hazır" >> "$GITHUB_STEP_SUMMARY"
 
-      # Tempo'nun ve Prometheus'un API'si cluster dışına açık değil: smoke'un iz ve metrik denetimleri için port-forward
-      # (ADR-0056, ADR-0062).
+      # Tempo'nun, Prometheus'un ve Pyroscope'un API'si cluster dışına açık değil: smoke'un iz, metrik ve profil denetimleri
+      # için port-forward (ADR-0056, ADR-0062, ADR-0063).
       - name: Smoke test
         # kind'da log toplayıcı yok (Collector DaemonSet'i step-05.10'un values'una, ADR-0059): Loki denetimi atlanır.
         env:
@@ -502,8 +502,9 @@ jobs:
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &
-          trap 'kill %1 %2' EXIT
-          for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && curl -sf http://localhost:9090/-/ready > /dev/null && break; sleep 1; done
+          kubectl port-forward -n reservation service/lgtm 4040:4040 > "$RUNNER_TEMP/port-forward-pyroscope.log" 2>&1 &
+          trap 'kill %1 %2 %3' EXIT
+          for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && curl -sf http://localhost:9090/-/ready > /dev/null && curl -sf http://localhost:4040/ready > /dev/null && break; sleep 1; done
           infra/smoke/smoke.sh
 
       - name: Kesinti testi

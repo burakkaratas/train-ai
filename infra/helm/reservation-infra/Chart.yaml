@@ -8,6 +8,7 @@
 #     --set-file otel.lokiConfig=infra/lgtm/loki-config.yaml \
 #     --set-file otel.prometheusConfig=infra/lgtm/prometheus.yaml \
 #     --set-file otel.prometheusRules=infra/lgtm/rules/reservation.yaml \
+#     --set-file otel.grafanaDatasources=infra/lgtm/grafana-datasources.yaml \
 #     --set-file postgres.initScript=infra/postgres/init/10-service-schemas.sh \
 #     --set-file redis.startScript=infra/redis/start.sh \
 #     --set-file keycloak.realm=infra/keycloak/reservation-realm.json --wait

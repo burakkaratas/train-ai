@@ -230,6 +230,9 @@ paketi (`com.reservation.inventory`); sınıf `OpenTelemetry` bean'ini alır, en
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0063](0063-apm-grafana-yigini-servis-grafigi-profiller.md)):** `infra/lgtm/rules/reservation.yaml`'a
+  iz tabanlı iki kural eklendi (`DependencyErrorRate`, `SlowDependency`; Tempo metrics-generator'ın servis grafiği serileri,
+  kenar başına); servis grafiği ve span metrikleri Prometheus'a remote write ile gelir (`traces_*`), OTLP alıcısından değil.
 * **AWS'de:** Collector'ın yerine ADOT Collector, `otlphttp/lgtm` yerine `prometheusremotewrite` ile Amazon Managed
   Prometheus (SigV4), panolar Amazon Managed Grafana'ya aynı JSON ile; servis tarafı değişmez.
 * Micrometer taslağı (`wip/step-06.5-metrics-draft`) bu ADR'den sonra silinir: panolar ve kurallar OTel adlarıyla

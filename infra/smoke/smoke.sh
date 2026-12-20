@@ -23,6 +23,7 @@ GATEWAY_URL="${GATEWAY_URL:-http://localhost:8080}"
 TEMPO_URL="${TEMPO_URL-http://localhost:3200}"
 LOKI_URL="${LOKI_URL-http://localhost:3100}"
 PROMETHEUS_URL="${PROMETHEUS_URL-http://localhost:9090}"
+PYROSCOPE_URL="${PYROSCOPE_URL-http://localhost:4040}"
 TOKEN_URL="${TOKEN_URL:-http://localhost:8180/realms/reservation/protocol/openid-connect/token}"
 
 RESPONSE="$(mktemp)"
@@ -206,4 +207,27 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(. != "service_instance_id") | select(test("(^|[._])(id|uuid)$"; "i") or test("(user|customer|booking|payment|hold)_?id$"; "i"))] | join(", ")')"
   [[ -z "$bad" ]] || fail "Prometheus'ta kimlik etiketi var: $bad"
   echo "  kimlik etiketi yok"
+  # Servis haritası (ADR-0063): Tempo'nun metrics-generator'ı ödemenin izinden gateway -> booking kenarını üretti mi. Üretim
+  # izin Tempo'ya varmasından sonra, seri Prometheus'a remote write ile: en çok 60 saniye beklenir.
+  edge='sum(traces_service_graph_request_total{client="api-gateway", server="booking-service"}) > 0'
+  for _ in $(seq 1 30); do [[ -n "$(promq "$edge")" ]] && break; sleep 2; done
+  [[ -n "$(promq "$edge")" ]] || fail "servis grafiğinde api-gateway -> booking-service kenarı yok (traces_service_graph_request_total)"
+  echo "  servis haritasında gateway -> booking kenarı"
 fi
+
+# Profiller (ADR-0063): Pyroscope Java SDK'sı ödeme servisinin profilini itti mi (yükleme aralığı 15 saniye). PYROSCOPE_URL boşsa atlanır.
+# Pyroscope'un okuma API'si zaman aralığı ister ("missing time range"): Connect uç noktasına son bir saat, milisaniye.
+if [[ -n "$PYROSCOPE_URL" ]]; then
+  echo "Profiller ($PYROSCOPE_URL)"
+  profiled() {
+    local now; now=$(date +%s)
+    curl -sSf -X POST -H 'Content-Type: application/json' \
+      -d "{\"name\":\"service_name\",\"start\":$(( (now - 3600) * 1000 )),\"end\":$(( now * 1000 ))}" \
+      "$PYROSCOPE_URL/querier.v1.QuerierService/LabelValues" 2>/dev/null | jq -e --arg s "$1" '.names | index($s)' > /dev/null
+  }
+  for _ in $(seq 1 30); do profiled payment-service && break; sleep 2; done
+  profiled payment-service || fail "Pyroscope'ta payment-service profili yok ($PYROSCOPE_URL/querier.v1.QuerierService/LabelValues)"
+  echo "  payment-service profili Pyroscope'ta"
+fi
+
+echo "Smoke test geçti."

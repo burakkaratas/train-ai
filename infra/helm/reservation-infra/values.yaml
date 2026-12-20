@@ -36,5 +36,7 @@ otel:
   # infra/lgtm/prometheus.yaml, infra/lgtm/rules/reservation.yaml
   prometheusConfig: ""
   prometheusRules: ""
+  # Grafana veri kaynakları (ADR-0063: Tempo -> Pyroscope geçişi), --set-file ile: infra/lgtm/grafana-datasources.yaml
+  grafanaDatasources: ""
   # Grafana'nın yerel yöneticisi (anonim erişim kapalı, ADR-0059). Yalnızca dev ve test; Keycloak girişi kind'da yok.
   grafanaAdminPassword: admin
