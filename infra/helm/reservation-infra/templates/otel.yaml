@@ -48,8 +48,6 @@ spec:
       labels:
         {{- include "infra.labels" $collector | nindent 8 }}
       annotations:
-        checksum/loki-config: {{ .Values.otel.lokiConfig | sha256sum }}
-      annotations:
         checksum/config: {{ .Values.otel.collectorConfig | sha256sum }}
     spec:
       automountServiceAccountToken: false
@@ -147,6 +145,8 @@ spec:
     metadata:
       labels:
         {{- include "infra.labels" $lgtm | nindent 8 }}
+      annotations:
+        checksum/loki-config: {{ .Values.otel.lokiConfig | sha256sum }}
     spec:
       automountServiceAccountToken: false
       # İmaj root olmadan, rastgele bir kullanıcıyla ve 0 grubuyla açılır; veri /data'ya (otel-lgtm belgesi), Tempo'nun
