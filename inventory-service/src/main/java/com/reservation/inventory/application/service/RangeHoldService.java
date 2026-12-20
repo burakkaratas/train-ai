@@ -40,13 +40,19 @@ class RangeHoldService implements RangeHoldCommands {
     private final ResourceOccupancy occupancy;
     private final Clock clock;
     private final Duration ttl;
+    private final HoldMetrics metrics;
 
     RangeHoldService(
-            ResourceRepository resources, ResourceOccupancy occupancy, Clock clock, HoldProperties properties) {
+            ResourceRepository resources,
+            ResourceOccupancy occupancy,
+            Clock clock,
+            HoldProperties properties,
+            HoldMetrics metrics) {
         this.resources = resources;
         this.occupancy = occupancy;
         this.clock = clock;
         this.ttl = properties.ttl();
+        this.metrics = metrics;
     }
 
     /**
@@ -61,6 +67,7 @@ class RangeHoldService implements RangeHoldCommands {
         if (!occupancy.hold(hold, occupied, now)) {
             throw new BusinessException(Reason.CONFLICT, "INV-BUS-0013", occupied.start(), occupied.end());
         }
+        metrics.created(HoldMetrics.Kind.RANGE);
         return hold;
     }
 
@@ -74,6 +81,7 @@ class RangeHoldService implements RangeHoldCommands {
                 .filter(found -> found.isReleasableBy(requester))
                 .orElseThrow(() -> notFound(id));
         occupancy.releaseHold(hold.id());
+        metrics.released(HoldMetrics.Kind.RANGE);
     }
 
     /**
@@ -95,8 +103,9 @@ class RangeHoldService implements RangeHoldCommands {
         }
         RangeHold hold = found.filter(held -> held.holderId().equals(holderId)).orElseThrow(() -> notFound(id));
         switch (occupancy.sell(RangeSale.of(hold, soldBy, now), now)) {
-            case SOLD, ALREADY_SOLD -> {
-                // ALREADY_SOLD: aynı tutmanın başka bir onayı önce bitti; satışı aşağıda okunur.
+            case SOLD -> metrics.confirmed(HoldMetrics.Kind.RANGE);
+            case ALREADY_SOLD -> {
+                // Aynı tutmanın başka bir onayı önce bitti; satışı aşağıda okunur.
             }
             case LOST -> throw notFound(id);
         }

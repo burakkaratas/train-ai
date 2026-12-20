@@ -58,6 +58,10 @@ tasks.withType<JavaCompile>().configureEach {
         check("Slf4jLoggerShouldBeFinal", CheckSeverity.ERROR)
         // Logger alanı static: beş projede de öyle (LoggerFactory.getLogger(X.class)); eklentinin tersini isteyen kuralı kapalı.
         disable("Slf4jLoggerShouldBeNonStatic")
+        // Error Prone 2.53.0'ın StringConcatToTextBlock denetimi bazı dosyalarda çöküyor (NoSuchElementException,
+        // Iterables.getLast; step-06.5'te iki testte görüldü) ve -Werror ile derlemeyi kırıyor. Öneri niteliğinde bir
+        // denetim (dizge birleştirmesi yerine text block); sürüm düzeltene dek kapalı.
+        disable("StringConcatToTextBlock")
     }
 }
 

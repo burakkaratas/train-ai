@@ -1,0 +1,33 @@
+# LGTM imajının içindeki Prometheus'un yapılandırması (ADR-0062). İmajın /otel-lgtm/prometheus.yaml dosyasının yerine
+# bağlanır (compose volume; Helm'de ConfigMap, --set-file otel.prometheusConfig). İmajın dosyasından farkı yalnızca
+# uyarı kuralları (rule_files); scrape yok: servisler metrikleri OTLP ile iter, Prometheus'un OTLP alıcısı
+# (--web.enable-otlp-receiver, imajın bayrağı) alır. Ad çevirisi varsayılan: nokta alt çizgi olur, birim eki gelir
+# (http.server.request.duration -> http_server_request_duration_seconds, reservation.payments -> reservation_payments_total).
+global:
+  # İmajın ayarı: istemci native histogram da gönderirse alınır (biz klasik, açık kovalı histogram üretiyoruz).
+  scrape_native_histograms: true
+  evaluation_interval: 15s
+
+otlp:
+  # Kaynak öznitelikleri target_info serisinde kalır; aşağıdakiler her seriye etiket olarak da yazılır (job ve instance
+  # zaten service.namespace/service.name ve service.instance.id'den üretilir). Panolar ve kurallar service_name ile çalışır.
+  keep_identifying_resource_attributes: true
+  promote_resource_attributes:
+    - service.instance.id
+    - service.name
+    - service.namespace
+    - service.version
+    - deployment.environment.name
+    - k8s.namespace.name
+    - k8s.pod.name
+    - k8s.deployment.name
+    - container.name
+    - host.name
+
+storage:
+  tsdb:
+    # İmajın ayarı: yeniden denemeler ve ağ gecikmesi için 10 dakikalık sırasız yazma penceresi.
+    out_of_order_time_window: 10m
+
+rule_files:
+  - /otel-lgtm/rules/*.yaml

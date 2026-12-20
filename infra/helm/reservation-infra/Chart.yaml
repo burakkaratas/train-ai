@@ -5,6 +5,9 @@
 #
 #   helm upgrade --install reservation-infra infra/helm/reservation-infra -n reservation \
 #     --set-file otel.collectorConfig=infra/otel/collector.yaml \
+#     --set-file otel.lokiConfig=infra/lgtm/loki-config.yaml \
+#     --set-file otel.prometheusConfig=infra/lgtm/prometheus.yaml \
+#     --set-file otel.prometheusRules=infra/lgtm/rules/reservation.yaml \
 #     --set-file postgres.initScript=infra/postgres/init/10-service-schemas.sh \
 #     --set-file redis.startScript=infra/redis/start.sh \
 #     --set-file keycloak.realm=infra/keycloak/reservation-realm.json --wait

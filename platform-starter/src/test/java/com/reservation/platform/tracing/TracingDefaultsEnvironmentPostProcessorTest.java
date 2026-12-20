@@ -12,6 +12,7 @@ class TracingDefaultsEnvironmentPostProcessorTest {
 
     private static final String SAMPLING = "management.tracing.sampling.probability";
     private static final String ENDPOINT = "management.opentelemetry.tracing.export.otlp.endpoint";
+    private static final String METRICS_ENDPOINT = "management.opentelemetry.metrics.export.otlp.endpoint";
     private static final String ENVIRONMENT =
             "management.opentelemetry.resource-attributes[deployment.environment.name]";
 
@@ -55,6 +56,7 @@ class TracingDefaultsEnvironmentPostProcessorTest {
 
         assertThat(environment.getProperty(SAMPLING)).isEqualTo("1.0");
         assertThat(environment.getProperty(ENDPOINT)).isEqualTo("http://localhost:4318/v1/traces");
+        assertThat(environment.getProperty(METRICS_ENDPOINT)).isEqualTo("http://localhost:4318/v1/metrics");
         assertThat(environment.getProperty(ENVIRONMENT)).isEqualTo("dev");
     }
 
@@ -67,6 +69,30 @@ class TracingDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("false");
         assertThat(environment.getProperty("management.opentelemetry.resource-attributes[service.namespace]"))
                 .isEqualTo("reservation");
+    }
+
+    /** Metriğin adresi aynı değişkenden (ADR-0062): Boot yalnızca iz ve log adreslerini türetir. Kopya kimliği HOSTNAME'den. */
+    @Test
+    void theMetricsEndpointAndInstanceIdComeFromTheEnvironment() {
+        var environment = new StandardEnvironment();
+        environment.setActiveProfiles("test");
+        environment
+                .getPropertySources()
+                .addFirst(new MapPropertySource(
+                        "env",
+                        Map.of(
+                                "OTEL_EXPORTER_OTLP_ENDPOINT",
+                                "http://otel-collector:4318",
+                                "HOSTNAME",
+                                "inventory-7f9c-x2k")));
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty(METRICS_ENDPOINT)).isEqualTo("http://otel-collector:4318/v1/metrics");
+        assertThat(environment.getProperty("management.opentelemetry.resource-attributes[service.instance.id]"))
+                .isEqualTo("inventory-7f9c-x2k");
+        assertThat(processed("test").getProperty("management.opentelemetry.resource-attributes[service.instance.id]"))
+                .hasSize(36);
     }
 
     /** Ortam başına oran Helm values'tan: ortam değişkeni platformun varsayılanından üstün. */

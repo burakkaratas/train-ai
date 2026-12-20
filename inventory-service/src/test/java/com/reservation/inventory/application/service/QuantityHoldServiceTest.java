@@ -31,6 +31,10 @@ import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.SystemException;
 import com.reservation.platform.error.ValidationException;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.metrics.SdkMeterProvider;
+import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -61,10 +65,16 @@ class QuantityHoldServiceTest {
     final InMemoryEventSlotRepository eventSlots = new InMemoryEventSlotRepository(resources);
     final InMemoryEventPoolRepository pools = new InMemoryEventPoolRepository(resources);
     final InMemoryQuantityHoldStore store = new InMemoryQuantityHoldStore(clock);
+    final InMemoryMetricReader reader = InMemoryMetricReader.create();
+    final OpenTelemetrySdk openTelemetry = OpenTelemetrySdk.builder()
+            .setMeterProvider(
+                    SdkMeterProvider.builder().registerMetricReader(reader).build())
+            .build();
+    final HoldMetrics metrics = new HoldMetrics(openTelemetry);
     final EventService eventService = new EventService(
             events, resources, eventSlots, pools, occupancy, new InMemorySlotHoldStore(clock), event -> {}, clock);
-    final QuantityHoldService service =
-            new QuantityHoldService(events, pools, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)));
+    final QuantityHoldService service = new QuantityHoldService(
+            events, pools, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
 
     Event event;
 
@@ -485,8 +495,8 @@ class QuantityHoldServiceTest {
                     return pools.find(id, section, now);
                 }
             };
-            QuantityHoldService raced =
-                    new QuantityHoldService(events, racing, store, clock, new HoldProperties(TTL, Duration.ZERO));
+            QuantityHoldService raced = new QuantityHoldService(
+                    events, racing, store, clock, new HoldProperties(TTL, Duration.ZERO), metrics);
 
             assertFull(() -> raced.hold(event.id(), SAHA, 2, AYSE), 2, 1);
             assertThat(pools.storedHolds()).isOne();
@@ -537,11 +547,34 @@ class QuantityHoldServiceTest {
     void theScheduledPurgeRemovesExpiredDatabaseHolds() {
         store.down();
         QuantityHold hold = service.hold(event.id(), SAHA, 1, AYSE);
-        ExpiredHoldService purger = new ExpiredHoldService(occupancy, pools, clock);
+        ExpiredHoldService purger = new ExpiredHoldService(occupancy, pools, clock, metrics);
 
         assertThat(purger.purge()).isZero();
         clock.moveTo(hold.expiresAt());
         assertThat(purger.purge()).isOne();
         assertThat(pools.storedHolds()).isZero();
+        assertThat(counted("quantity", "expired")).isEqualTo(1);
+    }
+    /** İş sayacı (ADR-0061): tür quantity; açılan, bırakılan, satılan. */
+    @Test
+    void holdsAreCountedByOutcome() {
+        QuantityHold released = service.hold(event.id(), SAHA, 1, AYSE);
+        service.release(event.id(), SAHA, released.id(), AYSE);
+        QuantityHold sold = service.hold(event.id(), SAHA, 2, AYSE);
+        service.confirm(event.id(), SAHA, sold.id(), AYSE.userId(), "booking-service");
+
+        assertThat(counted("quantity", "created")).isEqualTo(2);
+        assertThat(counted("quantity", "released")).isEqualTo(1);
+        assertThat(counted("quantity", "confirmed")).isEqualTo(1);
+    }
+
+    long counted(String kind, String outcome) {
+        Attributes expected = Attributes.of(HoldMetrics.KIND, kind, HoldMetrics.OUTCOME, outcome);
+        return reader.collectAllMetrics().stream()
+                .filter(metric -> metric.getName().equals(HoldMetrics.INSTRUMENT))
+                .flatMap(metric -> metric.getLongSumData().getPoints().stream())
+                .filter(point -> point.getAttributes().equals(expected))
+                .mapToLong(point -> point.getValue())
+                .sum();
     }
 }

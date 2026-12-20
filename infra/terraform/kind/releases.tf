@@ -58,8 +58,10 @@ resource "helm_release" "infra" {
     redis    = { startScript = file("${local.root}/infra/redis/start.sh") }
     keycloak = { realm = file("${local.root}/infra/keycloak/reservation-realm.json") }
     otel = {
-      collectorConfig = file("${local.root}/infra/otel/collector.yaml")
-      lokiConfig      = file("${local.root}/infra/lgtm/loki-config.yaml")
+      collectorConfig  = file("${local.root}/infra/otel/collector.yaml")
+      lokiConfig       = file("${local.root}/infra/lgtm/loki-config.yaml")
+      prometheusConfig = file("${local.root}/infra/lgtm/prometheus.yaml")
+      prometheusRules  = file("${local.root}/infra/lgtm/rules/reservation.yaml")
     }
     chartDigest = local.chart_digest.infra
   })]

@@ -85,6 +85,11 @@ run "external_images_come_from_the_infra_chart" {
     condition     = yamldecode(helm_release.infra.values[0]).otel.collectorConfig == file("${local.root}/infra/otel/collector.yaml")
     error_message = "Collector'ın yapılandırması infra/otel/collector.yaml'dan okunmalı."
   }
+
+  assert {
+    condition     = yamldecode(helm_release.infra.values[0]).otel.prometheusConfig == file("${local.root}/infra/lgtm/prometheus.yaml")
+    error_message = "Prometheus'un yapılandırması infra/lgtm/prometheus.yaml'dan okunmalı (ADR-0062)."
+  }
 }
 
 run "every_secret_is_write_only" {

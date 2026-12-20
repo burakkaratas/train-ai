@@ -21,6 +21,8 @@ dependencies {
     api(libs.opentelemetry.exporter.otlp)
     implementation(libs.opentelemetry.spring.webmvc)
     implementation(libs.opentelemetry.spring.web)
+    // ADR-0062: JVM metrikleri her serviste.
+    implementation(libs.opentelemetry.runtime.telemetry)
     // ADR-0017: Bean Validation beş projede de var ve alan mesajları aynı hata kataloğundan, isteğin dilinde gelir.
     api(libs.spring.boot.starter.validation)
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
@@ -42,9 +44,13 @@ dependencies {
     compileOnly(libs.opentelemetry.jdbc)
     compileOnly(libs.opentelemetry.lettuce)
     compileOnly(libs.opentelemetry.quartz)
+    compileOnly(libs.opentelemetry.hikaricp)
+    compileOnly(libs.hikaricp)
     testImplementation(libs.opentelemetry.jdbc)
     testImplementation(libs.opentelemetry.lettuce)
     testImplementation(libs.opentelemetry.quartz)
+    testImplementation(libs.opentelemetry.hikaricp)
+    testImplementation(libs.hikaricp)
 
     testImplementation(libs.spring.boot.starter.webmvc)
     // Katalog birim testleri DataAccessException'ı tanımalı. Starter değil: Boot'un DataSource auto-configuration'ı
@@ -111,6 +117,7 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.opentelemetry.jdbc)
         implementation(libs.opentelemetry.lettuce)
         implementation(libs.opentelemetry.quartz)
+        implementation(libs.opentelemetry.hikaricp)
     }
 }
 

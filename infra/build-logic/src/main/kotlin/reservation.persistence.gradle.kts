@@ -32,6 +32,8 @@ dependencies {
     runtimeOnly(library("opentelemetry-jdbc"))
     // Quartz işi span'i (ADR-0061): işin çalışması bir iz, sorguları çocuk span (ADR-0056'da işler izde yoktu).
     runtimeOnly(library("opentelemetry-quartz"))
+    // ADR-0062: HikariCP havuz metrikleri (db.client.connection.*), platform her HikariDataSource'a takar.
+    runtimeOnly(library("opentelemetry-hikaricp"))
 }
 
 testing.suites.named<JvmTestSuite>("integrationTest") {

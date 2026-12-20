@@ -121,6 +121,15 @@ public final class ReservationTracingAutoConfiguration {
         return registration;
     }
 
+    /** RouterFunction rotaları ({@link RouterFunctionRouteFilter}): izleme filtresinin içinde, zincirin en sonunda. */
+    @Bean
+    FilterRegistrationBean<RouterFunctionRouteFilter> reservationRouterFunctionRouteFilter() {
+        var registration = new FilterRegistrationBean<>(new RouterFunctionRouteFilter());
+        registration.setName("reservationRouterFunctionRouteFilter");
+        registration.setOrder(Ordered.LOWEST_PRECEDENCE);
+        return registration;
+    }
+
     @Bean
     RestClientCustomizer reservationTracingRestClientCustomizer(OpenTelemetry openTelemetry) {
         return builder -> builder.requestInterceptor(

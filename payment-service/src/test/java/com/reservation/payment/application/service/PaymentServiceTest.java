@@ -11,6 +11,10 @@ import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.metrics.SdkMeterProvider;
+import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -38,8 +42,13 @@ class PaymentServiceTest {
 
     final Payments payments = new Payments();
     final Provider provider = new Provider();
-    final PaymentService service =
-            new PaymentService(payments, provider, Clock.fixed(NOW, ZoneOffset.UTC), STALE_AFTER);
+    final InMemoryMetricReader reader = InMemoryMetricReader.create();
+    final OpenTelemetrySdk openTelemetry = OpenTelemetrySdk.builder()
+            .setMeterProvider(
+                    SdkMeterProvider.builder().registerMetricReader(reader).build())
+            .build();
+    final PaymentService service = new PaymentService(
+            payments, provider, Clock.fixed(NOW, ZoneOffset.UTC), STALE_AFTER, new PaymentMetrics(openTelemetry));
 
     @Test
     void theMoneyIsCapturedAndRecorded() {
@@ -402,5 +411,34 @@ class PaymentServiceTest {
             }
             refunded.add(reference);
         }
+    }
+    /** İş sayacı (ADR-0061): sonuç ve reddin nedeni; tekrarlanan iade sayılmaz. */
+    @Test
+    void paymentsAreCountedByResultAndReason() {
+        Payment captured = service.pay(UUID.randomUUID(), AYSE, ORHAN, PRICE, "card");
+        service.refund(captured.id());
+        service.refund(captured.id());
+        provider.decline = "INSUFFICIENT_FUNDS";
+        service.pay(UUID.randomUUID(), AYSE, ORHAN, PRICE, "card");
+        provider.decline = null;
+        provider.unreachable = true;
+        assertThatThrownBy(() -> service.pay(UUID.randomUUID(), AYSE, ORHAN, PRICE, "card"))
+                .isInstanceOf(ApiCallException.class);
+        provider.unreachable = false;
+
+        assertThat(counted("captured", PaymentMetrics.NO_REASON)).isEqualTo(1);
+        assertThat(counted("refunded", PaymentMetrics.NO_REASON)).isEqualTo(1);
+        assertThat(counted("declined", "INSUFFICIENT_FUNDS")).isEqualTo(1);
+        assertThat(counted("failed", PaymentMetrics.NO_REASON)).isEqualTo(1);
+    }
+
+    long counted(String result, String reason) {
+        Attributes expected = Attributes.of(PaymentMetrics.RESULT, result, PaymentMetrics.REASON, reason);
+        return reader.collectAllMetrics().stream()
+                .filter(metric -> metric.getName().equals(PaymentMetrics.INSTRUMENT))
+                .flatMap(metric -> metric.getLongSumData().getPoints().stream())
+                .filter(point -> point.getAttributes().equals(expected))
+                .mapToLong(point -> point.getValue())
+                .sum();
     }
 }

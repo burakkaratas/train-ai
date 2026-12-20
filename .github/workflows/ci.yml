@@ -314,6 +314,10 @@ jobs:
       - name: Collector maskeleme testi
         run: infra/otel/redaction-test.sh
 
+      # Prometheus yapılandırması ve uyarı kuralları (ADR-0062): promtool, imajdaki Prometheus sürümüyle (otel-lgtm 0.44.0).
+      - name: Prometheus yapılandırması
+        run: infra/lgtm/validate.sh
+
       # Depo: chart'lar test ortamının değerleriyle render edilir (config.yaml); bağımlılıklar bir önceki adımda.
       - name: Trivy yapılandırma ve sır taraması
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -489,15 +493,17 @@ jobs:
           terraform apply -input=false -no-color kind.tfplan
           echo "Cluster ve sistem $(( $(date +%s) - start )) saniyede hazır" >> "$GITHUB_STEP_SUMMARY"
 
-      # Tempo'nun API'si cluster dışına açık değil: smoke'un iz denetimi için port-forward (ADR-0056).
+      # Tempo'nun ve Prometheus'un API'si cluster dışına açık değil: smoke'un iz ve metrik denetimleri için port-forward
+      # (ADR-0056, ADR-0062).
       - name: Smoke test
         # kind'da log toplayıcı yok (Collector DaemonSet'i step-05.10'un values'una, ADR-0059): Loki denetimi atlanır.
         env:
           LOKI_URL: ""
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
-          trap 'kill %1' EXIT
-          for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && break; sleep 1; done
+          kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &
+          trap 'kill %1 %2' EXIT
+          for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && curl -sf http://localhost:9090/-/ready > /dev/null && break; sleep 1; done
           infra/smoke/smoke.sh
 
       - name: Kesinti testi

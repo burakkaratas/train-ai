@@ -107,6 +107,11 @@ opentelemetry-jdbc = { module = "io.opentelemetry.instrumentation:opentelemetry-
 opentelemetry-lettuce = { module = "io.opentelemetry.instrumentation:opentelemetry-lettuce-5.1" }
 # Quartz işi span'i (JobListener). Quartz olan serviste reservation.persistence.
 opentelemetry-quartz = { module = "io.opentelemetry.instrumentation:opentelemetry-quartz-2.0" }
+# ADR-0062: JVM metrikleri (bellek, GC, thread, CPU, sınıf; JMX) ve HikariCP havuz metrikleri (db.client.connection.*).
+opentelemetry-runtime-telemetry = { module = "io.opentelemetry.instrumentation:opentelemetry-runtime-telemetry" }
+opentelemetry-hikaricp = { module = "io.opentelemetry.instrumentation:opentelemetry-hikaricp-3.0" }
+# HikariCP sürümü Boot BOM'undan; platformda yalnızca derleme için (havuz metrik kancası, ADR-0062).
+hikaricp = { module = "com.zaxxer:HikariCP" }
 
 # --- Veritabanı (ADR-0022, sürüm BOM'dan gelir) ---
 # JDBC, HikariCP bağlantı havuzu, DataSource sağlık denetimi. Servislerde data-jpa starter'ı bunu da getirir; integrationTest

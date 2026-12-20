@@ -215,10 +215,16 @@ services:
       - "127.0.0.1:3000:3000"
       - "127.0.0.1:3100:3100"
       - "127.0.0.1:3200:3200"
+      # Prometheus arayüzü ve API'si (ADR-0062): smoke ve "kendin dene".
+      - "127.0.0.1:9090:9090"
     volumes:
       # Loki: üç etiket ve saklama (ADR-0059); imajın dosyasının üstüne. Helm aynı dosyayı ConfigMap ile bağlar.
       - ./lgtm/loki-config.yaml:/otel-lgtm/loki-config.yaml:ro
-      # Grafana: "Reservation: hatalar" panosu provisioning ile.
+      # Prometheus (ADR-0062): yapılandırma (scrape yok, OTLP alıcısı) ve uyarı kuralları; imajın dosyasının üstüne. Helm aynı
+      # dosyaları ConfigMap ile bağlar.
+      - ./lgtm/prometheus.yaml:/otel-lgtm/prometheus.yaml:ro
+      - ./lgtm/rules:/otel-lgtm/rules:ro
+      # Grafana: "Reservation: ..." panoları (hatalar, servisler, JVM, veritabanı, iş metrikleri) provisioning ile.
       - ./lgtm/grafana/provisioning/dashboards/reservation.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/reservation.yaml:ro
       - ./lgtm/grafana/dashboards:/otel-lgtm/grafana/dashboards/reservation:ro
     healthcheck:

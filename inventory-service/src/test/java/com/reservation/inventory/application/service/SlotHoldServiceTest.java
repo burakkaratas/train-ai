@@ -30,6 +30,10 @@ import com.reservation.inventory.domain.SlotStatus;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.SystemException;
 import com.reservation.platform.error.ValidationException;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.metrics.SdkMeterProvider;
+import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -58,6 +62,12 @@ class SlotHoldServiceTest {
     final InMemoryResourceOccupancy occupancy = new InMemoryResourceOccupancy(events);
     final InMemoryEventSlotRepository eventSlots = new InMemoryEventSlotRepository(resources);
     final InMemorySlotHoldStore store = new InMemorySlotHoldStore(clock);
+    final InMemoryMetricReader reader = InMemoryMetricReader.create();
+    final OpenTelemetrySdk openTelemetry = OpenTelemetrySdk.builder()
+            .setMeterProvider(
+                    SdkMeterProvider.builder().registerMetricReader(reader).build())
+            .build();
+    final HoldMetrics metrics = new HoldMetrics(openTelemetry);
     final EventService eventService = new EventService(
             events,
             resources,
@@ -67,8 +77,8 @@ class SlotHoldServiceTest {
             store,
             event -> {},
             clock);
-    final SlotHoldService service =
-            new SlotHoldService(events, eventSlots, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)));
+    final SlotHoldService service = new SlotHoldService(
+            events, eventSlots, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
 
     Event event;
 
@@ -579,5 +589,28 @@ class SlotHoldServiceTest {
         public Clock withZone(ZoneId zone) {
             return this;
         }
+    }
+    /** İş sayacı (ADR-0061): tür slot; açılan, bırakılan, satılan. Tekrarlanan onay sayılmaz. */
+    @Test
+    void holdsAreCountedByOutcome() {
+        SlotHold released = service.hold(event.id(), List.of(slot(0)), AYSE);
+        service.release(event.id(), released.id(), AYSE);
+        SlotHold sold = service.hold(event.id(), List.of(slot(1)), AYSE);
+        service.confirm(event.id(), sold.id(), AYSE.userId(), "booking-service");
+        service.confirm(event.id(), sold.id(), AYSE.userId(), "booking-service");
+
+        assertThat(counted("slot", "created")).isEqualTo(2);
+        assertThat(counted("slot", "released")).isEqualTo(1);
+        assertThat(counted("slot", "confirmed")).isEqualTo(1);
+    }
+
+    long counted(String kind, String outcome) {
+        Attributes expected = Attributes.of(HoldMetrics.KIND, kind, HoldMetrics.OUTCOME, outcome);
+        return reader.collectAllMetrics().stream()
+                .filter(metric -> metric.getName().equals(HoldMetrics.INSTRUMENT))
+                .flatMap(metric -> metric.getLongSumData().getPoints().stream())
+                .filter(point -> point.getAttributes().equals(expected))
+                .mapToLong(point -> point.getValue())
+                .sum();
     }
 }

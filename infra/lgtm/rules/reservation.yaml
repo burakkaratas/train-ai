@@ -1,0 +1,52 @@
+# Uyarı kuralları (ADR-0062). Alertmanager yok: durum Prometheus'un /alerts sayfasında ve Grafana'da ALERTS serisiyle
+# görünür; bildirim kanalı sonraki bir adımın işi. promtool check rules ile doğrulanır (infra/lgtm/validate.sh).
+#
+# Metrikler OTLP ile itildiği için Prometheus'ta "up" hedefi yok: servis kaybı target_info'nun yaşından (InstanceSilent)
+# ve yokluğundan (ServiceAbsent, servis adlarını bilir) türetilir.
+groups:
+  - name: reservation
+    rules:
+      - alert: InstanceSilent
+        expr: time() - timestamp(target_info{service_namespace="reservation"}) > 60
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service_name }} kopyası metrik göndermiyor: {{ $labels.instance }}"
+          description: "Kopyanın son metrik noktası bir dakikadan eski (servis kapalı ya da Collector'a ulaşamıyor)."
+      - alert: ServiceAbsent
+        expr: |
+          absent(target_info{service_name="api-gateway"}) or absent(target_info{service_name="inventory-service"})
+            or absent(target_info{service_name="booking-service"}) or absent(target_info{service_name="payment-service"})
+            or absent(target_info{service_name="notification-service"})
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Bir servisin hiç kopyası metrik göndermiyor"
+          description: "Beş servisten en az birinin target_info serisi beş dakikadır yok (staleness süresi dolunca absent() görür)."
+      - alert: HighServerErrorRate
+        expr: |
+          sum by (service_name) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            / sum by (service_name) (rate(http_server_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service_name }} 5xx oranı %5'in üstünde"
+          description: "Son 5 dakikada isteklerin {{ $value | humanizePercentage }} kadarı 5xx döndü (ADR-0060: her 5xx bir ERROR satırı)."
+      - alert: JobFailed
+        expr: increase(reservation_job_duration_seconds_count{job_outcome="failure"}[15m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service_name }}: {{ $labels.job_name }} işi düştü"
+          description: "Quartz işi son 15 dakikada en az bir kez exception ile bitti (ADR-0044)."
+      - alert: ConnectionPoolSaturated
+        expr: db_client_connection_pending_requests{service_namespace="reservation"} > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service_name }} bağlantı havuzunda bekleyen istek var"
+          description: "HikariCP havuzu iki dakikadır dolu: istekler bağlantı bekliyor ({{ $labels.db_client_connection_pool_name }})."

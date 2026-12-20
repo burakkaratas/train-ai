@@ -20,6 +20,10 @@ import com.reservation.booking.domain.Money;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.PlatformErrorCodes;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.metrics.SdkMeterProvider;
+import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -30,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -56,7 +61,13 @@ class BookingServiceTest {
     final FakePayments payments = new FakePayments();
     final Expiries expiries = new Expiries();
     final MovableClock clock = new MovableClock();
-    final BookingService service = new BookingService(bookings, inventory, payments, expiries, EXPIRY, clock);
+    final InMemoryMetricReader reader = InMemoryMetricReader.create();
+    final OpenTelemetrySdk openTelemetry = OpenTelemetrySdk.builder()
+            .setMeterProvider(
+                    SdkMeterProvider.builder().registerMetricReader(reader).build())
+            .build();
+    final BookingService service = new BookingService(
+            bookings, inventory, payments, expiries, EXPIRY, clock, new BookingMetrics(openTelemetry));
 
     @Test
     void aHoldIsBookedAtItsQuote() {
@@ -658,5 +669,35 @@ class BookingServiceTest {
         public Instant instant() {
             return now;
         }
+    }
+    /** İş sayacı (ADR-0061): tür ve durum; tekrarlanan istek yeni rezervasyon saymaz. */
+    @Test
+    void bookingsAreCountedByKindAndStatus() {
+        HoldRef hold = inventory.held(AYSE);
+        String kind = hold.kind().name().toLowerCase(Locale.ROOT);
+        Booking paid = service.place(hold, AYSE).booking();
+        service.place(hold, AYSE);
+        service.pay(paid.id(), AYSE, "card", "k1");
+        Booking failing = service.place(inventory.held(AYSE), AYSE).booking();
+        inventory.rejectSale = () -> Booking.holdNotFound(failing.hold());
+        assertThat(service.pay(failing.id(), AYSE, "card", "k2").status()).isEqualTo(BookingStatus.FAILED);
+        Booking expiring = service.place(inventory.held(AYSE), AYSE).booking();
+        clock.now = expiring.expiresAt().plus(EXPIRY.grace());
+        service.expire(expiring.id());
+
+        assertThat(counted(kind, "created")).isEqualTo(3);
+        assertThat(counted(kind, "confirmed")).isEqualTo(1);
+        assertThat(counted(kind, "failed")).isEqualTo(1);
+        assertThat(counted(kind, "expired")).isEqualTo(1);
+    }
+
+    long counted(String kind, String status) {
+        Attributes expected = Attributes.of(BookingMetrics.KIND, kind, BookingMetrics.OUTCOME, status);
+        return reader.collectAllMetrics().stream()
+                .filter(metric -> metric.getName().equals(BookingMetrics.INSTRUMENT))
+                .flatMap(metric -> metric.getLongSumData().getPoints().stream())
+                .filter(point -> point.getAttributes().equals(expected))
+                .mapToLong(point -> point.getValue())
+                .sum();
     }
 }

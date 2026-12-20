@@ -32,5 +32,9 @@ otel:
   collectorConfig: ""
   # Loki'nin yapılandırması (ADR-0059: etiketler, saklama), --set-file ile: infra/lgtm/loki-config.yaml
   lokiConfig: ""
+  # Prometheus'un yapılandırması ve uyarı kuralları (ADR-0062; scrape yok, OTLP alıcısı), --set-file ile:
+  # infra/lgtm/prometheus.yaml, infra/lgtm/rules/reservation.yaml
+  prometheusConfig: ""
+  prometheusRules: ""
   # Grafana'nın yerel yöneticisi (anonim erişim kapalı, ADR-0059). Yalnızca dev ve test; Keycloak girişi kind'da yok.
   grafanaAdminPassword: admin

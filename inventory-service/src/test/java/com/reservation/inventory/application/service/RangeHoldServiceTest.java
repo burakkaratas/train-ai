@@ -28,6 +28,10 @@ import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotRow;
 import com.reservation.inventory.domain.TimeRange;
 import com.reservation.platform.error.BusinessException.Reason;
+import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.metrics.SdkMeterProvider;
+import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -49,11 +53,17 @@ class RangeHoldServiceTest {
     final InMemoryResourceRepository resources = new InMemoryResourceRepository();
     final InMemoryEventRepository events = new InMemoryEventRepository();
     final InMemoryResourceOccupancy occupancy = new InMemoryResourceOccupancy(events);
+    final InMemoryMetricReader reader = InMemoryMetricReader.create();
+    final OpenTelemetrySdk openTelemetry = OpenTelemetrySdk.builder()
+            .setMeterProvider(
+                    SdkMeterProvider.builder().registerMetricReader(reader).build())
+            .build();
+    final HoldMetrics metrics = new HoldMetrics(openTelemetry);
     final ResourceService resourceService = new ResourceService(resources, occupancy, clock);
     final RangeHoldService service =
-            new RangeHoldService(resources, occupancy, clock, new HoldProperties(TTL, Duration.ofMinutes(5)));
+            new RangeHoldService(resources, occupancy, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
     final ExpiredHoldService purger =
-            new ExpiredHoldService(occupancy, new InMemoryEventPoolRepository(resources), clock);
+            new ExpiredHoldService(occupancy, new InMemoryEventPoolRepository(resources), clock, metrics);
 
     /** Slotsuz oda: 30 dakikalık adım, 1-8 saat, saati 400 TRY, 15 dakika hazırlık. */
     final Resource room = resourceService.define(
@@ -281,5 +291,31 @@ class RangeHoldServiceTest {
         assertRejected(() -> service.quote(room.id(), hold.id(), AYSE.userId()), Reason.NOT_FOUND, "INV-BUS-0012");
         clock.moveTo(NOW.plus(TTL));
         assertRejected(() -> service.quote(room.id(), expiring.id(), AYSE.userId()), Reason.NOT_FOUND, "INV-BUS-0012");
+    }
+    /** İş sayacı (ADR-0061): tür range; açılan, bırakılan, satılan, süresi dolan. */
+    @Test
+    void holdsAreCountedByOutcome() {
+        RangeHold released = service.hold(room.id(), at(8, 9), AYSE);
+        service.release(room.id(), released.id(), AYSE);
+        RangeHold sold = service.hold(room.id(), at(10, 11), AYSE);
+        service.confirm(room.id(), sold.id(), AYSE.userId(), "booking-service");
+        RangeHold expiring = service.hold(room.id(), at(12, 13), AYSE);
+        clock.moveTo(expiring.expiresAt());
+        assertThat(purger.purge()).isOne();
+
+        assertThat(counted("range", "created")).isEqualTo(3);
+        assertThat(counted("range", "released")).isEqualTo(1);
+        assertThat(counted("range", "confirmed")).isEqualTo(1);
+        assertThat(counted("range", "expired")).isEqualTo(1);
+    }
+
+    long counted(String kind, String outcome) {
+        Attributes expected = Attributes.of(HoldMetrics.KIND, kind, HoldMetrics.OUTCOME, outcome);
+        return reader.collectAllMetrics().stream()
+                .filter(metric -> metric.getName().equals(HoldMetrics.INSTRUMENT))
+                .flatMap(metric -> metric.getLongSumData().getPoints().stream())
+                .filter(point -> point.getAttributes().equals(expected))
+                .mapToLong(point -> point.getValue())
+                .sum();
     }
 }

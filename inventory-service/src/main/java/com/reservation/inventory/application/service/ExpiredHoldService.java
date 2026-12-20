@@ -18,16 +18,22 @@ class ExpiredHoldService implements ExpiredHolds {
     private final ResourceOccupancy occupancy;
     private final EventPoolRepository pools;
     private final Clock clock;
+    private final HoldMetrics metrics;
 
-    ExpiredHoldService(ResourceOccupancy occupancy, EventPoolRepository pools, Clock clock) {
+    ExpiredHoldService(ResourceOccupancy occupancy, EventPoolRepository pools, Clock clock, HoldMetrics metrics) {
         this.occupancy = occupancy;
         this.pools = pools;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @Override
     public int purge() {
         Instant now = clock.instant();
-        return occupancy.purgeExpiredHolds(now) + pools.purgeExpiredHolds(now);
+        int ranges = occupancy.purgeExpiredHolds(now);
+        int quantities = pools.purgeExpiredHolds(now);
+        metrics.expired(HoldMetrics.Kind.RANGE, ranges);
+        metrics.expired(HoldMetrics.Kind.QUANTITY, quantities);
+        return ranges + quantities;
     }
 }

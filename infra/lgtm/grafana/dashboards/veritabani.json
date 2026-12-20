@@ -1,0 +1,94 @@
+{
+  "uid": "reservation-veritabani",
+  "title": "Reservation: veritabanı",
+  "description": "JDBC sorgu süreleri (db.client.operation.duration, OpenTelemetry JDBC enstrümantasyonu) ve HikariCP havuzu (db.client.connection.*) (ADR-0062). Redis komut süreleri aynı histogramdan (db.system.name=redis, Lettuce enstrümantasyonu).",
+  "tags": ["reservation", "metrikler", "veritabani"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Servis",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": { "query": "label_values(db_client_connection_limit, service_name)", "refId": "A" },
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".+",
+        "current": { "text": "All", "value": "$__all" }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Sorgu / s, servis ve işleme göre",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [ { "refId": "A", "expr": "sum by (service_name, db_operation_name) (rate(db_client_operation_duration_seconds_count{service_name=~\"$service\", db_system_name=\"postgresql\"}[$__rate_interval]))", "legendFormat": "{{service_name}} {{db_operation_name}}" } ],
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Sorgu süresi p95 / p99 (exemplar: Tempo)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.95, sum by (le, service_name) (rate(db_client_operation_duration_seconds_bucket{service_name=~\"$service\", db_system_name=\"postgresql\"}[$__rate_interval])))", "legendFormat": "p95 {{service_name}}", "exemplar": true },
+        { "refId": "B", "expr": "histogram_quantile(0.99, sum by (le, service_name) (rate(db_client_operation_duration_seconds_bucket{service_name=~\"$service\", db_system_name=\"postgresql\"}[$__rate_interval])))", "legendFormat": "p99 {{service_name}}", "exemplar": true }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Havuz: bağlantılar durumlara göre ve üst sınır",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (service_name, state) (db_client_connection_count{service_name=~\"$service\"})", "legendFormat": "{{service_name}} {{state}}" },
+        { "refId": "B", "expr": "max by (service_name) (db_client_connection_limit{service_name=~\"$service\"})", "legendFormat": "sınır {{service_name}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 }, "overrides": [ { "matcher": { "id": "byRegexp", "options": "sınır.*" }, "properties": [ { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } } ] } ] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 4, "type": "timeseries", "title": "Havuz: bekleyen istek ve zaman aşımı / dk",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (service_name) (db_client_connection_pending_requests{service_name=~\"$service\"})", "legendFormat": "bekleyen {{service_name}}" },
+        { "refId": "B", "expr": "sum by (service_name) (rate(db_client_connection_timeouts_total{service_name=~\"$service\"}[$__rate_interval])) * 60", "legendFormat": "zaman aşımı/dk {{service_name}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] }, "custom": { "thresholdsStyle": { "mode": "line" } } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 5, "type": "timeseries", "title": "Bağlantı alma süresi p99 ve kullanım süresi p99",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.99, sum by (le, service_name) (rate(db_client_connection_wait_time_seconds_bucket{service_name=~\"$service\"}[$__rate_interval])))", "legendFormat": "bekleme p99 {{service_name}}" },
+        { "refId": "B", "expr": "histogram_quantile(0.99, sum by (le, service_name) (rate(db_client_connection_use_time_seconds_bucket{service_name=~\"$service\"}[$__rate_interval])))", "legendFormat": "kullanım p99 {{service_name}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Redis: komut / s ve p99 (Lettuce, db.system.name=redis)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (service_name, db_operation_name) (rate(db_client_operation_duration_seconds_count{service_name=~\"$service\", db_system_name=\"redis\"}[$__rate_interval]))", "legendFormat": "{{service_name}} {{db_operation_name}}" },
+        { "refId": "B", "expr": "histogram_quantile(0.99, sum by (le, service_name) (rate(db_client_operation_duration_seconds_bucket{service_name=~\"$service\", db_system_name=\"redis\"}[$__rate_interval])))", "legendFormat": "p99 {{service_name}}", "exemplar": true }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [ { "matcher": { "id": "byRegexp", "options": "p99.*" }, "properties": [ { "id": "unit", "value": "s" }, { "id": "custom.axisPlacement", "value": "right" } ] } ] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    }
+  ]
+}

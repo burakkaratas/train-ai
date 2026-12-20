@@ -19,6 +19,7 @@ import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotId;
 import com.reservation.inventory.domain.SlotRow;
+import io.opentelemetry.api.OpenTelemetry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -50,8 +51,10 @@ class CancelledEventHoldServiceTest {
     final EventService eventService =
             new EventService(events, resources, eventSlots, pools, occupancy, slotStore, applicationEvents::add, clock);
     final HoldProperties properties = new HoldProperties(TTL, Duration.ofMinutes(5));
-    final SlotHoldService slotHolds = new SlotHoldService(events, eventSlots, slotStore, clock, properties);
-    final QuantityHoldService quantityHolds = new QuantityHoldService(events, pools, quantityStore, clock, properties);
+    final HoldMetrics metrics = new HoldMetrics(OpenTelemetry.noop());
+    final SlotHoldService slotHolds = new SlotHoldService(events, eventSlots, slotStore, clock, properties, metrics);
+    final QuantityHoldService quantityHolds =
+            new QuantityHoldService(events, pools, quantityStore, clock, properties, metrics);
     final CancelledEventHoldService service = new CancelledEventHoldService(events, slotStore, quantityStore);
 
     Event cancelled;

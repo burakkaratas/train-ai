@@ -50,16 +50,19 @@ class PaymentService implements PaymentCommands, PaymentQueries {
     private final PaymentProvider provider;
     private final Clock clock;
     private final Duration staleAfter;
+    private final PaymentMetrics metrics;
 
     PaymentService(
             PaymentRepository payments,
             PaymentProvider provider,
             Clock clock,
-            @Value("${payment.pending.stale-after:1m}") Duration staleAfter) {
+            @Value("${payment.pending.stale-after:1m}") Duration staleAfter,
+            PaymentMetrics metrics) {
         this.payments = payments;
         this.provider = provider;
         this.clock = clock;
         this.staleAfter = staleAfter;
+        this.metrics = metrics;
     }
 
     @Override
@@ -74,7 +77,7 @@ class PaymentService implements PaymentCommands, PaymentQueries {
             charge = provider.charge(pending.id(), amount, method);
         } catch (RuntimeException unreachable) {
             // Para alınmadı: ödeme etkin değil, rezervasyon yeni bir ödemeyle yeniden denenebilir.
-            payments.update(pending.failed(clock.instant()), PaymentStatus.PENDING);
+            payments.update(failed(pending, clock.instant()), PaymentStatus.PENDING);
             throw unreachable;
         }
         Payment done = settled(pending, charge, clock.instant());
@@ -103,6 +106,7 @@ class PaymentService implements PaymentCommands, PaymentQueries {
             payments.update(payment, PaymentStatus.REFUNDED);
             throw unreachable;
         }
+        metrics.refunded();
         return refunded;
     }
 
@@ -112,7 +116,7 @@ class PaymentService implements PaymentCommands, PaymentQueries {
         for (Payment pending : payments.findPendingCreatedBefore(clock.instant().minus(staleAfter), BATCH)) {
             Optional<Charge> charge = provider.lookup(pending.id());
             Instant now = clock.instant();
-            Payment done = charge.map(seen -> settled(pending, seen, now)).orElseGet(() -> pending.failed(now));
+            Payment done = charge.map(seen -> settled(pending, seen, now)).orElseGet(() -> failed(pending, now));
             // Bu arada ödemeyi isteğin kendisi kapattıysa (koşullu güncelleme) ona dokunulmaz.
             if (payments.update(done, PaymentStatus.PENDING)) {
                 closed++;
@@ -121,11 +125,23 @@ class PaymentService implements PaymentCommands, PaymentQueries {
         return closed;
     }
 
-    private static Payment settled(Payment pending, Charge charge, Instant now) {
+    private Payment settled(Payment pending, Charge charge, Instant now) {
         return switch (charge) {
-            case Captured captured -> pending.captured(captured.reference(), now);
-            case Declined declined -> pending.declined(declined.reason(), now);
+            case Captured captured -> {
+                metrics.captured();
+                yield pending.captured(captured.reference(), now);
+            }
+            case Declined declined -> {
+                metrics.declined(declined.reason());
+                yield pending.declined(declined.reason(), now);
+            }
         };
+    }
+
+    /** Sağlayıcıya ulaşılamadı ya da takılı ödeme orada yok: para alınmadı. */
+    private Payment failed(Payment pending, Instant now) {
+        metrics.failed();
+        return pending.failed(now);
     }
 
     @Override

@@ -67,18 +67,21 @@ class SlotHoldService implements SlotHoldCommands {
     private final SlotHoldStore store;
     private final Clock clock;
     private final Duration ttl;
+    private final HoldMetrics metrics;
 
     SlotHoldService(
             EventRepository events,
             EventSlotRepository eventSlots,
             SlotHoldStore store,
             Clock clock,
-            HoldProperties properties) {
+            HoldProperties properties,
+            HoldMetrics metrics) {
         this.events = events;
         this.eventSlots = eventSlots;
         this.store = store;
         this.clock = clock;
         this.ttl = properties.ttl();
+        this.metrics = metrics;
     }
 
     /**
@@ -92,11 +95,13 @@ class SlotHoldService implements SlotHoldCommands {
         event.requireHoldable(now);
         SlotHold hold = SlotHold.place(HoldId.newId(now.toEpochMilli()), event, requester, slots, now, ttl);
         requireAvailable(hold, eventSlots.findByIds(eventId, hold.slots(), now));
-        return switch (store.hold(hold)) {
+        SlotHold placed = switch (store.hold(hold)) {
             case Held held -> hold;
             case Taken taken -> throw taken(taken.slots());
             case Unavailable unavailable -> holdInDatabase(hold, now);
         };
+        metrics.created(HoldMetrics.Kind.SLOT);
+        return placed;
     }
 
     @Override
@@ -111,6 +116,7 @@ class SlotHoldService implements SlotHoldCommands {
             case Missing missing -> releaseInDatabase(eventId, id, requester, now, false);
             case Unavailable unavailable -> releaseInDatabase(eventId, id, requester, now, true);
         }
+        metrics.released(HoldMetrics.Kind.SLOT);
     }
 
     /**
@@ -139,7 +145,10 @@ class SlotHoldService implements SlotHoldCommands {
         event.requireSellable();
         SlotSale sale = SlotSale.of(hold, event, eventSlots.findByIds(eventId, hold.slots(), now), soldBy, now);
         switch (eventSlots.sell(sale, now)) {
-            case SOLD -> store.release(hold);
+            case SOLD -> {
+                store.release(hold);
+                metrics.confirmed(HoldMetrics.Kind.SLOT);
+            }
             case ALREADY_SOLD -> LOG.info("Hold {} was sold by a concurrent confirmation", id);
             case LOST -> throw taken(hold.slots());
         }

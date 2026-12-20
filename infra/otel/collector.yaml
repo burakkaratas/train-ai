@@ -180,6 +180,10 @@ service:
       receivers: [file_log/docker]
       processors: [memory_limiter, transform/logs, redaction/logs, batch]
       exporters: [otlphttp/lgtm]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/lgtm]
   telemetry:
     logs:
       level: info

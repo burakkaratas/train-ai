@@ -56,18 +56,21 @@ class QuantityHoldService implements QuantityHoldCommands {
     private final QuantityHoldStore store;
     private final Clock clock;
     private final Duration ttl;
+    private final HoldMetrics metrics;
 
     QuantityHoldService(
             EventRepository events,
             EventPoolRepository pools,
             QuantityHoldStore store,
             Clock clock,
-            HoldProperties properties) {
+            HoldProperties properties,
+            HoldMetrics metrics) {
         this.events = events;
         this.pools = pools;
         this.store = store;
         this.clock = clock;
         this.ttl = properties.ttl();
+        this.metrics = metrics;
     }
 
     /** Sıra: etkinlik (404, 409), adet (400), bölüm (400, 409), tablodaki boş yer, sonra Redis. */
@@ -82,11 +85,13 @@ class QuantityHoldService implements QuantityHoldCommands {
         if (quantity > limit) {
             throw full(quantity, limit);
         }
-        return switch (store.hold(hold, limit)) {
+        QuantityHold placed = switch (store.hold(hold, limit)) {
             case Held held -> hold;
             case Full full -> throw full(quantity, full.available());
             case Unavailable unavailable -> holdInDatabase(hold, now);
         };
+        metrics.created(HoldMetrics.Kind.QUANTITY);
+        return placed;
     }
 
     @Override
@@ -101,6 +106,7 @@ class QuantityHoldService implements QuantityHoldCommands {
             case Missing missing -> releaseInDatabase(eventId, section, id, requester, now, false);
             case Unavailable unavailable -> releaseInDatabase(eventId, section, id, requester, now, true);
         }
+        metrics.released(HoldMetrics.Kind.QUANTITY);
     }
 
     @Override
@@ -145,7 +151,10 @@ class QuantityHoldService implements QuantityHoldCommands {
         event.requireSellable();
         QuantitySale sale = QuantitySale.of(hold, event, soldBy, now);
         switch (pools.sell(sale, now)) {
-            case SOLD -> store.release(hold);
+            case SOLD -> {
+                store.release(hold);
+                metrics.confirmed(HoldMetrics.Kind.QUANTITY);
+            }
             case ALREADY_SOLD -> LOG.info("Hold {} was sold by a concurrent confirmation", id);
             case LOST -> throw new BusinessException(Reason.CONFLICT, "INV-BUS-0020", hold.quantity(), section);
         }

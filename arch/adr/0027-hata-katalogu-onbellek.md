@@ -212,6 +212,10 @@ ClasspathErrorCatalog (dosyalar)
 * **Güncelleme (2026-12-20, [ADR-0061](0061-opentelemetry-sdk-micrometer-kaldirma.md)):** Micrometer projeden çıktı;
   `CaffeineCacheMetrics` ve `cache.gets{cache="error-messages"}` ölçümü kalktı. İstatistikler açık kalır (`recordStats`),
   testler `cache().stats()`'ten okur; metrik olarak dışa açılması step-06.5'te OpenTelemetry `Meter` API'siyle (ADR-0062).
+* **Güncelleme (2026-12-20, [ADR-0062](0062-metrikler-opentelemetry-otlp-prometheus.md)):** ölçüm geri geldi, OpenTelemetry
+  `Meter` API'siyle: `reservation.cache.requests{cache.name="error-messages", cache.result=hit|miss}` gözlemlenen sayaç ve
+  `reservation.cache.size` gauge (`CacheMetrics`, `recordStats` istatistiklerinden); Prometheus'ta `reservation_cache_requests_total`,
+  Grafana "iş metrikleri" panosunda isabet oranı. Actuator ucu yok.
 * **İlgili kararlar:** ADR-0026 (veritabanı katmanı, yönetici API'si), ADR-0017 (güvenli düşüş), ADR-0018 (JSON loglama: yenileme hatasının uyarısı).
   Sonraki: step-04 (Redis, L2 ve pub/sub ile L1 temizleme), step-06 (ölçümlerin grafiği).
 * **Kaynaklar:**

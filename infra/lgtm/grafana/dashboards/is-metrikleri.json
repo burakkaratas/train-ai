@@ -1,0 +1,78 @@
+{
+  "uid": "reservation-is",
+  "title": "Reservation: iş metrikleri",
+  "description": "Tutmalar (inventory), rezervasyonlar (booking), ödemeler (payment), Quartz işleri ve hata kataloğu önbelleği (ADR-0062). Sayaçlar OpenTelemetry Meter API'siyle uygulama katmanında; kimlik ve tutar öznitelik değil.",
+  "tags": ["reservation", "metrikler", "is"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Tutmalar / dk, tür ve sonuca göre (reservation.holds)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [ { "refId": "A", "expr": "sum by (hold_kind, hold_outcome) (rate(reservation_holds_total[$__rate_interval])) * 60", "legendFormat": "{{hold_kind}} {{hold_outcome}}" } ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Rezervasyonlar / dk, sonuca göre (reservation.bookings)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [ { "refId": "A", "expr": "sum by (hold_kind, booking_outcome) (rate(reservation_bookings_total[$__rate_interval])) * 60", "legendFormat": "{{hold_kind}} {{booking_outcome}}" } ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "Ödemeler / dk, sonuca göre (reservation.payments)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "targets": [ { "refId": "A", "expr": "sum by (payment_result) (rate(reservation_payments_total[$__rate_interval])) * 60", "legendFormat": "{{payment_result}}" } ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [ { "matcher": { "id": "byName", "options": "declined" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } } ] }, { "matcher": { "id": "byName", "options": "failed" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] } ] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 4, "type": "piechart", "title": "Red nedenleri (seçili aralık)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "targets": [ { "refId": "A", "expr": "sum by (payment_reason) (increase(reservation_payments_total{payment_result=\"declined\"}[$__range]))", "legendFormat": "{{payment_reason}}", "instant": true } ],
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "legend": { "displayMode": "list", "placement": "right" } }
+    },
+    {
+      "id": 5, "type": "stat", "title": "Ödeme başarı oranı (seçili aralık)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "targets": [ { "refId": "A", "expr": "sum(increase(reservation_payments_total{payment_result=\"captured\"}[$__range])) / sum(increase(reservation_payments_total{payment_result=~\"captured|declined|failed\"}[$__range]))", "instant": true } ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "color": { "mode": "thresholds" }, "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "orange", "value": 0.8 }, { "color": "green", "value": 0.95 } ] } }, "overrides": [] },
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "colorMode": "background" }
+    },
+    {
+      "id": 6, "type": "timeseries", "title": "Quartz işleri: süre p99 ve düşen / saat (reservation.job.duration)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        { "refId": "A", "expr": "histogram_quantile(0.99, sum by (le, service_name, job_name) (rate(reservation_job_duration_seconds_bucket[$__rate_interval])))", "legendFormat": "p99 {{service_name}} {{job_name}}" },
+        { "refId": "B", "expr": "sum by (service_name, job_name) (increase(reservation_job_duration_seconds_count{job_outcome=\"failure\"}[1h]))", "legendFormat": "düşen/saat {{service_name}} {{job_name}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [ { "matcher": { "id": "byRegexp", "options": "düşen.*" }, "properties": [ { "id": "unit", "value": "short" }, { "id": "custom.axisPlacement", "value": "right" }, { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] } ] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 7, "type": "timeseries", "title": "Hata kataloğu önbelleği: isabet oranı ve boyut (reservation.cache.*)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (service_name) (rate(reservation_cache_requests_total{cache_result=\"hit\"}[$__rate_interval])) / sum by (service_name) (rate(reservation_cache_requests_total[$__rate_interval]))", "legendFormat": "isabet {{service_name}}" },
+        { "refId": "B", "expr": "max by (service_name) (reservation_cache_size{cache_name=\"error-messages\"})", "legendFormat": "boyut {{service_name}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 }, "overrides": [ { "matcher": { "id": "byRegexp", "options": "boyut.*" }, "properties": [ { "id": "unit", "value": "short" }, { "id": "custom.axisPlacement", "value": "right" }, { "id": "max", "value": null } ] } ] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    }
+  ]
+}

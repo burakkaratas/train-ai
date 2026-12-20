@@ -52,6 +52,7 @@ class BookingService implements BookingCommands, BookingQueries {
     private final BookingExpiries expiries;
     private final BookingExpiryProperties expiry;
     private final Clock clock;
+    private final BookingMetrics metrics;
 
     BookingService(
             BookingRepository bookings,
@@ -59,13 +60,15 @@ class BookingService implements BookingCommands, BookingQueries {
             Payments payments,
             BookingExpiries expiries,
             BookingExpiryProperties expiry,
-            Clock clock) {
+            Clock clock,
+            BookingMetrics metrics) {
         this.bookings = bookings;
         this.inventory = inventory;
         this.payments = payments;
         this.expiries = expiries;
         this.expiry = expiry;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @Override
@@ -81,6 +84,7 @@ class BookingService implements BookingCommands, BookingQueries {
         // rezervasyonu bulamaz. Tersi tetiği olmayan, hiç kapanmayan bir rezervasyon bırakabilirdi.
         expiries.schedule(booking.id(), dueAt(booking));
         if (bookings.insert(booking)) {
+            metrics.created(hold.kind());
             return new Placement(booking, true);
         }
         Booking winner = bookings.findByHold(hold.holdId()).orElseThrow(() -> Booking.holdNotFound(hold));
@@ -117,10 +121,12 @@ class BookingService implements BookingCommands, BookingQueries {
     private Booking sell(Booking booking, UUID paymentId) {
         try {
             inventory.confirm(booking.hold(), booking.customerId());
+            metrics.confirmed(booking.hold().kind());
             return booking.confirmed(paymentId);
         } catch (BusinessException rejected) {
             // İade de tekrarlanabilir; ulaşılamazsa 502 ve yeniden deneme.
             payments.refund(paymentId);
+            metrics.failed(booking.hold().kind());
             return booking.failed(paymentId);
         }
     }
@@ -158,8 +164,11 @@ class BookingService implements BookingCommands, BookingQueries {
                 expiries.schedule(id, now.plus(expiry.retry()));
                 return;
             }
-            Booking closed =
-                    payment.map(paid -> sell(booking, paid.paymentId())).orElseGet(booking::expired);
+            Booking closed = payment.map(paid -> sell(booking, paid.paymentId()))
+                    .orElseGet(() -> {
+                        metrics.expired(booking.hold().kind());
+                        return booking.expired();
+                    });
             bookings.update(closed);
         } catch (ApiCallException unreachable) {
             LOG.warn(

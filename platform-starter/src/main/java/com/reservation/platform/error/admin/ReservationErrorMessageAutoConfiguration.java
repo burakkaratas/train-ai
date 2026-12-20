@@ -13,8 +13,10 @@ import com.reservation.platform.error.catalog.RedisErrorMessageSnapshot;
 import com.reservation.platform.error.web.ReservationErrorAutoConfiguration;
 import com.reservation.platform.i18n.I18nProperties;
 import com.reservation.platform.i18n.ReservationI18nAutoConfiguration;
+import com.reservation.platform.metrics.CacheMetrics;
 import com.reservation.platform.redis.RedisNamespace;
 import com.reservation.platform.redis.RetryingSubscriptionStarter;
+import io.opentelemetry.api.OpenTelemetry;
 import java.time.Duration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -40,7 +42,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * yerini alır ({@code @ConditionalOnMissingBean}).
  *
  * <p>Tablo servis belleğinde önbelleklidir ({@link CachingErrorMessageStore}, ADR-0027). Önbellek isabet ve kaçırmayı sayar
- * ({@code recordStats}); metrik olarak dışa açılması step-06.5'in işi. Serviste Redis varsa ({@code reservation.redis},
+ * ({@code recordStats}) ve {@link CacheMetrics} ile metrik olarak dışa açılır (ADR-0062: {@code reservation.cache.requests}, {@code reservation.cache.size}). Serviste Redis varsa ({@code reservation.redis},
  * ADR-0029) kopya servis kopyaları arasında paylaşılır ve değişiklik pub/sub ile duyurulur (ADR-0030).
  */
 @AutoConfiguration(
@@ -66,6 +68,13 @@ public final class ReservationErrorMessageAutoConfiguration {
         JdbcErrorMessageStore table = new JdbcErrorMessageStore(jdbc);
         return new CachingErrorMessageStore(
                 table, shared.getIfAvailable(() -> ErrorMessageSnapshot.of(table)), properties.refresh());
+    }
+
+    /** Önbelleğin isabet, kaçırma ve boyutu metrik olarak (ADR-0062); OpenTelemetry kapalıysa ({@code management.opentelemetry.enabled=false}) yok. */
+    @Bean(destroyMethod = "close")
+    @ConditionalOnBean(OpenTelemetry.class)
+    CacheMetrics reservationErrorMessageCacheMetrics(OpenTelemetry openTelemetry, CachingErrorMessageStore store) {
+        return CacheMetrics.observe(openTelemetry, "error-messages", store.cache());
     }
 
     /** Tek katalog bean'i: dosya kataloğu onun içindedir, ayrı bir {@link ErrorCatalog} bean'i olsaydı ikisi çakışırdı. */

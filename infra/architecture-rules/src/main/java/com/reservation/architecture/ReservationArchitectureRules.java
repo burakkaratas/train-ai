@@ -406,13 +406,15 @@ public final class ReservationArchitectureRules {
 
     /**
      * Yalnızca SLF4J (ADR-0060): kod Logback'e, Log4j'ye, Commons Logging'e ve JUL'a dokunmaz; biçim ve çıktı
-     * platformun ayarıdır (ADR-0018), kütüphane değişince servis kodu değişmez. Tek istisna Boot'un JSON
-     * biçimleyicisini özelleştiren sınıf: Logback'in olay tipine bağlıdır (platformdaki hassas anahtar maskesi).
+     * platformun ayarıdır (ADR-0018), kütüphane değişince servis kodu değişmez. İki istisna, ikisi de platformda: Boot'un
+     * JSON biçimleyicisini özelleştiren sınıf (Logback'in olay tipine bağlıdır, hassas anahtar maskesi) ve Logback appender'ı
+     * olan sınıflar (log olaylarını sayan metrik, ADR-0062); ikisi de satır yazmaz, satırın çıktısını izler.
      */
     @ArchTest
     public static final ArchRule LOGGING_GOES_THROUGH_SLF4J = noClasses()
-            .that(not(
-                    assignableTo("org.springframework.boot.logging.structured.StructuredLoggingJsonMembersCustomizer")))
+            .that(not(assignableTo(
+                            "org.springframework.boot.logging.structured.StructuredLoggingJsonMembersCustomizer"))
+                    .and(not(assignableTo("ch.qos.logback.core.Appender"))))
             .should()
             .dependOnClassesThat()
             .resideInAnyPackage(

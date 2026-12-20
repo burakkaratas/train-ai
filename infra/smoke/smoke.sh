@@ -15,11 +15,14 @@
 # Log: payment'ın sahte sağlayıcı satırı (INFO, event.action=payment.charge) ödeme isteğinin içinde yazılır ve izle aynı trace.id'yi taşır (ADR-0018).
 # Betik satırı Loki'nin API'sinden (LOKI_URL) structured metadata süzgeciyle arar ve etiket sayısını denetler (ADR-0059).
 # LOKI_URL boşsa log denetimi atlanır (kind: log toplayıcı yok).
+# Metrik: Prometheus (PROMETHEUS_URL) beş servisin de kaynağını görüyor mu (target_info, OTLP ile itilir; ADR-0062), ödeme
+# sayacı ve gateway'in istek histogramı var mı, etiket adlarında kimlik yok mu. PROMETHEUS_URL boşsa atlanır.
 set -euo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8080}"
 TEMPO_URL="${TEMPO_URL-http://localhost:3200}"
 LOKI_URL="${LOKI_URL-http://localhost:3100}"
+PROMETHEUS_URL="${PROMETHEUS_URL-http://localhost:9090}"
 TOKEN_URL="${TOKEN_URL:-http://localhost:8180/realms/reservation/protocol/openid-connect/token}"
 
 RESPONSE="$(mktemp)"
@@ -179,4 +182,28 @@ if [[ -n "$LOKI_URL" ]]; then
   expect '.data | index("trace_id") == null and index("user_id") == null and index("errorCode") == null' true "trace_id, user_id, errorCode etiket değil"
 fi
 
-echo "Smoke test geçti."
+if [[ -n "$PROMETHEUS_URL" ]]; then
+  echo "Metrikler ($PROMETHEUS_URL)"
+  # promq <PromQL> -> anlık sorgunun ilk değeri (yoksa boş). İtme aralığı 15 saniye; sayaçlar bir sonraki itmede görünür:
+  # en çok 60 saniye beklenir.
+  promq() { curl -sSf -G --data-urlencode "query=$1" "$PROMETHEUS_URL/api/v1/query" 2>/dev/null | jq -r '.data.result[0].value[1] // empty'; }
+  services='count(count by (service_name) (target_info{service_namespace="reservation"}))'
+  captured='sum(reservation_payments_total{service_name="payment-service", payment_result="captured"}) > 0'
+  # Gateway'in vekil ettiği isteğin rotası RouterFunction kalıbıdır (platformun RouterFunctionRouteFilter'ı); yoksa seri {} kalır.
+  gateway='sum(http_server_request_duration_seconds_count{service_name="api-gateway", http_route=~"/api/v.*"}) > 0'
+  for _ in $(seq 1 30); do
+    [[ "$(promq "$services")" == 5 ]] && [[ -n "$(promq "$captured")" ]] && [[ -n "$(promq "$gateway")" ]] && break
+    sleep 2
+  done
+  [[ "$(promq "$services")" == 5 ]] || fail "Prometheus beş servisin kaynağını görmüyor: $(promq "$services") servis (target_info)"
+  echo "  beş servis de metrik gönderiyor (target_info)"
+  [[ -n "$(promq "$captured")" ]] || fail "reservation_payments_total{payment_result=\"captured\"} Prometheus'ta yok ya da sıfır"
+  echo "  ödeme sayacı Prometheus'ta"
+  [[ -n "$(promq "$gateway")" ]] || fail "gateway'in http_server_request_duration_seconds_count serisi rotayla (http_route=/api/v...) yok"
+  echo "  gateway'in istek histogramı rotayla Prometheus'ta"
+  # Öznitelik disiplini (ADR-0062): kullanıcı ya da kayıt kimliği etiket olamaz. service_instance_id kaynak özniteliğidir
+  # (target_info; örnek başına bir değer, pod sayısıyla sınırlı), kimlik değil.
+  bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(. != "service_instance_id") | select(test("(^|[._])(id|uuid)$"; "i") or test("(user|customer|booking|payment|hold)_?id$"; "i"))] | join(", ")')"
+  [[ -z "$bad" ]] || fail "Prometheus'ta kimlik etiketi var: $bad"
+  echo "  kimlik etiketi yok"
+fi
