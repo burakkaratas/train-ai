@@ -91,7 +91,8 @@ class StructuredLoggingIT {
     @Test
     void sensitiveKeysAreMaskedByTheFormatter(CapturedOutput output) {
         Logger log = LoggerFactory.getLogger(StructuredLoggingIT.class);
-        try (MDC.MDCCloseable _ = MDC.putCloseable("http.request.headers.authorization", "Bearer eyJhbGciOiJSUzI1NiJ9.secret")) {
+        try (MDC.MDCCloseable _ =
+                MDC.putCloseable("http.request.headers.authorization", "Bearer eyJhbGciOiJSUzI1NiJ9.secret")) {
             log.atInfo()
                     .addKeyValue("password", "hunter2")
                     .addKeyValue("card.number", "4111 1111 1111 1111")
@@ -100,7 +101,8 @@ class StructuredLoggingIT {
                     .log("Mask check");
         }
 
-        // Bu logger Spring Boot'un açılış satırlarını da yazar ("Starting StructuredLoggingIT ..."); maske satırı mesajıyla seçilir.
+        // Bu logger Spring Boot'un açılış satırlarını da yazar ("Starting StructuredLoggingIT ..."); maske satırı
+        // mesajıyla seçilir.
         JsonNode line = LogLines.from(output, StructuredLoggingIT.class).stream()
                 .filter(l -> "Mask check".equals(LogLines.text(l, "message")))
                 .findFirst()
@@ -111,7 +113,10 @@ class StructuredLoggingIT {
         assertThat(LogLines.text(line, "customerEmail")).isEqualTo("****");
         assertThat(LogLines.text(line, "http.request.headers.authorization")).isEqualTo("****");
         assertThat(LogLines.text(line, "booking.id")).isEqualTo("b-1");
-        assertThat(line.toString()).doesNotContain("hunter2").doesNotContain("4111").doesNotContain("example.com");
+        assertThat(line.toString())
+                .doesNotContain("hunter2")
+                .doesNotContain("4111")
+                .doesNotContain("example.com");
     }
 
     @Test

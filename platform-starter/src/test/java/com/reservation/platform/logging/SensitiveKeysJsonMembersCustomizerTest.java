@@ -11,10 +11,33 @@ class SensitiveKeysJsonMembersCustomizerTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "password", "Password", "db_password", "passwd", "secret", "clientSecret", "token", "accessToken",
-                "refresh_token", "authorization", "Authorization", "cookie", "Set-Cookie", "api_key", "apiKey",
-                "email", "e-mail", "card", "cardNumber", "card_number", "pan", "cvv", "cvc", "iban", "address",
-                "phone", "phoneNumber"
+                "password",
+                "Password",
+                "db_password",
+                "passwd",
+                "secret",
+                "clientSecret",
+                "token",
+                "accessToken",
+                "refresh_token",
+                "authorization",
+                "Authorization",
+                "cookie",
+                "Set-Cookie",
+                "api_key",
+                "apiKey",
+                "email",
+                "e-mail",
+                "card",
+                "cardNumber",
+                "card_number",
+                "pan",
+                "cvv",
+                "cvc",
+                "iban",
+                "address",
+                "phone",
+                "phoneNumber"
             })
     void sensitiveNamesAreRecognised(String name) {
         assertThat(SensitiveKeysJsonMembersCustomizer.isSensitiveName(name)).isTrue();
@@ -23,8 +46,25 @@ class SensitiveKeysJsonMembersCustomizerTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "id", "user.id", "trace.id", "span.id", "errorCode", "message", "level", "logger", "path", "method",
-                "status_code", "route", "duration", "action", "outcome", "booking.id", "span", "panel", "expanded",
+                "id",
+                "user.id",
+                "trace.id",
+                "span.id",
+                "errorCode",
+                "message",
+                "level",
+                "logger",
+                "path",
+                "method",
+                "status_code",
+                "route",
+                "duration",
+                "action",
+                "outcome",
+                "booking.id",
+                "span",
+                "panel",
+                "expanded",
                 "tokens_total"
             })
     void ordinaryNamesPass(String name) {
@@ -36,8 +76,10 @@ class SensitiveKeysJsonMembersCustomizerTest {
     @ParameterizedTest
     @ValueSource(strings = {"http.request.headers.authorization", "user.email", "customer.card_number"})
     void onlyTheLastSegmentOfThePathMatters(String path) {
-        assertThat(SensitiveKeysJsonMembersCustomizer.isSensitive(MemberPath.of(path))).isTrue();
-        assertThat(SensitiveKeysJsonMembersCustomizer.isSensitive(MemberPath.of("user.id"))).isFalse();
+        assertThat(SensitiveKeysJsonMembersCustomizer.isSensitive(MemberPath.of(path)))
+                .isTrue();
+        assertThat(SensitiveKeysJsonMembersCustomizer.isSensitive(MemberPath.of("user.id")))
+                .isFalse();
         assertThat(SensitiveKeysJsonMembersCustomizer.isSensitive(null)).isFalse();
     }
 }

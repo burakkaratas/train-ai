@@ -69,12 +69,9 @@ class UserLogContextFilterTest {
     }
 
     private void run() throws Exception {
-        filter.doFilter(
-                new MockHttpServletRequest(),
-                new MockHttpServletResponse(),
-                (request, response) -> {
-                    seenByTheChain.set(MDC.get(UserLogContextFilter.USER_ID));
-                    attribute.set(request.getAttribute(ReservationRequestAttributes.USER_ID));
-                });
+        filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), (request, response) -> {
+            seenByTheChain.set(MDC.get(UserLogContextFilter.USER_ID));
+            attribute.set(request.getAttribute(ReservationRequestAttributes.USER_ID));
+        });
     }
 }

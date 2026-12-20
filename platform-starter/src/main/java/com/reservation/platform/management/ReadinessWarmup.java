@@ -93,7 +93,9 @@ public final class ReadinessWarmup implements ApplicationRunner {
                     .addKeyValue("warmup.answered", progress.answered.get())
                     .log("Warmup finished");
         } else {
-            LOG.atWarn().addKeyValue("warmup.timeout", timeout).log("Warmup abandoned, the replica is ready without it");
+            LOG.atWarn()
+                    .addKeyValue("warmup.timeout", timeout)
+                    .log("Warmup abandoned, the replica is ready without it");
         }
     }
 

@@ -75,7 +75,8 @@ public final class LogLineSchema {
     private static Schema load() {
         try (InputStream schema = Objects.requireNonNull(
                 LogLineSchema.class.getResourceAsStream("/logging/log-line.schema.json"), "log-line.schema.json")) {
-            return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12).getSchema(schema);
+            return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
+                    .getSchema(schema);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

@@ -140,14 +140,20 @@ public abstract class AbstractStructuredLoggingIT {
                 .exchange()
                 .expectStatus()
                 .isEqualTo(500);
-        client.get().uri(LoggingScenarioController.PATH + "/server-error").exchange().expectStatus().isUnauthorized();
+        client.get()
+                .uri(LoggingScenarioController.PATH + "/server-error")
+                .exchange()
+                .expectStatus()
+                .isUnauthorized();
         LOG.atWarn().addKeyValue("booking.id", "b-1").log("Schema check");
 
         List<JsonNode> lines = LogLines.of(output);
         assertThat(lines).hasSizeGreaterThanOrEqualTo(3);
         assertThat(lines).allSatisfy(line -> {
             assertThat(LogLineSchema.violations(line)).as("şema: %s", line).isEmpty();
-            assertThat(LogLineSchema.sensitiveKeys(line)).as("yasak anahtar: %s", line).isEmpty();
+            assertThat(LogLineSchema.sensitiveKeys(line))
+                    .as("yasak anahtar: %s", line)
+                    .isEmpty();
             assertThat(LogLineSchema.sensitiveValues(line.toString()))
                     .as("yasak değer: %s", line)
                     .isEmpty();

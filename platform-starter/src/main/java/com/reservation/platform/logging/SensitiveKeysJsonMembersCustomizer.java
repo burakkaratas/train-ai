@@ -29,8 +29,23 @@ public final class SensitiveKeysJsonMembersCustomizer implements StructuredLoggi
     static final String MASK = "****";
 
     private static final Set<String> SENSITIVE = Set.of(
-            "password", "passwd", "pwd", "secret", "token", "authorization", "cookie", "apikey", "email", "mail",
-            "card", "pan", "cvv", "cvc", "iban", "address", "phone");
+            "password",
+            "passwd",
+            "pwd",
+            "secret",
+            "token",
+            "authorization",
+            "cookie",
+            "apikey",
+            "email",
+            "mail",
+            "card",
+            "pan",
+            "cvv",
+            "cvc",
+            "iban",
+            "address",
+            "phone");
 
     private static final Pattern CAMEL_CASE = Pattern.compile("([a-z0-9])([A-Z])");
     private static final Pattern SEPARATORS = Pattern.compile("[._\\-]+");
@@ -46,7 +61,8 @@ public final class SensitiveKeysJsonMembersCustomizer implements StructuredLoggi
 
     /** Alan adı hassas mı: parçaları ayırıcıdan ve büyük harften bölünür ({@code cardNumber}, {@code card_number}). */
     public static boolean isSensitiveName(String name) {
-        String[] parts = SEPARATORS.split(CAMEL_CASE.matcher(name).replaceAll("$1_$2").toLowerCase(Locale.ROOT));
+        String[] parts =
+                SEPARATORS.split(CAMEL_CASE.matcher(name).replaceAll("$1_$2").toLowerCase(Locale.ROOT));
         return Arrays.stream(parts).anyMatch(SENSITIVE::contains) || SENSITIVE.contains(String.join("", parts));
     }
 }

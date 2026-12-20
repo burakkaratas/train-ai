@@ -55,7 +55,10 @@ public final class AccessLogFilter extends OncePerRequestFilter {
             failed = true;
             throw failure;
         } finally {
-            log(request, failed ? HttpServletResponse.SC_INTERNAL_SERVER_ERROR : response.getStatus(), System.nanoTime() - start);
+            log(
+                    request,
+                    failed ? HttpServletResponse.SC_INTERNAL_SERVER_ERROR : response.getStatus(),
+                    System.nanoTime() - start);
         }
     }
 
