@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-20
 decision-makers: [proje ekibi]
 ---
@@ -174,6 +174,11 @@ step-05.15'te ölçüldü ([adım dokümanı](../steps/step-05.15.md#ölçüm)):
   test düşüyor.
 * **Kapsam ve PIT.** inventory %98.7 satır, %95.3 dal; booking %97.4, %97.7; payment %98.8, %94.6. booking'in yeni
   sınıflarında PIT'in bulduğu tek boşluk (yarışta sayacın artması) testle kapatıldı.
+* CI (4214259) yeşil: kalite kapısı, build, imaj, compose ve kind smoke (rezervasyonun sağlayıcısı etkinliğinki).
+  İlk koşuda SonarQube Cloud'un kapısı customizer'ın rol deseni yüzünden düştü (`java:S5998`, tekrarlanan grup);
+  desen düzeltildi. İkinci koşuda iki iş bu adımla ilgisiz biçimde düştü, yeniden denemede geçti:
+  `SlotHoldFallbackIT`'in bağlantı sayacı ve kind smoke'unda soğuk payment'ın ilk ödemesi (booking 2 saniyelik okuma
+  zaman aşımıyla 502 döndü; ödeme alınmıştı).
 
 ## Seçeneklerin Artıları ve Eksileri
 

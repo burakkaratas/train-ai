@@ -215,7 +215,22 @@ yalnızca uyarı yazan bir dal.
 ### Smoke
 
 `infra/smoke/smoke.sh`'a bir denetim eklendi: rezervasyonun `providerId`'si, aynı akışta açılan etkinliğin
-`providerId`'sine eşit olmalı. Betik shellcheck'ten temiz geçiyor; uçtan uca koşusu CI'ın smoke işinde.
+`providerId`'sine eşit olmalı. Betik shellcheck'ten temiz geçiyor.
+
+### CI
+
+CI (4214259) yeşil: kalite kapısı, sekiz build, beş imaj, compose ve kind smoke'u. Yeşile üç koşuda ulaşıldı:
+
+1. SonarQube Cloud'un kapısı düştü. Neden customizer'ın ilk rol deseniydi (`java:S5998`, Bulunanlar'da).
+2. Düzeltmeden sonra iki iş bu adımla ilgisiz biçimde düştü; yalnızca düşen işler yeniden çalıştırıldı:
+   * `SlotHoldFallbackIT.noDatabaseConnectionIsHeldWhileTheStoreIsCalled`: Redis beklenirken etkin bağlantı sayısı
+     sıfır değildi. Ölçüm bütün havuzu sayıyor; arka planda bağlantı alan bir iş (Quartz) da aynı anda sayılabilir.
+   * kind smoke'u, ikinci ödemede 502 (`PLT-API-0001`): payment ödemeyi almıştı, ama yanıtı booking'in 2 saniyelik okuma
+     zaman aşımını geçti. payment pod'ları smoke'tan yaklaşık 30 saniye önce açılmıştı; bu, soğuk JVM'nin ilk ödemesiydi.
+3. Yeniden denemede ikisi de geçti.
+
+İkisi de kalıcı bir düzeltme istiyor: ilkinde ölçümü yalnızca isteğin thread'ine bağlamak, ikincisinde smoke'tan önce
+ısınma ya da payment için daha uzun okuma süresi. Bu düzeltmeler bu adımın kapsamında değil.
 
 ## Kır ve gör
 
