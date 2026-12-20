@@ -151,7 +151,10 @@ class BookingService implements BookingCommands, BookingQueries {
         try {
             Optional<ActivePayment> payment = payments.active(id);
             if (payment.isPresent() && !payment.get().captured()) {
-                LOG.info("Rezervasyon {}: ödemesi sürüyor, süre aşımı {} sonra yeniden", id.value(), expiry.retry());
+                LOG.atInfo()
+                        .addKeyValue("booking.id", id.value())
+                        .addKeyValue("booking.expiry.retry", expiry.retry())
+                        .log("Booking expiry postponed, payment still pending");
                 expiries.schedule(id, now.plus(expiry.retry()));
                 return;
             }

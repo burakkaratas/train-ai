@@ -11,6 +11,9 @@ import java.util.List;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureRestTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -79,6 +82,36 @@ class StructuredLoggingIT {
         assertThat(LogLines.text(line, "user.id")).isEqualTo(user.id().toString());
         assertThat(line.toString()).doesNotContain(USERNAME);
         assertThat(LogLines.text(line, "error.type")).isEqualTo(IllegalStateException.class.getName());
+    }
+
+    /**
+     * Biçimleyici katmanı (ADR-0060): hassas adlı alanın değeri satıra girmez, anahtar kalır. Kod kuralını StructuredLoggingIT
+     * (her serviste) zorlar; bu test buradaki ikinci katı sınar.
+     */
+    @Test
+    void sensitiveKeysAreMaskedByTheFormatter(CapturedOutput output) {
+        Logger log = LoggerFactory.getLogger(StructuredLoggingIT.class);
+        try (MDC.MDCCloseable _ = MDC.putCloseable("http.request.headers.authorization", "Bearer eyJhbGciOiJSUzI1NiJ9.secret")) {
+            log.atInfo()
+                    .addKeyValue("password", "hunter2")
+                    .addKeyValue("card.number", "4111 1111 1111 1111")
+                    .addKeyValue("customerEmail", "ayse@example.com")
+                    .addKeyValue("booking.id", "b-1")
+                    .log("Mask check");
+        }
+
+        // Bu logger Spring Boot'un açılış satırlarını da yazar ("Starting StructuredLoggingIT ..."); maske satırı mesajıyla seçilir.
+        JsonNode line = LogLines.from(output, StructuredLoggingIT.class).stream()
+                .filter(l -> "Mask check".equals(LogLines.text(l, "message")))
+                .findFirst()
+                .orElseThrow();
+        assertThat(LogLines.text(line, "password")).isEqualTo("****");
+        // Üst ad hassas: "card" nesnesinin tamamı maskelenir, altındaki "number" hiç yazılmaz.
+        assertThat(LogLines.text(line, "card")).isEqualTo("****");
+        assertThat(LogLines.text(line, "customerEmail")).isEqualTo("****");
+        assertThat(LogLines.text(line, "http.request.headers.authorization")).isEqualTo("****");
+        assertThat(LogLines.text(line, "booking.id")).isEqualTo("b-1");
+        assertThat(line.toString()).doesNotContain("hunter2").doesNotContain("4111").doesNotContain("example.com");
     }
 
     @Test

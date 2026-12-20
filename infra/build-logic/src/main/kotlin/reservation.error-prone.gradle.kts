@@ -17,6 +17,8 @@ dependencies {
     // "errorprone" configuration'ı sadece derleyicinin classpath'idir; uygulama jar'ına girmez.
     errorprone(library("errorprone-core"))
     errorprone(library("nullaway"))
+    // ADR-0060: SLF4J kalıpları (biçim dizgesi sabit, yer tutucu sayısı doğru, logger private static final).
+    errorprone(library("errorprone-slf4j"))
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -44,6 +46,18 @@ tasks.withType<JavaCompile>().configureEach {
         // DefaultLocale: locale'siz String.format, MessageFormat, NumberFormat, DateTimeFormatter.ofPattern, Formatter...
         // Error Prone'da varsayılan olarak KAPALI; açıyoruz.
         check("DefaultLocale", CheckSeverity.ERROR)
+
+        // ADR-0060, loglama standardı: log çağrısının biçim dizgesi sabittir; veri yer tutucuyla ya da addKeyValue ile
+        // gider, mesaja gömülmez. String birleştirme ve String.format tek kuralla yakalanır. Yer tutucu sayısı argüman
+        // sayısıyla uyuşmalı; exception'ın mesajı ayrıca yazılmaz (setCause ile error.message'a girer).
+        check("Slf4jFormatShouldBeConst", CheckSeverity.ERROR)
+        check("Slf4jPlaceholderMismatch", CheckSeverity.ERROR)
+        check("Slf4jSignOnlyFormat", CheckSeverity.ERROR)
+        check("Slf4jDoNotLogMessageOfExceptionExplicitly", CheckSeverity.ERROR)
+        check("Slf4jLoggerShouldBePrivate", CheckSeverity.ERROR)
+        check("Slf4jLoggerShouldBeFinal", CheckSeverity.ERROR)
+        // Logger alanı static: beş projede de öyle (LoggerFactory.getLogger(X.class)); eklentinin tersini isteyen kuralı kapalı.
+        disable("Slf4jLoggerShouldBeNonStatic")
     }
 }
 

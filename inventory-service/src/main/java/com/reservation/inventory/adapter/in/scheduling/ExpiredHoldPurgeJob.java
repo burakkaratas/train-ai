@@ -1,5 +1,7 @@
 package com.reservation.inventory.adapter.in.scheduling;
 
+import com.reservation.platform.logging.EventOutcome;
+import com.reservation.platform.logging.LogEvents;
 import com.reservation.inventory.application.port.in.ExpiredHolds;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.Job;
@@ -41,7 +43,9 @@ public class ExpiredHoldPurgeJob implements Job {
     void purge() {
         int purged = expiredHolds.purge();
         if (purged > 0) {
-            LOG.info("Süresi geçen {} tutma silindi (aralık ve adet)", purged);
+            LogEvents.event(LOG.atInfo(), "hold.purge", EventOutcome.SUCCESS)
+                    .addKeyValue("purged", purged)
+                    .log("Expired range and quantity holds purged");
         }
     }
 }

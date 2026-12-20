@@ -68,7 +68,11 @@ check "$ERR | .resource[\"deployment.environment.name\"] == \"test\"" "ortam res
 check "$ERR | [.record.attributes[] | select(.key == \"errorCode\") | .value.stringValue] == [\"PLT-SYS-0001\"]" "errorCode attribute"
 check "$ERR | [.record.attributes[].key] | (index(\"@timestamp\") == null and index(\"trace.id\") == null and index(\"service\") == null and index(\"ecs\") == null and index(\"attrs\") == null)" \
   "LogRecord'un kendi alanı olanlar ve Docker zarfı attribute değil"
-check 'map(select(.record.severityText == "WARN")) | first | .resource["log.type"] == "security"' "event.action olan satır security"
+check 'map(select(.record.severityText == "WARN")) | first | .resource["log.type"] == "security"' "tags security olan satır security"
+check 'map(select(.resource["service.name"] == "api-gateway")) | first | .resource["log.type"] == "access" and ([.record.attributes[] | select(.key == "http") | .value.kvlistValue.values[] | select(.key == "route") | .value.stringValue] == ["/api/v1/bookings"])' \
+  "tags access olan satır access, http.route attribute"
+check 'map(select(.resource["service.name"] == "payment-service" and .record.severityText == "INFO")) | first | .resource["log.type"] == "application" and ([.record.attributes[] | select(.key == "event") | .value.kvlistValue.values[] | select(.key == "action") | .value.stringValue] == ["payment.charge"])' \
+  "iş olayı (event.action var, tags yok) application kalır"
 check 'map(select(.resource["service.name"] == "postgres")) | first | .resource["log.type"] == "infra" and (.record.body.stringValue | endswith("plan:"))' \
   "altyapı satırı: compose servis adı, infra, satır sonu atılmış"
 check 'map(select(.record.body.stringValue | test("without the compose label"))) | length == 0' "etiketsiz konteynerin satırı süzüldü"

@@ -1,5 +1,7 @@
 package com.reservation.platform.idempotency;
 
+import com.reservation.platform.logging.EventOutcome;
+import com.reservation.platform.logging.LogEvents;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.Job;
 import org.quartz.JobExecutionContext;
@@ -31,7 +33,9 @@ public final class IdempotentRequestPurgeJob implements Job {
     public void execute(JobExecutionContext context) {
         int purged = requests.purge();
         if (purged > 0) {
-            LOG.info("Süresi geçen {} tekrarlanabilir istek silindi", purged);
+            LogEvents.event(LOG.atInfo(), "idempotent-request.purge", EventOutcome.SUCCESS)
+                    .addKeyValue("purged", purged)
+                    .log("Expired idempotent requests purged");
         }
     }
 }

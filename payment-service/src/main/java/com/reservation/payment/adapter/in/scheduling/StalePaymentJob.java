@@ -1,5 +1,7 @@
 package com.reservation.payment.adapter.in.scheduling;
 
+import com.reservation.platform.logging.EventOutcome;
+import com.reservation.platform.logging.LogEvents;
 import com.reservation.payment.application.port.in.PaymentCommands;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.Job;
@@ -36,7 +38,9 @@ public class StalePaymentJob implements Job {
     void settle() {
         int settled = commands.settleStalePayments();
         if (settled > 0) {
-            LOG.info("Takılı {} ödeme kapatıldı", settled);
+            LogEvents.event(LOG.atInfo(), "payment.settle-stale", EventOutcome.SUCCESS)
+                    .addKeyValue("settled", settled)
+                    .log("Stale payments settled");
         }
     }
 }

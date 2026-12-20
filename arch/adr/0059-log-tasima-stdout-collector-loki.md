@@ -80,7 +80,7 @@ okunur; etiketi (`attrs`) olmayan satır `filter` operatörüyle atılır: yaln�
 | ECS satırı | `json_parser` (`if` gövde `{` ile başlıyor ve `"ecs"` içeriyorsa) | alanlar → attributes; `@timestamp` → zaman damgası, `log.level` → SeverityText |
 | İz | `trace_parser` | `trace.id` → TraceId, `span.id` → SpanId (on altılık dizgeden bayta) |
 | Gövde | `move` | `message` → gövde; `service.name` → resource (ECS'deki ad compose'unkini ezer: uygulamanın kendi adı) |
-| Tür | `add` | `log.type` resource: `infra` (ECS olmayan), `application` (ECS), `security` (`event.action` olan, ADR-0043) |
+| Tür | `add` | `log.type` resource: `infra` (ECS olmayan), `application` (ECS), `security` ya da `access` (ECS `tags` dizisindeki SLF4J işareti; güncelleme: ADR-0060, önce `event.action` varlığıydı) |
 | Temizlik | `remove` | `@timestamp`, `trace.id`, `span.id`, `service`, `ecs.version` attributes'tan silinir: artık LogRecord'un kendi alanları |
 
 Kalan ECS alanları (`log.logger`, `user.id`, `errorCode`, `error.type`, `error.stack_trace`, `event.*`, `url.path`,
@@ -104,7 +104,7 @@ yükseltmesinde değişebilir, bu yüzden CI'da bir maskeleme testi var (`infra/
 |---|---|---|
 | `service_name` | resource `service.name` (Loki varsayılanı) | beş servis + altyapı konteynerleri (≈10) |
 | `deployment_environment_name` | resource `deployment.environment.name` (Collector `DEPLOYMENT_ENVIRONMENT` ortamından; Loki varsayılanı) | `local`, `test`, ... |
-| `log_type` | resource `log.type` (Loki'nin `otlp_config`'inde `index_label`) | `application`, `security`, `infra` |
+| `log_type` | resource `log.type` (Loki'nin `otlp_config`'inde `index_label`) | `application`, `security`, `access` (ADR-0060), `infra` |
 
 Loki'nin varsayılan listesindeki ötekiler (`service.instance.id`, `k8s.*`, `container.name`) kaynakta yok; `otlp_config`
 `ignore_defaults` kullanmaz, böylece Kubernetes'te `k8sattributes` eklenince `k8s_namespace_name` gibi etiketler
@@ -299,6 +299,9 @@ kurar ama Logback'i ona **köprülemez**; appender ve `OpenTelemetryAppender.ins
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0060](0060-loglama-standardi.md)):** Collector `log.type`'ı `event.action`'ın
+  varlığından değil ECS `tags` dizisinden türetir (`security`, `access`): iş olayları da `event.action` taşır, güvenlik
+  akışına düşmemeli. Dördüncü tür `access` (gateway'in erişim satırı) eklendi; saklaması uygulama loguyla aynı.
 * **ADR-0018'e güncelleme:** "OTLP seçeneği step-06'da yeniden değerlendirilecek" sorusu bu ADR ile kapandı: doğrudan
   OTLP değil, stdout + Collector. ECS alanları OTel modeline Collector'da eşlenir.
 * **Kapsam dışı:** Kubernetes DaemonSet'i ve Loki chart'ı (step-05.10 values), Terraform modülü (step-05.11), loglama

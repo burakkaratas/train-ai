@@ -36,7 +36,7 @@ final class ConcurrencyTranslation implements MethodInterceptor {
         try {
             return invocation.proceed();
         } catch (ConcurrencyFailureException concurrent) {
-            LOG.debug("Concurrent modification in {}: {}", invocation.getMethod(), concurrent.getMessage());
+            LOG.debug("Concurrent modification in {}", invocation.getMethod(), concurrent);
             throw new BusinessException(Reason.CONFLICT, PlatformErrorCodes.CONCURRENT_MODIFICATION);
         }
     }

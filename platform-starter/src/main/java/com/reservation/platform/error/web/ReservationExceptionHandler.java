@@ -1,5 +1,6 @@
 package com.reservation.platform.error.web;
 
+import com.reservation.platform.logging.ReservationRequestAttributes;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.PlatformErrorCodes;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.LocaleResolver;
@@ -109,6 +111,7 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
     ResponseEntity<ProblemDetail> handleReservation(ReservationException ex, HttpServletRequest request) {
         HttpStatus status = statusOf(ex);
         logByStatus(ex, status, ex.code());
+        request.setAttribute(ReservationRequestAttributes.ERROR_CODE, ex.code());
         return respond(status, ex.code(), ex.args(), request);
     }
 
@@ -125,6 +128,7 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
         logByStatus(ex, HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED);
+        request.setAttribute(ReservationRequestAttributes.ERROR_CODE, PlatformErrorCodes.UNEXPECTED);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), request);
     }
 
@@ -146,6 +150,7 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
             problem.setProperty(ProblemFactory.ERRORS, errors);
         }
         logByStatus(ex, statusCode, code);
+        request.setAttribute(ReservationRequestAttributes.ERROR_CODE, code, RequestAttributes.SCOPE_REQUEST);
         // Spring'in verdiği başlıklar salt okunur olabilir (ör. 405'in Allow'u): kopyalanır.
         HttpHeaders withLanguage = new HttpHeaders();
         withLanguage.putAll(headers);
@@ -247,11 +252,14 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
             LOG.atError()
                     .addKeyValue(ERROR_CODE, code)
                     .setCause(ex)
-                    .log("Request failed with status {}: {}", status.value(), ex.getMessage());
+                    .log("Request failed with status {}", status.value());
         } else {
+            // Beklenen 4xx DEBUG (ADR-0060): istemcinin hatası ERROR değildir. Mesaj sabit; exception'ın metni
+            // error.message'ta, ayrıca yazılmaz.
             LOG.atDebug()
                     .addKeyValue(ERROR_CODE, code)
-                    .log("Request rejected with status {}: {}", status.value(), ex.getMessage());
+                    .setCause(ex)
+                    .log("Request rejected with status {}", status.value());
         }
     }
 

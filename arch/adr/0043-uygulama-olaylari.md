@@ -177,3 +177,8 @@ Kır ve gör:
 * Spring Modulith, olaylar ve Event Publication Registry: <https://docs.spring.io/spring-modulith/reference/events.html>
 * İlgili: ADR-0010 (hexagonal paket yapısı), ADR-0033 (Redis beklenirken bağlantı tutulmaz), ADR-0042 (satış onayı),
   ADR-0044 (Quartz); step-08 (Kafka), step-10 (Transactional Outbox).
+* **Güncelleme (2026-12-20, [ADR-0060](0060-loglama-standardi.md)):** güvenlik satırlarının adı artık OWASP Logging
+  Vocabulary'den: `authorization-denied` → `authz_fail`, `authentication-failed` → `authn_login_fail`
+  (`SecurityEvent` enum'u); satır `tags: ["security"]` taşır ve Collector türü bu işaretten türetir. Geçersiz token'ın
+  satırında exception `setCause` ile (`error.type`), mesaj sabit ("Authentication failed"). Olay mekanizması
+  (dinleyici, yayıncı, üç ret) değişmedi.

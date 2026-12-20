@@ -1,6 +1,7 @@
 package com.reservation.architecture;
 
 import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
@@ -382,6 +383,31 @@ public final class ReservationArchitectureRules {
     /** Loglama SLF4J üzerinden (ADR-0018): java.util.logging kullanılmaz, JUL satırı MDC alanlarını taşımaz. */
     @ArchTest
     public static final ArchRule NO_JAVA_UTIL_LOGGING = GeneralCodingRules.NO_CLASSES_SHOULD_USE_JAVA_UTIL_LOGGING;
+
+    /**
+     * Konsola doğrudan yazılmaz (ADR-0060): {@code System.out} ve {@code System.err} satırı JSON değildir, seviyesi ve
+     * alanları yoktur; Collector onu ayrıştıramaz, Loki'de aranamaz. Her satır SLF4J ile yazılır.
+     */
+    @ArchTest
+    public static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
+
+    /**
+     * Yalnızca SLF4J (ADR-0060): kod Logback'e, Log4j'ye, Commons Logging'e ve JUL'a dokunmaz; biçim ve çıktı
+     * platformun ayarıdır (ADR-0018), kütüphane değişince servis kodu değişmez. Tek istisna Boot'un JSON
+     * biçimleyicisini özelleştiren sınıf: Logback'in olay tipine bağlıdır (platformdaki hassas anahtar maskesi).
+     */
+    @ArchTest
+    public static final ArchRule LOGGING_GOES_THROUGH_SLF4J = noClasses()
+            .that(not(
+                    assignableTo("org.springframework.boot.logging.structured.StructuredLoggingJsonMembersCustomizer")))
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "ch.qos.logback..",
+                    "org.apache.logging.log4j..",
+                    "org.apache.commons.logging..",
+                    "java.util.logging..")
+            .because("log satırı SLF4J ile yazılır; biçim ve çıktı platformun ayarıdır (ADR-0018, ADR-0060)");
 
     private static ArchCondition<JavaClass> haveAUniqueSimpleName() {
         return new ArchCondition<>("have a unique simple name") {

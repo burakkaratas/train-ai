@@ -12,7 +12,7 @@
 # aynı izin altında span yazar. Betik izi Tempo'nun API'sinden (TEMPO_URL) okur ve beklenen servisleri ve span'leri arar.
 # TEMPO_URL boşsa iz denetimi atlanır.
 #
-# Log: payment'ın sahte sağlayıcı satırı (INFO) ödeme isteğinin içinde yazılır ve izle aynı trace.id'yi taşır (ADR-0018).
+# Log: payment'ın sahte sağlayıcı satırı (INFO, event.action=payment.charge) ödeme isteğinin içinde yazılır ve izle aynı trace.id'yi taşır (ADR-0018).
 # Betik satırı Loki'nin API'sinden (LOKI_URL) structured metadata süzgeciyle arar ve etiket sayısını denetler (ADR-0059).
 # LOKI_URL boşsa log denetimi atlanır (kind: log toplayıcı yok).
 set -euo pipefail
@@ -172,7 +172,7 @@ if [[ -n "$LOKI_URL" ]]; then
   done
   expect '[.data.result[].values[]] | length >= 1' true "ödemenin satırı Loki'de (30 saniye içinde)"
   expect '[.data.result[].stream.service_name] | unique | join(" ")' payment-service "satır payment-service akışında"
-  expect '[.data.result[].values[][1]] | any(contains("Sahte sağlayıcı"))' true "satır sahte sağlayıcının mesajı"
+  expect '[.data.result[].values[][1]] | any(contains("Simulated provider charged"))' true "satır sahte sağlayıcının ödeme olayı"
   # Etiket disiplini (ADR-0059): en çok beş etiket; trace_id, user_id, errorCode etiket değil.
   curl -sSf -o "$RESPONSE" "$LOKI_URL/loki/api/v1/labels" || fail "Loki etiketleri okunamadı"
   expect '.data | length <= 5' true "Loki'de en çok beş etiket ($(jq -r '.data | join(", ")' "$RESPONSE"))"

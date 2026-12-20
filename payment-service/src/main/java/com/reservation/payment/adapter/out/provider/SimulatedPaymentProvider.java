@@ -1,5 +1,7 @@
 package com.reservation.payment.adapter.out.provider;
 
+import com.reservation.platform.logging.EventOutcome;
+import com.reservation.platform.logging.LogEvents;
 import com.reservation.payment.application.port.out.PaymentProvider;
 import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.PaymentId;
@@ -57,7 +59,16 @@ class SimulatedPaymentProvider implements PaymentProvider {
             case INSUFFICIENT -> new Declined("INSUFFICIENT_FUNDS");
             default -> new Captured("sim_" + id.value());
         });
-        LOG.info("Sahte sağlayıcı: ödeme {} {} {} -> {}", payment, amount.amount(), amount.currency(), charge);
+        // İş olayı (ADR-0060): ad sabit, veri alanlarda. Kart ve sahibi hiçbir zaman loglanmaz; yalnızca kimlik ve tutar.
+        LogEvents.event(
+                        LOG.atInfo(),
+                        "payment.charge",
+                        charge instanceof Captured ? EventOutcome.SUCCESS : EventOutcome.FAILURE)
+                .addKeyValue("payment.id", payment.value())
+                .addKeyValue("payment.amount", amount.amount())
+                .addKeyValue("payment.currency", amount.currency())
+                .addKeyValue("payment.provider.charge", charge)
+                .log("Simulated provider charged");
         return charge;
     }
 
@@ -65,7 +76,11 @@ class SimulatedPaymentProvider implements PaymentProvider {
     public void refund(String reference, Money amount) {
         pause();
         if (refunds.add(reference)) {
-            LOG.info("Sahte sağlayıcı: iade {} {} {}", reference, amount.amount(), amount.currency());
+            LogEvents.event(LOG.atInfo(), "payment.refund", EventOutcome.SUCCESS)
+                    .addKeyValue("payment.provider.reference", reference)
+                    .addKeyValue("payment.amount", amount.amount())
+                    .addKeyValue("payment.currency", amount.currency())
+                    .log("Simulated provider refunded");
         }
     }
 

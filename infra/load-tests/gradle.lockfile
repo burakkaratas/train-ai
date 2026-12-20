@@ -95,6 +95,7 @@ io.pebbletemplates:pebble:4.1.3=gatling,gatlingCompileClasspath,gatlingRuntimeCl
 io.suzaku:boopickle_2.13:1.5.0=gatling,gatlingCompileClasspath,gatlingRuntimeClasspath
 jakarta.jms:jakarta.jms-api:3.1.0=gatling,gatlingCompileClasspath,gatlingRuntimeClasspath
 javax.inject:javax.inject:1=annotationProcessor,gatlingAnnotationProcessor,testAnnotationProcessor
+jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29=annotationProcessor,gatlingAnnotationProcessor,testAnnotationProcessor
 net.debasishg:redisclient_2.13:3.42=gatling,gatlingCompileClasspath,gatlingRuntimeClasspath
 net.jodah:typetools:0.7.0=gatling,gatlingCompileClasspath,gatlingRuntimeClasspath
 net.sf.saxon:Saxon-HE:12.10=gatling,gatlingCompileClasspath,gatlingRuntimeClasspath

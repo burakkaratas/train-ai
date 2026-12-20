@@ -13,3 +13,4 @@ com.reservation.platform.idempotency.ReservationIdempotencyAutoConfiguration
 com.reservation.platform.idempotency.web.ReservationIdempotencyWebAutoConfiguration
 com.reservation.platform.management.ReservationWarmupAutoConfiguration
 com.reservation.platform.tracing.ReservationTracingAutoConfiguration
+com.reservation.platform.logging.ReservationLoggingAutoConfiguration

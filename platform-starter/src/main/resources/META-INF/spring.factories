@@ -10,3 +10,5 @@ org.springframework.boot.EnvironmentPostProcessor=\
   com.reservation.platform.server.ServerDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.client.ServiceClientDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.management.ManagementDefaultsEnvironmentPostProcessor
+org.springframework.boot.logging.structured.StructuredLoggingJsonMembersCustomizer=\
+  com.reservation.platform.logging.SensitiveKeysJsonMembersCustomizer

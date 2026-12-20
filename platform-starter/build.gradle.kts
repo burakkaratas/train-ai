@@ -83,6 +83,8 @@ dependencies {
     testFixturesApi(libs.spring.boot.resttestclient)
     // ADR-0056: iz testi (AbstractTracingIT) span'leri bellekte toplar.
     testFixturesApi(libs.opentelemetry.sdk.testing)
+    // ADR-0060: her servisin StructuredLoggingIT'i satırları JSON Schema'ya karşı doğrular (LogLineSchema). Jackson 3 tabanlı.
+    testFixturesImplementation(libs.json.schema.validator)
     testFixturesImplementation(libs.jspecify)
 }
 

@@ -260,6 +260,11 @@ de okur.
   değerlendirilecek" sorusu kapandı: doğrudan OTLP değil, stdout kaldı. Konteynerin stdout'unu OpenTelemetry Collector okur,
   ECS alanlarını OTel LogRecord'a eşler (`trace.id` → TraceId, `log.level` → SeverityText, `message` → Body,
   `service.name` → resource) ve Loki'ye gönderir. Bu ADR'nin alan adları ve biçimi değişmedi.
+* **Güncelleme (2026-12-20, [ADR-0060](0060-loglama-standardi.md)):** satırın içeriği standartlaştı: seviye tablosu
+  (ERROR yalnızca ele alınmamış 5xx), sabit İngilizce mesaj ve veri alanda, `event.action`/`event.outcome`, OWASP
+  güvenlik olayı adları, yasak alanlar üç katta (kod, biçimleyici maskesi, Collector), JSON Schema testi. Buradaki
+  "exception mesajına kişisel veri koymamak kodun sorumluluğu" notu standart maddesi oldu. `error.code` tuzağının
+  `event` için geçerli olmadığı ölçüldü: Boot'un ECS biçimleyicisi `event` nesnesi yazmıyor.
 * **Scoped Values (JEP 506):** step-01.3'te istek bağlamı için düşünülmüştü. Logback MDC'yi `ThreadLocal`'dan okur ve
   Micrometer Tracing iz kimliğini MDC'ye yazar. Bağlamı Scoped Value'da tutmak, değeri MDC'ye ayrıca kopyalamayı
   gerektirir; kazanç yok. ScopedValue tabanlı bir MDC modülü Maven Central'da var (`logback-scoped-mdc`), ama

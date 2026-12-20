@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reservation.local/schemas/log-line.schema.json",
+  "title": "Reservation log satırı (ECS JSON, ADR-0018 ve ADR-0060)",
+  "description": "Her servisin her satırı bu şemaya uyar: zorunlu alanlar, seviye kümesi, alan biçimleri. Bilinmeyen alanlara izin var; yasak anahtarlar ve değer kalıpları LogLineSchema'nın Java tarafında.",
+  "type": "object",
+  "required": ["@timestamp", "log", "message", "service", "ecs"],
+  "properties": {
+    "@timestamp": { "type": "string", "format": "date-time" },
+    "log": {
+      "type": "object",
+      "required": ["level", "logger"],
+      "properties": {
+        "level": { "enum": ["TRACE", "DEBUG", "INFO", "WARN", "ERROR"] },
+        "logger": { "type": "string", "minLength": 1 }
+      }
+    },
+    "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "service": {
+      "type": "object",
+      "required": ["name"],
+      "properties": { "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" } }
+    },
+    "ecs": { "type": "object", "required": ["version"] },
+    "process": { "type": "object" },
+    "trace.id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "span.id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "user": {
+      "type": "object",
+      "properties": { "id": { "type": "string", "format": "uuid" } },
+      "additionalProperties": false
+    },
+    "errorCode": { "type": "string", "pattern": "^[A-Z]{3}-[A-Z]{3}-[0-9]{4}$" },
+    "event": {
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "pattern": "^[a-z][a-z0-9_.-]*$" },
+        "outcome": { "enum": ["success", "failure", "unknown"] },
+        "duration": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "type": "string" },
+        "message": { "type": "string" },
+        "stack_trace": { "type": "string", "maxLength": 8192 }
+      }
+    },
+    "tags": { "type": "array", "items": { "enum": ["security", "access"] } },
+    "http": {
+      "type": "object",
+      "properties": {
+        "request": {
+          "type": "object",
+          "properties": { "method": { "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] } }
+        },
+        "response": {
+          "type": "object",
+          "properties": { "status_code": { "type": "integer", "minimum": 100, "maximum": 599 } }
+        },
+        "route": { "type": "string", "minLength": 1 }
+      }
+    },
+    "url": { "type": "object", "properties": { "path": { "type": "string", "pattern": "^/[^?#]*$" } } }
+  },
+  "allOf": [
+    {
+      "description": "ERROR yalnızca ele alınmamış hata için: satır exception'ı (error.*) taşır.",
+      "if": { "properties": { "log": { "properties": { "level": { "const": "ERROR" } } } } },
+      "then": { "required": ["error"] }
+    },
+    {
+      "description": "Güvenlik ve erişim satırları adlandırılmış olaydır.",
+      "if": { "required": ["tags"], "properties": { "tags": { "minItems": 1 } } },
+      "then": { "required": ["event"], "properties": { "event": { "required": ["action", "outcome"] } } }
+    }
+  ]
+}

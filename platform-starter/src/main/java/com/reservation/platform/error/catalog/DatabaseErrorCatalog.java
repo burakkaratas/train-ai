@@ -50,7 +50,7 @@ public final class DatabaseErrorCatalog extends AbstractErrorCatalog {
         try {
             pattern = store.find(key, locale.getLanguage());
         } catch (DataAccessException exception) {
-            LOG.warn("Error catalog database is unavailable, using the files: {}", exception.getMessage());
+            LOG.warn("Error catalog database is unavailable, using the files", exception);
             return Optional.empty();
         }
         return pattern.flatMap(message -> {

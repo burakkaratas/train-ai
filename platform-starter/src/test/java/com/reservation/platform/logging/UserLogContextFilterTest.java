@@ -23,6 +23,8 @@ class UserLogContextFilterTest {
 
     private final AtomicReference<@Nullable String> seenByTheChain = new AtomicReference<>();
 
+    private final AtomicReference<@Nullable Object> attribute = new AtomicReference<>();
+
     @AfterEach
     void clear() {
         SecurityContextHolder.clearContext();
@@ -43,6 +45,8 @@ class UserLogContextFilterTest {
         run();
 
         assertThat(seenByTheChain.get()).isEqualTo(SUBJECT);
+        // Erişim satırı istek bitince okur: aynı değer isteğin özniteliğinde de durur (ADR-0060).
+        assertThat(attribute.get()).isEqualTo(SUBJECT);
         // İstek bitti: aynı thread'in sonraki işi eski kullanıcıyı taşımaz.
         assertThat(MDC.get(UserLogContextFilter.USER_ID)).isNull();
     }
@@ -52,6 +56,7 @@ class UserLogContextFilterTest {
         run();
 
         assertThat(seenByTheChain.get()).isNull();
+        assertThat(attribute.get()).isNull();
     }
 
     @Test
@@ -67,6 +72,9 @@ class UserLogContextFilterTest {
         filter.doFilter(
                 new MockHttpServletRequest(),
                 new MockHttpServletResponse(),
-                (request, response) -> seenByTheChain.set(MDC.get(UserLogContextFilter.USER_ID)));
+                (request, response) -> {
+                    seenByTheChain.set(MDC.get(UserLogContextFilter.USER_ID));
+                    attribute.set(request.getAttribute(ReservationRequestAttributes.USER_ID));
+                });
     }
 }

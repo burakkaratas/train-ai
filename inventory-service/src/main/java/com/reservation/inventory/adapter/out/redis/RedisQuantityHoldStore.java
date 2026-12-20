@@ -132,7 +132,7 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
                     String.valueOf(hold.expiresAt().toEpochMilli()),
                     hold.holderId().toString());
         } catch (DataAccessException redisDown) {
-            LOG.warn("Quantity hold not written to Redis: {}", redisDown.getMessage());
+            LOG.warn("Quantity hold not written to Redis", redisDown);
             return new Unavailable();
         }
         long outcome = Objects.requireNonNull(result, "script result");
@@ -145,7 +145,7 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
         try {
             fields = redis.<String, String>opsForHash().entries(holdKey(event, section, id));
         } catch (DataAccessException redisDown) {
-            LOG.warn("Quantity hold not read from Redis: {}", redisDown.getMessage());
+            LOG.warn("Quantity hold not read from Redis", redisDown);
             return new Unavailable();
         }
         if (fields.isEmpty()) {
@@ -172,7 +172,7 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
                     member(hold),
                     String.valueOf(hold.quantity()));
         } catch (DataAccessException redisDown) {
-            LOG.warn("Quantity hold not released, it expires at {}: {}", hold.expiresAt(), redisDown.getMessage());
+            LOG.warn("Quantity hold not released, it expires at {}", hold.expiresAt(), redisDown);
         }
     }
 
@@ -183,7 +183,7 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
             held = redis.execute(
                     HELD, List.of(setKey(event, section), counterKey(event, section)), String.valueOf(clock.millis()));
         } catch (DataAccessException redisDown) {
-            LOG.warn("Quantity holds not read from Redis: {}", redisDown.getMessage());
+            LOG.warn("Quantity holds not read from Redis", redisDown);
             return OptionalInt.empty();
         }
         return OptionalInt.of(Objects.requireNonNull(held, "script result").intValue());
@@ -202,9 +202,9 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
             LOG.info("Released {} quantity hold keys of cancelled event {}", removed, event.value());
         } catch (DataAccessException redisDown) {
             LOG.warn(
-                    "Quantity holds of event {} not released, they expire on their own: {}",
+                    "Quantity holds of event {} not released, they expire on their own",
                     event.value(),
-                    redisDown.getMessage());
+                    redisDown);
         }
     }
 

@@ -1,9 +1,11 @@
 package com.reservation.platform.security;
 
+import com.reservation.platform.logging.SecurityEvent;
 import jakarta.servlet.http.HttpServletRequest;
 import org.aopalliance.intercept.MethodInvocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.authentication.event.AbstractAuthenticationFailureEvent;
 import org.springframework.security.authorization.event.AuthorizationDeniedEvent;
@@ -20,21 +22,19 @@ import org.springframework.security.core.Authentication;
  *   <li><b>{@link AbstractAuthenticationFailureEvent}:</b> geçersiz token (imza, süre, {@code iss}, {@code aud}).
  * </ul>
  *
- * <p>Satır ECS alanlarıyla (ADR-0018): {@code event.action} ({@value #DENIED} ya da {@value #FAILED}),
- * {@code event.outcome}, HTTP'deyse {@code url.path}, method security'deyse çağrılan metot. Kullanıcı ({@code user.id})
- * token doğrulandıysa zaten satırda (UserLogContextFilter). Yanıtın kendisi (401, 403, ProblemDetail) değişmez.
+ * <p>Satır güvenlik olayıdır (ADR-0060, {@link SecurityEvent}): OWASP adı {@code event.action}'da
+ * ({@code authz_fail}, {@code authn_login_fail}), {@code tags: ["security"]}, HTTP'deyse {@code url.path}, method
+ * security'deyse çağrılan metot. Kullanıcı ({@code user.id}) token doğrulandıysa zaten satırda
+ * (UserLogContextFilter). Yanıtın kendisi (401, 403, ProblemDetail) değişmez.
  */
 final class SecurityEventLogger {
-
-    static final String DENIED = "authorization-denied";
-    static final String FAILED = "authentication-failed";
 
     private static final Logger LOG = LoggerFactory.getLogger(SecurityEventLogger.class);
 
     @EventListener
     void onDenied(AuthorizationDeniedEvent<?> event) {
         Authentication authentication = event.getAuthentication().get();
-        var line = LOG.atWarn().addKeyValue("event.action", DENIED).addKeyValue("event.outcome", "failure");
+        LoggingEventBuilder line = SecurityEvent.AUTHZ_FAIL.warn(LOG);
         Object source = event.getSource();
         if (source instanceof HttpServletRequest request) {
             line = line.addKeyValue("url.path", request.getRequestURI());
@@ -52,12 +52,7 @@ final class SecurityEventLogger {
 
     @EventListener
     void onFailure(AbstractAuthenticationFailureEvent event) {
-        LOG.atWarn()
-                .addKeyValue("event.action", FAILED)
-                .addKeyValue("event.outcome", "failure")
-                .log(
-                        "Authentication failed ({}): {}",
-                        event.getException().getClass().getSimpleName(),
-                        event.getException().getMessage());
+        // Exception setCause ile: türü ve mesajı error.* alanlarına girer; token'ın kendisi hiçbir yerde yok.
+        SecurityEvent.AUTHN_LOGIN_FAIL.warn(LOG).setCause(event.getException()).log("Authentication failed");
     }
 }

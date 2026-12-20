@@ -1,5 +1,6 @@
 package com.reservation.platform.error.web;
 
+import com.reservation.platform.logging.ReservationRequestAttributes;
 import com.reservation.platform.error.PlatformErrorCodes;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,6 +40,7 @@ public final class ProblemAccessDeniedHandler implements AccessDeniedHandler {
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
             throws IOException, ServletException {
         bearer.handle(request, response, ex);
+        request.setAttribute(ReservationRequestAttributes.ERROR_CODE, PlatformErrorCodes.ACCESS_DENIED);
         // MVC'den önce çalışır: dil çözücüsü doğrudan çağrılır (LocaleContextHolder burada henüz bizim değil).
         Locale locale = locales.resolveLocale(request);
         writer.write(

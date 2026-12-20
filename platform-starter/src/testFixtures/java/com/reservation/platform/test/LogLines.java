@@ -1,5 +1,6 @@
 package com.reservation.platform.test;
 
+import java.time.Duration;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -30,6 +31,26 @@ public final class LogLines {
         return of(output).stream()
                 .filter(line -> logger.getName().equals(text(line, "log.logger")))
                 .toList();
+    }
+
+    /**
+     * Belirtilen logger'ın satırları, en az biri gelene dek (en çok 2 saniye) bekleyerek. İstek bitince yazılan satır
+     * (erişim logu) istemci yanıtı aldıktan birkaç milisaniye sonra çıkabilir: 401'i güvenlik zinciri yazıp hemen
+     * gönderir, filtre zinciri ondan sonra çözülür.
+     */
+    public static List<JsonNode> awaitFrom(CapturedOutput output, Class<?> logger) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
+        List<JsonNode> lines = from(output, logger);
+        while (lines.isEmpty() && System.nanoTime() < deadline) {
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            lines = from(output, logger);
+        }
+        return lines;
     }
 
     /**

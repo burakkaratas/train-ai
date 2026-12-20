@@ -1,5 +1,6 @@
 package com.reservation.platform.error.web;
 
+import com.reservation.platform.logging.ReservationRequestAttributes;
 import com.reservation.platform.error.PlatformErrorCodes;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,6 +38,7 @@ public final class ProblemAuthenticationEntryPoint implements AuthenticationEntr
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
             throws IOException, ServletException {
         bearer.commence(request, response, ex);
+        request.setAttribute(ReservationRequestAttributes.ERROR_CODE, PlatformErrorCodes.AUTHENTICATION_REQUIRED);
         // MVC'den önce çalışır: dil çözücüsü doğrudan çağrılır (LocaleContextHolder burada henüz bizim değil).
         Locale locale = locales.resolveLocale(request);
         writer.write(

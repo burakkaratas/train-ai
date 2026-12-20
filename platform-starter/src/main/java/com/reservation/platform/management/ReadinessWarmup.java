@@ -86,14 +86,14 @@ public final class ReadinessWarmup implements ApplicationRunner {
                 !finished);
         long millis = Duration.ofNanos(System.nanoTime() - start).toMillis();
         if (finished) {
-            LOG.info(
-                    "Isınma bitti ({} ms): token {}, {} istekten {} yanıt",
-                    millis,
-                    progress.tokenObtained ? "alındı" : "alınamadı",
-                    progress.requests.get(),
-                    progress.answered.get());
+            LOG.atInfo()
+                    .addKeyValue("warmup.millis", millis)
+                    .addKeyValue("warmup.authenticated", progress.tokenObtained)
+                    .addKeyValue("warmup.requests", progress.requests.get())
+                    .addKeyValue("warmup.answered", progress.answered.get())
+                    .log("Warmup finished");
         } else {
-            LOG.warn("Isınma {} sonunda yarıda bırakıldı; kopya ısınmadan hazır sayılacak", timeout);
+            LOG.atWarn().addKeyValue("warmup.timeout", timeout).log("Warmup abandoned, the replica is ready without it");
         }
     }
 
@@ -120,7 +120,7 @@ public final class ReadinessWarmup implements ApplicationRunner {
                 progress.firstStatus.compareAndSet(0, entity.getStatusCode().value());
                 progress.answered.incrementAndGet();
             } catch (RuntimeException e) {
-                LOG.info("Isınma isteği yanıtsız kaldı: {}", e.getMessage());
+                LOG.info("Warmup request failed", e);
             }
         }
     }
@@ -137,7 +137,7 @@ public final class ReadinessWarmup implements ApplicationRunner {
                             .build());
             return client == null ? null : client.getAccessToken().getTokenValue();
         } catch (RuntimeException e) {
-            LOG.info("Isınma: servisin token'ı alınamadı: {}", e.getMessage());
+            LOG.info("Warmup could not obtain the service token", e);
             return null;
         }
     }

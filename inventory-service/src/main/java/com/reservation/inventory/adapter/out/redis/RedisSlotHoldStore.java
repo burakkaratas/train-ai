@@ -121,7 +121,7 @@ class RedisSlotHoldStore implements SlotHoldStore {
                     String.valueOf(hold.expiresAt().toEpochMilli()),
                     hold.slots().stream().map(SlotId::toString).collect(Collectors.joining(SEPARATOR)));
         } catch (DataAccessException redisDown) {
-            LOG.warn("Slot hold not written to Redis: {}", redisDown.getMessage());
+            LOG.warn("Slot hold not written to Redis", redisDown);
             return new Unavailable();
         }
         if (taken == null || taken.isEmpty()) {
@@ -138,7 +138,7 @@ class RedisSlotHoldStore implements SlotHoldStore {
         try {
             fields = redis.<String, String>opsForHash().entries(holdKey(event, id));
         } catch (DataAccessException redisDown) {
-            LOG.warn("Slot hold not read from Redis: {}", redisDown.getMessage());
+            LOG.warn("Slot hold not read from Redis", redisDown);
             return new Unavailable();
         }
         if (fields.isEmpty()) {
@@ -163,7 +163,7 @@ class RedisSlotHoldStore implements SlotHoldStore {
         try {
             redis.execute(RELEASE, keys, hold.id().toString());
         } catch (DataAccessException redisDown) {
-            LOG.warn("Slot hold not released, it expires at {}: {}", hold.expiresAt(), redisDown.getMessage());
+            LOG.warn("Slot hold not released, it expires at {}", hold.expiresAt(), redisDown);
         }
     }
 
@@ -180,9 +180,9 @@ class RedisSlotHoldStore implements SlotHoldStore {
             LOG.info("Released {} slot hold keys of cancelled event {}", removed, event.value());
         } catch (DataAccessException redisDown) {
             LOG.warn(
-                    "Slot holds of event {} not released, they expire on their own: {}",
+                    "Slot holds of event {} not released, they expire on their own",
                     event.value(),
-                    redisDown.getMessage());
+                    redisDown);
         }
     }
 
@@ -194,7 +194,7 @@ class RedisSlotHoldStore implements SlotHoldStore {
             values = redis.opsForValue()
                     .multiGet(asked.stream().map(slot -> slotKey(event, slot)).toList());
         } catch (DataAccessException redisDown) {
-            LOG.warn("Slot holds not read from Redis: {}", redisDown.getMessage());
+            LOG.warn("Slot holds not read from Redis", redisDown);
             return Optional.empty();
         }
         if (values == null) {

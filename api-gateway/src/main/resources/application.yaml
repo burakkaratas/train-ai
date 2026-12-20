@@ -61,6 +61,10 @@ reservation:
   gateway:
     proxy:
       read-timeout: 10s
+  logging:
+    # ADR-0060: erişim logu yalnızca sınırda. İstek başına tek satır: yöntem, rota, durum, süre, errorCode, user.id;
+    # Loki'de log_type="access". Servislerde kapalı, aynı istek iki kez yazılmaz.
+    access-log: true
 
 server:
   port: 8080

@@ -103,7 +103,7 @@ public final class RetryingSubscriptionStarter implements SmartLifecycle {
             container.start();
             return true;
         } catch (DataAccessException | IllegalStateException redisDown) {
-            LOG.debug("Redis subscription '{}' failed: {}", name, redisDown.getMessage());
+            LOG.debug("Redis subscription {} failed", name, redisDown);
             container.stop();
             return false;
         }

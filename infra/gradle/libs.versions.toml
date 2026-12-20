@@ -22,8 +22,14 @@ checkstyle = "14.5.0"
 errorprone = "2.53.0"
 errorprone-gradle-plugin = "5.2.0"
 nullaway = "0.14.4"
+# SLF4J kalıpları (ADR-0060): sabit olmayan biçim dizgesi (string birleştirme, String.format), yer tutucu ve argüman sayısı
+# uyuşmazlığı, logger alanının görünürlüğü. Error Prone eklentisi; sürümü Error Prone'dan bağımsız.
+errorprone-slf4j = "0.1.29"
 # Mimari testleri (ADR-0010). Java 25 class dosyalarını 1.4.1'den beri okur.
 archunit = "1.5.1"
+# Log satırı şeması (ADR-0060): her servisin StructuredLoggingIT'i satırları JSON Schema 2020-12'ye karşı doğrular. 3.x hattı
+# Jackson 3 (tools.jackson) üzerinedir, Spring Boot 4 ile aynı; yalnızca testFixtures'ta.
+json-schema-validator = "3.0.9"
 # Testcontainers Keycloak modülü (ADR-0013). Spring Boot BOM'unda yok. 4.4.x: Testcontainers 2.0.5 ve Keycloak 26.8.
 testcontainers-keycloak = "4.4.1"
 # API belgesi (ADR-0015). springdoc Spring Boot BOM'unda yok. 3.x hattı Spring Boot 4 içindir; 3.3.0, Boot 4.2.0 üzerine kurulu.
@@ -134,6 +140,8 @@ spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-re
 mockito-core = { module = "org.mockito:mockito-core" }
 # ArchUnit, JUnit 6 motoruyla (@AnalyzeClasses, @ArchTest).
 archunit-junit6 = { module = "com.tngtech.archunit:archunit-junit6", version.ref = "archunit" }
+# Log satırı şeması (ADR-0060), platform-starter testFixtures üzerinden her servise.
+json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "json-schema-validator" }
 # Ortak mimari kuralları (ADR-0010). Sürüm yok: composite build kaynak koddan derler (dependency substitution).
 architecture-rules = { module = "com.reservation:architecture-rules" }
 # MockMvc'de jwt() gibi yardımcılar (spring-security-test) ve güvenlik slice test desteği.
@@ -172,6 +180,7 @@ checkstyle = { module = "com.puppycrawl.tools:checkstyle", version.ref = "checks
 # "errorprone" configuration'ına eklenir: derleyici eklentisidir, uygulamanın classpath'ine girmez.
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 nullaway = { module = "com.uber.nullaway:nullaway", version.ref = "nullaway" }
+errorprone-slf4j = { module = "jp.skypencil.errorprone.slf4j:errorprone-slf4j", version.ref = "errorprone-slf4j" }
 # @NullMarked ve @Nullable anotasyonları. Sürüm Spring Boot BOM'undan.
 jspecify = { module = "org.jspecify:jspecify" }
 

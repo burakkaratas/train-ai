@@ -1,5 +1,7 @@
 package com.reservation.booking.adapter.in.scheduling;
 
+import com.reservation.platform.logging.EventOutcome;
+import com.reservation.platform.logging.LogEvents;
 import com.reservation.booking.application.port.in.ProviderBackfill;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.Job;
@@ -34,7 +36,9 @@ public class ProviderBackfillJob implements Job {
     void fill() {
         int filled = backfill.fillProviders();
         if (filled > 0) {
-            LOG.info("{} eski rezervasyonun sağlayıcısı yazıldı", filled);
+            LogEvents.event(LOG.atInfo(), "booking.provider-backfill", EventOutcome.SUCCESS)
+                    .addKeyValue("filled", filled)
+                    .log("Provider written on old bookings");
         }
     }
 }

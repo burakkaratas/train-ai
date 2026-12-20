@@ -38,6 +38,12 @@ class ArchitectureTest {
     static final ArchRule NO_JAVA_UTIL_LOGGING = ReservationArchitectureRules.NO_JAVA_UTIL_LOGGING;
 
     @ArchTest
+    static final ArchRule NO_STANDARD_STREAMS = ReservationArchitectureRules.NO_STANDARD_STREAMS;
+
+    @ArchTest
+    static final ArchRule LOGGING_GOES_THROUGH_SLF4J = ReservationArchitectureRules.LOGGING_GOES_THROUGH_SLF4J;
+
+    @ArchTest
     static final ArchRule CASE_CONVERSION_NAMES_A_LOCALE = ReservationArchitectureRules.CASE_CONVERSION_NAMES_A_LOCALE;
 
     @ArchTest

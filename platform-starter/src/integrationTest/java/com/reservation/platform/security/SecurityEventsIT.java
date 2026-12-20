@@ -2,6 +2,7 @@ package com.reservation.platform.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.reservation.platform.logging.SecurityEvent;
 import com.reservation.platform.test.LogLines;
 import com.reservation.platform.test.ReservationKeycloak;
 import java.util.List;
@@ -57,8 +58,12 @@ class SecurityEventsIT {
 
         assertThat(recorder.names()).containsExactly("AuthorizationDeniedEvent");
         JsonNode line = only(output);
-        assertThat(LogLines.text(line, "event.action")).isEqualTo(SecurityEventLogger.DENIED);
+        assertThat(LogLines.text(line, "event.action")).isEqualTo(SecurityEvent.AUTHZ_FAIL.action());
         assertThat(LogLines.text(line, "url.path")).isEqualTo("/api/v1/me");
+        // Güvenlik türü (ADR-0060): Collector bu etiketten log_type="security" türetir.
+        assertThat(line.get("tags")).isNotNull();
+        assertThat(line.get("tags").toString()).isEqualTo("[\"security\"]");
+        assertThat(LogLines.text(line, "event.outcome")).isEqualTo("failure");
         assertThat(LogLines.text(line, "message")).startsWith("Authorization denied for anonymous");
     }
 
@@ -73,9 +78,11 @@ class SecurityEventsIT {
 
         assertThat(recorder.names()).containsExactly("AuthenticationFailureBadCredentialsEvent");
         JsonNode line = only(output);
-        assertThat(LogLines.text(line, "event.action")).isEqualTo(SecurityEventLogger.FAILED);
+        assertThat(LogLines.text(line, "event.action")).isEqualTo(SecurityEvent.AUTHN_LOGIN_FAIL.action());
         assertThat(LogLines.text(line, "log.level")).isEqualTo("WARN");
-        // Token loga girmez; yalnızca hatanın türü ve Spring Security'nin açıklaması.
+        // Token loga girmez; exception setCause ile error.* alanlarında, mesaj sabit (ADR-0060).
+        assertThat(LogLines.text(line, "message")).isEqualTo("Authentication failed");
+        assertThat(LogLines.text(line, "error.type")).isNotBlank();
         assertThat(line.toString()).doesNotContain("not-a-token");
     }
 
@@ -91,7 +98,7 @@ class SecurityEventsIT {
 
         assertThat(recorder.names()).containsExactly("AuthorizationDeniedEvent");
         JsonNode line = only(output);
-        assertThat(LogLines.text(line, "event.action")).isEqualTo(SecurityEventLogger.DENIED);
+        assertThat(LogLines.text(line, "event.action")).isEqualTo(SecurityEvent.AUTHZ_FAIL.action());
         assertThat(LogLines.text(line, "code.function")).isEqualTo("TestController.adminArea");
         assertThat(LogLines.text(line, "message")).contains("hasRole('ADMIN')");
         // Token doğrulandı: satırda kullanıcının kimliği (sub) var, adı yok.

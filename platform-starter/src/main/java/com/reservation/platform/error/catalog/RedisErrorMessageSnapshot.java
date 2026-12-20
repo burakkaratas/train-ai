@@ -103,7 +103,7 @@ public final class RedisErrorMessageSnapshot implements ErrorMessageSnapshot {
             }
             seen = Objects.requireNonNullElse(redis.opsForValue().get(generation), "0");
         } catch (DataAccessException redisDown) {
-            LOG.warn("Shared error message copy unavailable, reading the table: {}", redisDown.getMessage());
+            LOG.warn("Shared error message copy unavailable, reading the table", redisDown);
             return ErrorMessageSnapshot.messagesOf(table);
         }
         Map<MessageKey, String> fromTable = ErrorMessageSnapshot.messagesOf(table);
@@ -116,9 +116,7 @@ public final class RedisErrorMessageSnapshot implements ErrorMessageSnapshot {
         try {
             redis.execute(CHANGED, List.of(messages, generation), String.valueOf(GENERATION_TTL.toMillis()), channel);
         } catch (DataAccessException redisDown) {
-            LOG.warn(
-                    "Error message change not announced, other instances see it after their refresh: {}",
-                    redisDown.getMessage());
+            LOG.warn("Error message change not announced, other instances see it after their refresh", redisDown);
         }
     }
 
@@ -135,7 +133,7 @@ public final class RedisErrorMessageSnapshot implements ErrorMessageSnapshot {
         try {
             redis.execute(STORE_IF_UNCHANGED, List.of(messages, generation), arguments.toArray());
         } catch (DataAccessException redisDown) {
-            LOG.warn("Shared error message copy not written: {}", redisDown.getMessage());
+            LOG.warn("Shared error message copy not written", redisDown);
         }
     }
 

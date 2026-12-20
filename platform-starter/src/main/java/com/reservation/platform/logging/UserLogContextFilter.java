@@ -38,7 +38,10 @@ public final class UserLogContextFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        try (MDC.MDCCloseable _ = MDC.putCloseable(USER_ID, jwt.getToken().getSubject())) {
+        String subject = jwt.getToken().getSubject();
+        // Erişim satırı (AccessLogFilter) istek bitince, MDC temizlendikten sonra okur (ADR-0060).
+        request.setAttribute(ReservationRequestAttributes.USER_ID, subject);
+        try (MDC.MDCCloseable _ = MDC.putCloseable(USER_ID, subject)) {
             chain.doFilter(request, response);
         }
     }

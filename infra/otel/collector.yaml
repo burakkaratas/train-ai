@@ -73,8 +73,8 @@ receivers:
           parse_from: attributes["trace.id"]
         span_id:
           parse_from: attributes["span.id"]
-      # 4. Gövde mesaj; service.name uygulamanın kendi adı (compose'unkini ezer); tür application, güvenlik olayıysa security
-      #    (SecurityEventLogger'ın event.action alanı, ADR-0043).
+      # 4. Gövde mesaj; service.name uygulamanın kendi adı (compose'unkini ezer); tür application, satırın SLF4J
+      #    işareti (Boot bunu ECS "tags" dizisine yazar) security ya da access ise o (ADR-0060, LogTypes).
       - type: move
         if: '"message" in attributes'
         from: attributes.message
@@ -87,11 +87,15 @@ receivers:
         if: '"ecs" in attributes'
         field: resource["log.type"]
         value: application
-      # Boot event.action'ı iç içe yazar ("event":{"action":...}); düz anahtar da kabul.
+      # İş olayları da event.action taşır (payment.charge); türü belirleyen olay değil, işarettir.
       - type: add
-        if: '"event" in attributes or "event.action" in attributes'
+        if: '"tags" in attributes and "security" in attributes.tags'
         field: resource["log.type"]
         value: security
+      - type: add
+        if: '"tags" in attributes and "access" in attributes.tags'
+        field: resource["log.type"]
+        value: access
       # 5. Temizlik: artık LogRecord'un kendi alanı olanlar attribute olarak kalmaz. Kalanlar (log.logger, user.id,
       #    errorCode, error.*, event.*, url.path, process.*) Loki'de structured metadata olur (user_id, error_stack_trace).
       - type: remove
