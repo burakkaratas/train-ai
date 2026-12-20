@@ -179,10 +179,7 @@ class RedisSlotHoldStore implements SlotHoldStore {
                     + RedisKeyScan.unlinkMatching(redis, namespace.key("hold", tag(event), "[0-9a-f]*"));
             LOG.info("Released {} slot hold keys of cancelled event {}", removed, event.value());
         } catch (DataAccessException redisDown) {
-            LOG.warn(
-                    "Slot holds of event {} not released, they expire on their own",
-                    event.value(),
-                    redisDown);
+            LOG.warn("Slot holds of event {} not released, they expire on their own", event.value(), redisDown);
         }
     }
 

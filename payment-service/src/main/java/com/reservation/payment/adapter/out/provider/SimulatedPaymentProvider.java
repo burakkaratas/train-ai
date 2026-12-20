@@ -1,13 +1,13 @@
 package com.reservation.payment.adapter.out.provider;
 
-import com.reservation.platform.logging.EventOutcome;
-import com.reservation.platform.logging.LogEvents;
 import com.reservation.payment.application.port.out.PaymentProvider;
 import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
+import com.reservation.platform.logging.EventOutcome;
+import com.reservation.platform.logging.LogEvents;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -59,7 +59,8 @@ class SimulatedPaymentProvider implements PaymentProvider {
             case INSUFFICIENT -> new Declined("INSUFFICIENT_FUNDS");
             default -> new Captured("sim_" + id.value());
         });
-        // İş olayı (ADR-0060): ad sabit, veri alanlarda. Kart ve sahibi hiçbir zaman loglanmaz; yalnızca kimlik ve tutar.
+        // İş olayı (ADR-0060): ad sabit, veri alanlarda. Kart ve sahibi hiçbir zaman loglanmaz; yalnızca kimlik ve
+        // tutar.
         LogEvents.event(
                         LOG.atInfo(),
                         "payment.charge",

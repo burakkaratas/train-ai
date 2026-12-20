@@ -201,10 +201,7 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
             long removed = RedisKeyScan.unlinkMatching(redis, namespace.key("hold", tag(event), "pool", "*"));
             LOG.info("Released {} quantity hold keys of cancelled event {}", removed, event.value());
         } catch (DataAccessException redisDown) {
-            LOG.warn(
-                    "Quantity holds of event {} not released, they expire on their own",
-                    event.value(),
-                    redisDown);
+            LOG.warn("Quantity holds of event {} not released, they expire on their own", event.value(), redisDown);
         }
     }
 

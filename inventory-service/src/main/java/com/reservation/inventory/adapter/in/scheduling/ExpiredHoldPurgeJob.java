@@ -1,8 +1,8 @@
 package com.reservation.inventory.adapter.in.scheduling;
 
+import com.reservation.inventory.application.port.in.ExpiredHolds;
 import com.reservation.platform.logging.EventOutcome;
 import com.reservation.platform.logging.LogEvents;
-import com.reservation.inventory.application.port.in.ExpiredHolds;
 import org.quartz.DisallowConcurrentExecution;
 import org.quartz.Job;
 import org.quartz.JobExecutionContext;
