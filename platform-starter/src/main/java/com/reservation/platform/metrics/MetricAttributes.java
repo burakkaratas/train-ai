@@ -23,7 +23,7 @@ public final class MetricAttributes {
 
     /** {@code booking.id}, {@code booking_id}, {@code bookingId}, {@code uuid}, {@code holderUuid}; yalın {@code id} değil. */
     private static final Pattern IDENTIFIER_KEY =
-            Pattern.compile("(?:^uuid|(?:[._-]|[a-z0-9](?=[IU]))(?:id|Id|uuid|Uuid))$");
+            Pattern.compile("^(?:uuid|.*(?:[._-]|[a-z0-9](?=[IU]))(?:id|Id|uuid|Uuid))$");
 
     /** İlk parçadan sonrası ve son parçadan öncesi (ayırıcılar nokta, alt çizgi, tire). */
     private static final Pattern AFTER_FIRST_SEGMENT = Pattern.compile("[._-].*$");

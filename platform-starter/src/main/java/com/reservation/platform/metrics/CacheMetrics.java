@@ -22,12 +22,12 @@ public final class CacheMetrics implements AutoCloseable {
     static final AttributeKey<String> CACHE_NAME = AttributeKey.stringKey("cache.name");
     static final AttributeKey<String> CACHE_RESULT = AttributeKey.stringKey("cache.result");
 
-    private final ObservableLongCounter requests;
-    private final ObservableLongGauge size;
+    private final ObservableLongCounter requestCounter;
+    private final ObservableLongGauge sizeGauge;
 
-    private CacheMetrics(ObservableLongCounter requests, ObservableLongGauge size) {
-        this.requests = requests;
-        this.size = size;
+    private CacheMetrics(ObservableLongCounter requestCounter, ObservableLongGauge sizeGauge) {
+        this.requestCounter = requestCounter;
+        this.sizeGauge = sizeGauge;
     }
 
     public static CacheMetrics observe(OpenTelemetry openTelemetry, String name, Cache<?, ?> cache) {
@@ -35,7 +35,7 @@ public final class CacheMetrics implements AutoCloseable {
         Attributes hit = Attributes.of(CACHE_NAME, name, CACHE_RESULT, "hit");
         Attributes miss = Attributes.of(CACHE_NAME, name, CACHE_RESULT, "miss");
         Attributes named = Attributes.of(CACHE_NAME, name);
-        ObservableLongCounter requests = meter.counterBuilder(REQUESTS)
+        ObservableLongCounter requestCounter = meter.counterBuilder(REQUESTS)
                 .setDescription("Önbellek okumaları: isabet ve kaçırma")
                 .setUnit("{request}")
                 .buildWithCallback(measurement -> {
@@ -43,17 +43,17 @@ public final class CacheMetrics implements AutoCloseable {
                     measurement.record(stats.hitCount(), hit);
                     measurement.record(stats.missCount(), miss);
                 });
-        ObservableLongGauge size = meter.gaugeBuilder(SIZE)
+        ObservableLongGauge sizeGauge = meter.gaugeBuilder(SIZE)
                 .ofLongs()
                 .setDescription("Önbellekteki girdi sayısı")
                 .setUnit("{entry}")
                 .buildWithCallback(measurement -> measurement.record(cache.estimatedSize(), named));
-        return new CacheMetrics(requests, size);
+        return new CacheMetrics(requestCounter, sizeGauge);
     }
 
     @Override
     public void close() {
-        requests.close();
-        size.close();
+        requestCounter.close();
+        sizeGauge.close();
     }
 }
