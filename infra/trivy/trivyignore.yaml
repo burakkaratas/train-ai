@@ -16,7 +16,7 @@ misconfigurations:
     statement: "Keycloak start-dev açılışta Quarkus'u yeniden derler (/opt/keycloak/lib/quarkus); kök dosya sistemi salt okunur olamaz. Yalnızca dev ve test; prod'da Keycloak harici (yönetilen), önceden derlenmiş imajla 'start'."
     expired_at: 2027-06-30
   # ADR-0056: Grafana LGTM tek imajda beş bileşen. Belgesi yalnızca yazılabilir bir /data ister; salt okunur kökle
-  # çalıştığı belgelenmemiş ve step-06.1'de denenemedi (imaj 971 MB, yerel ağ indiremedi). step-06.5 APM'in kurulumunu
+  # çalıştığı belgelenmemiş ve step-06.1'de denenemedi (imaj 971 MB, yerel ağ indiremedi). step-06.6 APM'in kurulumunu
   # seçer; istisna orada biter.
   - id: KSV-0014
     paths: ["**/reservation-infra/templates/otel.yaml"]

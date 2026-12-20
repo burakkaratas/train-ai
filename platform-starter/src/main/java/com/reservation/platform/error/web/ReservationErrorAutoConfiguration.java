@@ -4,8 +4,6 @@ import com.reservation.platform.error.catalog.ClasspathErrorCatalog;
 import com.reservation.platform.error.catalog.ErrorCatalog;
 import com.reservation.platform.i18n.I18nProperties;
 import com.reservation.platform.i18n.ReservationI18nAutoConfiguration;
-import io.micrometer.tracing.Tracer;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -33,8 +31,8 @@ public final class ReservationErrorAutoConfiguration {
     }
 
     @Bean
-    ProblemFactory reservationProblemFactory(ErrorCatalog catalog, ObjectProvider<Tracer> tracer) {
-        return new ProblemFactory(catalog, tracer);
+    ProblemFactory reservationProblemFactory(ErrorCatalog catalog) {
+        return new ProblemFactory(catalog);
     }
 
     @Bean

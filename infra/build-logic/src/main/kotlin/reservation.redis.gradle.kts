@@ -15,6 +15,8 @@ plugins {
 dependencies {
     // Spring Data Redis ve Lettuce (Spring Boot'un varsayılan istemcisi). /actuator/health'e "redis" bileşenini de ekler.
     implementation(library("spring-boot-starter-data-redis"))
+    // Redis komut span'leri (ADR-0061): platform-starter Lettuce'un ClientResources'ına OpenTelemetry Tracing'ini takar.
+    runtimeOnly(library("opentelemetry-lettuce"))
 }
 
 testing.suites.named<JvmTestSuite>("integrationTest") {

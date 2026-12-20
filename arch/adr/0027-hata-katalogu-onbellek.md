@@ -209,6 +209,9 @@ ClasspathErrorCatalog (dosyalar)
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0061](0061-opentelemetry-sdk-micrometer-kaldirma.md)):** Micrometer projeden çıktı;
+  `CaffeineCacheMetrics` ve `cache.gets{cache="error-messages"}` ölçümü kalktı. İstatistikler açık kalır (`recordStats`),
+  testler `cache().stats()`'ten okur; metrik olarak dışa açılması step-06.5'te OpenTelemetry `Meter` API'siyle (ADR-0062).
 * **İlgili kararlar:** ADR-0026 (veritabanı katmanı, yönetici API'si), ADR-0017 (güvenli düşüş), ADR-0018 (JSON loglama: yenileme hatasının uyarısı).
   Sonraki: step-04 (Redis, L2 ve pub/sub ile L1 temizleme), step-06 (ölçümlerin grafiği).
 * **Kaynaklar:**

@@ -15,8 +15,6 @@ import com.reservation.platform.i18n.I18nProperties;
 import com.reservation.platform.i18n.ReservationI18nAutoConfiguration;
 import com.reservation.platform.redis.RedisNamespace;
 import com.reservation.platform.redis.RetryingSubscriptionStarter;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
 import java.time.Duration;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -41,8 +39,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * <p>{@link ReservationErrorAutoConfiguration}'dan önce çalışır: buradaki {@link ErrorCatalog} oradaki dosya kataloğunun
  * yerini alır ({@code @ConditionalOnMissingBean}).
  *
- * <p>Tablo servis belleğinde önbelleklidir ({@link CachingErrorMessageStore}, ADR-0027). Ölçümleri Actuator'da:
- * {@code /actuator/metrics/cache.gets?tag=cache:error-messages}. Serviste Redis varsa ({@code reservation.redis},
+ * <p>Tablo servis belleğinde önbelleklidir ({@link CachingErrorMessageStore}, ADR-0027). Önbellek isabet ve kaçırmayı sayar
+ * ({@code recordStats}); metrik olarak dışa açılması step-06.5'in işi. Serviste Redis varsa ({@code reservation.redis},
  * ADR-0029) kopya servis kopyaları arasında paylaşılır ve değişiklik pub/sub ile duyurulur (ADR-0030).
  */
 @AutoConfiguration(
@@ -64,16 +62,10 @@ public final class ReservationErrorMessageAutoConfiguration {
      */
     @Bean
     CachingErrorMessageStore reservationErrorMessageStore(
-            JdbcClient jdbc,
-            ErrorMessageCacheProperties properties,
-            ObjectProvider<ErrorMessageSnapshot> shared,
-            ObjectProvider<MeterRegistry> registry) {
+            JdbcClient jdbc, ErrorMessageCacheProperties properties, ObjectProvider<ErrorMessageSnapshot> shared) {
         JdbcErrorMessageStore table = new JdbcErrorMessageStore(jdbc);
-        CachingErrorMessageStore store = new CachingErrorMessageStore(
+        return new CachingErrorMessageStore(
                 table, shared.getIfAvailable(() -> ErrorMessageSnapshot.of(table)), properties.refresh());
-        registry.ifAvailable(
-                meters -> CaffeineCacheMetrics.monitor(meters, store.cache(), CachingErrorMessageStore.CACHE_NAME));
-        return store;
     }
 
     /** Tek katalog bean'i: dosya kataloğu onun içindedir, ayrı bir {@link ErrorCatalog} bean'i olsaydı ikisi çakışırdı. */

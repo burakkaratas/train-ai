@@ -40,7 +40,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{/*
 Varsayılan kaynaklar. Bellek isteği sınıra eşit: düğüm belleği dolunca kopya ilk atılanlardan olmaz, JVM'in yığını
 sınırdan hesaplanır (Paketo memory calculator, ADR-0049'da 768 MB). CPU sınırı yok: JVM'in GC ve JIT thread'leri
-sınırda kısılır; kararı step-06.4 ölçerek verir.
+sınırda kısılır; kararı step-06.7 (#40) ölçerek verir.
 */}}
 {{- define "reservation-lib.defaultResources" -}}
 requests:

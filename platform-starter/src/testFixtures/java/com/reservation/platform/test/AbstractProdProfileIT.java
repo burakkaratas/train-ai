@@ -54,7 +54,7 @@ public abstract class AbstractProdProfileIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/actuator/metrics", "/actuator/loggers", "/actuator/env", "/actuator/heapdump"})
+    @ValueSource(strings = {"/actuator/scheduledtasks", "/actuator/loggers", "/actuator/env", "/actuator/heapdump"})
     void otherActuatorEndpointsAreNotExposed(String path) {
         client.get()
                 .uri(path)

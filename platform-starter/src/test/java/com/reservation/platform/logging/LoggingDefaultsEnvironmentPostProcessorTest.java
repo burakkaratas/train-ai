@@ -21,8 +21,8 @@ class LoggingDefaultsEnvironmentPostProcessorTest {
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty(FORMAT)).isEqualTo("ecs");
-        assertThat(environment.getProperty("logging.structured.json.rename[traceId]"))
-                .isEqualTo("trace.id");
+        assertThat(environment.getProperty("logging.structured.json.stack-trace.max-length"))
+                .isEqualTo("8192");
     }
 
     /** bootRun: build-logic spring.profiles.default=dev verir; başka profil seçilmemişse geçerli olan odur. */
@@ -46,8 +46,6 @@ class LoggingDefaultsEnvironmentPostProcessorTest {
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty(FORMAT)).isEqualTo("ecs");
-        assertThat(environment.getProperty("logging.structured.json.rename[traceId]"))
-                .isEqualTo("trace.id");
         assertThat(environment.getProperty("logging.structured.json.stack-trace.root"))
                 .isEqualTo("first");
     }

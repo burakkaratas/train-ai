@@ -2,11 +2,11 @@ package com.reservation.platform.test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.micrometer.observation.Observation;
-import io.micrometer.observation.ObservationRegistry;
-import io.micrometer.tracing.Tracer;
+import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.Attributes;
+import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.context.Scope;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -33,7 +32,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * İzler (ADR-0056). Her serviste tek satırlık bir alt sınıfla çalışır:
+ * İzler (ADR-0061). Her serviste tek satırlık bir alt sınıfla çalışır:
  *
  * <pre>{@code
  * class TracingIT extends AbstractTracingIT {}
@@ -57,6 +56,7 @@ public abstract class AbstractTracingIT {
     private static final String TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 
     private static final String PARENT_SPAN_ID = "00f067aa0ba902b7";
+    private static final String URL_PATH = "url.path";
     private static final int PORT = freePort();
     private static final Duration EXPORTED = Duration.ofSeconds(5);
 
@@ -76,10 +76,7 @@ public abstract class AbstractTracingIT {
     private TracingTestConfiguration.RecordedSpans spans;
 
     @Autowired
-    private Tracer tracer;
-
-    @Autowired
-    private ObservationRegistry observations;
+    private OpenTelemetry openTelemetry;
 
     @Value("${spring.application.name}")
     private String application;
@@ -92,8 +89,8 @@ public abstract class AbstractTracingIT {
     /**
      * Kullanıcının isteği servis çağrısıyla birlikte tek iz: sunucu span'i, onun altında HTTP Interface'in istemci
      * span'i, onun hemen altında karşı tarafın sunucu span'i. Bağı {@code traceparent} başlığı kurar; hata yanıtındaki
-     * {@code traceId} aynı izdir (ADR-0016). İstemci span'i sunucu span'inin doğrudan çocuğu değildir: arada Spring
-     * Security'nin span'i var ("secured request"); çağrı ondan yapılır.
+     * {@code traceId} aynı izdir (ADR-0016). İstemci span'i sunucu span'inin soyundan gelir; arada başka bir span
+     * olup olmaması enstrümantasyona kalmış, test yalnızca soyu denetler.
      */
     @Test
     void aServiceCallIsOneTrace() {
@@ -163,7 +160,7 @@ public abstract class AbstractTracingIT {
         assertThat(finished)
                 .as(describe(finished))
                 .noneMatch(
-                        span -> String.valueOf(attributes(span.getAttributes()).get("uri"))
+                        span -> String.valueOf(attributes(span.getAttributes()).get(URL_PATH))
                                 .startsWith("/actuator"))
                 .filteredOn(span -> !span.getParentSpanContext().isValid())
                 .allMatch(server("/relay"));
@@ -189,14 +186,17 @@ public abstract class AbstractTracingIT {
     }
 
     /**
-     * İş bir gözlemin (Observation) içinde: gerçek bir isteğin sunucu gözlemi gibi. Lettuce span'ini o anki gözleme
-     * bağlar; yalnızca bir span açılsaydı Redis komutu ayrı bir iz başlatırdı (ilk denemede görüldü).
+     * İş bir span'in içinde, gerçek bir isteğin sunucu span'i gibi: JDBC ve Lettuce span'leri o anki bağlama bağlanır;
+     * bağlam boş olsaydı sorgu kökte kalır, örnekleyici onu düşürürdü ({@code ReservationSampler}).
      */
     protected final String inSpan(Runnable work) {
-        return Observation.createNotStarted("test", observations).observe(() -> {
+        Span span = openTelemetry.getTracer("test").spanBuilder("test").startSpan();
+        try (Scope _ = span.makeCurrent()) {
             work.run();
-            return Objects.requireNonNull(tracer.currentSpan()).context().traceId();
-        });
+            return span.getSpanContext().getTraceId();
+        } finally {
+            span.end();
+        }
     }
 
     protected final List<SpanData> awaitTrace(String traceId, Predicate<List<SpanData>> complete) {
@@ -231,12 +231,14 @@ public abstract class AbstractTracingIT {
 
     private static Predicate<SpanData> server(String pathEnd) {
         return span -> span.getKind() == SpanKind.SERVER
-                && String.valueOf(attributes(span.getAttributes()).get("uri")).endsWith(pathEnd);
+                && String.valueOf(attributes(span.getAttributes()).get(URL_PATH))
+                        .endsWith(pathEnd);
     }
 
+    /** HTTP istemci span'i (OpenTelemetry'nin HTTP anlam sözleşmesi): tam adres yalnızca istemci tarafında yazılır. */
     private static boolean isHttpCall(SpanData span) {
         return span.getKind() == SpanKind.CLIENT
-                && attributes(span.getAttributes()).containsKey("client.name");
+                && attributes(span.getAttributes()).containsKey("url.full");
     }
 
     /** Span'in atalarının kimlikleri, en yakından köke. */

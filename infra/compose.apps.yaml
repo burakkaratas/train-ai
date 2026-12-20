@@ -45,7 +45,7 @@ x-environment: &environment
   RESERVATION_KEYCLOAK_INTERNALURI: http://keycloak:8080/realms/reservation
   SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reservation
   SPRING_DATA_REDIS_HOST: redis
-  # İzler Collector'a (ADR-0056); Spring Boot adrese /v1/traces ekler. test profili her isteği örnekler.
+  # İzler Collector'a (ADR-0056, ADR-0061); Spring Boot adrese /v1/traces ekler. test profili her isteği örnekler.
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
 
 x-depends-on: &depends-on

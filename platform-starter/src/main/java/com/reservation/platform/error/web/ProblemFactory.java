@@ -1,13 +1,12 @@
 package com.reservation.platform.error.web;
 
 import com.reservation.platform.error.catalog.ErrorCatalog;
-import io.micrometer.tracing.Span;
-import io.micrometer.tracing.Tracer;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -37,11 +36,9 @@ public final class ProblemFactory {
     public static final String ERRORS = "errors";
 
     private final ErrorCatalog catalog;
-    private final ObjectProvider<Tracer> tracer;
 
-    public ProblemFactory(ErrorCatalog catalog, ObjectProvider<Tracer> tracer) {
+    public ProblemFactory(ErrorCatalog catalog) {
         this.catalog = catalog;
-        this.tracer = tracer;
     }
 
     /**
@@ -72,9 +69,9 @@ public final class ProblemFactory {
                 });
     }
 
-    private Optional<String> traceId() {
-        Tracer current = tracer.getIfAvailable();
-        Span span = current == null ? null : current.currentSpan();
-        return span == null ? Optional.empty() : Optional.of(span.context().traceId());
+    /** O anki span'ın izi (OpenTelemetry bağlamı, ADR-0061); iz yoksa (izleme kapalı, istek dışı) yok. */
+    private static Optional<String> traceId() {
+        SpanContext span = Span.current().getSpanContext();
+        return span.isValid() ? Optional.of(span.getTraceId()) : Optional.empty();
     }
 }

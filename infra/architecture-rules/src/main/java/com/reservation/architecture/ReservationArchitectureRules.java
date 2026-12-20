@@ -392,6 +392,19 @@ public final class ReservationArchitectureRules {
     public static final ArchRule NO_STANDARD_STREAMS = GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 
     /**
+     * Micrometer yok (ADR-0061): izler, metrikler ve bağlam OpenTelemetry API'siyle yazılır; Micrometer'ın Observation,
+     * Tracing ve MeterRegistry katmanı build'de dışlanmıştır. Bir geçişli bağımlılıkla geri gelirse sınıf yüklemede
+     * değil burada görülür.
+     */
+    @ArchTest
+    public static final ArchRule NO_MICROMETER = noClasses()
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("io.micrometer..")
+            .because(
+                    "izler, metrikler ve bağlam OpenTelemetry API'siyle yazılır; Micrometer projede yoktur (ADR-0061)");
+
+    /**
      * Yalnızca SLF4J (ADR-0060): kod Logback'e, Log4j'ye, Commons Logging'e ve JUL'a dokunmaz; biçim ve çıktı
      * platformun ayarıdır (ADR-0018), kütüphane değişince servis kodu değişmez. Tek istisna Boot'un JSON
      * biçimleyicisini özelleştiren sınıf: Logback'in olay tipine bağlıdır (platformdaki hassas anahtar maskesi).

@@ -35,10 +35,39 @@ dependencies {
     implementation(platform(library("spring-boot-bom")))
     testImplementation(platform(library("spring-boot-bom")))
     mockitoAgent(platform(library("spring-boot-bom")))
+    // ADR-0061: OpenTelemetry enstrümantasyon BOM'u (2.34.0-alpha); SDK sürümü Spring Boot BOM'uyla aynı (1.68.0).
+    implementation(platform(library("opentelemetry-instrumentation-bom-alpha")))
+    testImplementation(platform(library("opentelemetry-instrumentation-bom-alpha")))
     // Sadece mockito-core jar'ı lazım, geçişli bağımlılıkları değil.
     mockitoAgent(library("mockito-core")) { isTransitive = false }
     // ADR-0009: @NullMarked ve @Nullable. Spring de geçişli getiriyor; platform-starter gibi Spring'siz projeler için açıkça.
     implementation(library("jspecify"))
+}
+
+// ADR-0061: Micrometer projede yok. Spring Boot'un starter'ları (actuator, opentelemetry) Micrometer'ın metrik, iz ve registry
+// modüllerini geçişli getirir; hepsi her yapılandırmadan dışlanır. Tek istisna micrometer-observation (ve bağımlısı
+// micrometer-commons): Spring Framework 7'nin spring-web ve spring-context'i onu zorunlu bağımlılık olarak ister
+// (ObservationRegistry.NOOP; RestClient, zamanlama, ResponseEntityExceptionHandler sınıf yüklemede ona dokunur). Jar
+// sınıf yolunda kalır, kayıt yapan bir registry bean'i yoktur, kod ona dokunmaz: ArchUnit kuralı (NO_MICROMETER) kodda,
+// bu dışlama sınıf yolunda korur; kilit dosyalarında io.micrometer'dan yalnızca bu iki satır kalır (ADR-0058).
+configurations.configureEach {
+    listOf(
+        "micrometer-core",
+        "micrometer-jakarta9",
+        "micrometer-java21",
+        "micrometer-tracing",
+        "micrometer-tracing-bridge-otel",
+        "micrometer-registry-otlp",
+        "micrometer-registry-prometheus",
+        "context-propagation",
+    ).forEach { exclude(group = "io.micrometer", module = it) }
+    listOf(
+        "spring-boot-micrometer-metrics",
+        "spring-boot-micrometer-observation",
+        "spring-boot-micrometer-tracing",
+        "spring-boot-micrometer-tracing-opentelemetry",
+        "spring-boot-starter-micrometer-metrics",
+    ).forEach { exclude(group = "org.springframework.boot", module = it) }
 }
 
 // ADR-0006: Gradle JVM Test Suites.
@@ -55,6 +84,7 @@ testing {
             dependencies {
                 implementation(project())
                 implementation(platform(library("spring-boot-bom")))
+                implementation(platform(library("opentelemetry-instrumentation-bom-alpha")))
             }
             targets.configureEach {
                 testTask.configure {

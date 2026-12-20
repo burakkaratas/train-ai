@@ -17,7 +17,7 @@ import org.springframework.util.ClassUtils;
  * <ul>
  *   <li><b>Profilsiz, {@code prod}, {@code test}:</b> yalnızca {@code health} ve {@code info}. Bu ikisi token istemez
  *       (orkestratörün yoklaması, ADR-0013); başka bir uç açılmaz.
- *   <li><b>{@code dev}:</b> geliştirmeye yarayanlar da: {@code metrics}, {@code loggers} (log düzeyini çalışırken
+ *   <li><b>{@code dev}:</b> geliştirmeye yarayanlar da: {@code loggers} (log düzeyini çalışırken
  *       değiştirmek), {@code env} ve {@code configprops} (ayarın nereden geldiği; değerler maskeli),
  *       {@code quartz} ve {@code scheduledtasks} (tetikler ve işler, ADR-0044). Hepsi token ister. {@code heapdump}
  *       ve {@code threaddump} açılmaz: belleğin dökümü sırları ve kişisel verileri taşır.
@@ -33,7 +33,7 @@ public final class ManagementDefaultsEnvironmentPostProcessor implements Environ
     static final String PROPERTY_SOURCE_NAME = "reservationManagementDefaults";
     static final String EXPOSURE = "management.endpoints.web.exposure.include";
     static final String PUBLIC_ENDPOINTS = "health,info";
-    static final String DEV_ENDPOINTS = PUBLIC_ENDPOINTS + ",metrics,loggers,env,configprops,quartz,scheduledtasks";
+    static final String DEV_ENDPOINTS = PUBLIC_ENDPOINTS + ",loggers,env,configprops,quartz,scheduledtasks";
     static final String PROBES = "management.endpoint.health.probes.enabled";
     static final String READINESS = "management.endpoint.health.group.readiness.include";
     static final String READINESS_WITH_DATABASE = "readinessState,db";

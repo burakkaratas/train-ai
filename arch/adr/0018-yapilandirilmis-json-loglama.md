@@ -256,6 +256,10 @@ de okur.
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0061](0061-opentelemetry-sdk-micrometer-kaldirma.md)):** `trace.id` ve `span.id` MDC'ye
+  Micrometer Tracing'den değil, platformun `TraceMdcContextStorage`'ından gelir (OpenTelemetry bağlam saklayıcısının
+  sarmalayıcısı; span bağlama girince yazar, kapsam kapanınca geri alır). Adlar doğrudan ECS olduğu için
+  `logging.structured.json.rename` ayarı kalktı. Satırın biçimi ve alanları değişmedi.
 * **Güncelleme (2026-12-20, [ADR-0059](0059-log-tasima-stdout-collector-loki.md)):** "OTLP seçeneği step-06'da yeniden
   değerlendirilecek" sorusu kapandı: doğrudan OTLP değil, stdout kaldı. Konteynerin stdout'unu OpenTelemetry Collector okur,
   ECS alanlarını OTel LogRecord'a eşler (`trace.id` → TraceId, `log.level` → SeverityText, `message` → Body,

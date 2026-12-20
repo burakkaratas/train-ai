@@ -39,7 +39,7 @@ public abstract class AbstractDevProfileIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/actuator/metrics", "/actuator/loggers", "/actuator/env", "/actuator/configprops"})
+    @ValueSource(strings = {"/actuator/scheduledtasks", "/actuator/loggers", "/actuator/env", "/actuator/configprops"})
     void developmentEndpointsNeedAToken(String path) {
         client.get().uri(path).exchange().expectStatus().isUnauthorized();
         client.get()

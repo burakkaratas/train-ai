@@ -1,5 +1,5 @@
 ---
-status: "accepted"
+status: "superseded by ADR-0061"
 date: 2026-12-19
 decision-makers: [proje ekibi]
 ---
@@ -242,6 +242,12 @@ sınıflı fixture JUnit'in test keşfinde `NoClassDefFoundError` verdi.
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0061](0061-opentelemetry-sdk-micrometer-kaldirma.md)):** izi üreten katman değişti. Micrometer
+  projeden çıktı; izler OpenTelemetry SDK'sı ve kütüphane enstrümantasyonuyla (Spring MVC, RestClient, JDBC, Lettuce,
+  Quartz) platformda elle bağlanır. Bu ADR'nin 1. ve 4. bölümleri (starter, datasource-micrometer, Lettuce gözlemi,
+  güvenlik span'leri, iki `ObservationPredicate` ve `reservation.tracing.*` anahtarları) geçerliliğini yitirdi; 2, 3 ve 5
+  (ebeveyne göre örnekleme, Collector ve LGTM, üç katlı doğrulama) sürer. Yoklama ve ebeveynsiz sorgu süzgeci artık
+  `ReservationSampler`'da; Quartz işleri izde.
 * İlgili: ADR-0016 (traceId, hata yanıtı), ADR-0018 (log), ADR-0041 (HTTP Interface), ADR-0045 (profiller),
   ADR-0049 (imaj ve smoke), ADR-0050 (Helm ve kind), ADR-0054 (Terraform).
 * Sonraki: step-06.2 (loglar Collector'dan Loki'ye), step-06.4 (metrikler), step-06.5 (APM, kuyruk örneklemesi).

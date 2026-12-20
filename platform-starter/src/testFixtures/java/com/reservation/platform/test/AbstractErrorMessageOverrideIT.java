@@ -3,7 +3,6 @@ package com.reservation.platform.test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.platform.error.catalog.CachingErrorMessageStore;
-import io.micrometer.core.instrument.MeterRegistry;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -52,9 +51,6 @@ public abstract class AbstractErrorMessageOverrideIT {
 
     @Autowired
     protected CachingErrorMessageStore store;
-
-    @Autowired
-    protected MeterRegistry meters;
 
     /** Yönetici (ADMIN). */
     private final String ada = ReservationKeycloak.accessToken("ada");
@@ -120,8 +116,8 @@ public abstract class AbstractErrorMessageOverrideIT {
         // Taze kopya: bağlam önceki testlerden kalmış olabilir, yenileme süresi test sırasında dolmasın.
         store.changed();
         assertUnauthenticatedDetail("tr", FILE_MESSAGE_TR);
-        double hits = gets("hit");
-        double misses = gets("miss");
+        long hits = gets("hit");
+        long misses = gets("miss");
 
         jdbc.update(
                 "insert into error_message (code, locale, message, updated_by) values (?, ?, ?, gen_random_uuid())",
@@ -178,12 +174,10 @@ public abstract class AbstractErrorMessageOverrideIT {
                 .exchange();
     }
 
-    private double gets(String result) {
-        return meters.get("cache.gets")
-                .tag("cache", CachingErrorMessageStore.CACHE_NAME)
-                .tag("result", result)
-                .functionCounter()
-                .count();
+    /** Önbelleğin isabet ("hit") ya da kaçırma ("miss") sayısı ({@code recordStats}, ADR-0027). */
+    private long gets(String result) {
+        var stats = store.cache().stats();
+        return result.equals("hit") ? stats.hitCount() : stats.missCount();
     }
 
     private void assertUnauthenticatedDetail(String language, String detail) {

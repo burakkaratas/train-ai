@@ -7,7 +7,7 @@
 #
 # İzler: servisler OTLP/HTTP ile gönderir (Spring Boot'un varsayılanı, 4318). Loglar: servisler stdout'a ECS JSON yazar
 # (ADR-0018), Docker json-file dosyasına düşer, filelog alıcısı okur ve OTel LogRecord'a çevirir. İkisi de toplu olarak
-# Grafana LGTM'e (Tempo, Loki) gider. Arka uç değişirse servisler değişmez: yalnızca aşağıdaki exporter. step-06.4'te
+# Grafana LGTM'e (Tempo, Loki) gider. Arka uç değişirse servisler değişmez: yalnızca aşağıdaki exporter. step-06.5'te
 # (kararına göre) metrikler de bu Collector'dan geçer.
 #
 # Adresler ve ortam ortamdan: LGTM_ENDPOINT (compose ve Helm'de http://lgtm:4318), DEPLOYMENT_ENVIRONMENT (local, test).

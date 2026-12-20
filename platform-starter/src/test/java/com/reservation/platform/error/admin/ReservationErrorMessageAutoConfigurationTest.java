@@ -12,8 +12,6 @@ import com.reservation.platform.error.catalog.RedisErrorMessageSnapshot;
 import com.reservation.platform.i18n.ReservationI18nAutoConfiguration;
 import com.reservation.platform.redis.RedisNamespace;
 import com.reservation.platform.redis.RetryingSubscriptionStarter;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
@@ -60,16 +58,15 @@ class ReservationErrorMessageAutoConfigurationTest {
                 .doesNotHaveBean(ErrorMessageController.class));
     }
 
-    /** Actuator'lı serviste önbelleğin ölçümleri: {@code cache.gets{cache="error-messages"}}. */
+    /** Önbellek isabet ve kaçırmayı sayar; metrik olarak dışa açılması step-06.5'in işi. */
     @Test
     void theCacheIsMeasured() {
         context.withPropertyValues("reservation.persistence.schema=inventory")
-                .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
-                .run(started -> assertThat(started.getBean(MeterRegistry.class)
-                                .find("cache.gets")
-                                .tag("cache", CachingErrorMessageStore.CACHE_NAME)
-                                .meters())
-                        .isNotEmpty());
+                .run(started -> assertThat(started.getBean(CachingErrorMessageStore.class)
+                                .cache()
+                                .policy()
+                                .isRecordingStats())
+                        .isTrue());
     }
 
     /**

@@ -9,41 +9,35 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
 /**
- * İzlerin varsayılanları (ADR-0056). Beş projede aynı; servisin {@code application.yaml}'ı, ortam değişkeni ya da komut
+ * İzlerin varsayılanları (ADR-0061). Beş projede aynı; servisin {@code application.yaml}'ı, ortam değişkeni ya da komut
  * satırı her zaman üstün gelir ({@code addLast}).
  *
  * <ul>
  *   <li><b>Nereye:</b> izler OTLP (HTTP) ile Collector'a gider. Adres ortamdan, OpenTelemetry'nin kendi değişkeniyle:
  *       {@code OTEL_EXPORTER_OTLP_ENDPOINT} (compose, Helm). Spring Boot onu {@code /v1/traces} ekleyerek izin adresine
- *       çevirir. {@code dev}'de varsayılan {@code http://localhost:4318}: {@code bootRun} host'ta, Collector compose'da.
- *       Adres yoksa exporter kurulmaz; izler yine üretilir (traceId loglarda ve hata yanıtında), dışarı gitmez.
- *   <li><b>Örnekleme:</b> ebeveyne göre oran ({@code parent-based-trace-id-ratio}, Spring Boot'un varsayılanı). Kararı
- *       zincirin ilk servisi (gateway) verir, ötekiler {@code traceparent}'taki kararı izler: bir iz ya bütün servislerde
- *       vardır ya hiçbirinde. {@code dev} ve {@code test}'te her istek (1.0), profilsiz ve {@code prod}'da yüzde 10.
- *       Ortam başına değer Helm values'tan da gelebilir ({@code MANAGEMENT_TRACING_SAMPLING_PROBABILITY}).
+ *       çevirir ({@code management.opentelemetry.tracing.export.otlp.endpoint}). {@code dev}'de varsayılan
+ *       {@code http://localhost:4318/v1/traces}: {@code bootRun} host'ta, Collector compose'da. Adres yoksa exporter
+ *       kurulmaz; izler yine üretilir (traceId loglarda ve hata yanıtında), dışarı gitmez.
+ *   <li><b>Örnekleme:</b> ebeveyne göre oran ({@link ReservationSampler}). Kararı zincirin ilk servisi (gateway) verir,
+ *       ötekiler {@code traceparent}'taki kararı izler: bir iz ya bütün servislerde vardır ya hiçbirinde. {@code dev}
+ *       ve {@code test}'te her istek (1.0), profilsiz ve {@code prod}'da yüzde 10. Ortam başına değer Helm values'tan da
+ *       gelebilir ({@code MANAGEMENT_TRACING_SAMPLING_PROBABILITY}).
  *   <li><b>Kaynak öznitelikleri:</b> {@code service.name} Spring Boot'ta {@code spring.application.name}'den;
  *       {@code service.namespace} ({@code reservation}) ve {@code deployment.environment.name} (etkin profil) buradan.
- *   <li><b>Metrik ve log dışa aktarımı kapalı:</b> starter ikisinin exporter'ını da getirir ve aynı ortam değişkeni
- *       ikisini de açardı. Metrikler step-06.4'ün (çekme mi, itme mi), loglar step-06.2'nin kararı (stdout ve Collector).
- *   <li><b>JDBC span'leri</b> (veritabanı olan serviste, datasource-micrometer): bağlantı ve sorgu span'i; sorgu metni
- *       OpenTelemetry'nin kuralıyla temizlenir (değerler {@code ?} olur), parametre değerleri yazılmaz (kişisel veri).
- *       {@code ResultSet}'in her satırı ayrı bir olay olmaz.
+ *   <li><b>Log dışa aktarımı kapalı:</b> Boot'un OpenTelemetry modülü OTLP log exporter'ını da kurar ve aynı ortam
+ *       değişkeni onu da açardı; loglar stdout'tan Collector'a gider (ADR-0059), iki kez gitmesin.
  * </ul>
  */
 public final class TracingDefaultsEnvironmentPostProcessor implements EnvironmentPostProcessor {
 
     static final String PROPERTY_SOURCE_NAME = "reservationTracingDefaults";
-    static final String SAMPLING = "management.tracing.sampling.probability";
-    static final String ENDPOINT = "management.opentelemetry.otlp.endpoint";
-    static final String DEV_ENDPOINT = "http://localhost:4318";
+    static final String SAMPLING = ReservationTracingAutoConfiguration.SAMPLING;
+    static final String ENDPOINT = ReservationTracingAutoConfiguration.TRACES_ENDPOINT;
+    static final String DEV_ENDPOINT = "http://localhost:4318/v1/traces";
     static final String FULL_SAMPLING = "1.0";
     static final String PRODUCTION_SAMPLING = "0.1";
-    static final String METRICS_EXPORT = "management.otlp.metrics.export.enabled";
     static final String LOGS_EXPORT = "management.logging.export.otlp.enabled";
     static final String RESOURCE = "management.opentelemetry.resource-attributes";
-    static final String JDBC_INCLUDES = "jdbc.includes";
-    static final String JDBC_PARAMETER_VALUES = "jdbc.datasource-proxy.include-parameter-values";
-    static final String JDBC_SANITIZE = "jdbc.opentelemetry.analysis.sanitize.enabled";
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
@@ -59,11 +53,7 @@ public final class TracingDefaultsEnvironmentPostProcessor implements Environmen
         }
         defaults.put(RESOURCE + "[service.namespace]", "reservation");
         defaults.put(RESOURCE + "[deployment.environment.name]", environmentName(environment));
-        defaults.put(METRICS_EXPORT, false);
         defaults.put(LOGS_EXPORT, false);
-        defaults.put(JDBC_INCLUDES, "connection,query");
-        defaults.put(JDBC_PARAMETER_VALUES, false);
-        defaults.put(JDBC_SANITIZE, true);
         return defaults;
     }
 

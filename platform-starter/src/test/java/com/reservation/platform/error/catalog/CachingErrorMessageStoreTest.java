@@ -3,9 +3,6 @@ package com.reservation.platform.error.catalog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import io.micrometer.core.instrument.FunctionCounter;
-import io.micrometer.core.instrument.binder.cache.CaffeineCacheMetrics;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -175,25 +172,15 @@ class CachingErrorMessageStoreTest {
                 .isThrownBy(() -> store.find("PLT-SEC-0001", "tr"));
     }
 
+    /** Önbellek isabet ve kaçırmayı sayar: ilk arama kopyayı yükler (kaçırma), sonrakiler ondan okur (isabet). */
     @Test
     void lookupsAreMeasured() {
-        SimpleMeterRegistry registry = new SimpleMeterRegistry();
-        CaffeineCacheMetrics.monitor(registry, store.cache(), CachingErrorMessageStore.CACHE_NAME);
-
         store.find("PLT-SEC-0001", "tr");
         store.find("PLT-SEC-0002", "tr");
         store.find("PLT-SEC-0003", "en");
 
-        assertThat(gets(registry, "miss")).isEqualTo(1);
-        assertThat(gets(registry, "hit")).isEqualTo(2);
-    }
-
-    private static double gets(SimpleMeterRegistry registry, String result) {
-        FunctionCounter counter = registry.get("cache.gets")
-                .tag("cache", CachingErrorMessageStore.CACHE_NAME)
-                .tag("result", result)
-                .functionCounter();
-        return counter.count();
+        assertThat(store.cache().stats().missCount()).isEqualTo(1);
+        assertThat(store.cache().stats().hitCount()).isEqualTo(2);
     }
 
     private static void await(CountDownLatch latch) {

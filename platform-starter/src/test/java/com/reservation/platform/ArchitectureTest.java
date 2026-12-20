@@ -44,6 +44,9 @@ class ArchitectureTest {
     static final ArchRule LOGGING_GOES_THROUGH_SLF4J = ReservationArchitectureRules.LOGGING_GOES_THROUGH_SLF4J;
 
     @ArchTest
+    static final ArchRule NO_MICROMETER = ReservationArchitectureRules.NO_MICROMETER;
+
+    @ArchTest
     static final ArchRule CASE_CONVERSION_NAMES_A_LOCALE = ReservationArchitectureRules.CASE_CONVERSION_NAMES_A_LOCALE;
 
     @ArchTest

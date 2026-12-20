@@ -45,7 +45,7 @@ class ManagementDefaultsEnvironmentPostProcessorTest {
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty(ManagementDefaultsEnvironmentPostProcessor.EXPOSURE))
-                .isEqualTo("health,info,metrics,loggers,env,configprops,quartz,scheduledtasks")
+                .isEqualTo("health,info,loggers,env,configprops,quartz,scheduledtasks")
                 .doesNotContain("heapdump", "threaddump");
     }
 

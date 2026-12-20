@@ -8,7 +8,6 @@ import com.reservation.platform.error.catalog.ClasspathErrorCatalog;
 import com.reservation.platform.error.web.ReservationExceptionHandler.FieldProblem;
 import com.reservation.platform.i18n.I18nProperties;
 import com.reservation.platform.i18n.ReservationLocaleResolver;
-import io.micrometer.tracing.Tracer;
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -28,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.core.DefaultParameterNameDiscoverer;
@@ -69,8 +67,7 @@ class ReservationExceptionHandlerTest {
 
     private final ReservationExceptionHandler handler = new ReservationExceptionHandler(
             new ProblemFactory(
-                    new ClasspathErrorCatalog(I18nProperties.defaults().defaultLocale()),
-                    new DefaultListableBeanFactory().getBeanProvider(Tracer.class)),
+                    new ClasspathErrorCatalog(I18nProperties.defaults().defaultLocale())),
             new ReservationLocaleResolver(I18nProperties.defaults()));
 
     @AfterEach

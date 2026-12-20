@@ -114,7 +114,7 @@ LogEvents.event(LOG.atInfo(), "hold.purge", EventOutcome.SUCCESS)
 | Alan | Kaynak | Not |
 |---|---|---|
 | `@timestamp`, `log.level`, `log.logger`, `message`, `service.name`, `ecs.version`, `process.*` | Boot | zorunlu (şema) |
-| `trace.id`, `span.id` | Micrometer MDC, ADR-0018 | 32 / 16 hex |
+| `trace.id`, `span.id` | MDC (ADR-0018; OpenTelemetry bağlamından, ADR-0061) | 32 / 16 hex |
 | `user.id` | `UserLogContextFilter` | yalnızca `sub` (UUID); `user` nesnesinde başka alan yok (şema `additionalProperties: false`) |
 | `errorCode` | handler, güvenlik yazıcıları | `^[A-Z]{3}-[A-Z]{3}-[0-9]{4}$`, yanıttakiyle aynı |
 | `event.action`, `event.outcome`, `event.duration` | `LogEvents`, `SecurityEvent`, `AccessLogFilter` | duration nanosaniye |
@@ -277,6 +277,9 @@ ayrı bir ADR.
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0061](0061-opentelemetry-sdk-micrometer-kaldirma.md)):** alan sözlüğündeki `trace.id` ve
+  `span.id`'nin kaynağı Micrometer MDC değil, platformun OpenTelemetry bağlam sarmalayıcısı; erişim satırı iz filtresinin
+  içinde yazıldığı için `trace.id`'yi taşımaya devam eder. ArchUnit'e `NO_MICROMETER` eklendi.
 * **ADR-0018 güncellendi:** "exception mesajına kişisel veri koymamak kodun sorumluluğu" notu standart maddesi oldu;
   `error.code` tuzağının `event` için geçerli olmadığı ölçüldü.
 * **ADR-0043 güncellendi:** güvenlik satırlarının adı `authorization-denied` / `authentication-failed` yerine OWASP'ın

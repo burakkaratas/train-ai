@@ -178,7 +178,7 @@ services:
     depends_on:
       lgtm:
         condition: service_healthy
-  # Grafana, Tempo, Loki, Prometheus tek imajda (yalnızca geliştirme ve test için; prod'da ayrı kurulumlar, step-06.5).
+  # Grafana, Tempo, Loki, Prometheus tek imajda (yalnızca geliştirme ve test için; prod'da ayrı kurulumlar, step-06.6).
   # Grafana: http://localhost:3000, giriş Keycloak ile (ADR-0059): yalnızca ADMIN rolü (ada / test), anonim erişim kapalı,
   # giriş formu gizli. Yerel yönetici (admin / admin) API için ve Keycloak kapalıyken kalır. Tempo'nun API'si
   # http://localhost:3200, Loki'ninki http://localhost:3100 (smoke'taki iz ve log doğrulaması).

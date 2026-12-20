@@ -312,6 +312,9 @@ servisin kendi `BUS` kodudur (`INV-BUS-0004`). İki 403'ü `errorCode` ayırır.
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0061](0061-opentelemetry-sdk-micrometer-kaldirma.md)):** `traceId`'nin kaynağı değişti.
+  Micrometer Tracing'in `Tracer`'ı projeden çıktı; `ProblemFactory` OpenTelemetry'nin `Span.current().getSpanContext()`'inden
+  okur, kurucusu yalnızca kataloğu alır. Alanın anlamı, adı ve değeri aynı: yanıttaki `traceId` logdaki `trace.id`.
 * **Bulunanlar (deneyerek):**
   * **`@PreAuthorize` reddi önce MVC'ye gelir.** Spring Security belgesine göre `ExceptionTranslationFilter`, method
     security'nin attığı `AccessDeniedException`'ı yakalar. Ama exception controller çağrısında oluşur ve önce MVC'nin

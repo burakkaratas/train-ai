@@ -1,20 +1,18 @@
 package com.reservation.platform.error.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.catalog.ClasspathErrorCatalog;
-import io.micrometer.tracing.Span;
-import io.micrometer.tracing.TraceContext;
-import io.micrometer.tracing.Tracer;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanContext;
+import io.opentelemetry.api.trace.TraceFlags;
+import io.opentelemetry.api.trace.TraceState;
+import io.opentelemetry.context.Scope;
 import java.util.List;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -26,10 +24,13 @@ import org.springframework.http.ProblemDetail;
 class ProblemFactoryTest {
 
     private static final ClasspathErrorCatalog CATALOG = new ClasspathErrorCatalog(Locale.forLanguageTag("tr"));
+    private static final ProblemFactory FACTORY = new ProblemFactory(CATALOG);
+    private static final String TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
+    private static final String SPAN_ID = "00f067aa0ba902b7";
 
     @Test
     void theTitleIsTranslatedWhenTheCatalogHasIt() {
-        ProblemDetail problem = withoutTracer().create(HttpStatus.CONFLICT, "PLT-BUS-0003", List.of(), Locale.ENGLISH);
+        ProblemDetail problem = FACTORY.create(HttpStatus.CONFLICT, "PLT-BUS-0003", List.of(), Locale.ENGLISH);
 
         assertThat(problem.getTitle()).isEqualTo("Conflict");
         assertThat(problem.getProperties()).containsEntry(ProblemFactory.ERROR_CODE, "PLT-BUS-0003");
@@ -43,45 +44,42 @@ class ProblemFactoryTest {
     }
 
     private static @Nullable String title(HttpStatusCode status) {
-        return withoutTracer()
-                .create(status, PlatformErrorCodes.UNEXPECTED, List.of(), Locale.ENGLISH)
+        return FACTORY.create(status, PlatformErrorCodes.UNEXPECTED, List.of(), Locale.ENGLISH)
                 .getTitle();
     }
 
+    /** İz OpenTelemetry bağlamından okunur: o anki span'in traceId'si (ADR-0061). */
     @Test
     void theTraceIdComesFromTheCurrentSpan() {
-        Tracer tracer = mock(Tracer.class);
-        Span span = mock(Span.class);
-        TraceContext context = mock(TraceContext.class);
-        when(tracer.currentSpan()).thenReturn(span);
-        when(span.context()).thenReturn(context);
-        when(context.traceId()).thenReturn("4bf92f3577b34da6a3ce929d0e0e4736");
+        SpanContext context = SpanContext.create(TRACE_ID, SPAN_ID, TraceFlags.getSampled(), TraceState.getDefault());
+        ProblemDetail problem;
+        try (Scope _ = Span.wrap(context).makeCurrent()) {
+            problem = FACTORY.create(
+                    HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), Locale.ENGLISH);
+        }
 
-        ProblemDetail problem = new ProblemFactory(CATALOG, provider(tracer))
-                .create(HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), Locale.ENGLISH);
+        assertThat(problem.getProperties()).containsEntry(ProblemFactory.TRACE_ID, TRACE_ID);
+    }
 
-        assertThat(problem.getProperties()).containsEntry(ProblemFactory.TRACE_ID, "4bf92f3577b34da6a3ce929d0e0e4736");
+    /** Örneklenmeyen span de bir izdir: traceId yine yazılır, loglar ve hata yanıtı onu taşır. */
+    @Test
+    void anUnsampledSpanStillHasATraceId() {
+        SpanContext context = SpanContext.create(TRACE_ID, SPAN_ID, TraceFlags.getDefault(), TraceState.getDefault());
+        ProblemDetail problem;
+        try (Scope _ = Span.wrap(context).makeCurrent()) {
+            problem = FACTORY.create(
+                    HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), Locale.ENGLISH);
+        }
+
+        assertThat(problem.getProperties()).containsEntry(ProblemFactory.TRACE_ID, TRACE_ID);
     }
 
     /** İz yoksa (izleme kapalı ya da istek dışında) alan hiç yazılmaz, boş değerle değil. */
     @Test
-    void withoutASpanOrATracerThereIsNoTraceId() {
-        ProblemDetail withoutSpan = new ProblemFactory(CATALOG, provider(mock(Tracer.class)))
-                .create(HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), Locale.ENGLISH);
-        ProblemDetail withoutTracer = withoutTracer()
-                .create(HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), Locale.ENGLISH);
+    void withoutASpanThereIsNoTraceId() {
+        ProblemDetail problem = FACTORY.create(
+                HttpStatus.INTERNAL_SERVER_ERROR, PlatformErrorCodes.UNEXPECTED, List.of(), Locale.ENGLISH);
 
-        assertThat(withoutSpan.getProperties()).doesNotContainKey(ProblemFactory.TRACE_ID);
-        assertThat(withoutTracer.getProperties()).doesNotContainKey(ProblemFactory.TRACE_ID);
-    }
-
-    private static ProblemFactory withoutTracer() {
-        return new ProblemFactory(CATALOG, new DefaultListableBeanFactory().getBeanProvider(Tracer.class));
-    }
-
-    private static ObjectProvider<Tracer> provider(Tracer tracer) {
-        DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
-        beans.registerSingleton("tracer", tracer);
-        return beans.getBeanProvider(Tracer.class);
+        assertThat(problem.getProperties()).doesNotContainKey(ProblemFactory.TRACE_ID);
     }
 }

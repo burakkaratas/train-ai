@@ -11,7 +11,7 @@ import org.springframework.core.env.StandardEnvironment;
 class TracingDefaultsEnvironmentPostProcessorTest {
 
     private static final String SAMPLING = "management.tracing.sampling.probability";
-    private static final String ENDPOINT = "management.opentelemetry.otlp.endpoint";
+    private static final String ENDPOINT = "management.opentelemetry.tracing.export.otlp.endpoint";
     private static final String ENVIRONMENT =
             "management.opentelemetry.resource-attributes[deployment.environment.name]";
 
@@ -45,7 +45,7 @@ class TracingDefaultsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty(ENVIRONMENT)).isEqualTo("test");
     }
 
-    /** bootRun: dev varsayılan profil; Collector compose'da, host'un 4318 portunda. */
+    /** bootRun: dev varsayılan profil; Collector compose'da, host'un 4318 portunda; izin yolu adreste. */
     @Test
     void devSendsEveryRequestToTheLocalCollector() {
         var environment = new StandardEnvironment();
@@ -54,31 +54,17 @@ class TracingDefaultsEnvironmentPostProcessorTest {
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty(SAMPLING)).isEqualTo("1.0");
-        assertThat(environment.getProperty(ENDPOINT)).isEqualTo("http://localhost:4318");
+        assertThat(environment.getProperty(ENDPOINT)).isEqualTo("http://localhost:4318/v1/traces");
         assertThat(environment.getProperty(ENVIRONMENT)).isEqualTo("dev");
     }
 
-    /** Starter metrik ve log exporter'ını da getirir; OTEL_EXPORTER_OTLP_ENDPOINT ikisini de açmasın. */
+    /** Boot'un OpenTelemetry modülü log exporter'ını da kurar; OTEL_EXPORTER_OTLP_ENDPOINT onu açmasın (loglar stdout'tan). */
     @Test
-    void metricsAndLogsAreNotExported() {
+    void logsAreNotExportedTwice() {
         var environment = processed("test");
 
-        assertThat(environment.getProperty("management.otlp.metrics.export.enabled"))
-                .isEqualTo("false");
         assertThat(environment.getProperty("management.logging.export.otlp.enabled"))
                 .isEqualTo("false");
-    }
-
-    /** Sorgunun parametre değerleri (e-posta, tutar, kimlik) span'e yazılmaz; metni temizlenir. */
-    @Test
-    void jdbcSpansCarryNoParameterValues() {
-        var environment = processed();
-
-        assertThat(environment.getProperty("jdbc.datasource-proxy.include-parameter-values"))
-                .isEqualTo("false");
-        assertThat(environment.getProperty("jdbc.opentelemetry.analysis.sanitize.enabled"))
-                .isEqualTo("true");
-        assertThat(environment.getProperty("jdbc.includes")).isEqualTo("connection,query");
         assertThat(environment.getProperty("management.opentelemetry.resource-attributes[service.namespace]"))
                 .isEqualTo("reservation");
     }

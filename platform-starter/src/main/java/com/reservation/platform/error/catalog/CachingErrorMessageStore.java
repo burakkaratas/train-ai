@@ -62,7 +62,7 @@ public final class CachingErrorMessageStore implements ErrorMessageStore {
                 .build(key -> snapshot.load());
     }
 
-    /** Ölçümler için (Micrometer {@code CaffeineCacheMetrics}). */
+    /** Ölçümler için: {@code cache().stats()} isabet ve kaçırmayı verir ({@code recordStats} açık). */
     public Cache<?, ?> cache() {
         return cache;
     }

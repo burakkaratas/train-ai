@@ -14,9 +14,13 @@ dependencies {
     api(libs.spring.boot.starter.restclient)
     // ADR-0015: OpenAPI belgesi (/v3/api-docs) ve Swagger UI. api: servis ayrıca eklemez, belge ayarları da buradan gelir.
     api(libs.springdoc.openapi.starter.webmvc.ui)
-    // ADR-0016, ADR-0056: izler. Hata yanıtındaki ve loglardaki traceId aynı; izler OTLP ile Collector'a gider (ayarlar
-    // TracingDefaultsEnvironmentPostProcessor'da). api: servisler ayrıca eklemez.
-    api(libs.spring.boot.starter.opentelemetry)
+    // ADR-0016, ADR-0061: izler. Hata yanıtındaki ve loglardaki traceId aynı; izler OTLP ile Collector'a gider (ayarlar
+    // TracingDefaultsEnvironmentPostProcessor'da). OpenTelemetry SDK'sı Boot'un modülüyle, enstrümantasyon platformda,
+    // Micrometer yok. api: servisler ayrıca eklemez.
+    api(libs.spring.boot.opentelemetry)
+    api(libs.opentelemetry.exporter.otlp)
+    implementation(libs.opentelemetry.spring.webmvc)
+    implementation(libs.opentelemetry.spring.web)
     // ADR-0017: Bean Validation beş projede de var ve alan mesajları aynı hata kataloğundan, isteğin dilinde gelir.
     api(libs.spring.boot.starter.validation)
     // Sadece derleme için: kütüphane servlet uygulamalarında çalışır, Tomcat'i servis getirir.
@@ -26,16 +30,21 @@ dependencies {
     // Flyway'i veritabanı olan servis getirir (build-logic reservation.persistence); gateway'e girmez.
     compileOnly(libs.spring.boot.starter.jdbc)
     compileOnly(libs.spring.boot.starter.flyway)
-    // ADR-0027: kataloğun önbelleği ve ölçümleri. Caffeine'i veritabanı olan servis getirir (reservation.persistence),
-    // Micrometer'ı her serviste Actuator.
+    // ADR-0027: kataloğun önbelleği. Caffeine'i veritabanı olan servis getirir (reservation.persistence); platform derler.
     compileOnly(libs.caffeine)
-    compileOnly(libs.micrometer.core)
     // ADR-0029: Redis bağlantısının varsayılanları ve anahtar adları. Spring Data Redis'i Redis kullanan servis getirir
     // (build-logic reservation.redis); gateway'e girmez.
     compileOnly(libs.spring.boot.starter.data.redis)
     // ADR-0044: Quartz'ın varsayılanları, iş tanımı yardımcıları ve platformun kendi işi (idempotent_request temizliği).
     // Quartz'ı veritabanı olan servis getirir (build-logic reservation.persistence); gateway'e girmez.
     compileOnly(libs.spring.boot.starter.quartz)
+    // ADR-0061: JDBC, Lettuce ve Quartz enstrümantasyonu yalnızca o kütüphane olan serviste (build-logic runtimeOnly verir).
+    compileOnly(libs.opentelemetry.jdbc)
+    compileOnly(libs.opentelemetry.lettuce)
+    compileOnly(libs.opentelemetry.quartz)
+    testImplementation(libs.opentelemetry.jdbc)
+    testImplementation(libs.opentelemetry.lettuce)
+    testImplementation(libs.opentelemetry.quartz)
 
     testImplementation(libs.spring.boot.starter.webmvc)
     // Katalog birim testleri DataAccessException'ı tanımalı. Starter değil: Boot'un DataSource auto-configuration'ı
@@ -67,8 +76,9 @@ dependencies {
     // ADR-0025: SQL sayacı ve sorgu planı (SqlStatements, QueryPlan) Hibernate'e dayanır. Yine yalnızca derleme için:
     // JPA'yı servis kendi getirir (build-logic reservation.persistence), gateway'in testlerine girmez.
     testFixturesCompileOnly(libs.spring.boot.starter.data.jpa.test)
-    // ADR-0027: önbelleğin ölçümleri. Micrometer'ı servisin Actuator'ı getirir.
-    testFixturesCompileOnly(libs.micrometer.core)
+    // ADR-0027: önbelleğin isabet/kaçırma sayaçları (AbstractErrorMessageOverrideIT, Caffeine stats). Yalnızca derleme için:
+    // önbelleği veritabanı olan servis getirir (build-logic reservation.persistence).
+    testFixturesCompileOnly(libs.caffeine)
     // ADR-0029: servislerin testlerindeki Redis (ReservationRedis, AbstractRedisIsolationIT). Yalnızca derleme için: Spring Data
     // Redis'i servis kendi getirir (build-logic reservation.redis), gateway'in testlerine girmez.
     testFixturesCompileOnly(libs.spring.boot.starter.data.redis)
@@ -81,7 +91,7 @@ dependencies {
     testFixturesCompileOnly(libs.spring.boot.starter.flyway)
     testFixturesApi(libs.spring.boot.starter.webmvc.test)
     testFixturesApi(libs.spring.boot.resttestclient)
-    // ADR-0056: iz testi (AbstractTracingIT) span'leri bellekte toplar.
+    // ADR-0061: iz testi (AbstractTracingIT) span'leri bellekte toplar.
     testFixturesApi(libs.opentelemetry.sdk.testing)
     // ADR-0060: her servisin StructuredLoggingIT'i satırları JSON Schema'ya karşı doğrular (LogLineSchema). Jackson 3 tabanlı.
     testFixturesImplementation(libs.json.schema.validator)
@@ -98,6 +108,9 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.spring.jdbc)
         // MonthlyPartitionsIT: şemanın sahibiyle doğrudan bağlantı, Spring'siz (ADR-0052).
         implementation(libs.postgresql)
+        implementation(libs.opentelemetry.jdbc)
+        implementation(libs.opentelemetry.lettuce)
+        implementation(libs.opentelemetry.quartz)
     }
 }
 

@@ -12,7 +12,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * Veritabanı ve Redis olan serviste izler (ADR-0056): {@link AbstractTracingIT}'in bütün testleri ve veri katmanının
+ * Veritabanı ve Redis olan serviste izler (ADR-0061): {@link AbstractTracingIT}'in bütün testleri ve veri katmanının
  * span'leri. Gateway {@link AbstractTracingIT}'i kullanır: sınıf yolunda Redis ve JDBC yok, bu sınıfın imzalarındaki
  * tipler orada yüklenemezdi (JUnit testi bulurken sınıfın metotlarını okur; ilk denemede {@code NoClassDefFoundError}).
  *
@@ -32,7 +32,7 @@ public abstract class AbstractDataTracingIT extends AbstractTracingIT {
     private TracingTestConfiguration.RecordedSpans recorded;
 
     /**
-     * Her sorgu bir span (datasource-micrometer): OpenTelemetry'nin veritabanı kurallarıyla, metni temizlenmiş. Sorgudaki
+     * Her sorgu bir span (OpenTelemetry JDBC enstrümantasyonu): veritabanı anlam sözleşmesiyle, metni temizlenmiş. Sorgudaki
      * değer ({@code 'secret'}) span'in hiçbir özniteliğinde yok.
      */
     @Test
@@ -50,11 +50,12 @@ public abstract class AbstractDataTracingIT extends AbstractTracingIT {
     }
 
     /**
-     * Bir gözlemin içinde olmayan sorgu span değil: Quartz'ın küme kaydı, tetik sorguları, işlerin sorguları her birkaç
-     * saniyede tek span'lik bir iz olurdu. Ardından gözlemin içinde çalışan sorgu yine span.
+     * Bir span'in içinde olmayan sorgu iz değil ({@code ReservationSampler}): Quartz'ın küme kaydı ve tetik sorguları,
+     * havuzun sağlık sorgusu her birkaç saniyede tek span'lik bir iz olurdu. Ardından span'in içinde çalışan sorgu yine
+     * span.
      */
     @Test
-    void aQueryOutsideAnObservationIsNotASpan() {
+    void aQueryOutsideASpanIsNotATrace() {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         jdbc.queryForObject("select 'detached' as value", String.class);
         String traceId = inSpan(() -> jdbc.queryForObject("select 'observed' as value", String.class));
@@ -65,7 +66,7 @@ public abstract class AbstractDataTracingIT extends AbstractTracingIT {
                 .noneMatch(AbstractDataTracingIT::isJdbc);
     }
 
-    /** Her Redis komutu bir span (Lettuce'un gözlemi, Spring Boot). */
+    /** Her Redis komutu bir span (Lettuce'un izleme kancası, OpenTelemetry). */
     @Test
     void aRedisCommandIsASpan() {
         String traceId = inSpan(() -> {
@@ -83,10 +84,9 @@ public abstract class AbstractDataTracingIT extends AbstractTracingIT {
                 && attributes(span.getAttributes()).containsKey("db.system.name");
     }
 
-    /** Bağlantı ya da sorgu span'i (datasource-micrometer). */
+    /** Veritabanı span'i ({@code db.*} öznitelikli). */
     private static boolean isJdbc(SpanData span) {
-        return attributes(span.getAttributes()).keySet().stream()
-                .anyMatch(key -> key.startsWith("jdbc.") || key.startsWith("db."));
+        return attributes(span.getAttributes()).keySet().stream().anyMatch(key -> key.startsWith("db."));
     }
 
     private static boolean isRedisCommand(SpanData span) {

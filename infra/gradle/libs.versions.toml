@@ -66,9 +66,10 @@ paketo-builder = "0.1.89"
 paketo-run-image = "0.0.66"
 # Builder'ın Java grubunda yok; kabuksuz imajda sağlık denetimi için ayrıca eklenir (ADR-0049).
 paketo-health-checker = "2.14.6"
-# JDBC span'leri (ADR-0056): Spring Boot JDBC çağrılarını gözlemlemez; bu kütüphane DataSource'u sarar ve her bağlantı ve
-# sorgu için bir Micrometer Observation üretir. Spring Boot BOM'unda yok. 2.x hattı Spring Boot 4 içindir.
-datasource-micrometer = "2.3.1"
+# OpenTelemetry kütüphane enstrümantasyonu (ADR-0061): Spring Boot BOM'u yalnızca OTel SDK'sını yönetir (1.68.0); HTTP, JDBC,
+# Lettuce ve Quartz enstrümantasyon modülleri bu BOM'dan gelir. 2.34.0 SDK 1.68.0'ı hedefler, alpha BOM'u aynı SDK sürümünü
+# import eder (Boot'unkiyle çakışmaz). Modüller "-alpha" ekiyle yayımlanır: API kararlı sayılmaz, sürüm yükseltmede bakılır.
+opentelemetry-instrumentation = "2.34.0-alpha"
 
 [libraries]
 # --- BOM'lar ---
@@ -85,15 +86,27 @@ spring-boot-starter-security-oauth2-resource-server = { module = "org.springfram
 # Servisler arası çağrı (ADR-0041): servisin kendi token'ı (client credentials) ve HTTP Interface istemcileri (RestClient).
 spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" }
 spring-boot-starter-restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }
-# İzler (ADR-0016, ADR-0056): Micrometer Tracing'in OpenTelemetry köprüsü, OpenTelemetry SDK'sı ve OTLP exporter'ları. Her
-# isteğe traceId; W3C traceparent ile servisler arası taşınır, loglara ve hata yanıtına girer, OTLP ile Collector'a gider.
-# Starter metrik (micrometer-registry-otlp) ve log exporter'ını da getirir; ikisi platformda kapalı (step-06.4, step-06.2).
-spring-boot-starter-opentelemetry = { module = "org.springframework.boot:spring-boot-starter-opentelemetry" }
+# İzler (ADR-0016, ADR-0061; Micrometer yok): Spring Boot'un OpenTelemetry modülü OpenTelemetrySdk bean'ini, Resource'u ve
+# OTEL_* ortam değişkenlerini kurar; TracerProvider, propagators, örnekleme ve enstrümantasyon platform-starter'dan. Starter
+# (spring-boot-starter-opentelemetry) kullanılmaz: Micrometer köprüsünü ve micrometer-registry-otlp'yi getiriyordu.
+spring-boot-opentelemetry = { module = "org.springframework.boot:spring-boot-opentelemetry" }
+opentelemetry-sdk = { module = "io.opentelemetry:opentelemetry-sdk" }
+# OTLP/HTTP exporter'ı (iz Collector'a buradan gider); sürüm Spring Boot BOM'undan.
+opentelemetry-exporter-otlp = { module = "io.opentelemetry:opentelemetry-exporter-otlp" }
 # Testte izleri bellekte toplayan exporter (InMemorySpanExporter); sürüm Spring Boot'un OpenTelemetry BOM'undan.
 opentelemetry-sdk-testing = { module = "io.opentelemetry:opentelemetry-sdk-testing" }
-datasource-micrometer-spring-boot = { module = "net.ttddyy.observation:datasource-micrometer-spring-boot", version.ref = "datasource-micrometer" }
-# OpenTelemetry anlamsal kuralları (db.system.name, temizlenmiş db.query.text): spring-boot modülünde optional, ayrıca eklenir.
-datasource-micrometer-opentelemetry = { module = "net.ttddyy.observation:datasource-micrometer-opentelemetry", version.ref = "datasource-micrometer" }
+# Enstrümantasyon BOM'u ve modülleri (ADR-0061). Sürüm BOM'dan: build-logic reservation.java-conventions BOM'u her build'e verir.
+opentelemetry-instrumentation-bom-alpha = { module = "io.opentelemetry.instrumentation:opentelemetry-instrumentation-bom-alpha", version.ref = "opentelemetry-instrumentation" }
+# HTTP sunucu span'i: Spring MVC filtresi (http.route şablondan). platform-starter'da implementation.
+opentelemetry-spring-webmvc = { module = "io.opentelemetry.instrumentation:opentelemetry-spring-webmvc-6.0" }
+# HTTP istemci span'i: RestClient/RestTemplate interceptor'ı (HTTP Interface istemcileri ve gateway proxy'si).
+opentelemetry-spring-web = { module = "io.opentelemetry.instrumentation:opentelemetry-spring-web-3.1" }
+# JDBC span'leri: DataSource sarılır (sorgu metni temizlenir, parametre yazılmaz). Veritabanı olan serviste reservation.persistence.
+opentelemetry-jdbc = { module = "io.opentelemetry.instrumentation:opentelemetry-jdbc" }
+# Redis komut span'leri: Lettuce'un Tracing SPI'si. Redis olan serviste reservation.redis.
+opentelemetry-lettuce = { module = "io.opentelemetry.instrumentation:opentelemetry-lettuce-5.1" }
+# Quartz işi span'i (JobListener). Quartz olan serviste reservation.persistence.
+opentelemetry-quartz = { module = "io.opentelemetry.instrumentation:opentelemetry-quartz-2.0" }
 
 # --- Veritabanı (ADR-0022, sürüm BOM'dan gelir) ---
 # JDBC, HikariCP bağlantı havuzu, DataSource sağlık denetimi. Servislerde data-jpa starter'ı bunu da getirir; integrationTest
@@ -109,9 +122,8 @@ flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql
 spring-boot-starter-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
 spring-boot-starter-data-jpa-test = { module = "org.springframework.boot:spring-boot-starter-data-jpa-test" }
 # Hata kataloğunun servis belleğindeki önbelleği (ADR-0027). Veritabanı olan serviste build-logic reservation.persistence
-# getirir; platform-starter yalnızca derler. Ölçümler Micrometer ile (servislerde Actuator getirir).
+# getirir; platform-starter yalnızca derler. İstatistikler açık (recordStats); OTel metriği step-06.5'te (ADR-0062).
 caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
-micrometer-core = { module = "io.micrometer:micrometer-core" }
 # Redis (ADR-0029): Spring Data Redis ve Lettuce istemcisi. Veritabanı olan dört serviste build-logic reservation.redis
 # getirir; platform-starter yalnızca derler. Gateway step-12'de (rate limit).
 spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
