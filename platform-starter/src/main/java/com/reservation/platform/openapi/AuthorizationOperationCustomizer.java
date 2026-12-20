@@ -4,6 +4,7 @@ import com.reservation.platform.security.Roles;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -39,11 +40,12 @@ final class AuthorizationOperationCustomizer implements GlobalOperationCustomize
 
     /**
      * Yalnızca rol isteyen basit ifadeler çözülür: {@code hasRole('A')} ve {@code hasAnyRole('A', 'B')}. Diğerleri
-     * belgeye olduğu gibi yazılır.
+     * belgeye olduğu gibi yazılır. Liste virgülle bölünüp her öğe ayrı denetlenir: tekrarlanan bir grup (java:S5998)
+     * uzun girdide yığını taşırabilirdi.
      */
-    private static final Pattern ROLES = Pattern.compile("has(?:Any)?Role\\(('[A-Z_]+'(?:\\s*,\\s*'[A-Z_]+')*)\\)");
+    private static final Pattern ROLES = Pattern.compile("has(?:Any)?Role\\(([^()]+)\\)");
 
-    private static final Pattern ROLE = Pattern.compile("'([A-Z_]+)'");
+    private static final Pattern ROLE = Pattern.compile("\\s*'([A-Z_]+)'\\s*");
 
     private final RoleHierarchy roleHierarchy;
 
@@ -59,13 +61,10 @@ final class AuthorizationOperationCustomizer implements GlobalOperationCustomize
             return operation;
         }
         String expression = rule.value();
-        var matcher = ROLES.matcher(expression);
+        List<String> required = requiredRoles(expression);
         String access;
-        if (matcher.matches()) {
-            List<String> roles = rolesReaching(ROLE.matcher(matcher.group(1))
-                    .results()
-                    .map(role -> role.group(1))
-                    .toList());
+        if (!required.isEmpty()) {
+            List<String> roles = rolesReaching(required);
             operation.addExtension(ROLES_EXTENSION, roles);
             access = String.join(", ", roles);
         } else if ("isAuthenticated()".equals(expression)) {
@@ -91,6 +90,23 @@ final class AuthorizationOperationCustomizer implements GlobalOperationCustomize
                                         + " değil (servisin kendi kodu)"));
         operation.setResponses(responses);
         return operation;
+    }
+
+    /** İfade yalnızca rol istiyorsa istenen roller; değilse boş liste. */
+    private static List<String> requiredRoles(String expression) {
+        var call = ROLES.matcher(expression);
+        if (!call.matches()) {
+            return List.of();
+        }
+        List<String> roles = new ArrayList<>();
+        for (String item : call.group(1).split(",", -1)) {
+            var role = ROLE.matcher(item);
+            if (!role.matches()) {
+                return List.of();
+            }
+            roles.add(role.group(1));
+        }
+        return roles;
     }
 
     /** Metottaki kural, yoksa sınıftaki: Spring Security de aynı sırayla arar. */

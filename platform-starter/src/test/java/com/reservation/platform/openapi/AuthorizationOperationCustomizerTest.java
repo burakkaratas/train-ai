@@ -41,6 +41,9 @@ class AuthorizationOperationCustomizerTest {
         @PreAuthorize("hasRole('PROVIDER') and #id != null")
         void custom() {}
 
+        @PreAuthorize("hasAnyRole('ADMIN', auditor)")
+        void malformed() {}
+
         void undeclared() {}
     }
 
@@ -97,6 +100,10 @@ class AuthorizationOperationCustomizerTest {
         Operation custom = customize(SampleController.class, "custom", new Operation());
         assertThat(custom.getDescription()).contains("`hasRole('PROVIDER') and #id != null`");
         assertThat(custom.getExtensions()).isNull();
+        // Listede tırnaksız bir öğe: ifade rol listesi sayılmaz, olduğu gibi yazılır.
+        Operation malformed = customize(SampleController.class, "malformed", new Operation());
+        assertThat(malformed.getDescription()).contains("`hasAnyRole('ADMIN', auditor)`");
+        assertThat(malformed.getExtensions()).isNull();
     }
 
     @Test

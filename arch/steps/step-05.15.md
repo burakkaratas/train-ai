@@ -307,6 +307,11 @@ kalmasın diye alan boş olabilir; zorunluluk daraltmada (step-08.2) gelir.
   biçimini çözüyordu. `hasAnyRole('CUSTOMER', 'SERVICE')` yazılınca açıklamada ham ifade görünüyor,
   `x-required-roles` hiç yazılmıyordu. Artık birden çok rolün ulaştığı rollerin birleşimi yazılıyor; bilinmeyen rol
   korunuyor. İki yeni test bunu sınıyor.
+* **İlk desen kalite kapısından geçmedi.** Rol listesini tek bir düzenli ifadeyle okumak için yazılan desen,
+  `('A'(?:\s*,\s*'B')*)`, CI'da SonarQube Cloud'un kapısını düşürdü (`java:S5998`, güvenilirlik notu C). Java, bir
+  grubun tekrarını özyinelemeyle eşler; çok uzun bir listede yığın taşabilir. Desen artık yalnızca parantezin içini
+  alıyor; liste virgülle bölünüyor ve her öğe ayrı denetleniyor. Tırnaksız öğe içeren liste, rol listesi sayılmıyor ve
+  olduğu gibi yazılıyor; bunu da bir test sınıyor.
 * **Error Prone 2.53.0 çöküyor.** `StringConcatToTextBlock` denetimi, `UUID.fromString(...)` sabitinin hemen ardından
   gelen Javadoc'ta (`/** ... */`) `NoSuchElementException` ile düşüyor (`Iterables.getLast`). Bu iki yerde görüldü:
   inventory'nin `BookingBase`'i ve booking'in `InventoryContractTest`'i. Geçici çözüm olarak Javadoc satır yorumuna
