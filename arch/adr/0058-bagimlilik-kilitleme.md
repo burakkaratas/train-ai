@@ -96,7 +96,8 @@ desteklediğinde ya da bir imzalı yayın zinciri (Sigstore) Maven Central'da ya
 
 * İyi: aynı commit her zaman aynı ağacı çözer; her geçişli sürüm değişikliği kilidin diff'inde görünür.
 * İyi: kilidi olmayan yapılandırma build'i düşürür; yeni bir aracın bağımlılıkları da PR'da görünür.
-* İyi: Sonar'ın `text:S8569` istisnası kalkar (`sonar-project.properties`). OSV-Scanner kilit dosyasını okuyabilir;
+* İyi: Sonar'ın `text:S8569` istisnası yalnızca kök `build.gradle.kts`'ye daralır (`sonar-project.properties`): kök
+  composite build'in yapılandırması yok, Gradle ona kilit yazmaz. OSV-Scanner kilit dosyasını okuyabilir;
   ADR-0021'deki ret gerekçesi ortadan kalktı. dependency-check'in NVD sorunu (#45) için seçenek oldu.
 * Kötü: dokuz kilit dosyası yaklaşık 3 200 satır. Katalogda bir sürüm değişince birkaç dosya birlikte değişir.
 * Kötü: elle sürüm değiştiren ya da bağımlılık ekleyen kişi `--write-locks`'u unutursa build düşer. Bu bilerek
@@ -112,6 +113,7 @@ desteklediğinde ya da bir imzalı yayın zinciri (Sigstore) Maven Central'da ya
 | Ölçüm | Sonuç |
 |---|---|
 | Kilit dosyaları | dokuz build, 3 203 satır; servis başına 477 modül ve 22 yapılandırma (api-gateway 417), build-logic 163 modül ve 21 yapılandırma |
+| Kök composite build | `dependencies --write-locks`: "No configurations", kilit dosyası yazılmaz; Sonar'ın `text:S8569` istisnası yalnızca ona |
 | Yalnızca araç yapılandırmasında çözülen modül | serviste 29 (`pitest` 15, `checkstyle` 8, `jacocoAnt` 6): hiçbir BOM'un sabitlemediği, kilidin kapattığı boşluk |
 | Kilit yeniden yazılınca | booking-service'te dosya bayt bayt aynı (`cmp`) |
 | Kilitte olmayan bağımlılık (jsoup) | build düşer: "Resolved 'org.jsoup:jsoup:1.18.3' which is not part of the dependency lock state" |

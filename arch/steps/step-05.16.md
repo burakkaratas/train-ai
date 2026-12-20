@@ -11,10 +11,12 @@ Her build'in çözdüğü bütün sürümler, geçişliler dahil, artık depoda 
 * **Kilit her yapılandırmada.** Yeni convention plugin `reservation.dependency-locking` şunu yapıyor:
   `lockAllConfigurations()`, `LockMode.STRICT`. `java-conventions` ile beş servis, platform-starter ve
   architecture-rules; `load-test` ile load-tests bunu uyguluyor. build-logic de kendi sınıf yolunu kilitliyor.
-* **Dokuz kilit dosyası.** Her build'in kökünde bir `gradle.lockfile` var, toplam 3 203 satır. Yanında ayarların sınıf
+* **Dokuz kilit dosyası.** Her build'in kökünde bir `gradle.lockfile` var, toplam 3 203 satır. Kök composite build'in
+  yapılandırması yok ("No configurations"), Gradle ona kilit yazmaz. Yanında ayarların sınıf
   yolu için bir `settings-gradle.lockfile` duruyor; o boş.
 * **Dependabot.** Lock dosyalarını Dependabot kendisi güncelliyor. build-logic'in dizini `dependabot.yml`'a eklendi.
-* **Sonar istisnası kalktı.** `text:S8569` ("Gradle lock dosyası yok") artık susturulmuyor.
+* **Sonar istisnası daraldı.** `text:S8569` ("Gradle lock dosyası yok") artık yalnızca kök `build.gradle.kts` için
+  susturuluyor; onun kilitlenecek bir şeyi yok (Bulunanlar).
 * **Doğrulama metadata'sı yok.** `verification-metadata.xml` Dependabot PR'larını kırardı; gerekçesi ADR'de.
 
 ```text
@@ -24,7 +26,7 @@ infra/build-logic/src/main/kotlin/reservation.load-test.gradle.kts            uy
 infra/build-logic/build.gradle.kts                                            build-logic'in kendi kilidi
 */gradle.lockfile, */settings-gradle.lockfile                                 dokuz build
 .github/dependabot.yml                                                        /infra/build-logic dizini
-sonar-project.properties                                                      e1 (text:S8569) kalktı
+sonar-project.properties                                                      e1 (text:S8569) yalnızca kök build.gradle.kts
 ```
 
 ## Öğrenilecekler
@@ -219,3 +221,8 @@ Uyarı bile yok. DEFAULT kipte kilitsiz yapılandırma o anki sürümlerle çöz
   düşüyor; bir kez de `reservation.spring-boot-service` plugin'i bulunamadı. Çözüm dizini silmek ya da
   `--rerun-tasks`. Bu adımın değil, iki Gradle'ın aynı çıktı dizinini paylaşmasının sorunu; deneyler bu yüzden init
   betiğiyle yapıldı.
+* İlk CI koşusu (63d4474) SonarQube Cloud'un kapısında düştü: genel istisna kalkınca `text:S8569` kök
+  `build.gradle.kts`'yi buldu, yeni kodda güvenlik notu C. Kök composite build'e kilit bloğu eklenip
+  `dependencies --write-locks` çalıştırıldı: "No configurations", dosya yazılmadı; kökün bağımlılığı yok, yalnızca
+  included build'lerin görevlerini toplar. Kural metinsel: build betiğinin yanında dosya arıyor. İstisna yalnızca kök
+  `build.gradle.kts` için geri geldi, gerekçesi `sonar-project.properties`'te.
