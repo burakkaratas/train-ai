@@ -158,3 +158,8 @@ Her deney gerçekten çalıştırıldı:
    Tempo'nun span metriği inventory'nin tutma span'ine p95 0,35 s, gateway'in sunucu histogramı 0,45 s dedi. Üçü de doğru:
    span istek Tomcat'e alınınca başlar, bağlantı kuyruğunda geçen süre hiçbir sunucu metriğinde yok. RED panosu "servis
    yavaş" demezken kullanıcı bekleyebilir; kuyruk için istemci tarafı ölçüm (gateway'in istemci histogramı, Gatling) gerekir.
+8. **Yerelde geçen, CI'da düşen chart denetimi:** `helm template` yerelde Chart.yaml'daki kurulum komutuyla koşuldu ve geçti;
+   CI'ın `infra/k8s/check-charts.sh`'ı kendi `--set-file` listesini taşır ve step-06.5/06.6'nın üç zorunlu dosyasını
+   (`otel.prometheusConfig`, `otel.prometheusRules`, `otel.grafanaDatasources`) bilmiyordu: "otel.prometheusConfig gerekli".
+   İki liste tek yerden gelmediği için ayrıştı; liste betikte tamamlandı, Chart.yaml'daki komutla aynı. Aynı koşuda api-gateway
+   işi Maven Central'dan 429 (Too Many Requests) aldı: geçici, yeniden koşuldu.

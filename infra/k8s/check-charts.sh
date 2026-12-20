@@ -24,6 +24,10 @@ INFRA_FILES=(
   --set-file keycloak.realm=infra/keycloak/reservation-realm.json
   --set-file otel.collectorConfig=infra/otel/collector.yaml
   --set-file otel.lokiConfig=infra/lgtm/loki-config.yaml
+  # ADR-0062, ADR-0063: Prometheus yapılandırması ve kuralları, Grafana veri kaynakları (Chart.yaml'daki kurulum komutuyla aynı liste).
+  --set-file otel.prometheusConfig=infra/lgtm/prometheus.yaml
+  --set-file otel.prometheusRules=infra/lgtm/rules/reservation.yaml
+  --set-file otel.grafanaDatasources=infra/lgtm/grafana-datasources.yaml
 )
 
 echo "==> Bağımlılıklar"
