@@ -1,0 +1,13 @@
+# Maskeleme testinin katmanı (ADR-0059): collector.yaml'ın üstüne ikinci --config olarak biner. Collector yapılandırmaları
+# anahtar anahtar birleştirir, listeyi bütünüyle değiştirir: filelog/docker örnek dosyayı okur (operatörleri aynen kalır),
+# logs boru hattı JSON yazan file exporter'a gider; işlemciler collector.yaml'dakiler. Test gerçek kuralları sınar.
+receivers:
+  file_log/docker:
+    include: [/sample/*.jsonl]
+exporters:
+  file/out:
+    path: /out/logs.json
+service:
+  pipelines:
+    logs:
+      exporters: [file/out]

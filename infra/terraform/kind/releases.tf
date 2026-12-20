@@ -54,10 +54,13 @@ resource "helm_release" "infra" {
 
   # Hazırlık betikleri compose'unkilerin aynısı, chart'ta kopyası yok.
   values = [yamlencode({
-    postgres    = { initScript = file("${local.root}/infra/postgres/init/10-service-schemas.sh") }
-    redis       = { startScript = file("${local.root}/infra/redis/start.sh") }
-    keycloak    = { realm = file("${local.root}/infra/keycloak/reservation-realm.json") }
-    otel        = { collectorConfig = file("${local.root}/infra/otel/collector.yaml") }
+    postgres = { initScript = file("${local.root}/infra/postgres/init/10-service-schemas.sh") }
+    redis    = { startScript = file("${local.root}/infra/redis/start.sh") }
+    keycloak = { realm = file("${local.root}/infra/keycloak/reservation-realm.json") }
+    otel = {
+      collectorConfig = file("${local.root}/infra/otel/collector.yaml")
+      lokiConfig      = file("${local.root}/infra/lgtm/loki-config.yaml")
+    }
     chartDigest = local.chart_digest.infra
   })]
 

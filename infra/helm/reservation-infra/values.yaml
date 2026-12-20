@@ -30,3 +30,7 @@ otel:
   collectorImage: otel/opentelemetry-collector-contrib:0.167.0
   lgtmImage: grafana/otel-lgtm:0.44.0
   collectorConfig: ""
+  # Loki'nin yapılandırması (ADR-0059: etiketler, saklama), --set-file ile: infra/lgtm/loki-config.yaml
+  lokiConfig: ""
+  # Grafana'nın yerel yöneticisi (anonim erişim kapalı, ADR-0059). Yalnızca dev ve test; Keycloak girişi kind'da yok.
+  grafanaAdminPassword: admin

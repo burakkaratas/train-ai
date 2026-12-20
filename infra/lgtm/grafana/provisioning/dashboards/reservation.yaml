@@ -1,0 +1,14 @@
+# Grafana'nın pano sağlayıcısı (ADR-0059): infra/lgtm/grafana/dashboards altındaki JSON'lar açılışta yüklenir, dosya
+# değişince (30 s) yeniden okunur. compose bu dosyayı imajın provisioning/dashboards dizinine, JSON'ları
+# /otel-lgtm/grafana/dashboards/reservation altına bağlar; otel-lgtm'nin kendi panoları yerinde kalır.
+apiVersion: 1
+providers:
+  - name: reservation
+    folder: Reservation
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /otel-lgtm/grafana/dashboards/reservation
+      foldersFromFilesStructure: false

@@ -309,6 +309,11 @@ jobs:
       - name: Collector yapılandırması
         run: infra/otel/validate.sh
 
+      # Maske (ADR-0059): örnek satırlardaki kart numarası, IBAN, e-posta ve Bearer token Collector'dan maskeli çıkıyor mu?
+      # redaction işlemcisi loglar için alpha; bu test sürüm yükseltmesinde davranış değişirse yakalar.
+      - name: Collector maskeleme testi
+        run: infra/otel/redaction-test.sh
+
       # Depo: chart'lar test ortamının değerleriyle render edilir (config.yaml); bağımlılıklar bir önceki adımda.
       - name: Trivy yapılandırma ve sır taraması
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -486,6 +491,9 @@ jobs:
 
       # Tempo'nun API'si cluster dışına açık değil: smoke'un iz denetimi için port-forward (ADR-0056).
       - name: Smoke test
+        # kind'da log toplayıcı yok (Collector DaemonSet'i step-05.10'un values'una, ADR-0059): Loki denetimi atlanır.
+        env:
+          LOKI_URL: ""
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           trap 'kill %1' EXIT

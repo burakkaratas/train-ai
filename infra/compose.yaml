@@ -15,11 +15,23 @@
 # Şifreler sadece yerel geliştirme içindir. Değiştirmek için infra/ altına bir .env dosyası yazın (git'e girmez).
 name: reservation
 
+# Loglar Docker'ın json-file dosyasına (ADR-0059): otel-collector bu dosyaları okur ve Loki'ye gönderir. Docker Desktop'ın
+# varsayılanı "local" sürücüsü olabilir (bu makinede öyleydi), onun dosyası okunamaz; sürücü her serviste açıkça seçilir.
+# "labels": compose servis adı her satıra yazılır (attrs), Collector altyapı satırlarını onunla adlandırır (postgres, keycloak).
+# compose.apps.yaml aynı tanımı taşır (YAML çapaları dosya aşmaz).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+    labels: com.docker.compose.service
+
 services:
   # Keycloak'ın kendi veritabanı (ADR-0012). Servislerinkinden ayrı: kimlik sağlayıcı ayrı bir sistemdir.
   # Sürüm 18: Keycloak 26.8 PostgreSQL 14-18'i destekler, 19'u henüz desteklemez.
   keycloak-db:
     image: postgres:18.7
+    logging: *logging
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
@@ -37,6 +49,7 @@ services:
   # Kimlik sağlayıcı (OIDC), ADR-0012.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
+    logging: *logging
     # start-dev: HTTP'ye izin verir, tema önbelleği kapalıdır. Üretimde "start" ve TLS kullanılır.
     # --import-realm: /opt/keycloak/data/import altındaki realm dosyalarını, realm henüz yoksa içe aktarır.
     command: ["start-dev", "--import-realm"]
@@ -78,6 +91,7 @@ services:
   # destekliyor (ADR-0022).
   postgres:
     image: postgres:18.7
+    logging: *logging
     # Sorgu gözlemi (ADR-0052): pg_stat_statements sorgu kalıplarının süresini sayar, auto_explain 250 ms'yi aşan
     # sorgunun planını sunucu günlüğüne yazar (docker compose logs postgres). Aynı ayar Helm'de ve testlerde var.
     command:
@@ -118,6 +132,7 @@ services:
   # Kalıcılık yok, volume da yok: yeniden başlayınca boş açılır.
   redis:
     image: redis:8.12.2
+    logging: *logging
     entrypoint: ["sh", "/usr/local/etc/redis/start.sh"]
     environment:
       REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD:-admin}
@@ -136,33 +151,76 @@ services:
       timeout: 3s
       retries: 10
 
-  # İzlerin yolu (ADR-0056): servis -> otel-collector (OTLP/HTTP, 4318) -> lgtm (Tempo). Yapılandırma tek dosyada
-  # (otel/collector.yaml), Helm de aynısını okur. bootRun'la host'ta açılan servis localhost:4318'e gönderir (dev).
+  # İzlerin ve logların yolu (ADR-0056, ADR-0059): servis -> otel-collector (OTLP/HTTP, 4318) -> lgtm (Tempo); konteyner
+  # logu -> otel-collector (filelog) -> lgtm (Loki). Yapılandırma tek dosyada (otel/collector.yaml), Helm de aynısını okur.
+  # bootRun'la host'ta açılan servis izini localhost:4318'e gönderir (dev); logu Docker'da olmadığı için Loki'ye gitmez.
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.167.0
+    logging: *logging
     command: ["--config=/etc/otelcol/collector.yaml"]
+    # Docker'ın log dosyaları root'a ait ve 0640: imajın kullanıcısı (10001) okuyamaz. Log toplayıcıların olağan bedeli
+    # (Promtail ve Alloy belgeleri de root ister); Kubernetes'te DaemonSet için aynı.
+    user: "0:0"
     environment:
       LGTM_ENDPOINT: http://lgtm:4318
+      DEPLOYMENT_ENVIRONMENT: local
     # Yalnızca bu makineden (bootRun).
     ports:
       - "127.0.0.1:4318:4318"
     volumes:
       - ./otel/collector.yaml:/etc/otelcol/collector.yaml:ro
+      # Docker Desktop'ta (Windows) da çalışır: yol Linux sanal makinesinin içinde çözülür.
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      # filelog'un okuma konumları: yeniden başlayınca kaldığı yerden.
+      - otel-collector-storage:/var/lib/otelcol/file_storage
     # İmaj kabuksuz: yoklama için araç yok. Collector'ın kendi sağlık uç noktası (13133) lgtm ve servisler için
     # beklenmez; servisler Collector yokken de açılır, izler kuyrukta bekler, sonra düşer.
     depends_on:
       lgtm:
         condition: service_healthy
   # Grafana, Tempo, Loki, Prometheus tek imajda (yalnızca geliştirme ve test için; prod'da ayrı kurulumlar, step-06.5).
-  # Grafana: http://localhost:3000; giriş yok, imaj anonim kullanıcıya Admin rolü verir (yalnızca yerel; Keycloak ile
-  # giriş step-06.2). Tempo'nun API'si: http://localhost:3200 (smoke'taki iz doğrulaması).
-  # Veri kalıcı değil: konteyner silinince izler gider.
+  # Grafana: http://localhost:3000, giriş Keycloak ile (ADR-0059): yalnızca ADMIN rolü (ada / test), anonim erişim kapalı,
+  # giriş formu gizli. Yerel yönetici (admin / admin) API için ve Keycloak kapalıyken kalır. Tempo'nun API'si
+  # http://localhost:3200, Loki'ninki http://localhost:3100 (smoke'taki iz ve log doğrulaması).
+  # Veri kalıcı değil: konteyner silinince izler ve loglar gider.
   lgtm:
     image: grafana/otel-lgtm:0.44.0
-    # Yalnızca bu makineden: Grafana girişsiz ve Admin.
+    logging: *logging
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SERVER_ROOT_URL: http://localhost:3000
+      # Keycloak'a generic OAuth: tarayıcı localhost:8180'e gider, Grafana token ve userinfo için compose ağından
+      # keycloak:8080'e (arka kanal, ADR-0050 ile aynı düzen). Rol ID token'daki roles claim'inden: ADMIN -> Admin; başka rol
+      # giremez (strict). Çıkış Keycloak oturumunu da kapatır.
+      GF_AUTH_GENERIC_OAUTH_ENABLED: "true"
+      GF_AUTH_GENERIC_OAUTH_NAME: Keycloak
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET: ${GRAFANA_CLIENT_SECRET:-grafana}
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid email profile
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: http://localhost:8180/realms/reservation/protocol/openid-connect/auth
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: http://keycloak:8080/realms/reservation/protocol/openid-connect/token
+      GF_AUTH_GENERIC_OAUTH_API_URL: http://keycloak:8080/realms/reservation/protocol/openid-connect/userinfo
+      GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username
+      GF_AUTH_GENERIC_OAUTH_NAME_ATTRIBUTE_PATH: name
+      GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH: email
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: "contains(roles[*], 'ADMIN') && 'Admin'"
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
+      GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP: "true"
+      GF_AUTH_GENERIC_OAUTH_SIGNOUT_REDIRECT_URL: http://localhost:8180/realms/reservation/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Flogin
+    # Yalnızca bu makineden.
     ports:
       - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3100:3100"
       - "127.0.0.1:3200:3200"
+    volumes:
+      # Loki: üç etiket ve saklama (ADR-0059); imajın dosyasının üstüne. Helm aynı dosyayı ConfigMap ile bağlar.
+      - ./lgtm/loki-config.yaml:/otel-lgtm/loki-config.yaml:ro
+      # Grafana: "Reservation: hatalar" panosu provisioning ile.
+      - ./lgtm/grafana/provisioning/dashboards/reservation.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/reservation.yaml:ro
+      - ./lgtm/grafana/dashboards:/otel-lgtm/grafana/dashboards/reservation:ro
     healthcheck:
       # İmajın kendi betiği: Grafana, Loki, Tempo, Prometheus ve imajın içindeki Collector (bizimki ona gönderir).
       test: ["CMD", "/otel-lgtm/docker/healthcheck.sh"]
@@ -173,3 +231,4 @@ services:
 volumes:
   keycloak-db-data:
   postgres-data:
+  otel-collector-storage:

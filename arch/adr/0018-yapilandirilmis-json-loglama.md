@@ -256,6 +256,10 @@ de okur.
 
 ## Ek Bilgiler
 
+* **Güncelleme (2026-12-20, [ADR-0059](0059-log-tasima-stdout-collector-loki.md)):** "OTLP seçeneği step-06'da yeniden
+  değerlendirilecek" sorusu kapandı: doğrudan OTLP değil, stdout kaldı. Konteynerin stdout'unu OpenTelemetry Collector okur,
+  ECS alanlarını OTel LogRecord'a eşler (`trace.id` → TraceId, `log.level` → SeverityText, `message` → Body,
+  `service.name` → resource) ve Loki'ye gönderir. Bu ADR'nin alan adları ve biçimi değişmedi.
 * **Scoped Values (JEP 506):** step-01.3'te istek bağlamı için düşünülmüştü. Logback MDC'yi `ThreadLocal`'dan okur ve
   Micrometer Tracing iz kimliğini MDC'ye yazar. Bağlamı Scoped Value'da tutmak, değeri MDC'ye ayrıca kopyalamayı
   gerektirir; kazanç yok. ScopedValue tabanlı bir MDC modülü Maven Central'da var (`logback-scoped-mdc`), ama

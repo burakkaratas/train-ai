@@ -1,0 +1,73 @@
+# Loki'nin yapılandırması (ADR-0059): grafana/otel-lgtm 0.44.0 imajının /otel-lgtm/loki-config.yaml dosyasının üstüne biner
+# (compose bağlar, Helm ConfigMap ile). İmajın dosyası (docker/loki-config.yaml, v0.44.0) olduğu gibi; eklenenler en altta:
+# compactor (saklama), limits_config (saklama süreleri, log.type etiketi). İmaj yükseltilince imajın dosyasıyla karşılaştırın.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /data/loki
+  storage:
+    filesystem:
+      chunks_directory: /data/loki/chunks
+      rules_directory: /data/loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2020-10-24
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+ruler:
+  alertmanager_url: http://127.0.0.1:9093
+
+pattern_ingester:
+  lifecycler:
+    min_ready_duration: 1s
+
+ingester:
+  lifecycler:
+    min_ready_duration: 1s
+
+frontend:
+  scheduler_dns_lookup_period: 1s
+  address: 127.0.0.1
+
+query_scheduler:
+  use_scheduler_ring: false
+
+# --- Eklenenler (ADR-0059) ---
+
+# Saklama: compactor süresi dolan parçaları siler (retention_enabled olmadan yalnızca birleştirir). Silme istekleri
+# dosya sisteminde; indeks dönemi 24h (yukarıda), saklama ancak onunla çalışır.
+compactor:
+  working_directory: /data/loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+limits_config:
+  # Uygulama ve altyapı logu 14 gün; güvenlik olayları (log_type=security) 30 gün. Akış kuralının süresi en az 24h olmalı.
+  # Bu LGTM dev ve test içindir (veri kalıcı değil); üretim önerisi ADR'de (30 gün, güvenlik 12 ay).
+  retention_period: 336h
+  retention_stream:
+    - selector: '{log_type="security"}'
+      priority: 1
+      period: 720h
+  # OTLP alımı: Loki varsayılan listesindeki resource özniteliklerini (service.name, deployment.environment.name, k8s.*)
+  # etiket yapar, gerisini structured metadata. log.type de etiket olsun; ignore_defaults yok. Kural: en çok beş etiket.
+  otlp_config:
+    resource_attributes:
+      attributes_config:
+        - action: index_label
+          attributes:
+            - log.type

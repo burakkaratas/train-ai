@@ -48,6 +48,8 @@ spec:
       labels:
         {{- include "infra.labels" $collector | nindent 8 }}
       annotations:
+        checksum/loki-config: {{ .Values.otel.lokiConfig | sha256sum }}
+      annotations:
         checksum/config: {{ .Values.otel.collectorConfig | sha256sum }}
     spec:
       automountServiceAccountToken: false
@@ -94,10 +96,17 @@ spec:
               mountPath: /etc/otelcol/collector.yaml
               subPath: collector.yaml
               readOnly: true
+            # filelog alıcısının okuma konumları (file_storage, ADR-0059); kök salt okunur. Kubernetes'te okunacak dosya yok
+            # (DaemonSet step-05.10): uzantı boş dizinle açılır.
+            - name: storage
+              mountPath: /var/lib/otelcol/file_storage
       volumes:
         - name: config
           configMap:
             name: otel-collector
+        - name: storage
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service
@@ -119,6 +128,9 @@ spec:
     - name: otlp-http
       port: 4318
       targetPort: otlp-http
+    - name: loki
+      port: 3100
+      targetPort: loki
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -157,7 +169,15 @@ spec:
               containerPort: 3200
             - name: otlp-http
               containerPort: 4318
+            - name: loki
+              containerPort: 3100
           env:
+            # Anonim erişim kapalı (ADR-0059); imaj varsayılanı anonim Admin'di. Keycloak girişi kind'da yok (Keycloak'ın
+            # tarayıcıdan görünen adresi yok): yerel admin, parola values'tan (yalnızca dev ve test).
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              value: {{ .Values.otel.grafanaAdminPassword | quote }}
             # Tempo'nun logu pod logunda: çökerse nedeni görünür (imaj bileşenlerin logunu varsayılan olarak kapatır).
             - name: ENABLE_LOGS_TEMPO
               value: "true"
@@ -191,6 +211,11 @@ spec:
             # ilk kurulumda Tempo açılışta çıktı ("Tempo exited before the stack became ready").
             - name: tempo-work
               mountPath: /var/tempo
+            # Loki'nin yapılandırması compose'unkiyle aynı dosya (infra/lgtm/loki-config.yaml, --set-file): etiketler ve saklama.
+            - name: loki-config
+              mountPath: /otel-lgtm/loki-config.yaml
+              subPath: loki-config.yaml
+              readOnly: true
       volumes:
         - name: data
           emptyDir:
@@ -198,3 +223,15 @@ spec:
         - name: tempo-work
           emptyDir:
             sizeLimit: 1Gi
+        - name: loki-config
+          configMap:
+            name: lgtm-loki
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lgtm-loki
+  labels:
+    {{- include "infra.labels" $lgtm | nindent 4 }}
+data:
+  loki-config.yaml: {{ required "otel.lokiConfig gerekli: --set-file otel.lokiConfig=infra/lgtm/loki-config.yaml" .Values.otel.lokiConfig | quote }}

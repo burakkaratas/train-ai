@@ -11,10 +11,15 @@
 # İz: ödeme isteği bilinen bir traceparent'la gider (örneklenmiş). Gateway izi sürdürür; booking, payment ve inventory
 # aynı izin altında span yazar. Betik izi Tempo'nun API'sinden (TEMPO_URL) okur ve beklenen servisleri ve span'leri arar.
 # TEMPO_URL boşsa iz denetimi atlanır.
+#
+# Log: payment'ın sahte sağlayıcı satırı (INFO) ödeme isteğinin içinde yazılır ve izle aynı trace.id'yi taşır (ADR-0018).
+# Betik satırı Loki'nin API'sinden (LOKI_URL) structured metadata süzgeciyle arar ve etiket sayısını denetler (ADR-0059).
+# LOKI_URL boşsa log denetimi atlanır (kind: log toplayıcı yok).
 set -euo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8080}"
 TEMPO_URL="${TEMPO_URL-http://localhost:3200}"
+LOKI_URL="${LOKI_URL-http://localhost:3100}"
 TOKEN_URL="${TOKEN_URL:-http://localhost:8180/realms/reservation/protocol/openid-connect/token}"
 
 RESPONSE="$(mktemp)"
@@ -151,6 +156,27 @@ if [[ -n "$TEMPO_URL" ]]; then
        count: ([.scopeSpans[].spans[]?] | length)}]
     | group_by(.service) | map("\(.[0].service)=\(map(.count) | add)") | join(" ")' "$RESPONSE" 2>/dev/null || true)"
   echo "  span'ler: ${spans:-?}"
+fi
+
+if [[ -n "$LOKI_URL" ]]; then
+  echo "Ödemenin logları ($LOKI_URL, $TRACE_ID)"
+  # Satır Docker'ın dosyasından Collector'a (200 ms yoklama), toplu olarak (2 s) Loki'ye gider: birkaç saniye. Kabul
+  # kriteri 30 saniye. trace_id etiket değil, structured metadata: sorgu akış seçiciden sonra süzer.
+  QUERY='{service_name="payment-service", log_type="application"} | trace_id="'"$TRACE_ID"'"'
+  for _ in $(seq 1 15); do
+    if curl -sSf -o "$RESPONSE" -G --data-urlencode "query=$QUERY" --data-urlencode "since=10m" --data-urlencode "limit=50" \
+        "$LOKI_URL/loki/api/v1/query_range" 2>/dev/null; then
+      [[ "$(jq -r '[.data.result[].values[]] | length' "$RESPONSE")" -ge 1 ]] && break
+    fi
+    sleep 2
+  done
+  expect '[.data.result[].values[]] | length >= 1' true "ödemenin satırı Loki'de (30 saniye içinde)"
+  expect '[.data.result[].stream.service_name] | unique | join(" ")' payment-service "satır payment-service akışında"
+  expect '[.data.result[].values[][1]] | any(contains("Sahte sağlayıcı"))' true "satır sahte sağlayıcının mesajı"
+  # Etiket disiplini (ADR-0059): en çok beş etiket; trace_id, user_id, errorCode etiket değil.
+  curl -sSf -o "$RESPONSE" "$LOKI_URL/loki/api/v1/labels" || fail "Loki etiketleri okunamadı"
+  expect '.data | length <= 5' true "Loki'de en çok beş etiket ($(jq -r '.data | join(", ")' "$RESPONSE"))"
+  expect '.data | index("trace_id") == null and index("user_id") == null and index("errorCode") == null' true "trace_id, user_id, errorCode etiket değil"
 fi
 
 echo "Smoke test geçti."

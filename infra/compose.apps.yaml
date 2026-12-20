@@ -11,7 +11,18 @@
 # Dışarıya yalnızca gateway açılır (8080): servisler birbirine compose ağının içinden ulaşır. bootRun'la açılan
 # servislerle aynı anda çalışmaz (aynı port).
 
+x-logging: &logging
+  # Loglar Docker'ın json-file dosyasına (ADR-0059): Collector bu dosyayı okur. Docker Desktop'ın varsayılanı "local" olabilir,
+  # onun dosyası okunamaz; sürücü burada açıkça seçilir. "labels": compose servis adı her satıra yazılır (attrs), Collector
+  # altyapı satırlarını onunla adlandırır. En çok 3 x 10 MB: Collector geride kalırsa dönen dosya kaybolur (yerelde kabul).
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+    labels: com.docker.compose.service
+
 x-service: &service
+  logging: *logging
   # Kapanışta Spring Boot'un bekleyişi (graceful shutdown) bitsin: varsayılan 10 saniye yetmeyebilir.
   stop_grace_period: 30s
   # JVM yığını bu sınırdan hesaplanır (Paketo memory calculator).
