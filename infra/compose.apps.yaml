@@ -48,10 +48,12 @@ x-environment: &environment
   # İzler Collector'a (ADR-0056, ADR-0061); Spring Boot adrese /v1/traces ekler. test profili her isteği örnekler.
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
   # Profiller (ADR-0063): Pyroscope Java SDK'sı doğrudan LGTM'deki Pyroscope'a iter (Collector'dan geçmez); adres yoksa kapalı.
-$1  # JVM belleği (ADR-0064): memory calculator'ın thread sayısı; servisler sanal thread kullanır (platform thread en çok 35).
+  PYROSCOPE_SERVER_ADDRESS: http://lgtm:4040
+  # JVM belleği (ADR-0064): memory calculator'ın thread sayısı; servisler sanal thread kullanır (platform thread en çok 35).
   # İmajdan verilemez: Spring Boot buildpack'i kendi varsayılanını (250) yazar. Helm'de global.env.
   BPL_JVM_THREAD_COUNT: "50"
-$2: &depends-on
+
+x-depends-on: &depends-on
   postgres:
     condition: service_healthy
   redis:
@@ -128,8 +130,10 @@ services:
       SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       # Gateway'in environment bloğu x-service'inkini bütünüyle ezer (YAML merge derin birleştirmez): profil adresi burada yinelenir.
-$1      BPL_JVM_THREAD_COUNT: "50"
-$2
+      PYROSCOPE_SERVER_ADDRESS: http://lgtm:4040
+      BPL_JVM_THREAD_COUNT: "50"
+    ports:
+      - "8080:8080"
     depends_on:
       keycloak:
         condition: service_healthy
