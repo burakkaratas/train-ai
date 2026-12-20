@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-20
 decision-makers: [proje ekibi]
 ---
@@ -125,8 +125,9 @@ desteklediğinde ya da bir imzalı yayın zinciri (Sigstore) Maven Central'da ya
 | Kilit dosyaları | dokuz build, 3 203 satır; servis başına 477 modül ve 22 yapılandırma (api-gateway 417), build-logic 163 modül ve 21 yapılandırma |
 | Kök composite build | `dependencies --write-locks`: "No configurations", kilit dosyası yazılmaz; Sonar'ın `text:S8569` istisnası yalnızca ona |
 | Dependabot, tek dizinlik PR (#48) | `api-gateway/gradle.lockfile` güncellendi (+6/−6); build-logic'in kilidi eski (`jackson-bom:{strictly 3.1.8}`), PR'da sekiz build düştü |
-| Dependabot, grup PR'ı (dokuz dizin) | ilk koşu Maven Central 429; bir sonraki koşuda doğrulanacak (#54) |
+| Dependabot, grup PR'ı (dokuz dizin) | ilk koşu Maven Central 429; ikincisi başarılı ama PR yok (#48 bağımlılıkları "ele alınmış"); bir sonraki sürüm güncellemesinde doğrulanacak (#55) |
 | `./gradlew lockAll` (kökten) | dokuz build 81 s; hiçbir kilit dosyası değişmedi (idempotent); her build kendi dizininde, wrapper jar'ı doğrudan |
+| CI (e60c31b) | yeşil: kalite kapısı, sekiz build kilitle, beş imaj, compose ve kind smoke'u; ilk koşu Sonar kapısında (kök build), sonraki ikisi smoke'un iz yarışında düştü, ikisi de kilitle ilgisiz (adım dokümanı, CI) |
 | Yalnızca araç yapılandırmasında çözülen modül | serviste 29 (`pitest` 15, `checkstyle` 8, `jacocoAnt` 6): hiçbir BOM'un sabitlemediği, kilidin kapattığı boşluk |
 | Kilit yeniden yazılınca | booking-service'te dosya bayt bayt aynı (`cmp`) |
 | Kilitte olmayan bağımlılık (jsoup) | build düşer: "Resolved 'org.jsoup:jsoup:1.18.3' which is not part of the dependency lock state" |

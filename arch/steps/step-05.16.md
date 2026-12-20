@@ -145,7 +145,21 @@ CI'da.
 
 ### CI
 
-CI sonucu ADR'nin kabul commit'inde.
+CI (e60c31b) yeşil: kalite kapısı, sekiz build, beş imaj, compose ve kind smoke'u. Yeşile dört koşuda ulaşıldı:
+
+1. 63d4474: SonarQube Cloud'un kapısı düştü; kök `build.gradle.kts`'nin kilidi yok (Bulunanlar). İstisna köke
+   daraltıldı.
+2. 53083a2 (26 dk): her şey geçti, kind smoke'u izde Redis span'ini bulamadı.
+3. 74b9f5c: kind geçti, compose smoke'u dört sunucu span'ini bulamadı. İkisi de aynı yarış: smoke izi dört servis
+   görünür görünmez okuyordu, son paket (servis 5 saniyede bir toplu gönderir) henüz gelmemişti. Kilitle ilgisi yok;
+   step-06.1'den beri vardı, şansa bağlıydı.
+4. e60c31b: `infra/smoke/smoke.sh` izi dört servis, iki veritabanı ve en az dört sunucu span'i birlikte görünene dek
+   yeniden okuyor (en çok 60 saniye); yeşil.
+
+Bu adımda CI'ın build sırası da değişti (53083a2): architecture-rules → platform-starter → beş servis (paralel) →
+load-tests; adımlar `.github/workflows/gradle-build.yml`'de (`workflow_call`), dört iş aynı adımları çalıştırır.
+Servisler ilk ikisini kaynaktan derler; ortak koddaki hata önce kendi testlerinde görünür ve sonrakiler boşuna
+başlamaz. image beş servisin build'ini bekler.
 
 ## Kır ve gör
 
@@ -239,6 +253,7 @@ Uyarı bile yok. DEFAULT kipte kilitsiz yapılandırma o anki sürümlerle çöz
   ortak. build-logic'in kilidi hâlâ `jackson-bom:{strictly 3.1.8}` diyordu ("Dependency version enforced by Dependency
   Locking") ve PR'ın CI'ında sekiz build de build-logic'i derlerken düştü. Kilit işini yaptı: eski sürümü dayatan bir
   dosya varken build geçmedi. Dokuz dizini birlikte işleyen grup işi aynı anda Maven Central'dan 429 aldı ve bu tür
-  koşu yeniden çalıştırılamıyor. Beklenen: grup PR'ı her dizinin kilidini birlikte günceller; bir sonraki Dependabot
-  koşusunda doğrulanacak (#54). Elle yol `./gradlew lockAll`; grup PR'ı da yetmezse Dependabot PR'ında
+  koşu yeniden çalıştırılamıyor; `dependabot.yml`'ın ikinci değişikliğiyle yeniden koştu, başarılı bitti ama PR açmadı: iki
+  bağımlılığı #48 "ele alınmış" sayıyor. Beklenen: grup PR'ı her dizinin kilidini birlikte günceller; bir sonraki
+  gerçek sürüm güncellemesinde doğrulanacak (#55). Elle yol `./gradlew lockAll`; grup PR'ı da yetmezse Dependabot PR'ında
   kilitleri yenileyip commit'leyen bir iş akışı eklenir (ADR-0058, Sonuçlar).
