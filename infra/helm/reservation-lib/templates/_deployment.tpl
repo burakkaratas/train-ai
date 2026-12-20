@@ -78,13 +78,14 @@ spec:
             - name: tmp
               mountPath: /tmp
           resources:
-            {{- toYaml (.Values.resources | default (include "reservation-lib.defaultResources" . | fromYaml)) | nindent 12 }}
+            {{- /* Servisin kendi değeri > ortamın ortak değeri (global.resources, values-<ortam>.yaml) > varsayılan (ADR-0064). */}}
+            {{- toYaml (.Values.resources | default $global.resources | default (include "reservation-lib.defaultResources" . | fromYaml)) | nindent 12 }}
           startupProbe:
             httpGet:
               path: /actuator/health/liveness
               port: http
             periodSeconds: 5
-            failureThreshold: {{ .Values.startupFailureThreshold | default 36 }}
+            failureThreshold: {{ .Values.startupFailureThreshold | default $global.startupFailureThreshold | default 60 }}
           livenessProbe:
             httpGet:
               path: /actuator/health/liveness

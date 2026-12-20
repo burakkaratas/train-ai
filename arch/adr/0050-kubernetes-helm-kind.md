@@ -242,3 +242,8 @@ ConfigMap yerine Secret'ta. Açık kalan: rollout'tan hemen sonra ısınmamış 
 * Kubernetes, konteyner yaşam döngüsü kancaları (`sleep`):
   <https://kubernetes.io/docs/concepts/containers/container-lifecycle-hooks/>
 * kubeconform: <https://github.com/yannh/kubeconform>
+* **Güncelleme (2026-12-20, [ADR-0064](0064-kubernetes-kaynaklari-jvm-bellek-dagilimi.md)):** kaynaklar ve açılış eşiği
+  ortamın values dosyasından (`global.resources`, `global.startupFailureThreshold`; varsayılan eşik 36 → 60: on JVM birlikte
+  açılırken 170 s ölçüldü), JVM'in çalışma zamanı değişkenleri `global.env` ile bütün servislere. CPU sınırı konmaz (500m'de açılış
+  1,5 kat, yük altında liveness probe'u zaman aşımına düşüp kopya yeniden başladı). Rolling update'te (maxSurge 1) geçici üçüncü
+  kopyalar PostgreSQL'in 100 bağlantısını doldurdu; `max_connections=200` ve bağlantı bütçesi formülü ADR-0064'te.

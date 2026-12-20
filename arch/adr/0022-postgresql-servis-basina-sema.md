@@ -243,3 +243,8 @@ sürüm PR'ı yerine elle (ADR-0021'de postgres'in büyük sürümü Dependabot'
   * [Redgate Flyway: desteklenen veritabanları ve sürümler](https://documentation.red-gate.com/fd/supported-databases-and-versions-143754067.html)
   * [Spring Boot: Testcontainers](https://docs.spring.io/spring-boot/reference/testing/testcontainers.html)
   * [Spring Framework: Context customizers](https://docs.spring.io/spring-framework/reference/testing/testcontext-framework/ctx-management/context-customizers.html)
+* **Güncelleme (2026-12-20, [ADR-0064](0064-kubernetes-kaynaklari-jvm-bellek-dagilimi.md)):** her kopya Hikari ile 10 bağlantı
+  tutar (`maximumPoolSize` varsayılanı, `minimumIdle` ona eşit); Kubernetes'te dört veritabanı servisi × 2 kopya × 10 = 80, rolling
+  update'in geçici kopyalarıyla 100'ü aştı ve yeni kopyalar `remaining connection slots are reserved` ile açılamadı. PostgreSQL
+  `max_connections=200` (compose ve Helm); bütçe: `max_connections ≥ Σ servis (kopya + surge) × havuz + superuser_reserved + yedek`.
+  AWS'de RDS parametre grubu (sınır örnek belleğinden türer) ya da RDS Proxy.

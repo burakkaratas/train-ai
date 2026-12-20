@@ -100,6 +100,10 @@ services:
       - shared_preload_libraries=pg_stat_statements,auto_explain
       - -c
       - auto_explain.log_min_duration=250ms
+      # Bağlantı bütçesi (ADR-0064): kopya × havuz (Hikari 10) × (1 + surge) + yedek; 100 varsayılanı kind'daki rolling
+      # update'te doldu (Helm values'ta aynı ayar).
+      - -c
+      - max_connections=200
     environment:
       POSTGRES_DB: reservation
       # Yönetici: yalnızca hazırlık betiği ve elle bakım için. Servisler kendi rolleriyle bağlanır.

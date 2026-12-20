@@ -39,6 +39,13 @@ data:
   # Profiller (ADR-0063): Pyroscope Java SDK'sı doğrudan bu adrese iter (Collector'dan geçmez); boşsa profil alınmaz.
   PYROSCOPE_SERVER_ADDRESS: {{ . | quote }}
   {{- end }}
+  {{- /* JVM'in çalışma zamanı ayarları bütün servislere aynı (ADR-0064): Paketo'nun BPL_* değişkenleri ve JAVA_TOOL_OPTIONS;
+     imajdaki varsayılanı (build-logic) ortam ezer. Servisin kendi env'i (aşağıda) aynı adı yazarsa onunki geçer. */}}
+  {{- range $name, $value := ($global.env | default dict) }}
+  {{- if not (hasKey ($.Values.env | default dict) $name) }}
+  {{ $name }}: {{ tpl (toString $value) $ | quote }}
+  {{- end }}
+  {{- end }}
   {{- range $name, $value := .Values.env }}
   {{ $name }}: {{ tpl (toString $value) $ | quote }}
   {{- end }}

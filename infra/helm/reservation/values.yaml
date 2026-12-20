@@ -26,3 +26,14 @@ global:
   # HTTPRoute'ların bağlandığı Gateway (aynı namespace'te).
   gateway:
     name: reservation
+  # Kaynaklar (ADR-0064), ortam başına values-<ortam>.yaml'da. Bellek isteği sınıra eşit (JVM'in bölgeleri sınırdan
+  # hesaplanır, düğüm dolunca kopya ilk atılanlardan olmaz); CPU sınırı konmaz (kısılma GC ve JIT thread'lerini vurur,
+  # 500m'de açılış 1,5 kat uzadı, yük altında liveness düştü). Boşsa library chart'ın varsayılanı (250m, 768Mi).
+  resources: {}
+  # startupProbe 5 saniye aralıkla bu kadar deneme bekler: 60 → 5 dakika (on JVM birlikte açılırken 170 s ölçüldü).
+  startupFailureThreshold: 60
+  # JVM'in çalışma zamanı ayarları bütün servislere (Paketo BPL_* ve JAVA_TOOL_OPTIONS). İmajın varsayılanları build-logic'te
+  # (BPL_JVM_CLASS_ADJUSTMENT 120%, ReservedCodeCacheSize 96M); thread sayısı burada: Spring Boot buildpack'i imaja kendi
+  # varsayılanını (250) yazar ve BPE_DEFAULT'u ezer. Servisler sanal thread kullanır, platform thread en çok 35 ölçüldü.
+  env:
+    BPL_JVM_THREAD_COUNT: "50"

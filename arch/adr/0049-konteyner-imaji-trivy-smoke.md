@@ -242,3 +242,9 @@ Kır ve gör:
 * Grype: <https://github.com/anchore/grype>; Docker Scout: <https://docs.docker.com/scout/>
 * İlgili: ADR-0007 (build-logic), ADR-0021 (bağımlılık güvenliği), ADR-0033 (Gatling), ADR-0045 (ortam profilleri);
   issue #6.
+* **Güncelleme (2026-12-20, [ADR-0064](0064-kubernetes-kaynaklari-jvm-bellek-dagilimi.md)):** memory calculator'ın girdileri
+  Kubernetes'te yük altında ölçüldü: platform thread sayısı en çok 35 (sanal thread'ler), yüklenen sınıf hesaplayıcının
+  saydığından yüzde 14 fazla (inventory 28 304 / 24 749; metaspace 143 MB'ta 150 MB sınırına dayandı), kod önbelleği 240 MB'tan
+  en çok 29 MB kullanıldı. İmajın varsayılanları `BPE_DEFAULT_BPL_JVM_CLASS_ADJUSTMENT=120%` ve `-XX:ReservedCodeCacheSize=96M`;
+  `BPL_JVM_THREAD_COUNT=50` chart ve compose'tan (Spring Boot buildpack'inin kendi `.default`'u imajdakini ezer); yığın 768 MB sınırda ~124 MB'tan ~400 MB'a çıktı. "Sınır step-05.10'da ölçülür" sözü
+  step-06.7'de yerine geldi.

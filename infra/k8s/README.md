@@ -349,6 +349,34 @@ helm upgrade reservation infra/helm/reservation -n reservation --reuse-values \
 Kalıcı değişiklik `values-<ortam>.yaml`'a yazılır. Elle `helm upgrade` ya da `kubectl scale` da çalışır, ama bir
 sonraki `terraform apply` chart'taki değere geri döner.
 
+### Kaynaklar ve JVM belleği
+
+Servislerin istek ve sınırları ortamın values dosyasından gelir (`global.resources`; ADR-0064). Bellek isteği sınıra eşit,
+CPU sınırı yok. JVM'in bölgelerini imajdaki Paketo memory calculator konteynerin bellek sınırından hesaplar; girdilerinden sınıf payı
+(`BPL_JVM_CLASS_ADJUSTMENT`) ve kod önbelleği (`JAVA_TOOL_OPTIONS`) imajda varsayılan (build-logic), thread sayısı
+(`BPL_JVM_THREAD_COUNT=50`) chart'ın `global.env`'inde (Spring Boot buildpack'inin kendi varsayılanı imajdakini ezer); ortam
+hepsini `global.env` ile ezer. Ölçüm komutları (Windows'ta Git Bash `/api/...` yolunu çevirir: `MSYS_NO_PATHCONV=1`):
+
+```bash
+# Hesaplayıcının bölüşümü: pod logunun ilk satırları
+kubectl logs -n reservation deploy/inventory-service | grep -m1 "Calculated JVM Memory"
+# Çalışma kümesi (working set) ve CPU: metrics-server yok, kubelet'in özeti API sunucusu üzerinden
+MSYS_NO_PATHCONV=1 kubectl get --raw /api/v1/nodes/reservation-worker/proxy/stats/summary \
+  | jq -r '.pods[] | select(.podRef.namespace=="reservation") | "\(.podRef.name) \((.memory.workingSetBytes/1048576)|floor)Mi \((.cpu.usageNanoCores/1e6)|floor)m"'
+# CPU kısılması (throttling): kubelet 1.36'nın cAdvisor'ı cfs metriği vermiyor; cgroup'un kendisi düğümde okunur
+uid=$(kubectl get pod -n reservation <pod> -o jsonpath='{.metadata.uid}' | tr - _)
+docker exec reservation-worker cat /sys/fs/cgroup/kubelet.slice/kubelet-kubepods.slice/kubelet-kubepods-burstable.slice/kubelet-kubepods-burstable-pod$uid.slice/cpu.stat
+# JVM'in gördüğü işlemci ve heap sınırı: Grafana "Reservation: JVM" ya da Prometheus
+curl -sG --data-urlencode 'query=jvm_cpu_count' localhost:9090/api/v1/query | jq '.data.result[] | [.metric.service_instance_id, .value[1]]'
+```
+
+Deneme için değer elle verilir, kalıcısı values dosyasına yazılır:
+
+```bash
+kubectl set env -n reservation deployment/inventory-service BPL_JVM_THREAD_COUNT=50     # rollout başlar
+kubectl set env -n reservation deployment/inventory-service BPL_JVM_THREAD_COUNT-       # geri al
+```
+
 ### Parola değiştirmek
 
 ```bash
@@ -420,10 +448,10 @@ Umbrella'da bir servisin değeri servis adının altına yazılır (`inventory-s
 | `port` | | servisin HTTP portu |
 | `replicaCount` | `1` | kopya sayısı; 1'den büyükse PDB da yaratılır |
 | `database`, `redis` | | `true` ise `SPRING_DATASOURCE_URL`, `SPRING_DATA_REDIS_HOST` global'den |
-| `env` | | ek ortam değişkenleri (`tpl` ile işlenir) |
-| `resources` | istek 100m CPU, 768Mi; sınır 768Mi, CPU sınırı yok | JVM yığını bellek sınırından hesaplanır |
+| `env` | | ek ortam değişkenleri (`tpl` ile işlenir); `global.env` bütün servislere (JVM: `BPL_*`, `JAVA_TOOL_OPTIONS`, ADR-0064), servisinki aynı adı ezer |
+| `resources` | `global.resources`, yoksa istek 250m CPU ve 768Mi, sınır 768Mi, CPU sınırı yok | ortam başına `values-<ortam>.yaml`'da; CPU sınırı konmaz, JVM yığını bellek sınırından hesaplanır (ADR-0064) |
 | `secret` | `<servis>-secrets` | `/run/secrets`'a bağlanan Secret |
-| `startupFailureThreshold` | `36` | 5 saniye aralıkla: açılışa 3 dakika |
+| `startupFailureThreshold` | `global.startupFailureThreshold`, yoksa `60` | 5 saniye aralıkla: açılışa 5 dakika (ölçüm: on JVM birlikte açılırken 170 s, ADR-0064) |
 | `preStopSeconds` | `5` | kopya Service'ten çıkarılırken bekleme |
 | `terminationGracePeriodSeconds` | `45` | preStop + graceful shutdown'dan uzun |
 | `route.enabled`, `route.listener` | kapalı | yalnızca gateway: `api` dinleyicisine HTTPRoute |

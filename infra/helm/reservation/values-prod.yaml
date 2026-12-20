@@ -13,6 +13,13 @@ global:
   tracing:
     endpoint: http://otel-collector.observability:4318
     samplingProbability: "0.1"
+  # ADR-0064: örnek; gerçek değer prod yükü ölçülünce (step-05.13 Terraform). Bellek isteği sınıra eşit, CPU sınırı yok.
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
 api-gateway:
   replicaCount: 3
 inventory-service:

@@ -23,6 +23,13 @@
         "multi": true,
         "allValue": ".+",
         "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "limit_mib",
+        "label": "Konteyner bellek sınırı (MiB)",
+        "type": "textbox",
+        "query": "768",
+        "current": { "text": "768", "value": "768" }
       }
     ]
   },
@@ -106,6 +113,31 @@
       "gridPos": { "h": 8, "w": 8, "x": 16, "y": 16 },
       "targets": [ { "refId": "A", "expr": "sum by (service_name, log_level) (rate(reservation_log_events_total{service_name=~\"$service\"}[$__rate_interval])) * 60", "legendFormat": "{{service_name}} {{log_level}}" } ],
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [ { "matcher": { "id": "byRegexp", "options": ".*ERROR" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] } ] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 10, "type": "timeseries", "title": "JVM toplam committed (heap + heap dışı) ve konteyner sınırı (ADR-0064)",
+      "description": "Konteynerin çalışma kümesi (working set) bu toplamın üstündedir: thread yığınları, GC yapıları, JIT, Netty ve Lettuce tamponları, kütüphanelerin yerel belleği JVM havuzlarında görünmez. Sınır, Paketo memory calculator'ın okuduğu limits.memory; pano değişkeni elle (varsayılan 768 MiB).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "targets": [
+        { "refId": "A", "expr": "sum by (service_name, service_instance_id) (jvm_memory_committed_bytes{service_name=~\"$service\"})", "legendFormat": "committed {{service_name}} {{service_instance_id}}" },
+        { "refId": "B", "expr": "sum by (service_name, service_instance_id) (jvm_memory_used_bytes{service_name=~\"$service\"})", "legendFormat": "kullanılan {{service_name}} {{service_instance_id}}" },
+        { "refId": "C", "expr": "vector($limit_mib * 1048576)", "legendFormat": "konteyner sınırı" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "lineWidth": 1, "fillOpacity": 5 } }, "overrides": [ { "matcher": { "id": "byName", "options": "konteyner sınırı" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [ 10, 10 ] } } ] } ] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+    },
+    {
+      "id": 11, "type": "timeseries", "title": "Sanal thread'ler: platform (taşıyıcı) thread sayısı ve memory calculator varsayımı",
+      "description": "Paketo memory calculator varsayılan olarak 250 thread × 1 MiB yığın ayırır; servisler sanal thread kullanır, platform thread sayısı burada görünür. BPL_JVM_THREAD_COUNT bu ölçüme göre (ADR-0064).",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "targets": [
+        { "refId": "A", "expr": "max by (service_name, service_instance_id) (jvm_thread_count{service_name=~\"$service\"})", "legendFormat": "thread {{service_name}} {{service_instance_id}}" },
+        { "refId": "B", "expr": "vector(50)", "legendFormat": "BPL_JVM_THREAD_COUNT (50)" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "custom": { "lineWidth": 1 } }, "overrides": [ { "matcher": { "id": "byName", "options": "BPL_JVM_THREAD_COUNT (50)" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }, { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [ 10, 10 ] } } ] } ] },
       "options": { "legend": { "displayMode": "list", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
     }
   ]

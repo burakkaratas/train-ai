@@ -12,3 +12,10 @@ global:
     endpoint: http://otel-collector:4318
   profiling:
     serverAddress: http://lgtm:4040
+  # ADR-0064: test ile aynı sınır; tek kopya olduğu için düğüm belleği yeter.
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      memory: 768Mi

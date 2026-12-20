@@ -14,6 +14,13 @@ global:
     endpoint: http://otel-collector:4318
   profiling:
     serverAddress: http://lgtm:4040
+  # ADR-0064: kind'da ölçülen (boşta çalışma kümesi 360-430 MiB, yükte inventory 454 MiB; heap 434 MB'a kadar).
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      memory: 768Mi
 api-gateway:
   replicaCount: 2
 inventory-service:

@@ -35,10 +35,17 @@ tasks.named<BootBuildImage>("bootBuildImage") {
             // Kabuksuz imajda sağlık denetimi için küçük bir HTTP istemcisi (thc):
             // /layers/paketo-buildpacks_health-checker/thc/bin/thc (compose.apps.yaml).
             "BP_HEALTH_CHECKER_ENABLED" to "true",
+            // JVM belleği (ADR-0064): Paketo memory calculator bölgeleri konteynerin bellek sınırından böler; girdileri Kubernetes'te
+            // yük altında ölçüldü. Yüklenen sınıf hesaplayıcının saydığından yüzde 14 fazla (metaspace sınıra dayandı: yüzde 20
+            // pay), kod önbelleği 240 MB'tan en çok 29 MB kullanıldı. BPE_DEFAULT: ortam aynı adı verirse onunki geçer. Thread
+            // sayısı (BPL_JVM_THREAD_COUNT, sanal thread'lerle 50) burada verilemez: Spring Boot buildpack'inin kendi .default
+            // dosyası sonraki katmanda ve kazanır; compose.apps.yaml ve Helm global.env verir.
+            "BPE_DEFAULT_BPL_JVM_CLASS_ADJUSTMENT" to "120%",
             // bootRun'daki gibi (JEP 519): nesne başlığı 12 bayttan 8 bayta. Pyroscope'un async-profiler'ı yerel kütüphanesini
             // System::load ile yükler (ADR-0063); JEP 472 bunu uyarıyla karşılıyor, ilerde hata: yerel erişim açıkça verilir.
             "BPE_DELIM_JAVA_TOOL_OPTIONS" to " ",
-            "BPE_APPEND_JAVA_TOOL_OPTIONS" to "-XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED",
+            "BPE_APPEND_JAVA_TOOL_OPTIONS" to
+                "-XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED -XX:ReservedCodeCacheSize=96M",
         ),
     )
 }
