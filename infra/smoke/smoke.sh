@@ -122,13 +122,19 @@ expect .available 8 "satış inventory'de (10 yerden 8'i boş)"
 
 if [[ -n "$TEMPO_URL" ]]; then
   echo "Ödemenin izi ($TEMPO_URL, $TRACE_ID)"
-  # Span'ler toplu gönderilir (servis 5 saniye, Collector 2 saniye bekler): iz birkaç saniye sonra tamamlanır.
+  # Span'ler toplu gönderilir (servis 5 saniye, Collector 2 saniye bekler): iz birkaç saniye sonra tamamlanır ve her
+  # servisin paketi ayrı gelir. Dört servis görünür görünmez okumak yetmez: Redis span'i (payment) ya da bir sunucu span'i
+  # sonraki pakette olabilir (CI'da ikisi de görüldü). Bu yüzden iz, aşağıdaki denetimlerin hepsi tutana dek yeniden
+  # okunur (en çok 60 saniye); süre dolarsa denetimler neyin eksik kaldığını söyler.
   # Tempo'nun yanıtı OTLP JSON'u: servis adı kaynak özniteliğinde, veritabanı span'in özniteliğinde.
   EXPECTED_SERVICES="api-gateway booking-service inventory-service payment-service"
+  EXPECTED_DATABASES="postgresql redis"
   for _ in $(seq 1 30); do
     if curl -sSf -o "$RESPONSE" -H 'Accept: application/json' "$TEMPO_URL/api/traces/$TRACE_ID" 2>/dev/null; then
       services="$(jq -r '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
-      [[ "$services" == "$EXPECTED_SERVICES" ]] && break
+      databases="$(jq -r '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
+      servers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length' "$RESPONSE")"
+      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 4 ]] && break
     fi
     sleep 2
   done
