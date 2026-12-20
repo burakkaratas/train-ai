@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-20
 decision-makers: [proje ekibi]
 ---
@@ -210,7 +210,7 @@ ayrı bir ADR.
 
 ### Doğrulama
 
-Ölçümler step-06.3'ün yerel koşusundan (ayrıntı ve komutlar `arch/steps/step-06.3.md`); CI koşusu kabulde eklenir.
+Ölçümler step-06.3'ün yerel koşusundan (ayrıntı ve komutlar `arch/steps/step-06.3.md`). CI: ilk koşu (14f5054) `spotlessJavaCheck`'te düştü (yerelde `build` değil `compileAll test integrationTest` koşulmuştu); biçim düzeltmeleri a93e340 ve 43d64dc, koşu 50612845411 yeşil (build, image, smoke, kind).
 
 | Denetçi | Sonuç |
 |---|---|
