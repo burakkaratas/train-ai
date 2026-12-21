@@ -220,3 +220,7 @@ miras kalır, filtre bitince bağ çözülür; MDC alt görevde yok), `BookingSe
   * [Oracle: JDK 25 Language Changes](https://docs.oracle.com/en/java/javase/25/language/java-language-changes-summary.html)
   * [Error Prone: ReferenceEquality](https://errorprone.info/bugpattern/ReferenceEquality)
   * [javac: `--enable-preview` ve `-Xlint:preview`](https://docs.oracle.com/en/java/javase/25/docs/specs/man/javac.html)
+* **Güncelleme (2026-12-21, [ADR-0066](0066-cop-toplayici-secimi.md)):** bu ADR'nin Kubernetes ölçümleri bayraksız pod'un
+  çöp toplayıcısıyla alındı ve o toplayıcı G1 değil **Serial**'dır (768Mi'de JVM "server-class machine" değildir; eşik 2 işlemci
+  ve 1792 MB). Metindeki "G1" ifadeleri bu notla okunur. step-06.9'dan sonra servisler Generational ZGC ve yüzde 20 head room ile
+  koşar (heap 434 → 281 MB); açılış, çalışma kümesi ve p99 karşılaştırması ADR-0066 tablosunda.

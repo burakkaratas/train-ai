@@ -52,6 +52,10 @@ x-environment: &environment
   # JVM belleği (ADR-0064): memory calculator'ın thread sayısı; servisler sanal thread kullanır (platform thread en çok 35).
   # İmajdan verilemez: Spring Boot buildpack'i kendi varsayılanını (250) yazar. Helm'de global.env.
   BPL_JVM_THREAD_COUNT: "50"
+  # Çöp toplayıcı (ADR-0066): bayraksız küçük konteynerde JVM Serial seçer; Generational ZGC, hesaplayıcıya %20 head room
+  # (ZGC'nin heap'i ve kendi yapıları 768M'de hesaplayıcının heap'ine sığmadı). Helm'de global.env.
+  JAVA_TOOL_OPTIONS: "-XX:+UseZGC"
+  BPL_JVM_HEAD_ROOM: "20"
 
 x-depends-on: &depends-on
   postgres:
@@ -132,6 +136,8 @@ services:
       # Gateway'in environment bloğu x-service'inkini bütünüyle ezer (YAML merge derin birleştirmez): profil adresi burada yinelenir.
       PYROSCOPE_SERVER_ADDRESS: http://lgtm:4040
       BPL_JVM_THREAD_COUNT: "50"
+      JAVA_TOOL_OPTIONS: "-XX:+UseZGC"
+      BPL_JVM_HEAD_ROOM: "20"
     ports:
       - "8080:8080"
     depends_on:

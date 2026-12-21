@@ -377,6 +377,27 @@ kubectl set env -n reservation deployment/inventory-service BPL_JVM_THREAD_COUNT
 kubectl set env -n reservation deployment/inventory-service BPL_JVM_THREAD_COUNT-       # geri al
 ```
 
+**Çöp toplayıcı (ADR-0066).** Bayraksız 768Mi pod'da JVM Serial seçer ("server-class" eşiği 2 işlemci ve 1792 MB); chart
+`global.env.JAVA_TOOL_OPTIONS: "-XX:+UseZGC"` ve `BPL_JVM_HEAD_ROOM: "20"` verir (ZGC'nin heap'i shmem'de, heap dışı
+yapılarıyla birlikte çalışma kümesine girer; hesaplayıcının heap'iyle sınır doldu). Hangi GC'nin koştuğu ve ölçüm:
+
+```bash
+# GC adı: Prometheus etiketi (Copy/MarkSweepCompact = Serial, G1 ..., ZGC Minor/Major Pauses ve Cycles)
+curl -sG --data-urlencode 'query=sum by (service_name, jvm_gc_name) (increase(jvm_gc_duration_seconds_count[5m]))' localhost:9090/api/v1/query | jq -r '.data.result[] | "\(.metric.service_name) \(.metric.jvm_gc_name)"'
+# Başka GC'yi denemek: gc.log ve JFR /tmp'ye; dosyalar ephemeral konteynerle (imajda kabuk yok) okunur ve kopyalanır
+kubectl set env -n reservation deployment/inventory-service JAVA_TOOL_OPTIONS="-XX:+UseG1GC -Xlog:gc*:file=/tmp/gc.log -XX:StartFlightRecording=duration=480s,filename=/tmp/gc.jfr"
+pod=$(kubectl get pod -n reservation -l app.kubernetes.io/name=inventory-service --field-selector=status.phase=Running --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1:].metadata.name}')
+kubectl debug -n reservation "$pod" -q --image=busybox:1.37 --target=inventory-service -c dbg -- sleep 1800 &
+kubectl exec -n reservation "$pod" -c dbg -- sh -c 'grep -m1 Using /proc/1/root/tmp/gc.log; grep Pause /proc/1/root/tmp/gc.log | tail -3'
+kubectl cp -n reservation "$pod:/proc/1/root/tmp/gc.jfr" ./gc.jfr -c dbg      # Windows'ta göreli yol: C:/... pod adı sanılır
+jfr view gc-pauses gc.jfr; jfr summary gc.jfr | grep -E "GCPhasePause|ZAllocationStall"
+# Çalışma kümesinin içi: cgroup v2 (anon = heap dışı + G1/Serial heap'i; shmem = ZGC heap'i; file = jar ve kütüphaneler)
+docker exec reservation-worker sh -c "cd /sys/fs/cgroup/kubelet.slice/kubelet-kubepods.slice/kubelet-kubepods-burstable.slice/kubelet-kubepods-burstable-pod$uid.slice && grep -E '^(anon|file|shmem) ' memory.stat && cat memory.events"
+kubectl set env -n reservation deployment/inventory-service JAVA_TOOL_OPTIONS- BPL_JVM_HEAD_ROOM-   # chart'ın değeri geri gelsin diye Helm/Terraform apply
+```
+
+Prometheus'un `jvm_gc_duration_seconds` histogramı ZGC'nin eşzamanlı döngülerini de sayar; duraklama için JFR ya da gc.log.
+
 ### Parola değiştirmek
 
 ```bash

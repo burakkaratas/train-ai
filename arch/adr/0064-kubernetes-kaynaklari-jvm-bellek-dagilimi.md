@@ -201,3 +201,7 @@ denetimleriyle) seçilen ayarlarla kind'da geçti, hesaplayıcı her pod'da `Thr
 * Amazon RDS PostgreSQL `max_connections` varsayılanı: <https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Limits.html#RDS_Limits.MaxConnections>
 * İlgili: ADR-0022 (veritabanı), ADR-0049 (imaj, hesaplayıcı bulgusu), ADR-0050 (chart, probe'lar), ADR-0051 (ısınma),
   ADR-0062 (JVM metrikleri), ADR-0063 (profil); issue #40; sonraki: step-06.9 (GC), step-06.10 (Leyden), step-06.11 (native, CRaC).
+* **Güncelleme (2026-12-21, [ADR-0066](0066-cop-toplayici-secimi.md)):** bu ADR'nin Kubernetes ölçümleri bayraksız pod'un
+  çöp toplayıcısıyla alındı ve o toplayıcı G1 değil **Serial**'dır (768Mi'de JVM "server-class machine" değildir; eşik 2 işlemci
+  ve 1792 MB). Metindeki "G1" ifadeleri bu notla okunur. step-06.9'dan sonra servisler Generational ZGC ve yüzde 20 head room ile
+  koşar (heap 434 → 281 MB); açılış, çalışma kümesi ve p99 karşılaştırması ADR-0066 tablosunda.

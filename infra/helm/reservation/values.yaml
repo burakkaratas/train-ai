@@ -37,3 +37,9 @@ global:
   # varsayılanını (250) yazar ve BPE_DEFAULT'u ezer. Servisler sanal thread kullanır, platform thread en çok 35 ölçüldü.
   env:
     BPL_JVM_THREAD_COUNT: "50"
+    # Çöp toplayıcı (ADR-0066): bayraksız 768Mi pod'da JVM kendini "server-class" saymaz ve Serial seçer (2 işlemci ve
+    # 1792 MB eşiği). Seçim Generational ZGC; servis kendi values'unda env ile ezebilir. Head room: ZGC'nin heap'i shmem'e
+    # yazılır ve kubelet'in çalışma kümesine heap dışı belleğiyle birlikte girer; hesaplayıcının 434 MB heap'i sınırı
+    # doldurdu (1 057 isteğin 1 033'ü düştü). %20 head room heap'i ~280 MB yapar; ölçüm ADR-0066 Doğrulama'da.
+    JAVA_TOOL_OPTIONS: "-XX:+UseZGC"
+    BPL_JVM_HEAD_ROOM: "20"
