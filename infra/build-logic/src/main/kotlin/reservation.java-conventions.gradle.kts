@@ -43,14 +43,22 @@ dependencies {
     // ADR-0009: @NullMarked ve @Nullable. Spring de geçişli getiriyor; platform-starter gibi Spring'siz projeler için açıkça.
     implementation(library("jspecify"))
     // Açıklı geçişlilerin tabanı (catalog'daki "-floor" notu): Kafka'nın sıkıştırma kütüphaneleri ve Jackson 2. Kısıt
-    // implementation'da: test, integrationTest ve contractTest (project() ile) de alır; kütüphane gelmeyen modülde etkisiz.
-    implementation(platform(library("jackson2-bom-floor")))
+    // implementation'da: test, integrationTest ve contractTest (project() ile) çalışma zamanında alır; kütüphane gelmeyen
+    // modülde etkisiz. Jackson 2 derleme sınıf yollarına da girer: aşağıda her *Implementation kovasında.
     constraints {
         implementation(library("lz4-java-floor")) { because("lz4-java 1.11.3 ve öncesi açıklı (kafka-clients 1.11.2 getirir)") }
         implementation(library("snappy-java-floor")) {
             because("snappy-java 1.1.10.8 ve öncesi açıklı (kafka-clients 1.1.10.7 getirir)")
         }
     }
+}
+
+// Jackson 2'nin tabanı her *Implementation kovasında (main, test, integrationTest, contractTest): project() bağımlılığı
+// implementation'daki platformu yalnızca çalışma zamanına taşır, integrationTest ve contractTest'in derleme sınıf yolu
+// onu görmez (orada 2.22.1 kalıyordu).
+val jackson2Floor = library("jackson2-bom-floor")
+configurations.matching { it.name == "implementation" || it.name.endsWith("Implementation") }.configureEach {
+    project.dependencies.add(name, project.dependencies.platform(jackson2Floor))
 }
 
 // ADR-0061: Micrometer projede yok. Spring Boot'un starter'ları (actuator, opentelemetry) Micrometer'ın metrik, iz ve registry
