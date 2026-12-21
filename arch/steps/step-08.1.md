@@ -109,6 +109,8 @@ Tablolar [ADR-0071 Ölçüm](../adr/0071-jackson-3-json-politikasi-cok-bicimli-g
 * **oasdiff:** 40 hata, 4 uyarı; hepsi şemanın `oneOf`'a geçişinden (ortak zorunlu alanlar alt şemalara taşındı).
 * **Testler:** beş servis ve platform tam koşuda yeşil; her serviste mimari test 27 (yeni kural).
 
+CI (7df7bd4) ilk koşuda yeşil: kind işi smoke'u geçti.
+
 ## Kır ve gör
 
 1. **Politikadan iki ayar kaldırıldı.** `disable(ACCEPT_FLOAT_AS_INT)` ve `enable(STRICT_DUPLICATE_DETECTION)` silinince

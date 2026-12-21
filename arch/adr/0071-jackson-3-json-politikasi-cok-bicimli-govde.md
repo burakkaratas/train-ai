@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-21
 decision-makers: [proje ekibi]
 ---
@@ -204,6 +204,8 @@ Kırıcı sayılması bilinçli: PR'da `breaking-change` etiketi bunun içindir 
   inventory'nin `QuantityHoldFallbackIT.noDatabaseConnectionIsHeldWhileTheStoreIsCalled` testi, beş servisin testleri
   aynı makinede arka arkaya koşarken bir kez düştü, tek başına koşunca geçti (zamanlamaya duyarlı, bu adımla ilgisiz).
 * kind ve oasdiff ölçümleri yukarıda.
+* CI (7df7bd4) yeşil: build (platform, beş servis, mimari kurallar, load-tests), imajlar, config, terraform, kind
+  (smoke), sonar; ilk koşuda.
 
 ## Seçeneklerin Artı ve Eksileri
 
