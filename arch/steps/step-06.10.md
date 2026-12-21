@@ -127,6 +127,8 @@ alınır. Konteyner ölçümü (gateway jar'ı, Temurin 25.0.5.1, 768m; ADR-0067
 kind ölçümü (açılış, ilk isteklerin p99, çalışma kümesi; cache'li ve cache'siz) step-06.11'in karşılaştırma turunda,
 ADR-0064'ün yoluyla.
 
+CI (599e32c) yeşil: beş imaj eğitim koşusuyla alındı, kind işi cache'li imajlarla açıldı, smoke geçti.
+
 ## Kır ve gör
 
 1. **Bir bayrak farkı.** `-XX:-UseCompactObjectHeaders` ile aynı cache: `[aot] The shared archive file's

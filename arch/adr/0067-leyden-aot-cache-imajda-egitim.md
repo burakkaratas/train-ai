@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-21
 decision-makers: [proje ekibi]
 ---
@@ -130,6 +130,7 @@ sınıf yolunda olmayan bağımlılıklara dayanır; zararsız.
 * Kır ve gör: `JAVA_TOOL_OPTIONS`'a `-XX:-UseCompactObjectHeaders` ekleyince açılış satırı WARN, `-Xlog:aot` ret nedeni;
   eğitimde JDBC JobStore ayarlarıyla `RAMJobStore` (`No setter for property 'isClustered'`, imaj alınamaz); Flyway
   kapalıyken `Flyway` bean'i isteyen partition bakımı (booking: `required a bean of type 'org.flywaydb.core.Flyway'`).
+* CI (599e32c) yeşil: build, beş imaj eğitim koşusuyla, config, kind (AOT cache'li imajlar; smoke geçti), load-tests, sonar.
 
 ## Seçeneklerin Artı ve Eksileri
 
