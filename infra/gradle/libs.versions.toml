@@ -19,7 +19,7 @@ spotless = "8.12.0"
 palantir-java-format = "2.103.0"
 checkstyle = "14.5.0"
 # Derleme zamanı hata analizi (ADR-0009). Error Prone 2.43+ en az JDK 21 ister.
-errorprone = "2.53.0"
+errorprone = "2.54.0"
 errorprone-gradle-plugin = "5.2.0"
 nullaway = "0.14.4"
 # SLF4J kalıpları (ADR-0060): sabit olmayan biçim dizgesi (string birleştirme, String.format), yer tutucu ve argüman sayısı
@@ -65,7 +65,7 @@ stubborn-contract = "0.2.5"
 guava-contract-test = "33.8.0-jre"
 # build-logic'in sınıf yolundaki Jackson 3 tabanı: stubborn eklentisi açıklı 3.1.5'i ister. Spring Boot eklentisinin
 # çalışırken getirdiği sürümle aynı tutulur (Boot yükseltilince bakılır).
-jackson-build-logic = "3.1.8"
+jackson-build-logic = "3.3.1"
 # Konteyner imajı (ADR-0049): Paketo builder'ı ve run image'ı (Ubuntu 26.04, Spring Boot 4.2'nin varsayılanı). Sürüm
 # sabit: aynı kaynaktan aynı imaj. Dependabot bunları görmez; Trivy kritik bir OS açığı bulunca elle yükseltilir.
 paketo-builder = "0.1.89"
