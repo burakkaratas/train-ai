@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-20
 decision-makers: [proje ekibi]
 ---
@@ -131,6 +131,8 @@ beş servise yazdı; `docker compose config` aynı iki değişkeni beş serviste
 
 Kır ve gör (step-06.9): bayraksız 768M ile `-Xlog:gc -version` `Using Serial`, 2g ile `Using G1`; `-XX:+PrintNMTStatistics`
 `-XX:+UnlockDiagnosticVMOptions` olmadan JVM'i açmadı (CrashLoopBackOff; eski kopyalar trafiği taşıdı, rollout ilerlemedi).
+* CI (836b615) yeşil: build, imajlar, config (Helm, Trivy), kind (ZGC ve head room chart'tan; smoke geçti), load-tests, sonar.
+
 
 ## Seçeneklerin Artıları ve Eksileri
 

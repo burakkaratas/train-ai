@@ -125,6 +125,8 @@ tablosunda; özet (kind, her servisten iki kopya, 768Mi, CPU sınırı yok, `Sam
 | Shenandoah (generational) | 434 MB | 0,30 / 0,99 / 1,24 s (264 OK) | 502 ×562; inventory OOMKilled ×2 | 676–710 MiB | anon 672 MB |
 | **ZGC + head room %20 (seçilen)** | **281 MB** | **0,14 / 1,94 / 2,04 s** | **yok** | 586–626 MiB | duraklama en uzun 9,3 ms, stall 0, `memory.events` 0 |
 
+CI (836b615) yeşil: kind işi ZGC ve head room ile açıldı, smoke geçti.
+
 Bütün koşularda 230–295 "connection refused" var: Docker Desktop port eşlemesinin 500 eşzamanlı bağlantıdaki gürültüsü
 (ADR-0064'te de), sunucu hatası değil.
 
