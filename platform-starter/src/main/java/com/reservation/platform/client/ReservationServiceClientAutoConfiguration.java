@@ -1,5 +1,7 @@
 package com.reservation.platform.client;
 
+import com.reservation.platform.resilience.ReservationCircuitBreakers;
+import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
 import io.opentelemetry.api.OpenTelemetry;
 import java.net.http.HttpClient;
 import org.springframework.beans.factory.ObjectProvider;
@@ -40,7 +42,12 @@ import tools.jackson.databind.json.JsonMapper;
  * isteğinin içinden de, zamanlanmış bir işten ya da (step-08) bir Kafka dinleyicisinden de gelebilir. Servisin token'ı
  * kullanıcıya bağlı değil; aynı token bütün çağrılarda paylaşılır.
  */
-@AutoConfiguration(after = {OAuth2ClientAutoConfiguration.class, OpenTelemetrySdkAutoConfiguration.class})
+@AutoConfiguration(
+        after = {
+            OAuth2ClientAutoConfiguration.class,
+            OpenTelemetrySdkAutoConfiguration.class,
+            ReservationResilienceAutoConfiguration.class
+        })
 @ConditionalOnClass(OAuth2RestClientHttpServiceGroupConfigurer.class)
 @EnableConfigurationProperties(ServiceClientResilienceProperties.class)
 public final class ReservationServiceClientAutoConfiguration {
@@ -70,12 +77,17 @@ public final class ReservationServiceClientAutoConfiguration {
                 client.defaultStatusHandler(HttpStatusCode::isError, new RemoteProblemHandler(group.name(), json)));
     }
 
-    /** Yeniden deneme politikası, devre kesiciler, log ve metrikleri (ADR-0069); OpenTelemetry yoksa sayaçlar noop. */
+    /**
+     * Yeniden deneme politikası ve devre kesiciler (ADR-0069); devreler ortak kayıttan ({@link ReservationCircuitBreakers},
+     * ADR-0070). OpenTelemetry yoksa sayaçlar noop.
+     */
     @Bean
     @ConditionalOnMissingBean
     ServiceClientResilience reservationServiceClientResilience(
-            ServiceClientResilienceProperties properties, ObjectProvider<OpenTelemetry> openTelemetry) {
-        return new ServiceClientResilience(properties, openTelemetry.getIfAvailable(OpenTelemetry::noop));
+            ServiceClientResilienceProperties properties,
+            ObjectProvider<OpenTelemetry> openTelemetry,
+            ReservationCircuitBreakers breakers) {
+        return new ServiceClientResilience(properties, openTelemetry.getIfAvailable(OpenTelemetry::noop), breakers);
     }
 
     /**

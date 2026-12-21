@@ -250,3 +250,8 @@ kullanmaz, veritabanı kısıtıyla korunur; adet tutması (step-04.9) Redis Lua
 **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** step-07 devre kesiciyi servisler
 arası HTTP çağrılarına getirdi (Resilience4j çekirdeği platformda); Redis'in "kapalıyken 1 saniye beklememek" devre kesicisi
 ayrı alt adım step-07.1 (#61), aynı çekirdekle.
+
+**Güncelleme (2026-12-21, [ADR-0070](0070-redis-devre-kesici.md)):** step-07.1 bu beklemeyi kaldırdı: platformun
+`StringRedisTemplate`'i her komutu devreden geçirir; Redis'in yokluğu bilinirken (son 10 komutun yarısı ulaşılamama ya da
+komut süresi) `hold`/`find` komut denenmeden `RedisConnectionFailureException` alır ve bu ADR'nin `Unavailable` yolu
+1 s beklemeden tabloya düşer. Adapter kodu değişmedi.

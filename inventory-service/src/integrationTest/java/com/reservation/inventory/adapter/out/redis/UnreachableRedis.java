@@ -3,12 +3,14 @@ package com.reservation.inventory.adapter.out.redis;
 import com.reservation.inventory.application.port.out.QuantityHoldStore;
 import com.reservation.inventory.application.port.out.SlotHoldStore;
 import com.reservation.platform.redis.RedisNamespace;
+import com.reservation.platform.redis.ResilientStringRedisTemplate;
+import com.reservation.platform.resilience.CircuitBreakerSettings;
+import com.reservation.platform.resilience.ReservationCircuitBreakers;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
-import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
  * Ulaşılamayan bir Redis: kimsenin dinlemediği bir porta bağlanan gerçek adapter. Redis kapalıyken ne olduğunu,
@@ -34,12 +36,18 @@ public final class UnreachableRedis implements AutoCloseable {
 
     /** Gerçek {@code RedisSlotHoldStore}, ulaşılamayan Redis'e bağlı. */
     public SlotHoldStore slotHoldStore(RedisNamespace namespace, Clock clock) {
-        return new RedisSlotHoldStore(new StringRedisTemplate(nowhere), namespace, clock);
+        return new RedisSlotHoldStore(template(), namespace, clock);
     }
 
     /** Gerçek {@code RedisQuantityHoldStore}, ulaşılamayan Redis'e bağlı. */
     public QuantityHoldStore quantityHoldStore(RedisNamespace namespace, Clock clock) {
-        return new RedisQuantityHoldStore(new StringRedisTemplate(nowhere), namespace, clock);
+        return new RedisQuantityHoldStore(template(), namespace, clock);
+    }
+
+    /** Platformun devre kesicili şablonu (ADR-0070), varsayılan ayarla: beş düşüşten sonra devre açılır. */
+    private ResilientStringRedisTemplate template() {
+        return new ResilientStringRedisTemplate(
+                nowhere, ReservationCircuitBreakers.noop(), CircuitBreakerSettings.defaults());
     }
 
     @Override

@@ -268,6 +268,10 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
   [RedisMessageListenerContainer](https://github.com/spring-projects/spring-data-redis/blob/4.2.0/src/main/java/org/springframework/data/redis/listener/RedisMessageListenerContainer.java)
   (`InitialBackoffExecution`).
 * Yeniden değerlendirme: step-07 (devre kesici: Redis kapalıyken 1 saniye beklememek), step-13 (tam sistem yük testi).
+* **Güncelleme (2026-12-21, [ADR-0070](0070-redis-devre-kesici.md)):** step-07.1 Redis devre kesicisini getirdi:
+  Redis kapalıyken ilk beş tutma komut süresini bekler, sonra devre açılır ve tutmalar beklemeden tabloya gider; kusur 2'nin
+  "bedeli" ölçümle yeniden değerlendirildi: Redis kapalıyken tutma p95'i 3547 ms'den 1028 ms'ye, uyarı 553'ten 97'ye
+  indi; kalan 1 s, devre açılmadan yola çıkan ilk dalganın komut süresi (ADR-0070 Ölçüm).
 * **Güncelleme (step-04.6, [ADR-0034](0034-genel-rezervasyon-modeli.md)):** her ayırma türü kendi simülasyonunu
   getirir: aralık (step-04.8, aynı odaya kesişen 500 istek → bir kazanan), adet (step-04.9, 20 kişilik yere 500 istek
   → tam 20 kazanan).

@@ -3,11 +3,12 @@ package com.reservation.platform.client;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.reservation.platform.client.ServiceClientResilienceProperties.Breaker;
 import com.reservation.platform.client.ServiceClientResilienceProperties.Retry;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.RemoteError;
+import com.reservation.platform.resilience.CircuitBreakerSettings;
+import com.reservation.platform.resilience.ReservationCircuitBreakers;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.opentelemetry.api.OpenTelemetry;
 import java.net.ConnectException;
@@ -46,12 +47,12 @@ class ResilientExchangeAdapterTest {
     /** Hızlı yeniden deneme: iki yeniden deneme, 1 ms bekleme. Devre 4 çağrılık pencere, %50, 200 ms açık kalır. */
     private static final ServiceClientResilienceProperties FAST = new ServiceClientResilienceProperties(
             new Retry(2, Duration.ofMillis(1), 1.0, Duration.ofMillis(1), Duration.ZERO),
-            new Breaker(4, 4, 50, Duration.ofMillis(200), 1));
+            new CircuitBreakerSettings(4, 4, 50, Duration.ofMillis(200), 1));
 
     /** Yeniden denemesiz: devre testleri her çağrının tek deneme olmasını ister. */
     private static final ServiceClientResilienceProperties NO_RETRY = new ServiceClientResilienceProperties(
             new Retry(0, Duration.ofMillis(1), 1.0, Duration.ofMillis(1), Duration.ZERO),
-            new Breaker(4, 4, 50, Duration.ofMillis(200), 1));
+            new CircuitBreakerSettings(4, 4, 50, Duration.ofMillis(200), 1));
 
     private final Scripted downstream = new Scripted();
 
@@ -138,7 +139,8 @@ class ResilientExchangeAdapterTest {
 
     @Test
     void repeatedFailuresOpenTheCircuitAndCallsAreRejectedWithoutReachingTheService() {
-        ServiceClientResilience resilience = new ServiceClientResilience(NO_RETRY, OpenTelemetry.noop());
+        ServiceClientResilience resilience =
+                new ServiceClientResilience(NO_RETRY, OpenTelemetry.noop(), ReservationCircuitBreakers.noop());
         ResilientExchangeAdapter adapter = resilient(resilience);
         downstream.always(ResilientExchangeAdapterTest::unreachable);
 
@@ -160,7 +162,8 @@ class ResilientExchangeAdapterTest {
     /** Yarı açıkta tek deneme çağrısı: başarılıysa devre kapanır, düşerse yeniden açılır. */
     @Test
     void afterTheWaitOneProbeCallDecidesTheCircuit() throws InterruptedException {
-        ServiceClientResilience resilience = new ServiceClientResilience(NO_RETRY, OpenTelemetry.noop());
+        ServiceClientResilience resilience =
+                new ServiceClientResilience(NO_RETRY, OpenTelemetry.noop(), ReservationCircuitBreakers.noop());
         ResilientExchangeAdapter adapter = resilient(resilience);
         downstream.always(ResilientExchangeAdapterTest::unreachable);
         for (int i = 0; i < 4; i++) {
@@ -185,7 +188,8 @@ class ResilientExchangeAdapterTest {
     /** 4xx karşı servisin kararıdır, servis ayaktadır: devreye düşüş sayılmaz. */
     @Test
     void clientErrorsDoNotOpenTheCircuit() {
-        ServiceClientResilience resilience = new ServiceClientResilience(NO_RETRY, OpenTelemetry.noop());
+        ServiceClientResilience resilience =
+                new ServiceClientResilience(NO_RETRY, OpenTelemetry.noop(), ReservationCircuitBreakers.noop());
         ResilientExchangeAdapter adapter = resilient(resilience);
         downstream.always(rejected(404));
 
@@ -199,7 +203,8 @@ class ResilientExchangeAdapterTest {
     /** Karşı servisin 5xx'i düşüştür: servis ayakta ama iş yapamıyor. */
     @Test
     void serverErrorsOpenTheCircuit() {
-        ServiceClientResilience resilience = new ServiceClientResilience(NO_RETRY, OpenTelemetry.noop());
+        ServiceClientResilience resilience =
+                new ServiceClientResilience(NO_RETRY, OpenTelemetry.noop(), ReservationCircuitBreakers.noop());
         ResilientExchangeAdapter adapter = resilient(resilience);
         downstream.always(rejected(500));
 
@@ -238,7 +243,8 @@ class ResilientExchangeAdapterTest {
 
     private static ResilientExchangeAdapter resilient(ServiceClientResilienceProperties properties, Scripted service) {
         return (ResilientExchangeAdapter)
-                new ServiceClientResilience(properties, OpenTelemetry.noop()).decorate(service, "inventory");
+                new ServiceClientResilience(properties, OpenTelemetry.noop(), ReservationCircuitBreakers.noop())
+                        .decorate(service, "inventory");
     }
 
     private ResilientExchangeAdapter resilient(ServiceClientResilience resilience) {

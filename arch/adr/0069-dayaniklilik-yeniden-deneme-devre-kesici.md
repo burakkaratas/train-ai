@@ -213,3 +213,9 @@ imajı kind düğümünde bozuktu, eski ReplicaSet trafik almaya devam ediyordu 
 * `Retry-After`: RFC 9110 §10.2.3 <https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3>
 * Issue #9; ilgili ADR'ler: 0016 (hata tablosu), 0041 (istemci), 0042 ve 0047 (idempotent uç noktalar), 0053
   (çeviri), 0061/0062 (metrikler), 0068 (rollout'ta kapanış).
+
+**Güncelleme (2026-12-21, [ADR-0070](0070-redis-devre-kesici.md)):** step-07.1 devre kesici kaydını, logunu ve OTel
+sayaçlarını `ServiceClientResilience`'tan `platform.resilience.ReservationCircuitBreakers`'a taşıdı; `Breaker` ayar kaydı
+`CircuitBreakerSettings` oldu (HTTP ve Redis ortak). Yeniden deneme politikası ve HTTP'ye özgü yüklemler
+(`isTransient`, `isDownstreamFailure`) burada kaldı. Kind ölçümü "n. yeniden deneme" logunun bir fazla saydığını
+gösterdi (`RetryState.getRetryCount()` `beforeRetry`'da zaten artmış), düzeltildi.

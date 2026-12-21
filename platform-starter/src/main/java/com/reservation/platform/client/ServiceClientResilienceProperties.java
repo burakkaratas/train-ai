@@ -1,5 +1,6 @@
 package com.reservation.platform.client;
 
+import com.reservation.platform.resilience.CircuitBreakerSettings;
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -9,11 +10,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * aynı; bir servis kendi {@code application.yaml}'ında değiştirebilir, testler kısa sürelerle çalıştırır.
  *
  * @param retry yeniden deneme: her HTTP Interface çağrısı için, yalnızca ulaşılamama ({@code PLT-API-0001}) ve 503'te
- * @param circuitBreaker devre kesici: HTTP Interface grubu (karşı servis) başına bir tane
+ * @param circuitBreaker devre kesici: HTTP Interface grubu (karşı servis) başına bir tane; ayar kaydı Redis'in
+ *     devresiyle ortak ({@link CircuitBreakerSettings}, ADR-0070)
  */
 @ConfigurationProperties("reservation.client")
 public record ServiceClientResilienceProperties(
-        @DefaultValue Retry retry, @DefaultValue Breaker circuitBreaker) {
+        @DefaultValue Retry retry, @DefaultValue CircuitBreakerSettings circuitBreaker) {
 
     /**
      * Yeniden deneme (Spring Framework 7 {@code RetryPolicy}). Bütçe: her deneme bağlanma + okuma süresi kadar sürebilir
@@ -32,24 +34,4 @@ public record ServiceClientResilienceProperties(
             @DefaultValue("2.0") double multiplier,
             @DefaultValue("1s") Duration maxDelay,
             @DefaultValue("50ms") Duration jitter) {}
-
-    /**
-     * Devre kesici (Resilience4j, sayı tabanlı kayan pencere). Kapalıyken son {@code slidingWindowSize} çağrının
-     * {@code failureRateThreshold}'u düşerse (en az {@code minimumNumberOfCalls} çağrı olduktan sonra) açılır; açıkken
-     * çağrı denenmeden reddedilir ({@code PLT-API-0004}, 503, {@code Retry-After}); {@code waitDurationInOpenState}
-     * sonra yarı açık: {@code permittedNumberOfCallsInHalfOpenState} deneme çağrısı geçer, hepsi başarılıysa kapanır,
-     * oran yine aşılırsa yeniden açılır.
-     *
-     * @param slidingWindowSize oranın hesaplandığı son çağrı sayısı
-     * @param minimumNumberOfCalls oran hesaplanmadan önce gereken çağrı sayısı
-     * @param failureRateThreshold yüzde; bu ve üstünde devre açılır
-     * @param waitDurationInOpenState açık kaldığı süre; yanıtın {@code Retry-After} başlığı da bu
-     * @param permittedNumberOfCallsInHalfOpenState yarı açıkken geçirilen deneme çağrısı sayısı
-     */
-    public record Breaker(
-            @DefaultValue("10") int slidingWindowSize,
-            @DefaultValue("5") int minimumNumberOfCalls,
-            @DefaultValue("50") float failureRateThreshold,
-            @DefaultValue("10s") Duration waitDurationInOpenState,
-            @DefaultValue("2") int permittedNumberOfCallsInHalfOpenState) {}
 }

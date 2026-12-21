@@ -1,10 +1,14 @@
 package com.reservation.platform.redis;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
+import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 class RedisNamespaceTest {
 
@@ -20,13 +24,18 @@ class RedisNamespaceTest {
     }
 
     @Test
-    void namespaceBeanComesWithTheSetting() {
+    void namespaceAndResilientTemplateComeWithTheSetting() {
+        // Bağlantıyı gerçekte Boot kurar; burada sahte fabrika yeter (şablon kurulurken Redis'e gidilmez).
         var runner = new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(ReservationRedisAutoConfiguration.class));
+                .withConfiguration(AutoConfigurations.of(
+                        ReservationResilienceAutoConfiguration.class, ReservationRedisAutoConfiguration.class))
+                .withBean(RedisConnectionFactory.class, () -> mock(RedisConnectionFactory.class));
 
-        runner.withPropertyValues("reservation.redis.namespace=booking")
-                .run(context -> assertThat(context.getBean(RedisNamespace.class).key("x"))
-                        .isEqualTo("booking:x"));
-        runner.run(context -> assertThat(context).doesNotHaveBean(RedisNamespace.class));
+        runner.withPropertyValues("reservation.redis.namespace=booking").run(context -> {
+            assertThat(context.getBean(RedisNamespace.class).key("x")).isEqualTo("booking:x");
+            assertThat(context.getBean(StringRedisTemplate.class)).isInstanceOf(ResilientStringRedisTemplate.class);
+        });
+        runner.run(context ->
+                assertThat(context).doesNotHaveBean(RedisNamespace.class).doesNotHaveBean(StringRedisTemplate.class));
     }
 }

@@ -17,6 +17,7 @@ import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.RemoteError;
+import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.io.IOException;
 import java.net.URI;
@@ -80,10 +81,9 @@ class ServiceClientResilienceIT {
 
     @RegisterExtension
     static final WireMockExtension DOWNSTREAM = WireMockExtension.newInstance()
-            // Düz HTTP/2 kapalı: JDK HttpClient h2c'ye yükseltir, WireMock'un hata enjeksiyonu HTTP/2 bağlantısında
-            // çalışmaz
-            // (Jetty 12 "HTTP2ServerConnection cannot be cast"); servisler arası gerçek trafik de Tomcat'e
-            // HTTP/1.1'dir.
+            // Düz HTTP/2 kapalı: JDK HttpClient h2c'ye yükseltir, WireMock'un hata enjeksiyonu HTTP/2
+            // bağlantısında çalışmaz (Jetty 12 "HTTP2ServerConnection cannot be cast"); servisler arası
+            // gerçek trafik de Tomcat'e HTTP/1.1'dir.
             .options(wireMockConfig().dynamicPort().http2PlainDisabled(true))
             .build();
 
@@ -311,6 +311,7 @@ class ServiceClientResilienceIT {
         RestClientAutoConfiguration.class,
         HttpServiceClientPropertiesAutoConfiguration.class,
         HttpServiceClientAutoConfiguration.class,
+        ReservationResilienceAutoConfiguration.class,
         ReservationServiceClientAutoConfiguration.class
     })
     @ImportHttpServices(group = GROUP, types = DownstreamClient.class)

@@ -273,3 +273,7 @@ ADR-0022'deki PostgreSQL gibi).
   * [Spring Data Redis: Drivers (Lettuce, Jedis)](https://docs.spring.io/spring-data/redis/reference/redis/drivers.html)
   * [Redisson](https://redisson.org/)
   * [Redis 8.12.2 sürümü](https://github.com/redis/redis/releases/tag/8.12.2), [Valkey 9.2.2 sürümü](https://github.com/valkey-io/valkey/releases/tag/9.2.2)
+
+**Güncelleme (2026-12-21, [ADR-0070](0070-redis-devre-kesici.md)):** `stringRedisTemplate` bean'ini artık platform verir
+(`ResilientStringRedisTemplate`): bağlantı ayarları yine buradan, komutlar step-07.1'in devre kesicisinden geçer. Komut
+süresi (1 s) devrenin "düşüş" ölçüsü oldu: `QueryTimeoutException` Redis'in yokluğu sayılır.
