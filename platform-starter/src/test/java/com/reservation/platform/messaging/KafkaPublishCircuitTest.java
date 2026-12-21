@@ -32,7 +32,8 @@ class KafkaPublishCircuitTest {
         });
 
         assertThat(sent).isCompletedWithValue("ok");
-        assertThat(circuit.circuitBreaker().getMetrics().getNumberOfSuccessfulCalls()).isOne();
+        assertThat(circuit.circuitBreaker().getMetrics().getNumberOfSuccessfulCalls())
+                .isOne();
     }
 
     /** Broker yokken: gönderim 2 s bekleyip düşer; dört düşüşten sonra devre açık, beşinci gönderim çağrılmaz. */
@@ -47,7 +48,10 @@ class KafkaPublishCircuitTest {
         CompletableFuture<String> rejected = failingWith(new TimeoutException("unused"));
 
         assertThat(sends).hasValue(4);
-        assertThat(rejected).failsWithin(Duration.ZERO).withThrowableThat().withCauseInstanceOf(CallNotPermittedException.class);
+        assertThat(rejected)
+                .failsWithin(Duration.ZERO)
+                .withThrowableThat()
+                .withCauseInstanceOf(CallNotPermittedException.class);
     }
 
     /** Gönderim fırlatırsa (şemanın kaydı, kayıt servisine bağlantı) hata future'dan döner; G/Ç hatası düşüştür. */
@@ -58,7 +62,8 @@ class KafkaPublishCircuitTest {
         });
 
         assertThat(sent).isCompletedExceptionally();
-        assertThat(circuit.circuitBreaker().getMetrics().getNumberOfFailedCalls()).isOne();
+        assertThat(circuit.circuitBreaker().getMetrics().getNumberOfFailedCalls())
+                .isOne();
     }
 
     /** Şemanın reddi ya da serileştirme hatası karşı tarafın yokluğu değil: başarı sayılır, devre açılmaz. */
@@ -72,7 +77,8 @@ class KafkaPublishCircuitTest {
         }
 
         assertThat(circuit.circuitBreaker().getState()).isEqualTo(CircuitBreaker.State.CLOSED);
-        assertThat(circuit.circuitBreaker().getMetrics().getNumberOfFailedCalls()).isZero();
+        assertThat(circuit.circuitBreaker().getMetrics().getNumberOfFailedCalls())
+                .isZero();
     }
 
     private CompletableFuture<String> failingWith(Throwable failure) {

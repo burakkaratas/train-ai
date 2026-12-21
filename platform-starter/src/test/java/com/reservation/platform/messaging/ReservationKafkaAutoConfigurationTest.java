@@ -1,23 +1,15 @@
 package com.reservation.platform.messaging;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import org.springframework.kafka.core.DefaultKafkaProducerFactory;
-import org.springframework.kafka.core.ProducerFactory;
-
-import com.reservation.platform.resilience.ReservationCircuitBreakers;
-import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
-import org.springframework.kafka.support.LoggingProducerListener;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatNoException;
-import static org.mockito.Mockito.mock;
-
 import com.reservation.events.sample.SampleEvent;
 import com.reservation.platform.messaging.ReservationKafkaAutoConfiguration.AvroTrustedEvents;
 import com.reservation.platform.messaging.ReservationKafkaAutoConfiguration.RawDeadLetterProducer;
+import com.reservation.platform.resilience.ReservationCircuitBreakers;
+import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
 import java.net.URI;
 import org.apache.avro.util.ClassSecurityValidator;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -26,19 +18,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.LoggingProducerListener;
 
 /** Hata işleyici, ham baytlı DLT üreticisi, yayının devresi ve üretici dinleyicisi (ADR-0072); broker'a bağlanılmaz. */
 class ReservationKafkaAutoConfigurationTest {
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
-            .withConfiguration(
-                    AutoConfigurations.of(
-                            KafkaAutoConfiguration.class,
-                            ReservationResilienceAutoConfiguration.class,
-                            ReservationKafkaAutoConfiguration.class));
+            .withConfiguration(AutoConfigurations.of(
+                    KafkaAutoConfiguration.class,
+                    ReservationResilienceAutoConfiguration.class,
+                    ReservationKafkaAutoConfiguration.class));
 
     @Test
     void withoutClientIdThereIsNoErrorHandler() {
@@ -66,7 +60,8 @@ class ReservationKafkaAutoConfigurationTest {
                 .run(started -> {
                     var circuit = started.getBean(KafkaPublishCircuit.class).circuitBreaker();
                     assertThat(circuit.getName()).isEqualTo(KafkaPublishCircuit.NAME);
-                    assertThat(circuit.getCircuitBreakerConfig().getSlidingWindowSize()).isEqualTo(4);
+                    assertThat(circuit.getCircuitBreakerConfig().getSlidingWindowSize())
+                            .isEqualTo(4);
                     assertThat(started.getBean(ReservationCircuitBreakers.class)
                                     .registry()
                                     .find(KafkaPublishCircuit.NAME))
@@ -115,7 +110,8 @@ class ReservationKafkaAutoConfigurationTest {
         CommonErrorHandler own = mock(CommonErrorHandler.class);
         context.withPropertyValues("reservation.kafka.client-id=booking")
                 .withBean(CommonErrorHandler.class, () -> own)
-                .run(started -> assertThat(started.getBean(CommonErrorHandler.class)).isSameAs(own));
+                .run(started ->
+                        assertThat(started.getBean(CommonErrorHandler.class)).isSameAs(own));
     }
 
     /**

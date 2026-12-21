@@ -66,8 +66,10 @@ spec:
             requests:
               cpu: 10m
               memory: 64Mi
+              ephemeral-storage: 64Mi
             limits:
               memory: 64Mi
+              ephemeral-storage: 256Mi
           securityContext:
             {{- include "infra.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           volumeMounts:
@@ -75,4 +77,5 @@ spec:
               mountPath: /tmp
       volumes:
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 256Mi

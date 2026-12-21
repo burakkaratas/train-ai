@@ -75,8 +75,8 @@ public final class KafkaDefaultsEnvironmentPostProcessor implements EnvironmentP
                 "spring.kafka.consumer.properties.spring.deserializer.value.delegate.class",
                 "io.apicurio.registry.serde.avro.AvroKafkaDeserializer");
         defaults.put("spring.kafka.consumer.properties.apicurio.registry.use-specific-avro-reader", "true");
-        // İstemci açılışta bütün ayarlarını INFO'da, yüz satırlık tek bir kayıtta yazar (parola alanlarının adları dahil):
-        // log şemasının denetimine (ADR-0059) takılır, okuyana da gürültü. Uyarı ve hatalar kalır.
+        // İstemci açılışta bütün ayarlarını INFO'da, yüz satırlık tek bir kayıtta yazar (parola alanlarının
+        // adları dahil): log şemasının denetimine (ADR-0059) takılır, okuyana da gürültü. Uyarı ve hatalar kalır.
         defaults.put("logging.level.org.apache.kafka.common.config.AbstractConfig", "WARN");
         environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));
     }

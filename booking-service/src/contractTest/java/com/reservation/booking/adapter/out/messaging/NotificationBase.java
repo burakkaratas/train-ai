@@ -1,9 +1,5 @@
 package com.reservation.booking.adapter.out.messaging;
 
-import com.reservation.platform.messaging.KafkaPublishCircuit;
-import com.reservation.platform.resilience.CircuitBreakerSettings;
-import com.reservation.platform.resilience.ReservationCircuitBreakers;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -18,6 +14,9 @@ import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
 import com.reservation.events.booking.BookingEvent;
 import com.reservation.platform.messaging.AvroEventTrust;
+import com.reservation.platform.messaging.KafkaPublishCircuit;
+import com.reservation.platform.resilience.CircuitBreakerSettings;
+import com.reservation.platform.resilience.ReservationCircuitBreakers;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Map;
@@ -78,7 +77,12 @@ public abstract class NotificationBase {
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000c1"),
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d1"));
         events.publish(
-                open("0193f0a0-0000-7000-8000-0000000000b1", hold, "250", new Contact("john@reservation.test", "en"), now),
+                open(
+                        "0193f0a0-0000-7000-8000-0000000000b1",
+                        hold,
+                        "250",
+                        new Contact("john@reservation.test", "en"),
+                        now),
                 now);
     }
 
@@ -87,7 +91,8 @@ public abstract class NotificationBase {
         var hold = new HoldRef.Range(
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000f1"),
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d2"));
-        Booking open = open("0193f0a0-0000-7000-8000-0000000000b2", hold, "1200", new Contact("ayse@reservation.test", null), now);
+        Booking open = open(
+                "0193f0a0-0000-7000-8000-0000000000b2", hold, "1200", new Contact("ayse@reservation.test", null), now);
         events.publish(open.expired(), now.plusSeconds(600));
     }
 

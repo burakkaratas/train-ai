@@ -3,12 +3,12 @@ package com.reservation.booking.adapter.out.messaging;
 import com.reservation.booking.application.port.out.BookingEvents;
 import com.reservation.booking.domain.Booking;
 import com.reservation.events.booking.BookingEvent;
+import com.reservation.platform.messaging.KafkaPublishCircuit;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.reservation.platform.messaging.KafkaPublishCircuit;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 

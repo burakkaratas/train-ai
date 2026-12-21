@@ -43,7 +43,7 @@ class SmtpNoticeMailer implements NoticeMailer {
 
     @Override
     public void send(BookingNotice notice, String to) {
-        Locale locale = supported(notice.locale());
+        Locale locale = languageOf(notice.locale());
         var message = new SimpleMailMessage();
         message.setFrom(properties.from());
         message.setTo(to);
@@ -69,7 +69,7 @@ class SmtpNoticeMailer implements NoticeMailer {
         };
     }
 
-    static Locale supported(Locale requested) {
+    static Locale languageOf(Locale requested) {
         Locale language = Locale.forLanguageTag(requested.getLanguage());
         return SUPPORTED.contains(language) ? language : DEFAULT;
     }

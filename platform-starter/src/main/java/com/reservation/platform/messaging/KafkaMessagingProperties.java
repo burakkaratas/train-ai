@@ -15,7 +15,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     son 10 gönderimin yarısı ulaşılamamaysa 10 s açık
  */
 @ConfigurationProperties("reservation.kafka")
-public record KafkaMessagingProperties(@DefaultValue Retry retry, @DefaultValue CircuitBreakerSettings circuitBreaker) {
+public record KafkaMessagingProperties(
+        @DefaultValue Retry retry, @DefaultValue CircuitBreakerSettings circuitBreaker) {
 
     /**
      * Üstel bekleme: varsayılanla 0,5 s, 1 s, 2 s; dört denemede yaklaşık 3,5 s. Bu sürede bölümün sonraki mesajları

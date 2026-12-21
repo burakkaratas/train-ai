@@ -142,7 +142,8 @@ class BookingEventEvolutionTest {
                 .setBookingId(UUID.randomUUID().toString())
                 .setCustomerId(UUID.randomUUID().toString())
                 .setProviderId(UUID.randomUUID().toString())
-                .setAllocation(new SlotAllocation(UUID.randomUUID().toString(), UUID.randomUUID().toString()))
+                .setAllocation(new SlotAllocation(
+                        UUID.randomUUID().toString(), UUID.randomUUID().toString()))
                 .setPrice(new Money(new BigDecimal("250.00"), "TRY"))
                 .setExpiresAt(Instant.parse("2026-12-21T10:10:00Z"))
                 .setRecipient(new Recipient("john@reservation.test", "tr"))

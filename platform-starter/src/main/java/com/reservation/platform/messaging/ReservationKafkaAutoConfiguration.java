@@ -2,15 +2,13 @@ package com.reservation.platform.messaging;
 
 import com.reservation.platform.resilience.ReservationCircuitBreakers;
 import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
-import org.springframework.beans.factory.config.BeanPostProcessor;
-import org.springframework.kafka.support.LoggingProducerListener;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.springframework.beans.factory.DisposableBean;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -26,6 +24,7 @@ import org.springframework.kafka.listener.CommonErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
+import org.springframework.kafka.support.LoggingProducerListener;
 
 /**
  * Dinleyici hatası (ADR-0072): bloklayan yeniden deneme, sonra DLT.

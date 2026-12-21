@@ -50,8 +50,8 @@ class BookingEventMapperTest {
     /** Şemanın tutarı decimal(12, 2): ölçek her zaman 2 (250 → 250.00); para birimi ISO 4217. */
     @Test
     void theAmountHasTheScaleOfTheSchema() {
-        BookingEvent event = BookingEventMapper.toEvent(
-                open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE), EVENT_ID, NOW);
+        BookingEvent event =
+                BookingEventMapper.toEvent(open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE), EVENT_ID, NOW);
 
         assertThat(event.getPrice().getAmount()).isEqualTo(new BigDecimal("250.00"));
         assertThat(event.getPrice().getAmount().scale()).isEqualTo(2);
@@ -83,8 +83,8 @@ class BookingEventMapperTest {
     /** E-postası yoksa alıcı boş (bildirim gitmez); dili yoksa varsayılan dil. */
     @Test
     void aMissingContactIsEmptyWithTheDefaultLocale() {
-        BookingEvent event = BookingEventMapper.toEvent(
-                open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE), EVENT_ID, NOW);
+        BookingEvent event =
+                BookingEventMapper.toEvent(open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE), EVENT_ID, NOW);
 
         assertThat(event.getRecipient().getEmail()).isNull();
         assertThat(event.getRecipient().getLocale()).isEqualTo("tr");

@@ -51,8 +51,7 @@ class KafkaDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("io.apicurio.registry.serde.avro.AvroKafkaSerializer");
         assertThat(environment.getProperty("spring.kafka.consumer.value-deserializer"))
                 .isEqualTo("org.springframework.kafka.support.serializer.ErrorHandlingDeserializer");
-        assertThat(environment.getProperty(
-                        "spring.kafka.consumer.properties.spring.deserializer.value.delegate.class"))
+        assertThat(environment.getProperty("spring.kafka.consumer.properties.spring.deserializer.value.delegate.class"))
                 .isEqualTo("io.apicurio.registry.serde.avro.AvroKafkaDeserializer");
         assertThat(environment.getProperty(
                         "spring.kafka.consumer.properties.apicurio.registry.use-specific-avro-reader"))
@@ -106,7 +105,9 @@ class KafkaDefaultsEnvironmentPostProcessorTest {
 
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
-        assertThat(environment.getPropertySources().contains(KafkaDefaultsEnvironmentPostProcessor.PROPERTY_SOURCE_NAME))
+        assertThat(environment
+                        .getPropertySources()
+                        .contains(KafkaDefaultsEnvironmentPostProcessor.PROPERTY_SOURCE_NAME))
                 .isFalse();
     }
 

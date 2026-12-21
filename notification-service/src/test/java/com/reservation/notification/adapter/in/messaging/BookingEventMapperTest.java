@@ -33,7 +33,10 @@ class BookingEventMapperTest {
         assertThat(notice(new SlotAllocation(EVENT, UUID.randomUUID().toString()), BookingEventType.CREATED)
                         .allocation())
                 .isEqualTo(new Allocation.Slot(UUID.fromString(EVENT)));
-        assertThat(notice(new QuantityAllocation(EVENT, "SAHA", UUID.randomUUID().toString()), BookingEventType.CREATED)
+        assertThat(notice(
+                                new QuantityAllocation(
+                                        EVENT, "SAHA", UUID.randomUUID().toString()),
+                                BookingEventType.CREATED)
                         .allocation())
                 .isEqualTo(new Allocation.Quantity(UUID.fromString(EVENT), "SAHA"));
         assertThat(notice(new RangeAllocation(RESOURCE, UUID.randomUUID().toString()), BookingEventType.CREATED)

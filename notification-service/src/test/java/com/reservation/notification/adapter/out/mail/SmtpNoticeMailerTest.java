@@ -13,9 +13,9 @@ import java.util.Currency;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.api.Test;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
@@ -50,7 +50,8 @@ class SmtpNoticeMailerTest {
 
     @Test
     void anEnglishNoticeAndAnUnsupportedLanguageFallsBackToTurkish() {
-        mailer.send(notice(NoticeType.EXPIRED, new Allocation.Range(UUID.randomUUID()), "en-GB"), "john@reservation.test");
+        mailer.send(
+                notice(NoticeType.EXPIRED, new Allocation.Range(UUID.randomUUID()), "en-GB"), "john@reservation.test");
         mailer.send(notice(NoticeType.EXPIRED, new Allocation.Range(UUID.randomUUID()), "de"), "x@reservation.test");
 
         assertThat(sent.get(0).getSubject()).isEqualTo("Your booking has expired");

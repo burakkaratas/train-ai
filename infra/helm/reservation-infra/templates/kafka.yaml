@@ -1,7 +1,8 @@
 {{- /*
 Olaylar (ADR-0072): tek düğüm Apache Kafka, KRaft (düğüm hem broker hem controller). Yapılandırma compose'unkinin
 aynısı; dinleyici tek (cluster içi, kafka:9092): host'tan bağlanan yok. Kendiliğinden topic açılmaz, topic'leri servis
-açar (NewTopic). Kalıcılık yok (emptyDir): pod yenilenince olaylar ve tüketici offset'leri gider, compose ile aynı.
+açar (NewTopic). Kalıcılık yok (emptyDir, en çok 1Gi; aşan pod tahliye edilir): pod yenilenince olaylar ve tüketici
+offset'leri gider, compose ile aynı.
 */ -}}
 {{- $labels := dict "name" "kafka" "root" . }}
 apiVersion: v1
@@ -91,8 +92,10 @@ spec:
             requests:
               cpu: 100m
               memory: {{ .Values.kafka.memory | quote }}
+              ephemeral-storage: 128Mi
             limits:
               memory: {{ .Values.kafka.memory | quote }}
+              ephemeral-storage: 1Gi
           securityContext:
             # İmajın başlatma betiği yapılandırmayı /opt/kafka/config'e yazar.
             {{- include "infra.containerSecurity" (dict "readOnly" false) | nindent 12 }}
@@ -102,4 +105,5 @@ spec:
               mountPath: /tmp
       volumes:
         - name: data
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 1Gi
