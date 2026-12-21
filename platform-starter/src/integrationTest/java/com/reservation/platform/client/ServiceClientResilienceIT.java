@@ -80,8 +80,10 @@ class ServiceClientResilienceIT {
 
     @RegisterExtension
     static final WireMockExtension DOWNSTREAM = WireMockExtension.newInstance()
-            // Düz HTTP/2 kapalı: JDK HttpClient h2c'ye yükseltir, WireMock'un hata enjeksiyonu HTTP/2 bağlantısında çalışmaz
-            // (Jetty 12 "HTTP2ServerConnection cannot be cast"); servisler arası gerçek trafik de Tomcat'e HTTP/1.1'dir.
+            // Düz HTTP/2 kapalı: JDK HttpClient h2c'ye yükseltir, WireMock'un hata enjeksiyonu HTTP/2 bağlantısında
+            // çalışmaz
+            // (Jetty 12 "HTTP2ServerConnection cannot be cast"); servisler arası gerçek trafik de Tomcat'e
+            // HTTP/1.1'dir.
             .options(wireMockConfig().dynamicPort().http2PlainDisabled(true))
             .build();
 
@@ -101,7 +103,8 @@ class ServiceClientResilienceIT {
         DOWNSTREAM.stubFor(get(urlEqualTo("/warm-up")).willReturn(okJson("{}")));
         try (var client = HttpClient.newHttpClient()) {
             var response = client.send(
-                    HttpRequest.newBuilder(URI.create(DOWNSTREAM.baseUrl() + "/warm-up")).build(),
+                    HttpRequest.newBuilder(URI.create(DOWNSTREAM.baseUrl() + "/warm-up"))
+                            .build(),
                     HttpResponse.BodyHandlers.discarding());
             assertThat(response.statusCode()).isEqualTo(200);
         }
@@ -277,7 +280,9 @@ class ServiceClientResilienceIT {
     }
 
     private int reached(String url) {
-        return DOWNSTREAM.countRequestsMatching(getRequestedFor(urlEqualTo(url)).build()).getCount();
+        return DOWNSTREAM
+                .countRequestsMatching(getRequestedFor(urlEqualTo(url)).build())
+                .getCount();
     }
 
     private CircuitBreaker breaker() {

@@ -38,7 +38,7 @@ public final class ServiceClientResilience {
     static final AttributeKey<String> SERVICE = AttributeKey.stringKey("service");
     static final AttributeKey<String> STATE = AttributeKey.stringKey("state");
 
-    private static final Logger log = LoggerFactory.getLogger(ServiceClientResilience.class);
+    private static final Logger LOG = LoggerFactory.getLogger(ServiceClientResilience.class);
 
     private final CircuitBreakerRegistry breakers;
     private final RetryPolicy retryPolicy;
@@ -64,7 +64,7 @@ public final class ServiceClientResilience {
         this.retryListener = new RetryListener() {
             @Override
             public void beforeRetry(RetryPolicy policy, Retryable<?> retryable, RetryState state) {
-                log.info(
+                LOG.info(
                         "{} yeniden deneniyor ({}. yeniden deneme): {}",
                         retryable.getName(),
                         state.getRetryCount(),
@@ -152,7 +152,7 @@ public final class ServiceClientResilience {
                     CircuitBreaker.State to = event.getStateTransition().getToState();
                     String state = to.name().toLowerCase(Locale.ROOT);
                     if (to == CircuitBreaker.State.OPEN) {
-                        log.warn(
+                        LOG.warn(
                                 "{} devresi açıldı: son {} çağrının %{}'i düştü, {} ms reddedilecek",
                                 service,
                                 breaker.getMetrics().getNumberOfBufferedCalls(),
@@ -161,7 +161,7 @@ public final class ServiceClientResilience {
                                         .getWaitIntervalFunctionInOpenState()
                                         .apply(1));
                     } else {
-                        log.info("{} devresi {} durumuna geçti", service, state);
+                        LOG.info("{} devresi {} durumuna geçti", service, state);
                     }
                     transitionCounter.add(1, Attributes.of(SERVICE, service, STATE, state));
                 })
