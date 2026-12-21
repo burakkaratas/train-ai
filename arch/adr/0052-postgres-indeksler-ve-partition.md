@@ -343,3 +343,6 @@ Gerekçe:
 * Flyway, PostgreSQL transaction'lı kilit: <https://github.com/flyway/flyway/issues/3682>
 * İlgili: ADR-0022 (veritabanı düzeni), ADR-0023 (roller), ADR-0025 (plan testleri), ADR-0044 (Quartz kümesi),
   ADR-0036 (kaynak, aralık ve `extensions` şeması), ADR-0037 (aralık tutmaları).
+* **Güncelleme (2026-12-21, [ADR-0067](0067-leyden-aot-cache-imajda-egitim.md)):** partition bakımı (`MonthlyPartitions`
+  ve günlük Quartz işi) yalnızca Flyway açıkken kurulur: bağlantısı Flyway'inkidir. AOT cache eğitim koşusunda
+  (`training`, Flyway kapalı) bakım yok; imaj alınırken booking bu bean yüzünden açılamamıştı.

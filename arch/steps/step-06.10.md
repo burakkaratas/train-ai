@@ -146,5 +146,9 @@ ADR-0064'ün yoluyla.
    geliyordu; Quartz `No setter for property 'isClustered'` ile açılmadı, buildpack "error running build". Çözüm:
    zamanlayıcı varsayılanları eğitimde hiç eklenmez. Ders: "bağlantıyı kapat" bir anahtar değil, her bileşenin kendi
    bağlantı noktası.
-7. **Eğitimde altyapı aramak.** `training` olmadan `-Dspring.context.exit=onRefresh` ile açılış: Flyway `Connection refused`
+7. **Flyway'e dayanan bean.** Booking'in imajı düştü: partition bakımı (`MonthlyPartitions`, ADR-0052) şema sahibinin
+   bağlantısını `Flyway` bean'inden alır; eğitimde Flyway kapalı, bean yok, "required a bean of type
+   'org.flywaydb.core.Flyway'". Çözüm: bakım ve günlük işi `spring.flyway.enabled`'a bağlı. Servis başına fark: gateway
+   ve payment geçti, inventory Quartz'da, booking partition'da düştü; eğitim koşusu her serviste ayrı denenmeli.
+8. **Eğitimde altyapı aramak.** `training` olmadan `-Dspring.context.exit=onRefresh` ile açılış: Flyway `Connection refused`
    ile düşer, eğitim bitmez; buildpack "training run failed" der. Profil düğmeleri bunun için.

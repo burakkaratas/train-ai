@@ -12,6 +12,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionOutcome;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.SpringBootCondition;
@@ -33,6 +34,8 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
  *
  * <p>Servis partition'lı bir tablo bildirdiyse ({@code reservation.persistence.partitions.tables}, ADR-0052) aylık
  * partition'ların bakımı da buradan: göçlerden hemen sonra ve her gün bir Quartz işiyle ({@link MonthlyPartitions}).
+ * Flyway kapalıysa ({@code spring.flyway.enabled=false}: AOT cache eğitim koşusu, ADR-0067) bakım da yok: şemanın
+ * sahibinin bağlantısı Flyway'inkidir, Flyway bean'i yokken bakım bean'i açılışı düşürürdü (booking imajı alınamadı).
  *
  * <p>{@code @DataJpaTest} gibi dilim testlerine de eklenir
  * ({@code META-INF/spring/...AutoConfigureDataJpa.imports}): dilim testindeki şema uygulamanınkiyle aynıdır.
@@ -58,6 +61,7 @@ public final class ReservationPersistenceAutoConfiguration {
      */
     @Bean
     @Conditional(PartitionsConfigured.class)
+    @ConditionalOnBooleanProperty(name = "spring.flyway.enabled", matchIfMissing = true)
     MonthlyPartitions reservationMonthlyPartitions(
             Flyway flyway, PartitionProperties properties, Environment environment, ObjectProvider<Clock> clock) {
         return new MonthlyPartitions(
@@ -73,6 +77,7 @@ public final class ReservationPersistenceAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(Scheduler.class)
     @Conditional(PartitionsConfigured.class)
+    @ConditionalOnBooleanProperty(name = "spring.flyway.enabled", matchIfMissing = true)
     static class Maintenance {
 
         @Bean

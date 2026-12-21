@@ -49,6 +49,21 @@ class ReservationPersistenceAutoConfigurationTest {
                 });
     }
 
+    /** Flyway kapalı (AOT cache eğitim koşusu, ADR-0067): Flyway bean'i yok, bakım ve işi de yok; açılış düşmez. */
+    @Test
+    void withoutFlywayThereIsNoMaintenance() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(ReservationPersistenceAutoConfiguration.class))
+                .withPropertyValues(
+                        "reservation.persistence.schema=booking",
+                        "reservation.persistence.partitions.tables.booking.months-ahead=2",
+                        "spring.flyway.enabled=false")
+                .run(started -> assertThat(started)
+                        .hasNotFailed()
+                        .doesNotHaveBean(MonthlyPartitions.class)
+                        .doesNotHaveBean(JobDetail.class));
+    }
+
     @Test
     void aTableNameThatIsNotAnIdentifierStopsTheStart() {
         context.withPropertyValues("reservation.persistence.partitions.tables.[Booking].months-ahead=2")
