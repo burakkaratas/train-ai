@@ -83,6 +83,13 @@ resource "helm_release" "services" {
   values = [
     file("${local.helm}/reservation/values-${var.environment}.yaml"),
     yamlencode({ for service in local.services : service => { image = { tag = local.service_tags[service] } } }),
+    # Canary (ADR-0068): -var canary ile servis başına ikinci Deployment ve HTTPRoute ağırlığı; tag boşsa aynı imaj.
+    yamlencode({ for service, c in var.canary : service => { canary = {
+      enabled      = true
+      weight       = c.weight
+      replicaCount = c.replica_count
+      image        = { tag = c.tag != "" ? c.tag : local.service_tags[service] }
+    } } }),
     yamlencode({ chartDigest = local.chart_digest.services }),
   ]
 

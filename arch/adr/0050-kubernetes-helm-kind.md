@@ -247,3 +247,8 @@ ConfigMap yerine Secret'ta. Açık kalan: rollout'tan hemen sonra ısınmamış 
   açılırken 170 s ölçüldü), JVM'in çalışma zamanı değişkenleri `global.env` ile bütün servislere. CPU sınırı konmaz (500m'de açılış
   1,5 kat, yük altında liveness probe'u zaman aşımına düşüp kopya yeniden başladı). Rolling update'te (maxSurge 1) geçici üçüncü
   kopyalar PostgreSQL'in 100 bağlantısını doldurdu; `max_connections=200` ve bağlantı bütçesi formülü ADR-0064'te.
+* **Güncelleme (2026-12-21, [ADR-0068](0068-kesintisiz-dagitim-graceful-shutdown-canary.md)):** madde 7'nin kapanış zinciri
+  yük altında ölçüldü ve formüle bağlandı (grace 45 = preStop 5 + Boot fazı 30 + pay 10; graceful ve faz süresi platformdan
+  açıkça). Chart'a canary izi geldi: `reservation.io/track` etiketi Deployment seçicisinde (var olan Deployment'lar bir kez
+  yeniden yaratılır), `canary.*` değerleriyle ikinci Deployment ve Service, HTTPRoute `backendRefs` ağırlıkları, üç Service.
+  Madde 8 (göç servis açılırken) canary'de de geçerli: ilk yeni pod göçü koşar, ADR-0057 genişlet-daralt.

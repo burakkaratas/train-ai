@@ -23,6 +23,18 @@ class ServerDefaultsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty(ACCEPT_COUNT, Integer.class)).isEqualTo(1000);
     }
 
+    /** Kapanış graceful ve faz süresi açık (ADR-0068): chart'ın grace period formülü bu değere dayanır. */
+    @Test
+    void shutdownIsGracefulWithAnExplicitPhaseTimeout() {
+        var environment = new StandardEnvironment();
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("server.shutdown")).isEqualTo("graceful");
+        assertThat(environment.getProperty("spring.lifecycle.timeout-per-shutdown-phase"))
+                .isEqualTo("30s");
+    }
+
     @Test
     void anyOtherSourceWins() {
         var environment = new StandardEnvironment();

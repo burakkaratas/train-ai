@@ -186,3 +186,6 @@ Kır ve gör:
 * Kubernetes CronJob: <https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/>
 * İlgili: ADR-0022 (servis başına şema), ADR-0023 (Flyway), ADR-0026 (platformun göçleri), ADR-0037 (kopya başına
   işler), ADR-0046 (rezervasyon), ADR-0047 (ödeme).
+* **Güncelleme (2026-12-21, [ADR-0068](0068-kesintisiz-dagitim-graceful-shutdown-canary.md)):** `wait-for-jobs-to-complete-on-shutdown`
+  kapanış zincirinin bir parçası: Spring Boot'un graceful fazı (30 s) Quartz'ın çalışan işi bitirmesini de kapsar; daha uzun
+  süren iş SIGKILL'e kalır ve `requestsRecovery` ile öbür kopyada yeniden çalışır.

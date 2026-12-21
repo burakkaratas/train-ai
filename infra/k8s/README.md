@@ -292,6 +292,39 @@ pod'ları yenilenir, kesintisiz (`maxUnavailable: 0`):
 kubectl rollout status deployment/inventory-service -n reservation
 ```
 
+### Kapanış ve kesintisiz dağıtım (ADR-0068)
+
+Bir pod'un kapanışı: **silme → Endpoints'ten çıkış → preStop `sleep` 5 s → SIGTERM → Spring Boot graceful fazı (en çok
+30 s: yeni bağlantı yok, eldeki istekler ve Quartz işi biter, exporter'lar flush) → SIGKILL** (grace period 45 s dolarsa).
+Readiness SIGTERM'de `REFUSING_TRAFFIC` olur; preStop'ta Envoy ve kube-proxy uç listesini yeniler, bu sırada gelen istekler
+karşılanır. Graceful ve faz süresi platform-starter'dan (`server.shutdown`, `spring.lifecycle.timeout-per-shutdown-phase`).
+
+**Canary:** yeni sürüm önce trafiğin bir payıyla. Her pod `reservation.io/track=stable|canary` taşır; `canary.*` ikinci bir
+Deployment (`<servis>-canary`) ve Service kurar, gateway'in HTTPRoute'u `<servis>-stable` ve `<servis>-canary` uçlarına
+ağırlıkla böler. İç servisler `<servis>` Service'ini çağırır (iki iz birden: canary kopya sayısı oranında pay alır).
+
+```bash
+# 1. Canary aç: gateway'e bir canary kopyası, aynı imaj (tag boş) ya da yeni imaj (tag=...), rota 90/10
+(cd infra/terraform/kind && terraform apply -var='canary={"api-gateway"={weight=10}}')
+kubectl get httproute -n reservation api-gateway -o jsonpath='{.spec.rules[0].backendRefs[*].weight}'   # 90 10
+# 2. Payı büyüt (yalnızca rota değişir, pod yenilenmez); geri dönüş: 100 ve 0
+kubectl patch httproute -n reservation api-gateway --type=json -p='[{"op":"replace","path":"/spec/rules/0/backendRefs/0/weight","value":50},{"op":"replace","path":"/spec/rules/0/backendRefs/1/weight","value":50}]'
+# 3. Kararlı sürümü yükselt (rolling update), sonra canary'yi kaldır (terraform apply, -var yok)
+(cd infra/terraform/kind && terraform apply)
+# Doğrudan canary'ye bakmak
+kubectl port-forward -n reservation svc/api-gateway-canary 18080:8080
+```
+
+Ölçüm (Gatling sürekli yükü + saniyede on curl altında rolling, canary 90/10 → 50/50 → 100/0 → kapat; evre başına KO):
+
+```bash
+infra/k8s/rollout-measure.sh          # rapor build/rollout-measure ve infra/load-tests/build/reports/gatling
+```
+
+Seçici etiketi (`reservation.io/track`) chart'a girince var olan Deployment `helm upgrade` ile değiştirilemez ("field is
+immutable"): Deployment'lar bir kez silinip yeniden yaratılır (`kubectl delete deploy -n reservation -l
+app.kubernetes.io/part-of=reservation,app.kubernetes.io/component!=infrastructure`, sonra `terraform apply`).
+
 ### Loglar
 
 Loglar JSON (ECS biçimi). Bir servisin bütün kopyaları:
@@ -611,12 +644,14 @@ terraform init                                   # bir kez
 terraform plan                                   # ne değişecek
 terraform apply                                  # kur / güncelle (test ortamı)
 terraform apply -var environment=dev             # tek kopya
+terraform apply -var='canary={"api-gateway"={weight=10}}'   # gateway'e canary, rota 90/10 (ADR-0068)
 terraform output                                 # adresler, kubectl bağlamı, imajlar
 terraform destroy                                # sil
 cd ../../..
 
 infra/smoke/smoke.sh                             # uçtan uca
-infra/k8s/disruption.sh                          # kesintisiz mi
+infra/k8s/disruption.sh                          # kesintisiz mi (kopya silme, rollout restart, canary evresi)
+infra/k8s/rollout-measure.sh                     # Gatling yükü altında rolling ve canary geçişi ölçümü (ADR-0068)
 infra/k8s/check-charts.sh                        # lint, render, kubeconform
 
 kubectl get pods -n reservation -o wide

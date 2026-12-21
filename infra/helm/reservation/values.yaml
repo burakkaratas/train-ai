@@ -43,3 +43,17 @@ global:
     # doldurdu (1 057 isteğin 1 033'ü düştü). %20 head room heap'i ~280 MB yapar; ölçüm ADR-0066 Doğrulama'da.
     JAVA_TOOL_OPTIONS: "-XX:+UseZGC"
     BPL_JVM_HEAD_ROOM: "20"
+
+# Canary sürüm geçişi (ADR-0068), servis başına; varsayılan kapalı. Açılınca ikinci bir Deployment (<servis>-canary) ve
+# Service kurulur; gateway'in HTTPRoute'u trafiği ağırlıkla böler (stable 100 - weight, canary weight). İç servislerde
+# (<servis> Service'i iki izi de kapsar) canary kopya sayısı oranında trafik alır. image.tag boşsa kararlı sürümün imajı.
+# Akış: enabled + yeni tag + weight 10 → gözle → 50 → kararlı sürümün tag'ini yükselt (rolling update) → enabled: false.
+# Geri dönüş: weight 0 ya da enabled: false (pod yenilenmez, yalnızca rota değişir).
+#
+# api-gateway:
+#   canary:
+#     enabled: true
+#     replicaCount: 1
+#     weight: 10
+#     image:
+#       tag: ""

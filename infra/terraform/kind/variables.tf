@@ -24,3 +24,22 @@ variable "env_file" {
   type        = string
   default     = null
 }
+
+variable "canary" {
+  description = <<-EOT
+    Canary sürüm geçişi (ADR-0068), servis başına: { "api-gateway" = { weight = 10, replica_count = 1, tag = "" } }.
+    tag boşsa kararlı sürümün yerel imajı (geçişin mekaniği aynı imajla denenir); weight HTTPRoute'taki canary payı (0-100).
+    Boş map: canary yok. Örnek: terraform apply -var='canary={"api-gateway"={weight=10}}'
+  EOT
+  type = map(object({
+    weight        = optional(number, 10)
+    replica_count = optional(number, 1)
+    tag           = optional(string, "")
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for name, c in var.canary : contains(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service"], name) && c.weight >= 0 && c.weight <= 100])
+    error_message = "canary anahtarı bir servis adı, weight 0-100 olmalı."
+  }
+}
