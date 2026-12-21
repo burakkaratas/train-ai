@@ -169,3 +169,7 @@ Geliştirme sırasında bulunanlar:
 * Spring Cloud Config: <https://docs.spring.io/spring-cloud-config/reference/>
 * İlgili: ADR-0015 (API belgesi), ADR-0018 (JSON log), ADR-0022 (PostgreSQL), ADR-0029 (Redis); issue #6
   (belge üretimde kapalı), step-05.9 (konteyner imajı).
+* **Güncelleme (2026-12-21, [ADR-0067](0067-leyden-aot-cache-imajda-egitim.md)):** dördüncü ad `training`: bir ortam değil,
+  imaj alınırken AOT cache eğitim koşusunun biçimi. Altyapıya bağlanan ayarlar en yüksek öncelikle kapanır
+  (`TrainingDefaultsEnvironmentPostProcessor`), geri kalan her şey profilsiz çalışmadaki gibi (JSON log, belge kapalı,
+  actuator `health,info`). Çalışma zamanında verilmez; verilirse servis altyapısız açılır ve ilk sorguda hata verir.

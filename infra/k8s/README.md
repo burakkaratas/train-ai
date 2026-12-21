@@ -398,6 +398,21 @@ kubectl set env -n reservation deployment/inventory-service JAVA_TOOL_OPTIONS- B
 
 Prometheus'un `jvm_gc_duration_seconds` histogramı ZGC'nin eşzamanlı döngülerini de sayar; duraklama için JFR ya da gc.log.
 
+**AOT cache (ADR-0067).** İmaj alınırken buildpack uygulamayı bir kez `training` profiliyle açar ve Project Leyden AOT
+cache'ini imaja koyar; çalışma zamanında `-XX:AOTCache` ile yüklenir (`BPL_JVM_AOTCACHE`). Cache yalnızca eğitimdeki JVM
+bayraklarıyla yüklenir: `JAVA_TOOL_OPTIONS`'a yeni bir `-XX` bayrağı eklemek cache'i sessizce düşürebilir; açılıştaki durum
+satırı ve `-Xlog:aot` bunun için.
+
+```bash
+# Cache kullanılıyor mu: platformun açılış satırı (WARN ise bayrak ya da sınıf yolu eğitimden farklı)
+kubectl logs -n reservation deploy/inventory-service | grep -E "AOT cache|Started .* in"
+# Ret nedeni ve cache'siz karşılaştırma (her ikisi rollout başlatır; geri almak için değişkeni sil)
+kubectl set env -n reservation deployment/inventory-service JAVA_TOOL_OPTIONS="-XX:+UseZGC -Xlog:aot"
+kubectl set env -n reservation deployment/inventory-service BPL_JVM_AOTCACHE=     # cache yüklenmez, açılış cache'siz ölçülür
+# İmajdaki cache ve eğitim koşusunun izi
+docker run --rm --entrypoint /layers/paketo-buildpacks_bellsoft-liberica/jre/bin/java reservation/inventory-service:latest -XX:AOTCache=/workspace/aot-cache/application.aot -XX:AOTMode=on -Xlog:aot -version | head -5
+```
+
 ### Parola değiştirmek
 
 ```bash

@@ -18,6 +18,11 @@ import org.springframework.core.env.Environment;
  * </table>
  *
  * <p>Profilsiz çalışma {@code prod} kadar sıkıdır: profil unutulursa sistem gevşemez. {@code prod} bunu açıkça seçer.
+ *
+ * <p>{@code training} bir ortam değil, bir koşu biçimidir (ADR-0067): imaj alınırken buildpack uygulamayı bir kez bu
+ * profille açar, Spring context yenilenince JVM çıkar ve yüklenen sınıflar AOT cache'e yazılır. Build konteynerinde
+ * altyapı yoktur; profil veritabanına, Redis'e ve Keycloak'a dokunan her şeyi kapatır, geri kalan her ayarı profilsiz
+ * çalışma gibi bırakır ({@code TrainingDefaultsEnvironmentPostProcessor}).
  */
 public final class ReservationProfiles {
 
@@ -30,14 +35,22 @@ public final class ReservationProfiles {
     /** Üretim. Profilsiz çalışmayla aynı. */
     public static final String PROD = "prod";
 
+    /** AOT cache eğitim koşusu (ADR-0067): altyapısız açılış, context yenilenince çıkış. Yalnızca imaj alınırken. */
+    public static final String TRAINING = "training";
+
     /** Bilinen adlar; başka bir adla servis açılmaz ({@link ProfileEnvironmentPostProcessor}). */
-    public static final Set<String> KNOWN = Set.of(DEV, TEST, PROD);
+    public static final Set<String> KNOWN = Set.of(DEV, TEST, PROD, TRAINING);
 
     private ReservationProfiles() {}
 
     /** Geliştirici makinesi mi: compose'daki parolalar ve okunur log. */
     public static boolean isDev(Environment environment) {
         return environment.matchesProfiles(DEV);
+    }
+
+    /** AOT cache eğitim koşusu mu: altyapıya bağlanılmaz, ısınma yapılmaz. */
+    public static boolean isTraining(Environment environment) {
+        return environment.matchesProfiles(TRAINING);
     }
 
     /** API belgesi ve Swagger UI açık mı: yalnızca {@code dev} ve {@code test}. */

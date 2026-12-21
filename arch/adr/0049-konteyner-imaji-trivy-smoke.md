@@ -248,3 +248,7 @@ Kır ve gör:
   en çok 29 MB kullanıldı. İmajın varsayılanları `BPE_DEFAULT_BPL_JVM_CLASS_ADJUSTMENT=120%` ve `-XX:ReservedCodeCacheSize=96M`;
   `BPL_JVM_THREAD_COUNT=50` chart ve compose'tan (Spring Boot buildpack'inin kendi `.default`'u imajdakini ezer); yığın 768 MB sınırda ~124 MB'tan ~400 MB'a çıktı. "Sınır step-05.10'da ölçülür" sözü
   step-06.7'de yerine geldi.
+* **Güncelleme (2026-12-21, [ADR-0067](0067-leyden-aot-cache-imajda-egitim.md)):** imaj alınırken Project Leyden AOT cache
+  eğitim koşusu (`BP_JVM_AOTCACHE_ENABLED=true`): Spring Boot buildpack'i jar'ı açar, uygulamayı `training` profiliyle bir
+  kez açar ve cache'i launch katmanına koyar; `TRAINING_RUN_JAVA_TOOL_OPTIONS` çalışma zamanının bayraklarıyla aynı
+  (ortak `runtimeJvmFlags`) ve `-XX:+UseZGC`. İmaj alma süresi servis başına 2–4 dakika uzar, imaj 70–90 MB büyür.
