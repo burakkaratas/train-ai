@@ -179,6 +179,9 @@ yaklaşık 16 GB disk tüketti (990 s).
 * İyi, çünkü bildirim için notification-service başka servise gitmez; booking kapalıyken de bildirim gider.
 * Kötü, çünkü yayın "en çok bir kez": broker kapalıyken olay kaybolur (uyarı logu var), outbox'a kadar (step-10).
   Devre yalnızca bekleyişi kısaltır: açılana dek (pencerenin yarısı) istekler 2 s bekler.
+* Kötü, çünkü Kafka'nın verisi emptyDir'de: pod yeniden açılınca topic'ler gider, servisler onları yalnızca açılışta
+  verir. Kafka'yı yeniden başlatan booking ve notification'ı da yeniden başlatır; arada olaylar kaybolur (kind'da
+  ölçüldü). Kalıcı birim ya da yönetilen Kafka (AWS'de MSK) bunu kaldırır.
 * Kötü, çünkü bir altyapı bileşeni daha (kayıt servisi) ve onun veritabanı rolü; mevcut veritabanında rol elle açılır
   (hazırlık betiği yalnızca boş veri klasöründe çalışır).
 * Kötü, çünkü Avro mesajı insan okuyamaz; incelemek için kayıt servisi ve Avro'yu bilen bir araç gerekir.

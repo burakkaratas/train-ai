@@ -162,6 +162,9 @@ Tablo ADR-0072'de (deneyler compose'ta; kind'da smoke). Özet:
    ilk denemedeki yanlış adla (`APICURIO_RULES_DEFAULT_GLOBAL_COMPATIBILITY`) kural **sessizce** uygulanmadı:
    varsayılansız alan eklenmiş sürüm kabul edildi. Doğru adla 400 "Incompatible artifact" (Apicurio 3 kural
    ihlalinde 409 değil 400 döner); bilinmeyen ad için uyarı yok.
+6. **Error Prone'un yanlış alarmları.** Aynı Gradle koşusunda `spotlessApply` ile derleme birlikte çalışınca spotless
+   dosyayı derleme sırasında yeniden yazdı; Error Prone yorumları diskten okuduğu için `NotJavadoc` doğru Javadoc'a
+   "yorum" dedi, `ParameterName` `IndexOutOfBoundsException` ile çöktü. `spotlessApply` ayrı koşunca ikisi de geçti.
 7. **Kafka kapalı.** `docker stop reservation-kafka-1`, altı rezervasyon: hepsi 201, her biri 2,06–2,18 s; booking'in
    logunda altı "Booking event not published, it is lost". Sonra platforma yayının devresi eklendi
    (`KafkaPublishCircuit`): aynı deneyde ilk üç istek 2 s, devre açıldı ("kafka devresi açıldı: ... 10000 ms
@@ -177,6 +180,15 @@ Tablo ADR-0072'de (deneyler compose'ta; kind'da smoke). Özet:
 10. **Eski veri klasörü.** compose'un PostgreSQL birimi bu adımdan önce açılmıştı: kayıt servisi "password
     authentication failed for user registry" ile çıktı, `up --wait` düştü. "Kendin dene"deki SQL, kayıt servisi
     açılmadan önce bir kez.
-6. **Error Prone'un yanlış alarmları.** Aynı Gradle koşusunda `spotlessApply` ile derleme birlikte çalışınca spotless
-   dosyayı derleme sırasında yeniden yazdı; Error Prone yorumları diskten okuduğu için `NotJavadoc` doğru Javadoc'a
-   "yorum" dedi, `ParameterName` `IndexOutOfBoundsException` ile çöktü. `spotlessApply` ayrı koşunca ikisi de geçti.
+11. **Yazılabilir kök dosya sistemi.** Kafka kapsayıcısı ilk sürümde yazılabilir kökle açıldı (başlatma betiği
+    yapılandırmayı `/opt/kafka/config`'e yazar); CI'daki Trivy `KSV-0014` ile düştü. Kök salt okunur olunca betiğin
+    yazdığı üç yer ayrı emptyDir oldu: `/opt/kafka/config` (son yapılandırma), `/opt/kafka/logs` (GC logu), `/tmp`
+    (günlük klasörü).
+12. **Kafka pod'u yeniden oluştu.** Bu değişikliği kind'a uygulayınca pod yeniden açıldı; emptyDir boş geldi, topic'ler
+    gitti (`kafka-topics.sh --list`: yalnızca `__consumer_offsets`). Topic'i servisler yalnızca açılışta verir
+    (`NewTopic`), kendiliğinden topic açılmaz: booking'in her rezervasyonunda "Topic booking.events not present in
+    metadata after 2000 ms." ve "Booking event not published, it is lost", smoke'ta Mailpit'e e-posta gelmedi.
+    booking ve notification yeniden başlatılınca (`kubectl rollout restart`) iki topic geri geldi, smoke geçti.
+    Kalıcı Kafka (birim ya da yönetilen servis) ve outbox gelene dek Kafka'yı yeniden başlatan, iki servisi de
+    yeniden başlatır.
+

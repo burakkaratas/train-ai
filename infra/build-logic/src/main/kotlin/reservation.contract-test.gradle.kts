@@ -77,6 +77,11 @@ dependencies {
         listOf("contractTestImplementation", "contractTestGeneratorRuntimeClasspath").forEach { configuration ->
             add(configuration, library("guava-contract-test")) { because("WireMock 3.13.2 açıklı Guava 33.5.0'ı getirir") }
         }
+        // Mesaj sözleşmelerinin üreticisi Kafka istemcisini de getirir; tabanlar (catalog'daki "-floor" notu) burada da.
+        add("contractTestGeneratorRuntimeClasspath", library("lz4-java-floor")) { because("lz4-java 1.11.3 ve öncesi açıklı") }
+        add("contractTestGeneratorRuntimeClasspath", library("snappy-java-floor")) {
+            because("snappy-java 1.1.10.8 ve öncesi açıklı")
+        }
     }
     "contractTestImplementation"(project())
     // Üreticinin taban sınıfı ve tüketicinin dilimi; RestAssured, stub runner ve MockMvc'yi de getirir.

@@ -97,13 +97,24 @@ spec:
               memory: {{ .Values.kafka.memory | quote }}
               ephemeral-storage: 1Gi
           securityContext:
-            # İmajın başlatma betiği yapılandırmayı /opt/kafka/config'e yazar.
-            {{- include "infra.containerSecurity" (dict "readOnly" false) | nindent 12 }}
+            # Kök salt okunur (Trivy KSV-0014). Yazılan üç yer ayrı emptyDir: başlatma betiği son yapılandırmayı
+            # /etc/kafka/docker'daki varsayılanlardan /opt/kafka/config'e yazar, kafka-run-class.sh GC logunu
+            # /opt/kafka/logs'a; günlük klasörü (log.dirs) /tmp altında.
+            {{- include "infra.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           volumeMounts:
-            # Günlük klasörü (log.dirs) /tmp altında.
             - name: data
               mountPath: /tmp
+            - name: config
+              mountPath: /opt/kafka/config
+            - name: logs
+              mountPath: /opt/kafka/logs
       volumes:
         - name: data
           emptyDir:
             sizeLimit: 1Gi
+        - name: config
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: logs
+          emptyDir:
+            sizeLimit: 64Mi

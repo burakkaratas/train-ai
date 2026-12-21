@@ -42,6 +42,15 @@ dependencies {
     mockitoAgent(library("mockito-core")) { isTransitive = false }
     // ADR-0009: @NullMarked ve @Nullable. Spring de geçişli getiriyor; platform-starter gibi Spring'siz projeler için açıkça.
     implementation(library("jspecify"))
+    // Açıklı geçişlilerin tabanı (catalog'daki "-floor" notu): Kafka'nın sıkıştırma kütüphaneleri ve Jackson 2. Kısıt
+    // implementation'da: test, integrationTest ve contractTest (project() ile) de alır; kütüphane gelmeyen modülde etkisiz.
+    implementation(platform(library("jackson2-bom-floor")))
+    constraints {
+        implementation(library("lz4-java-floor")) { because("lz4-java 1.11.3 ve öncesi açıklı (kafka-clients 1.11.2 getirir)") }
+        implementation(library("snappy-java-floor")) {
+            because("snappy-java 1.1.10.8 ve öncesi açıklı (kafka-clients 1.1.10.7 getirir)")
+        }
+    }
 }
 
 // ADR-0061: Micrometer projede yok. Spring Boot'un starter'ları (actuator, opentelemetry) Micrometer'ın metrik, iz ve registry
