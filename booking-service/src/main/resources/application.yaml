@@ -39,6 +39,10 @@ reservation:
   # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:
     namespace: booking
+  # Olaylar (ADR-0072): tüketici grubu ve istemci adı "booking"; bağlantı, serializer'lar ve kayıt servisi
+  # platform-starter'dan. Üretimde SPRING_KAFKA_BOOTSTRAP_SERVERS, SPRING_KAFKA_PROPERTIES_APICURIO_REGISTRY_URL ortamdan.
+  kafka:
+    client-id: booking
 
 # Süre aşımı (ADR-0044): ödeme gelmeyen rezervasyon tutmanın bitişinden grace sonra kapanır (Quartz işi, cluster'da tek
 # kopyada). Ödeme sürüyorsa ya da payment/inventory'ye ulaşılamazsa iş retry sonra yeniden çalışır.
@@ -46,7 +50,3 @@ booking:
   expiry:
     grace: 1m
     retry: 1m
-  # Sağlayıcısı yazılmamış eski rezervasyonlar (ADR-0057): tekrarlayan iş inventory'ye sorar, ödemelere ve
-  # rezervasyona yazar. Her tur tabloyu bir kez tarar (indeks yok, V5); daraltmada iş kaldırılır.
-  provider-backfill:
-    interval: 1h

@@ -16,6 +16,16 @@ redis:
   maxmemory: 256mb
   # --set-file ile: infra/redis/start.sh
   startScript: ""
+# Olaylar (ADR-0072): Kafka, şema kayıt servisi ve sahte SMTP sunucusu.
+kafka:
+  image: apache/kafka:4.4.0
+  heap: -Xms256m -Xmx256m
+  memory: 640Mi
+registry:
+  image: apicurio/apicurio-registry:3.4.1
+  memory: 512Mi
+mailpit:
+  image: axllent/mailpit:v1.35.1
 keycloak:
   image: quay.io/keycloak/keycloak:26.8.2
   # Token'ların "iss" değeri ve tarayıcının gördüğü adres: Gateway'in "keycloak" dinleyicisi (kind'da localhost:8180).

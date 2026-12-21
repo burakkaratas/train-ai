@@ -168,6 +168,35 @@ public final class ReservationTracingAutoConfiguration {
         }
     }
 
+    /**
+     * Kafka olan serviste (ADR-0072): her yayın bir üretici span'i, izin bağlamı mesajın başlığında ({@code traceparent});
+     * dinleyicinin işi tüketici span'i, yayınlayan isteğin izine bağlı. Böylece rezervasyon isteğinden bildirim
+     * e-postasına tek iz.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(
+            name = {
+                "org.springframework.kafka.core.KafkaTemplate",
+                "io.opentelemetry.instrumentation.kafkaclients.v2_6.KafkaTelemetry",
+                "io.opentelemetry.instrumentation.spring.kafka.v2_7.SpringKafkaTelemetry"
+            })
+    static final class Kafka {
+
+        @Bean
+        org.springframework.boot.kafka.autoconfigure.DefaultKafkaProducerFactoryCustomizer
+                reservationTracingKafkaProducerFactoryCustomizer(OpenTelemetry openTelemetry) {
+            var telemetry = io.opentelemetry.instrumentation.kafkaclients.v2_6.KafkaTelemetry.create(openTelemetry);
+            return factory -> factory.addPostProcessor(telemetry::wrap);
+        }
+
+        @Bean
+        org.springframework.kafka.listener.RecordInterceptor<Object, Object> reservationTracingKafkaRecordInterceptor(
+                OpenTelemetry openTelemetry) {
+            return io.opentelemetry.instrumentation.spring.kafka.v2_7.SpringKafkaTelemetry.create(openTelemetry)
+                    .createRecordInterceptor();
+        }
+    }
+
     /** Quartz olan serviste: her işin çalışması bir iz (ADR-0044); işin sorguları onun çocuğu. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = {"org.quartz.Scheduler", "io.opentelemetry.instrumentation.quartz.v2_0.QuartzTelemetry"})

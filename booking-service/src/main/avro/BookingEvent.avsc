@@ -1,0 +1,100 @@
+{
+  "type": "record",
+  "name": "BookingEvent",
+  "namespace": "com.reservation.events.booking",
+  "doc": "Rezervasyonun durum değişikliği (ADR-0072). Topic booking.events, anahtar bookingId: aynı rezervasyonun olayları aynı bölümde, sırayla. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir, varsayılanı olan alan çıkarılabilir.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "Olayın kimliği (UUID). Tüketici bununla tekrar gelen olayı ayıklar (yeniden deneme, yeniden yayın)."
+    },
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "BookingEventType",
+        "doc": "Rezervasyon açıldı, ödendi ve satıldı, ödendi ama satılamadı (para iade edildi), ödenmeden süresi doldu. Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CREATED", "CONFIRMED", "FAILED", "EXPIRED"],
+        "default": "UNKNOWN"
+      }
+    },
+    {
+      "name": "occurredAt",
+      "type": {"type": "long", "logicalType": "timestamp-millis"},
+      "doc": "Durumun değiştiği an (UTC)."
+    },
+    {"name": "bookingId", "type": "string", "doc": "Rezervasyonun kimliği (UUID v7); mesajın anahtarı da bu."},
+    {"name": "customerId", "type": "string", "doc": "Müşterinin kimliği (JWT sub)."},
+    {
+      "name": "providerId",
+      "type": "string",
+      "doc": "Sağlayıcının kimliği (ADR-0057): raporlamanın güvenlik anahtarı, her olayda zorunlu."
+    },
+    {
+      "name": "allocation",
+      "doc": "Ne ayrıldı: ayırma türüne göre biri (ADR-0039).",
+      "type": [
+        {
+          "type": "record",
+          "name": "SlotAllocation",
+          "doc": "Etkinlikte adlı slotlar (sıra-numara, masa, saat dilimi).",
+          "fields": [
+            {"name": "eventId", "type": "string"},
+            {"name": "holdId", "type": "string"}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "QuantityAllocation",
+          "doc": "Etkinliğin bir bölümünde adet (ayakta alan).",
+          "fields": [
+            {"name": "eventId", "type": "string"},
+            {"name": "section", "type": "string"},
+            {"name": "holdId", "type": "string"}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "RangeAllocation",
+          "doc": "Bir kaynağın zaman aralığı (oda, araç).",
+          "fields": [
+            {"name": "resourceId", "type": "string"},
+            {"name": "holdId", "type": "string"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "price",
+      "type": {
+        "type": "record",
+        "name": "Money",
+        "fields": [
+          {
+            "name": "amount",
+            "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}
+          },
+          {"name": "currency", "type": "string", "doc": "ISO 4217 (TRY, EUR)."}
+        ]
+      }
+    },
+    {
+      "name": "expiresAt",
+      "type": {"type": "long", "logicalType": "timestamp-millis"},
+      "doc": "Ödemenin son anı (tutmanın bitişi)."
+    },
+    {
+      "name": "recipient",
+      "doc": "Bildirimin alıcısı: rezervasyonu açan kullanıcının JWT'sinden (email, locale). Kişisel veri: loglara maskeli yazılır.",
+      "type": {
+        "type": "record",
+        "name": "Recipient",
+        "fields": [
+          {"name": "email", "type": ["null", "string"], "default": null, "doc": "Yoksa bildirim gönderilmez."},
+          {"name": "locale", "type": "string", "default": "tr", "doc": "BCP 47 dil etiketi (tr, en)."}
+        ]
+      }
+    }
+  ]
+}

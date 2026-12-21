@@ -27,11 +27,4 @@ public interface PaymentRepository {
 
     /** {@code cutoff}'tan önce açılmış, hâlâ {@code PENDING} ödemeler; en eskisi önce, en çok {@code limit} tane. */
     List<Payment> findPendingCreatedBefore(Instant cutoff, int limit);
-
-    /**
-     * Rezervasyonun sağlayıcısı yazılmamış ödemelerine sağlayıcıyı yazar (ADR-0057); yazılmışlara dokunmaz.
-     *
-     * @return yazılan ödeme sayısı
-     */
-    int assignProvider(UUID bookingId, UUID providerId);
 }

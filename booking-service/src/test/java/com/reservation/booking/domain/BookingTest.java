@@ -52,20 +52,9 @@ class BookingTest {
                 BookingStatus.EXPIRED,
                 EXPIRES,
                 booking.createdAt(),
-                null);
+                null,
+                Contact.NONE);
         assertThat(expired.statusAt(NOW)).isEqualTo(BookingStatus.EXPIRED);
-    }
-
-    /**
-     * Sağlayıcısız teklif (ADR-0057): step-05.15'ten eski bir inventory. Rezervasyon yine açılır, sağlayıcısı boş;
-     * doldurma işi yazar. Reddetmek booking'i inventory'den önce dağıtılamaz yapardı.
-     */
-    @Test
-    void aQuoteWithoutAProviderStillOpensABooking() {
-        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, null, PRICE, EXPIRES));
-
-        assertThat(booking.providerId()).isNull();
-        assertThat(booking.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
     }
 
     /** Süre aşımı işi (ADR-0044) yalnızca ödeme bekleyen rezervasyonu düşürür; ödemesi olmaz. */
@@ -139,7 +128,7 @@ class BookingTest {
     }
 
     private static Booking open(HoldQuote quote) {
-        return Booking.open(BookingId.newId(NOW.toEpochMilli()), CUSTOMER, HOLD, quote, NOW);
+        return Booking.open(BookingId.newId(NOW.toEpochMilli()), CUSTOMER, Contact.NONE, HOLD, quote, NOW);
     }
 
     private static void notFound(HoldQuote quote) {

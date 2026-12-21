@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -66,7 +65,7 @@ class PaymentService implements PaymentCommands, PaymentQueries {
     }
 
     @Override
-    public Payment pay(UUID bookingId, UUID customerId, @Nullable UUID providerId, Money amount, String method) {
+    public Payment pay(UUID bookingId, UUID customerId, UUID providerId, Money amount, String method) {
         Payment pending = Payment.pending(
                 PaymentId.newId(clock.millis()), bookingId, customerId, providerId, amount, method, clock.instant());
         if (!payments.insert(pending)) {
@@ -142,11 +141,6 @@ class PaymentService implements PaymentCommands, PaymentQueries {
     private Payment failed(Payment pending, Instant now) {
         metrics.failed();
         return pending.failed(now);
-    }
-
-    @Override
-    public int assignProvider(UUID bookingId, UUID providerId) {
-        return payments.assignProvider(bookingId, providerId);
     }
 
     @Override

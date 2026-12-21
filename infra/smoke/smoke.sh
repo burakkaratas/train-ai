@@ -5,11 +5,12 @@
 #   infra/smoke/smoke.sh
 #
 # Akış: token (Keycloak) -> kaynak ve etkinlik (sağlayıcı) -> adet tutması -> rezervasyon -> reddedilen ödeme ->
-# ödeme -> aynı anahtarla tekrar -> satış inventory'de -> ödemenin izi Tempo'da (ADR-0056). Her adım durum kodunu ve
+# ödeme -> aynı anahtarla tekrar -> satış inventory'de -> e-postalar Mailpit'te -> ödemenin izi Tempo'da (ADR-0056). Her adım durum kodunu ve
 # yanıttaki alanı denetler; ilk uyuşmazlıkta isteği, yanıtı yazar ve 1 ile çıkar. Gereken araçlar: bash, curl, jq.
 #
 # İz: ödeme isteği bilinen bir traceparent'la gider (örneklenmiş). Gateway izi sürdürür; booking, payment ve inventory
-# aynı izin altında span yazar. Betik izi Tempo'nun API'sinden (TEMPO_URL) okur ve beklenen servisleri ve span'leri arar.
+# aynı izin altında span yazar, onay olayıyla notification da (Kafka başlığı, ADR-0072). Betik izi Tempo'nun API'sinden
+# (TEMPO_URL) okur ve beklenen servisleri ve span'leri arar.
 # TEMPO_URL boşsa iz denetimi atlanır.
 #
 # Log: payment'ın sahte sağlayıcı satırı (INFO, event.action=payment.charge) ödeme isteğinin içinde yazılır ve izle aynı trace.id'yi taşır (ADR-0018).
@@ -24,6 +25,7 @@ TEMPO_URL="${TEMPO_URL-http://localhost:3200}"
 LOKI_URL="${LOKI_URL-http://localhost:3100}"
 PROMETHEUS_URL="${PROMETHEUS_URL-http://localhost:9090}"
 PYROSCOPE_URL="${PYROSCOPE_URL-http://localhost:4040}"
+MAILPIT_URL="${MAILPIT_URL-http://localhost:8025}"
 TOKEN_URL="${TOKEN_URL:-http://localhost:8180/realms/reservation/protocol/openid-connect/token}"
 
 RESPONSE="$(mktemp)"
@@ -129,6 +131,24 @@ expect .paymentId "$PAYMENT_ID" "aynı anahtarla tekrar aynı ödemeyi döndü"
 call GET "/api/v1/events/$EVENT_ID/sections/SAHA/availability" "$CUSTOMER" 200
 expect .available 8 "satış inventory'de (10 yerden 8'i boş)"
 
+# Bildirim (ADR-0072): booking olayı Kafka'ya yazar, notification-service okuyup Mailpit'e gönderir. Konu ayse'nin
+# dilinde (belirteçteki locale, olayda taşınır). Mailpit'in arama API'si gövdede de arar: rezervasyon numarası yeter.
+# Olay ve e-posta istekten sonra, ayrı bir yolda: en çok 30 saniye beklenir. MAILPIT_URL boşsa atlanır.
+if [[ -n "$MAILPIT_URL" ]]; then
+  echo "Bildirim ($MAILPIT_URL)"
+  subjects=""
+  for _ in $(seq 1 30); do
+    if curl -sSf -o "$RESPONSE" -G --data-urlencode "query=$BOOKING_ID" "$MAILPIT_URL/api/v1/search" 2>/dev/null; then
+      subjects="$(jq -r '[.messages[] | select(any(.To[]; .Address == "ayse@reservation.test")) | .Subject] | sort | join(" | ")' "$RESPONSE")"
+      [[ "$subjects" == "Rezervasyonunuz alındı | Rezervasyonunuz onaylandı" ]] && break
+    fi
+    sleep 1
+  done
+  [[ "$subjects" == "Rezervasyonunuz alındı | Rezervasyonunuz onaylandı" ]] \
+    || fail "Mailpit'te rezervasyonun iki e-postası yok (bulunan: '${subjects}')"
+  echo "  ok  ayse'ye iki e-posta: alındı ve onaylandı (Türkçe)"
+fi
+
 if [[ -n "$TEMPO_URL" ]]; then
   echo "Ödemenin izi ($TEMPO_URL, $TRACE_ID)"
   # Span'ler toplu gönderilir (servis 5 saniye, Collector 2 saniye bekler): iz birkaç saniye sonra tamamlanır ve her
@@ -136,24 +156,31 @@ if [[ -n "$TEMPO_URL" ]]; then
   # sonraki pakette olabilir (CI'da ikisi de görüldü). Bu yüzden iz, aşağıdaki denetimlerin hepsi tutana dek yeniden
   # okunur (en çok 60 saniye); süre dolarsa denetimler neyin eksik kaldığını söyler.
   # Tempo'nun yanıtı OTLP JSON'u: servis adı kaynak özniteliğinde, veritabanı span'in özniteliğinde.
-  EXPECTED_SERVICES="api-gateway booking-service inventory-service payment-service"
+  # notification-service de izde (ADR-0072): onay olayı Kafka başlığında traceparent taşır, booking'in "booking.events
+  # publish" (PRODUCER) span'i ile notification'ın "booking.events process" (CONSUMER) span'i aynı izin altında.
+  EXPECTED_SERVICES="api-gateway booking-service inventory-service notification-service payment-service"
   EXPECTED_DATABASES="postgresql redis"
   for _ in $(seq 1 30); do
     if curl -sSf -o "$RESPONSE" -H 'Accept: application/json' "$TEMPO_URL/api/traces/$TRACE_ID" 2>/dev/null; then
       services="$(jq -r '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
       databases="$(jq -r '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
       servers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length' "$RESPONSE")"
-      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 4 ]] && break
+      consumers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER")] | length' "$RESPONSE")"
+      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 4 && "$consumers" -ge 1 ]] && break
     fi
     sleep 2
   done
   expect '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique | join(" ")' \
-    "$EXPECTED_SERVICES" "tek iz dört serviste"
+    "$EXPECTED_SERVICES" "tek iz beş serviste"
   expect '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | index("postgresql") != null' \
     true "PostgreSQL sorguları izde"
   expect '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | index("redis") != null' \
     true "Redis komutları izde"
   expect '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length >= 4' true "dört sunucu span'i"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_PRODUCER" and .name == "booking.events publish")] | length >= 1' \
+    true "olay Kafka'ya izle yazıldı (booking)"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "booking.events process")] | length >= 1' \
+    true "olay aynı izde işlendi (notification)"
   # Ölçüm, denetim değil: servis başına span sayısı.
   spans="$(jq -r '[.. | objects | select(has("resource") and has("scopeSpans"))
     | {service: ([.resource.attributes[]? | select(.key == "service.name") | .value.stringValue] | first),

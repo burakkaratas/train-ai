@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.reservation.booking.application.port.in.BookingCommands;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
+import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldRef;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +20,7 @@ class BookingExpiryJobTest {
         List<BookingId> expired = new ArrayList<>();
         BookingCommands commands = new BookingCommands() {
             @Override
-            public Placement place(HoldRef hold, UUID customerId) {
+            public Placement place(HoldRef hold, UUID customerId, Contact contact) {
                 throw new UnsupportedOperationException();
             }
 

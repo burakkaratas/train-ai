@@ -80,3 +80,17 @@ ALTER ROLE :"owner" SET search_path = :"schema";
 ALTER ROLE :"app" SET search_path = :"schema";
 SQL
 done
+
+# Şema kayıt servisi (ADR-0072): Apicurio Registry tablolarını kendisi açar ve göçlerini kendisi yapar (DDL); servislerin
+# sahip/uygulama ayrımı burada yok, tek rol şemanın sahibi. Başka şemalara erişimi yok. Var olan bir veritabanına
+# (veri klasörü dolu, betik çalışmaz) elle: arch/steps/step-08.2.md "Kendin dene".
+psql_admin \
+  -v schema=registry \
+  -v role=registry \
+  -v password="${REGISTRY_DB_PASSWORD:-registry}" \
+  -v db="$POSTGRES_DB" <<'SQL'
+CREATE ROLE :"role" LOGIN PASSWORD :'password';
+GRANT CONNECT ON DATABASE :"db" TO :"role";
+CREATE SCHEMA :"schema" AUTHORIZATION :"role";
+ALTER ROLE :"role" SET search_path = :"schema";
+SQL

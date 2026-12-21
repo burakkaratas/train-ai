@@ -9,6 +9,7 @@ org.springframework.boot.EnvironmentPostProcessor=\
   com.reservation.platform.persistence.PersistenceDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.scheduling.SchedulingDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.redis.RedisDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.messaging.KafkaDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.server.ServerDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.client.ServiceClientDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.management.ManagementDefaultsEnvironmentPostProcessor,\

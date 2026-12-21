@@ -46,16 +46,25 @@ dependencies {
     // ADR-0044: Quartz'ın varsayılanları, iş tanımı yardımcıları ve platformun kendi işi (idempotent_request temizliği).
     // Quartz'ı veritabanı olan servis getirir (build-logic reservation.persistence); gateway'e girmez.
     compileOnly(libs.spring.boot.starter.quartz)
+    // ADR-0072: Kafka'nın varsayılanları, hata işleyici ve DLT, topic tanımları. Spring Kafka'yı olay yayınlayan ya da
+    // dinleyen servis getirir (build-logic reservation.kafka).
+    compileOnly(libs.spring.boot.starter.kafka)
+    // Avro'nun sınıf güvenlik denetimi: üretilen olay sınıflarının paketi güvenilir (ADR-0072).
+    compileOnly(libs.avro)
     // ADR-0061: JDBC, Lettuce ve Quartz enstrümantasyonu yalnızca o kütüphane olan serviste (build-logic runtimeOnly verir).
     compileOnly(libs.opentelemetry.jdbc)
     compileOnly(libs.opentelemetry.lettuce)
     compileOnly(libs.opentelemetry.quartz)
     compileOnly(libs.opentelemetry.hikaricp)
+    compileOnly(libs.opentelemetry.kafka.clients)
+    compileOnly(libs.opentelemetry.spring.kafka)
     compileOnly(libs.hikaricp)
     testImplementation(libs.opentelemetry.jdbc)
     testImplementation(libs.opentelemetry.lettuce)
     testImplementation(libs.opentelemetry.quartz)
     testImplementation(libs.opentelemetry.hikaricp)
+    testImplementation(libs.spring.boot.starter.kafka)
+    testImplementation(libs.avro)
     testImplementation(libs.hikaricp)
 
     testImplementation(libs.spring.boot.starter.webmvc)
@@ -99,6 +108,8 @@ dependencies {
     // ADR-0044: ortak Quartz testleri (AbstractQuartzClusterIT, temizlik işi). Quartz'ı, JDBC'yi ve Flyway'i veritabanı olan
     // servis getirir (build-logic reservation.persistence); gateway'in testlerine girmez.
     testFixturesCompileOnly(libs.spring.boot.starter.quartz)
+    // Kafka ve kayıt servisi (ADR-0072): KafkaContainer'ı olay kullanan servis getirir (build-logic reservation.kafka).
+    testFixturesCompileOnly(libs.testcontainers.kafka)
     testFixturesCompileOnly(libs.spring.boot.starter.jdbc)
     testFixturesCompileOnly(libs.spring.boot.starter.flyway)
     // AbstractServiceCallIT devreleri sıfırlar; tip derlemede gerekir, çalışma zamanında platformun kendi bağımlılığı.

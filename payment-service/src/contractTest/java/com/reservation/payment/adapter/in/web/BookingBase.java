@@ -100,7 +100,6 @@ abstract class BookingBase extends AbstractProducerContractBase {
         given(commands.refund(CAPTURED))
                 .willReturn(payment(CAPTURED, CAPTURED_BOOKING, "card", PaymentStatus.REFUNDED, null));
         given(queries.listByBooking(CAPTURED_BOOKING)).willReturn(List.of(captured));
-        given(commands.assignProvider(CAPTURED_BOOKING, PROVIDER)).willReturn(1);
     }
 
     private static Payment payment(

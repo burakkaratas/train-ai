@@ -17,8 +17,8 @@ import org.jspecify.annotations.Nullable;
  * @param bookingId ödenen rezervasyon; booking-service'te, yabancı anahtar yok
  * @param customerId parayı ödeyen müşteri (token'daki {@code sub})
  * @param providerId rezervasyonun sağlayıcısı (ADR-0057): etkinliği ya da kaynağı satan, raporlamanın güvenlik anahtarı.
- *     Ödeme sağlayıcısı değil (o {@code PaymentProvider}, işlemi {@code providerReference}). step-05.15'ten önce
- *     açılmış ve henüz doldurulmamış ödemede boş
+ *     Ödeme sağlayıcısı değil (o {@code PaymentProvider}, işlemi {@code providerReference}). step-08.2'den beri
+ *     zorunlu (sütun {@code NOT NULL}, V4)
  * @param method ödeme yöntemi; sahte sağlayıcıda sonucu seçer ({@code card-declined} gibi)
  * @param declineReason {@link PaymentStatus#DECLINED} ise sağlayıcının nedeni
  * @param providerReference {@link PaymentStatus#CAPTURED} olduysa sağlayıcıdaki işlemin kimliği; iade onunla yapılır
@@ -27,7 +27,7 @@ public record Payment(
         PaymentId id,
         UUID bookingId,
         UUID customerId,
-        @Nullable UUID providerId,
+        UUID providerId,
         Money amount,
         String method,
         PaymentStatus status,
@@ -40,6 +40,7 @@ public record Payment(
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(bookingId, "bookingId");
         Objects.requireNonNull(customerId, "customerId");
+        Objects.requireNonNull(providerId, "providerId");
         Objects.requireNonNull(amount, "amount");
         Objects.requireNonNull(method, "method");
         Objects.requireNonNull(status, "status");
@@ -49,13 +50,7 @@ public record Payment(
 
     /** Sağlayıcıya gitmeden önce yazılan ödeme: sağlayıcının yanıtı ne olursa olsun bir kaydı vardır. */
     public static Payment pending(
-            PaymentId id,
-            UUID bookingId,
-            UUID customerId,
-            @Nullable UUID providerId,
-            Money amount,
-            String method,
-            Instant now) {
+            PaymentId id, UUID bookingId, UUID customerId, UUID providerId, Money amount, String method, Instant now) {
         Instant at = now.truncatedTo(ChronoUnit.MICROS);
         return new Payment(
                 id, bookingId, customerId, providerId, amount, method, PaymentStatus.PENDING, null, null, at, at);

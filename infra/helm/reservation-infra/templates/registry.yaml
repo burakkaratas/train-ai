@@ -1,0 +1,101 @@
+{{- /*
+Olay şemalarının kayıt servisi (ADR-0072): Apicurio Registry 3, compose'unkinin aynısı. Uyumluluk kuralı
+FULL_TRANSITIVE; şemalar PostgreSQL'in "registry" şemasında (rol ve şemayı hazırlık betiği açar). Parola
+registry-secrets'ta (APICURIO_DATASOURCE_PASSWORD), aynısı postgres-secrets'ta (REGISTRY_DB_PASSWORD, rolün parolası).
+Sağlık Quarkus'un yönetim portunda (9000).
+*/ -}}
+{{- $labels := dict "name" "registry" "root" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "infra.selectorLabels" $labels | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: registry
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "infra.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "infra.labels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "infra.podSecurity" (dict "uid" 1001) | nindent 8 }}
+      containers:
+        - name: registry
+          image: {{ .Values.registry.image | quote }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          env:
+            - name: APICURIO_RULES_GLOBAL_COMPATIBILITY
+              value: FULL_TRANSITIVE
+            - name: APICURIO_STORAGE_KIND
+              value: sql
+            - name: APICURIO_STORAGE_SQL_KIND
+              value: postgresql
+            - name: APICURIO_DATASOURCE_URL
+              value: jdbc:postgresql://postgres:5432/reservation?currentSchema=registry
+            - name: APICURIO_DATASOURCE_USERNAME
+              value: registry
+            # Bağlantı bütçesi (ADR-0064): varsayılan 20 açık bağlantı; kayıt servisi az sorgulanır.
+            - name: APICURIO_DATASOURCE_JDBC_INITIAL_SIZE
+              value: "2"
+            - name: APICURIO_DATASOURCE_JDBC_MIN_SIZE
+              value: "2"
+            - name: APICURIO_DATASOURCE_JDBC_MAX_SIZE
+              value: "10"
+          envFrom:
+            - secretRef:
+                name: registry-secrets
+          startupProbe:
+            httpGet:
+              path: /health/started
+              port: management
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: management
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: management
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: {{ .Values.registry.memory | quote }}
+            limits:
+              memory: {{ .Values.registry.memory | quote }}
+          securityContext:
+            {{- include "infra.containerSecurity" (dict "readOnly" true) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

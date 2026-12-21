@@ -102,22 +102,12 @@ class JdbcPaymentRepository implements PaymentRepository {
                 .list();
     }
 
-    @Override
-    public int assignProvider(UUID bookingId, UUID providerId) {
-        return jdbc.sql("""
-                        update payment set provider_id = :provider
-                         where booking_id = :booking and provider_id is null""")
-                .param("provider", providerId)
-                .param("booking", bookingId)
-                .update();
-    }
-
     private static Payment payment(ResultSet rs, int row) throws SQLException {
         return new Payment(
                 new PaymentId(Objects.requireNonNull(rs.getObject("id", UUID.class))),
                 Objects.requireNonNull(rs.getObject("booking_id", UUID.class)),
                 Objects.requireNonNull(rs.getObject("customer_id", UUID.class)),
-                rs.getObject("provider_id", UUID.class),
+                Objects.requireNonNull(rs.getObject("provider_id", UUID.class)),
                 Money.of(
                         Objects.requireNonNull(rs.getBigDecimal("amount")),
                         Objects.requireNonNull(rs.getString("currency"))),

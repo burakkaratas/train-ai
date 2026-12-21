@@ -248,3 +248,6 @@ sürüm PR'ı yerine elle (ADR-0021'de postgres'in büyük sürümü Dependabot'
   update'in geçici kopyalarıyla 100'ü aştı ve yeni kopyalar `remaining connection slots are reserved` ile açılamadı. PostgreSQL
   `max_connections=200` (compose ve Helm); bütçe: `max_connections ≥ Σ servis (kopya + surge) × havuz + superuser_reserved + yedek`.
   AWS'de RDS parametre grubu (sınır örnek belleğinden türer) ya da RDS Proxy.
+* **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** şema kayıt servisi (Apicurio Registry 3) aynı veritabanında kendi rolü ve
+  şemasıyla: `registry` (hazırlık betiği `10-service-schemas.sh`, parola `REGISTRY_DB_PASSWORD`). Betik yalnızca boş veri
+  klasöründe çalışır: var olan compose ve kind veritabanında rol bir kez elle açılır (step-08.2 "Kendin dene").

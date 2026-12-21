@@ -21,6 +21,7 @@ locals {
       KEYCLOAK_DB_PASSWORD      = "keycloak"
       KEYCLOAK_ADMIN_PASSWORD   = "admin"
       API_GATEWAY_CLIENT_SECRET = "api-gateway"
+      REGISTRY_DB_PASSWORD      = "registry"
     },
     merge([for service in local.db_services : {
       "${upper(service)}_DB_PASSWORD"       = service
@@ -33,9 +34,9 @@ locals {
 
   secret_data = merge(
     {
-      # Altyapı (infra/helm/reservation-infra): PostgreSQL'in yöneticisi ve servis rolleri, Redis kullanıcıları, Keycloak.
+      # Altyapı (infra/helm/reservation-infra): PostgreSQL'in yöneticisi ve servis rolleri, Redis kullanıcıları, Keycloak, kayıt servisi.
       "postgres-secrets" = merge(
-        { POSTGRES_PASSWORD = local.value.POSTGRES_PASSWORD },
+        { POSTGRES_PASSWORD = local.value.POSTGRES_PASSWORD, REGISTRY_DB_PASSWORD = local.value.REGISTRY_DB_PASSWORD },
         merge([for service in local.db_services : {
           "${upper(service)}_DB_PASSWORD"       = local.value["${upper(service)}_DB_PASSWORD"]
           "${upper(service)}_OWNER_DB_PASSWORD" = local.value["${upper(service)}_OWNER_DB_PASSWORD"]
@@ -48,6 +49,10 @@ locals {
       "keycloak-secrets" = {
         KC_DB_PASSWORD              = local.value.KEYCLOAK_DB_PASSWORD
         KC_BOOTSTRAP_ADMIN_PASSWORD = local.value.KEYCLOAK_ADMIN_PASSWORD
+      }
+      # Şema kayıt servisi (ADR-0072): PostgreSQL'deki "registry" rolünün parolası.
+      "registry-secrets" = {
+        APICURIO_DATASOURCE_PASSWORD = local.value.REGISTRY_DB_PASSWORD
       }
       "api-gateway-secrets" = {
         "spring.security.oauth2.client.registration.reservation-service.client-secret" = local.value.API_GATEWAY_CLIENT_SECRET

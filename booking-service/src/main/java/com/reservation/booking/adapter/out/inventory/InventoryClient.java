@@ -4,7 +4,6 @@ import com.reservation.platform.client.ServiceClients;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.client.annotation.ClientRegistrationId;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,14 +34,6 @@ interface InventoryClient {
     @GetExchange("/resources/{resourceId}/holds/{holdId}")
     Quote rangeHold(@PathVariable UUID resourceId, @PathVariable UUID holdId, @RequestParam UUID holderId);
 
-    /** Tek etkinlik (ADR-0057): yalnızca sağlayıcısı okunur. */
-    @GetExchange("/events/{eventId}")
-    Event event(@PathVariable UUID eventId);
-
-    /** Tek kaynak (ADR-0057): yalnızca sahibi okunur. */
-    @GetExchange("/resources/{resourceId}")
-    Resource resource(@PathVariable UUID resourceId);
-
     @PostExchange("/events/{eventId}/holds/{holdId}/confirm")
     Sale confirmSlotHold(@PathVariable UUID eventId, @PathVariable UUID holdId, @RequestBody Confirmation body);
 
@@ -63,13 +54,7 @@ interface InventoryClient {
     record Sale(UUID holdId, Price price, Instant soldAt) {}
 
     /** inventory'nin {@code HoldQuoteResponse}'u; yalnızca booking'in kullandığı alanlar. */
-    record Quote(UUID holdId, UUID holderId, @Nullable UUID providerId, Price price, Instant expiresAt) {}
-
-    /** inventory'nin {@code EventResponse}'u; yalnızca sağlayıcı. */
-    record Event(UUID id, UUID providerId) {}
-
-    /** inventory'nin {@code ResourceResponse}'u; yalnızca sahibi. */
-    record Resource(UUID id, UUID ownerId) {}
+    record Quote(UUID holdId, UUID holderId, UUID providerId, Price price, Instant expiresAt) {}
 
     record Price(BigDecimal amount, String currency) {}
 }

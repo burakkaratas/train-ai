@@ -1,0 +1,107 @@
+package com.reservation.booking.adapter.out.messaging;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.reservation.booking.domain.Booking;
+import com.reservation.booking.domain.BookingId;
+import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.Contact;
+import com.reservation.booking.domain.HoldQuote;
+import com.reservation.booking.domain.HoldRef;
+import com.reservation.booking.domain.Money;
+import com.reservation.events.booking.BookingEvent;
+import com.reservation.events.booking.BookingEventType;
+import com.reservation.events.booking.QuantityAllocation;
+import com.reservation.events.booking.RangeAllocation;
+import com.reservation.events.booking.SlotAllocation;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** Rezervasyondan olaya (ADR-0072): her alan, her ayırma türü ve her durum. */
+class BookingEventMapperTest {
+
+    static final Instant NOW = Instant.parse("2026-12-21T10:00:00Z");
+    static final UUID CUSTOMER = UUID.randomUUID();
+    static final UUID PROVIDER = UUID.randomUUID();
+    static final UUID EVENT = UUID.randomUUID();
+    static final UUID RESOURCE = UUID.randomUUID();
+    static final UUID HOLD = UUID.randomUUID();
+    static final UUID EVENT_ID = UUID.randomUUID();
+
+    @Test
+    void theEventCarriesTheBooking() {
+        Booking booking = open(new HoldRef.Slot(EVENT, HOLD), "250", new Contact("ayse@reservation.test", "en"));
+
+        BookingEvent event = BookingEventMapper.toEvent(booking, EVENT_ID, NOW.plusSeconds(5));
+
+        assertThat(event.getEventId()).isEqualTo(EVENT_ID.toString());
+        assertThat(event.getType()).isEqualTo(BookingEventType.CREATED);
+        assertThat(event.getOccurredAt()).isEqualTo(NOW.plusSeconds(5));
+        assertThat(event.getBookingId()).isEqualTo(booking.id().value().toString());
+        assertThat(event.getCustomerId()).isEqualTo(CUSTOMER.toString());
+        assertThat(event.getProviderId()).isEqualTo(PROVIDER.toString());
+        assertThat(event.getExpiresAt()).isEqualTo(booking.expiresAt());
+        assertThat(event.getRecipient().getEmail()).isEqualTo("ayse@reservation.test");
+        assertThat(event.getRecipient().getLocale()).isEqualTo("en");
+    }
+
+    /** Şemanın tutarı decimal(12, 2): ölçek her zaman 2 (250 → 250.00); para birimi ISO 4217. */
+    @Test
+    void theAmountHasTheScaleOfTheSchema() {
+        BookingEvent event = BookingEventMapper.toEvent(
+                open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE), EVENT_ID, NOW);
+
+        assertThat(event.getPrice().getAmount()).isEqualTo(new BigDecimal("250.00"));
+        assertThat(event.getPrice().getAmount().scale()).isEqualTo(2);
+        assertThat(event.getPrice().getCurrency()).isEqualTo("TRY");
+    }
+
+    @Test
+    void eachKindHasItsOwnAllocation() {
+        assertThat(allocationOf(new HoldRef.Slot(EVENT, HOLD)))
+                .isEqualTo(new SlotAllocation(EVENT.toString(), HOLD.toString()));
+        assertThat(allocationOf(new HoldRef.Quantity(EVENT, "SAHA", HOLD)))
+                .isEqualTo(new QuantityAllocation(EVENT.toString(), "SAHA", HOLD.toString()));
+        assertThat(allocationOf(new HoldRef.Range(RESOURCE, HOLD)))
+                .isEqualTo(new RangeAllocation(RESOURCE.toString(), HOLD.toString()));
+    }
+
+    @Test
+    void theTypeFollowsTheStatus() {
+        Booking pending = open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE);
+        UUID payment = UUID.randomUUID();
+
+        assertThat(typeOf(pending)).isEqualTo(BookingEventType.CREATED);
+        assertThat(typeOf(pending.confirmed(payment))).isEqualTo(BookingEventType.CONFIRMED);
+        assertThat(typeOf(pending.failed(payment))).isEqualTo(BookingEventType.FAILED);
+        assertThat(typeOf(pending.expired())).isEqualTo(BookingEventType.EXPIRED);
+        assertThat(BookingStatus.values()).hasSize(4);
+    }
+
+    /** E-postası yoksa alıcı boş (bildirim gitmez); dili yoksa varsayılan dil. */
+    @Test
+    void aMissingContactIsEmptyWithTheDefaultLocale() {
+        BookingEvent event = BookingEventMapper.toEvent(
+                open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE), EVENT_ID, NOW);
+
+        assertThat(event.getRecipient().getEmail()).isNull();
+        assertThat(event.getRecipient().getLocale()).isEqualTo("tr");
+    }
+
+    private static Object allocationOf(HoldRef hold) {
+        return BookingEventMapper.toEvent(open(hold, "250", Contact.NONE), EVENT_ID, NOW)
+                .getAllocation();
+    }
+
+    private static BookingEventType typeOf(Booking booking) {
+        return BookingEventMapper.toEvent(booking, EVENT_ID, NOW).getType();
+    }
+
+    private static Booking open(HoldRef hold, String amount, Contact contact) {
+        HoldQuote quote = new HoldQuote(
+                hold.holdId(), CUSTOMER, PROVIDER, Money.of(new BigDecimal(amount), "TRY"), NOW.plusSeconds(600));
+        return Booking.open(BookingId.newId(NOW.toEpochMilli()), CUSTOMER, contact, hold, quote, NOW);
+    }
+}

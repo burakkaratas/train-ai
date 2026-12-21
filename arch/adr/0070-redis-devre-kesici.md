@@ -199,3 +199,9 @@ kusur 2'deki akış). Seyirci p95'i iki koşuda da 700 ms eşiğinin altında; f
   <https://resilience4j.readme.io/docs/circuitbreaker>
 * Issue #61; ilgili ADR'ler: 0029 (süreler), 0032/0040 (yedek yol), 0033 (ölçüm ve havuz), 0062 (metrikler), 0069
   (HTTP devresi).
+
+**Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** step-08.2 aynı kayda üçüncü devreyi
+ekledi: olay yayınının devresi `kafka` (`platform.messaging.KafkaPublishCircuit`, `reservation.kafka.circuit-breaker.*`,
+varsayılanlar `CircuitBreakerSettings`'inkiler). Ölçüm Redis'tekiyle aynı biçimdeydi: broker kapalıyken her rezervasyon
+`max.block.ms` (2 s) bekledi, devreyle ilk üç istekten sonra 50–63 ms. Düşüş yalnızca ulaşılamama (Kafka'nın yeniden
+denenebilir hataları, kayıt servisine G/Ç hatası); şemanın reddi başarı.

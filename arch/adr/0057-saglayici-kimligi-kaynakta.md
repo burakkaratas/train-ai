@@ -260,3 +260,9 @@ step-05.15'te ölçüldü ([adım dokümanı](../steps/step-05.15.md#ölçüm)):
   pencereler (`Gatherers.windowFixed`, JEP 485), her pencere bir `StructuredTaskScope` (JEP 505,
   `Joiner.allSuccessfulOrThrow`). Bir soru düşünce kardeşleri iptal edilir ve tur eskisi gibi yarıda kalır; takılan
   sorunun zaman aşımı beklenmez. Sıra ve yazma kuralları (önce ödeme, sonra rezervasyon) değişmedi.
+* **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** daralt adımı yapıldı. booking (V6) ve payment (V4) `provider_id`'yi `NOT NULL`
+  yapar; boş satır varsa göç sayısını söyleyerek düşer, hiçbir değişiklik kalmaz. `ProviderBackfillJob`/`Service`, booking'in
+  `findWithoutProvider`/`assignProvider`'ı, inventory istemcisinin etkinlik ve kaynak sorguları (ve inventory'nin onlar için
+  yazdığı iki sözleşme) ve payment'ın `provider-assignments` uç noktası kalktı (oasdiff: bilinçli kırıcı değişiklik; tek
+  istemcisi silinen işti). Quartz'ın `provider-backfill` satırları V6'da silinir. Rezervasyon olayı `providerId`'yi her zaman
+  taşır.

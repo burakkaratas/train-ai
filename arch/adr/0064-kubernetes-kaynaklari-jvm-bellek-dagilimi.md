@@ -205,3 +205,6 @@ denetimleriyle) seçilen ayarlarla kind'da geçti, hesaplayıcı her pod'da `Thr
   çöp toplayıcısıyla alındı ve o toplayıcı G1 değil **Serial**'dır (768Mi'de JVM "server-class machine" değildir; eşik 2 işlemci
   ve 1792 MB). Metindeki "G1" ifadeleri bu notla okunur. step-06.9'dan sonra servisler Generational ZGC ve yüzde 20 head room ile
   koşar (heap 434 → 281 MB); açılış, çalışma kümesi ve p99 karşılaştırması ADR-0066 tablosunda.
+* **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** bağlantı bütçesine kayıt servisi girer: Apicurio'nun havuzu varsayılan 20 yerine
+  2-10 (`APICURIO_DATASOURCE_JDBC_*`, compose ve Helm). notification-service (veritabanı servisi) zaten hesabın içindeydi.
+  Kafka (640Mi, heap 256 MB), kayıt servisi (512Mi) ve Mailpit (64Mi) kind düğümünün belleğine eklenir.

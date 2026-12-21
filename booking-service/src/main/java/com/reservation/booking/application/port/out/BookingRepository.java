@@ -28,14 +28,4 @@ public interface BookingRepository {
 
     /** Müşterinin rezervasyonları, kimlik sırasıyla, {@code after}'dan sonra; en çok {@code limit} tane. */
     List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit);
-
-    /**
-     * Sağlayıcısı yazılmamış ve kapanmış ({@code PENDING_PAYMENT} olmayan) rezervasyonlar, kimlik sırasıyla,
-     * {@code after}'dan sonra; en çok {@code limit} tane (ADR-0057). Ödeme bekleyen rezervasyon beklenir: yeni bir
-     * ödemesi açılabilir, o ödeme de sağlayıcıyı bekler.
-     */
-    List<Booking> findWithoutProvider(@Nullable BookingId after, int limit);
-
-    /** Rezervasyonun sağlayıcısını yazar; yazılmışsa dokunmaz, {@code false} döner. */
-    boolean assignProvider(BookingId id, UUID providerId);
 }

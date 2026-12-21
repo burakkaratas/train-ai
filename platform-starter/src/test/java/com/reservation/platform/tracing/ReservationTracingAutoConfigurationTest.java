@@ -73,6 +73,18 @@ class ReservationTracingAutoConfigurationTest {
                 .isEqualTo("http://t:4318/v1/traces");
     }
 
+    /** Boş verilen adres yok sayılır (Helm'in boş bıraktığı ortam değişkeni): izin boşsa ortağa, ikisi boşsa yok. */
+    @Test
+    void aBlankEndpointIsIgnored() {
+        assertThat(ReservationTracingAutoConfiguration.tracesEndpoint(new MockEnvironment()
+                        .withProperty("management.opentelemetry.tracing.export.otlp.endpoint", " ")
+                        .withProperty("management.opentelemetry.otlp.endpoint", "http://c:4318")))
+                .isEqualTo("http://c:4318/v1/traces");
+        assertThat(ReservationTracingAutoConfiguration.tracesEndpoint(
+                        new MockEnvironment().withProperty("management.opentelemetry.otlp.endpoint", "")))
+                .isNull();
+    }
+
     /** management.opentelemetry.enabled=false: Boot SDK'yı kurmaz, biz de kurmayız; OpenTelemetry.noop gibi davranır. */
     @Test
     void disabledOpenTelemetryLeavesNoTracerProvider() {

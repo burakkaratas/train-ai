@@ -295,47 +295,6 @@ paths:
       - payments
       x-required-roles:
       - SERVICE
-  /api/v1/payments/provider-assignments:
-    post:
-      deprecated: true
-      description: |-
-        Sağlayıcısı yazılmamış (step-05.15'ten önce açılmış) ödemelere yazılır; yazılmışa dokunulmaz, ödemesi olmayan rezervasyon için bir şey yapılmaz. Tekrarlanabilir. booking-service'in doldurma işi çağırır; geçiş bitince kaldırılır.
-
-        **Yetki:** SERVICE
-      operationId: assignPaymentProvider
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProviderAssignmentRequest"
-        required: true
-      responses:
-        "204":
-          description: Yazıldı ya da yazılacak ödeme yoktu
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Gövde geçersiz (`PLT-VAL-0001`)
-        "401":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
-            \ Yanıt başlığı: WWW-Authenticate: Bearer"
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-          description: Servis değil (`PLT-SEC-0002`)
-      summary: Rezervasyonun eski ödemelerine sağlayıcısını yazar
-      tags:
-      - payments
-      x-required-roles:
-      - SERVICE
   /api/v1/payments/{id}:
     get:
       description: '**Yetki:** SERVICE'
@@ -485,18 +444,16 @@ components:
           example: card
           pattern: "[a-z0-9-]{1,32}"
         providerId:
-          type:
-          - string
-          - "null"
+          type: string
           format: uuid
           description: "Rezervasyonun sağlayıcısı (ADR-0057): etkinliğin sağlayıcı\
-            sı ya da kaynağın sahibi; ödeme sağlayıcısı değil. step-05.15'ten önce\
-            \ açılmış rezervasyonda yok."
+            sı ya da kaynağın sahibi; ödeme sağlayıcısı değil."
       required:
       - amount
       - bookingId
       - customerId
       - method
+      - providerId
     ErrorMessageRequest:
       type: object
       properties:
@@ -646,21 +603,6 @@ components:
       - errorCode
       - status
       - title
-    ProviderAssignmentRequest:
-      type: object
-      properties:
-        bookingId:
-          type: string
-          format: uuid
-          description: "Rezervasyon: ödemeleri sağlayıcıyı alır"
-        providerId:
-          type: string
-          format: uuid
-          description: Rezervasyonun sağlayıcısı (etkinliğin sağlayıcısı ya da kaynağın
-            sahibi)
-      required:
-      - bookingId
-      - providerId
   securitySchemes:
     bearer:
       bearerFormat: JWT

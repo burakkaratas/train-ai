@@ -6,3 +6,6 @@ port: 8084
 # Veritabanı ve Redis adresi global'den (global.datasource.url, global.redis.host).
 database: true
 redis: true
+# Olay tüketimi ve e-posta (ADR-0072): global.kafka.* ve global.mail.host.
+kafka: true
+mail: true

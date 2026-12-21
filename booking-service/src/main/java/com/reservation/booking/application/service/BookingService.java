@@ -2,6 +2,7 @@ package com.reservation.booking.application.service;
 
 import com.reservation.booking.application.port.in.BookingCommands;
 import com.reservation.booking.application.port.in.BookingQueries;
+import com.reservation.booking.application.port.out.BookingEvents;
 import com.reservation.booking.application.port.out.BookingExpiries;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
@@ -12,6 +13,7 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.platform.error.ApiCallException;
@@ -53,6 +55,7 @@ class BookingService implements BookingCommands, BookingQueries {
     private final BookingExpiryProperties expiry;
     private final Clock clock;
     private final BookingMetrics metrics;
+    private final BookingEvents events;
 
     BookingService(
             BookingRepository bookings,
@@ -61,7 +64,8 @@ class BookingService implements BookingCommands, BookingQueries {
             BookingExpiries expiries,
             BookingExpiryProperties expiry,
             Clock clock,
-            BookingMetrics metrics) {
+            BookingMetrics metrics,
+            BookingEvents events) {
         this.bookings = bookings;
         this.inventory = inventory;
         this.payments = payments;
@@ -69,22 +73,24 @@ class BookingService implements BookingCommands, BookingQueries {
         this.expiry = expiry;
         this.clock = clock;
         this.metrics = metrics;
+        this.events = events;
     }
 
     @Override
-    public Placement place(HoldRef hold, UUID customerId) {
+    public Placement place(HoldRef hold, UUID customerId, Contact contact) {
         Optional<Booking> existing = bookings.findByHold(hold.holdId());
         if (existing.isPresent()) {
             return new Placement(sameRequest(existing.get(), hold, customerId), false);
         }
         HoldQuote quote = inventory.quote(hold, customerId);
         Instant now = clock.instant();
-        Booking booking = Booking.open(BookingId.newId(now.toEpochMilli()), customerId, hold, quote, now);
+        Booking booking = Booking.open(BookingId.newId(now.toEpochMilli()), customerId, contact, hold, quote, now);
         // Önce tetik, sonra kayıt: kayıt yazılamazsa (yarışı kaybetti, veritabanı hatası) tetik boşa çalışır ve
         // rezervasyonu bulamaz. Tersi tetiği olmayan, hiç kapanmayan bir rezervasyon bırakabilirdi.
         expiries.schedule(booking.id(), dueAt(booking));
         if (bookings.insert(booking)) {
             metrics.created(hold.kind());
+            events.publish(booking, now);
             return new Placement(booking, true);
         }
         Booking winner = bookings.findByHold(hold.holdId()).orElseThrow(() -> Booking.holdNotFound(hold));
@@ -109,6 +115,7 @@ class BookingService implements BookingCommands, BookingQueries {
         }
         Booking paid = sell(booking, charge.paymentId());
         if (bookings.update(paid)) {
+            events.publish(paid, clock.instant());
             // Tetik kalsa da zararsız (kapanmış rezervasyona dokunmaz); kaldırmak boşa çalışmasını önler.
             expiries.cancel(id);
             return paid;
@@ -169,7 +176,9 @@ class BookingService implements BookingCommands, BookingQueries {
                         metrics.expired(booking.hold().kind());
                         return booking.expired();
                     });
-            bookings.update(closed);
+            if (bookings.update(closed)) {
+                events.publish(closed, clock.instant());
+            }
         } catch (ApiCallException unreachable) {
             LOG.warn(
                     "Rezervasyon {}: süre aşımı yapılamadı ({}), {} sonra yeniden",

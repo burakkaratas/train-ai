@@ -25,6 +25,17 @@ data:
   {{- if .Values.redis }}
   SPRING_DATA_REDIS_HOST: {{ required "global.redis.host gerekli" ($global.redis | default dict).host | quote }}
   {{- end }}
+  {{- if .Values.kafka }}
+  # Olaylar (ADR-0072): broker ve şema kayıt servisinin adresi. Gerisi (serializer, grup, DLT) platformun varsayılanı.
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: {{ required "global.kafka.bootstrapServers gerekli" ($global.kafka | default dict).bootstrapServers | quote }}
+  SPRING_KAFKA_PROPERTIES_APICURIO_REGISTRY_URL: {{ required "global.kafka.registryUrl gerekli" ($global.kafka | default dict).registryUrl | quote }}
+  {{- end }}
+  {{- if .Values.mail }}
+  SPRING_MAIL_HOST: {{ required "global.mail.host gerekli" ($global.mail | default dict).host | quote }}
+  {{- with ($global.mail | default dict).port }}
+  SPRING_MAIL_PORT: {{ . | quote }}
+  {{- end }}
+  {{- end }}
   {{- with $global.tracing }}
   # İzler (ADR-0056, ADR-0061): Collector'ın adresi (Spring Boot /v1/traces ekler) ve ortamın örnekleme oranı. Oran verilmezse
   # platformun profil değeri: dev ve test her istek, prod yüzde 10.

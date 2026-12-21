@@ -84,19 +84,6 @@ class InventoryContractTest {
         assertBookingCode(() -> inventory.confirm(new HoldRef.Quantity(EVENT, "A", id("41")), HOLDER), "BKG-BUS-0006");
     }
 
-    // Eski rezervasyonun sağlayıcısı (ADR-0057): etkinlikten ya da kaynağın sahibinden; yeri yoksa boş.
-    @Test
-    void theProviderOfAPlaceIsRead() {
-        assertThat(inventory.providerOf(new HoldRef.Slot(EVENT, id("20")))).contains(PROVIDER);
-        assertThat(inventory.providerOf(new HoldRef.Quantity(EVENT, "A", id("40"))))
-                .contains(PROVIDER);
-        assertThat(inventory.providerOf(new HoldRef.Range(RESOURCE, id("50")))).contains(PROVIDER);
-        assertThat(inventory.providerOf(new HoldRef.Slot(MISSING_EVENT, id("29"))))
-                .isEmpty();
-        assertThat(inventory.providerOf(new HoldRef.Range(MISSING_RESOURCE, id("59"))))
-                .isEmpty();
-    }
-
     private void assertQuote(HoldRef hold, String amount) {
         assertThat(inventory.quote(hold, HOLDER))
                 .usingRecursiveComparison()

@@ -6,6 +6,8 @@ port: 8082
 # Veritabanı ve Redis adresi global'den (global.datasource.url, global.redis.host).
 database: true
 redis: true
+# Olay yayını (ADR-0072): broker ve kayıt servisi adresi global'den (global.kafka.*).
+kafka: true
 # Karşı servisler cluster içi adresleriyle (Service adı ve portu).
 env:
   SPRING_HTTP_SERVICECLIENT_INVENTORY_BASE_URL: http://inventory-service:8081

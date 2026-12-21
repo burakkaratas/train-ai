@@ -29,7 +29,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
-@SpringBootTest(classes = ServiceClientContractTest.Slice.class, webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(
+        classes = ServiceClientContractTest.Slice.class,
+        webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        // Stub runner mesaj doğrulayıcısını da getirir; Avro ve spring.kafka.bootstrap-servers varken (olay yayınlayan
+        // servis, ADR-0072) Confluent serializer'ıyla bir KafkaTemplate kurmaya çalışır ve bağlam açılmaz. Bu dilim
+        // yalnızca HTTP'yi sınar; olayların kayıt servisi Apicurio.
+        properties = "spring.autoconfigure.exclude="
+                + "sh.stubborn.contract.verifier.messaging.avro.KafkaAvroContractVerifierConfiguration")
 public @interface ServiceClientContractTest {
 
     /** HTTP istemcisinin dilimi: Jackson, mesaj dönüştürücüleri, RestClient, HTTP Interface grupları, platformun hata çevirisi. */

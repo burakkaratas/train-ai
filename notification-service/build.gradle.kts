@@ -7,8 +7,17 @@ plugins {
     id("reservation.persistence")
     // ADR-0029: Redis, kendi kullanıcısı ve öneki (application.yaml: reservation.redis.namespace).
     id("reservation.redis")
+    // ADR-0072: Kafka ve Avro; booking'in olaylarını dinler.
+    id("reservation.kafka")
 }
 
 dependencies {
     implementation(libs.spring.boot.starter.webmvc)
+    // Bildirim e-postası (ADR-0072): JavaMailSender.
+    implementation(libs.spring.boot.starter.mail)
+}
+
+reservationEvents {
+    // Rezervasyon olayları (ADR-0072): şemalar booking-service/src/main/avro'dan.
+    consumes("booking-service")
 }

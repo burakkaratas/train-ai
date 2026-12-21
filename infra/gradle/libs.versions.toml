@@ -78,6 +78,11 @@ paketo-health-checker = "2.14.6"
 opentelemetry-instrumentation = "2.34.0-alpha"
 # ADR-0063: Pyroscope Java SDK'sı (async-profiler gömülü; Linux x64/arm64 ve macOS) ve OpenTelemetry span işlemcisi (span profilleri).
 pyroscope = "2.10.0"
+# Olay şemaları (ADR-0072): Apache Avro. 1.11.4 ve 1.12.0 öncesi şema ayrıştırmada uzaktan kod çalıştırma açığı
+# (CVE-2024-47561). build-logic'in kod üreticisi (avro-compiler) ve servislerin çalışma zamanı aynı sürümü kullanır.
+avro = "1.12.2"
+# Şema kayıt servisinin Kafka serializer'ı (ADR-0072). infra/compose.yaml'daki Apicurio Registry imajıyla aynı ana sürüm.
+apicurio-registry = "3.4.0"
 pyroscope-otel = "2.2.0"
 
 [libraries]
@@ -116,6 +121,10 @@ opentelemetry-jdbc = { module = "io.opentelemetry.instrumentation:opentelemetry-
 opentelemetry-lettuce = { module = "io.opentelemetry.instrumentation:opentelemetry-lettuce-5.1" }
 # Quartz işi span'i (JobListener). Quartz olan serviste reservation.persistence.
 opentelemetry-quartz = { module = "io.opentelemetry.instrumentation:opentelemetry-quartz-2.0" }
+# Kafka span'leri (ADR-0072): üretici ve tüketici istemcisi (kafka-clients) ile Spring Kafka dinleyicisinin işleme span'i.
+# Kafka olan serviste reservation.kafka.
+opentelemetry-kafka-clients = { module = "io.opentelemetry.instrumentation:opentelemetry-kafka-clients-2.6" }
+opentelemetry-spring-kafka = { module = "io.opentelemetry.instrumentation:opentelemetry-spring-kafka-2.7" }
 # ADR-0062: JVM metrikleri (bellek, GC, thread, CPU, sınıf; JMX) ve HikariCP havuz metrikleri (db.client.connection.*).
 opentelemetry-runtime-telemetry = { module = "io.opentelemetry.instrumentation:opentelemetry-runtime-telemetry" }
 opentelemetry-hikaricp = { module = "io.opentelemetry.instrumentation:opentelemetry-hikaricp-3.0" }
@@ -147,6 +156,17 @@ spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boo
 # Zamanlanmış işler (ADR-0044): Quartz, JDBC JobStore ile cluster. Veritabanı olan dört serviste build-logic
 # reservation.persistence getirir; platform-starter yalnızca derler (iş tanımı yardımcıları, varsayılanlar).
 spring-boot-starter-quartz = { module = "org.springframework.boot:spring-boot-starter-quartz" }
+# Olaylar (ADR-0072): Spring Kafka ve kafka-clients. Olay yayınlayan ya da dinleyen serviste build-logic reservation.kafka
+# getirir; platform-starter yalnızca derler (JSON politikası, hata işleyici, DLT, OpenTelemetry).
+spring-boot-starter-kafka = { module = "org.springframework.boot:spring-boot-starter-kafka" }
+# Bildirim e-postası (ADR-0072): JavaMailSender (Jakarta Mail, Angus). Yalnızca notification-service.
+spring-boot-starter-mail = { module = "org.springframework.boot:spring-boot-starter-mail" }
+# Avro (ADR-0072): olayların çalışma zamanı. Sınıfları build-logic'in generateAvroJava görevi üretir (avro-compiler).
+avro = { module = "org.apache.avro:avro", version.ref = "avro" }
+# Apicurio Registry'nin Avro serializer'ı ve deserializer'ı (ADR-0072): şemayı kayıt servisinde bulur, kaydeder; uyumluluk
+# kuralını kayıt servisi uygular. İstemcinin Vert.x bağdaştırıcısı ve Groovy (şema kurallarında betik) dışarıda: JDK HTTP
+# istemcisi yeter (build-logic reservation.kafka).
+apicurio-registry-avro-serde-kafka = { module = "io.apicurio:apicurio-registry-avro-serde-kafka", version.ref = "apicurio-registry" }
 
 # --- Ortak kütüphaneler (sürüm yok: composite build kaynak koddan derler, dependency substitution) ---
 # Tüm servislerin paylaştığı auto-configuration (ADR-0013: güvenlik).
@@ -182,6 +202,8 @@ spring-boot-starter-security-oauth2-resource-server-test = { module = "org.sprin
 # Testcontainers 2.x (sürüm BOM'dan) ve Keycloak modülü (ADR-0013).
 testcontainers-junit-jupiter = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgresql" }
+# Kafka testleri (ADR-0072): apache/kafka imajıyla KafkaContainer (KRaft).
+testcontainers-kafka = { module = "org.testcontainers:testcontainers-kafka" }
 testcontainers-keycloak = { module = "com.github.dasniko:testcontainers-keycloak", version.ref = "testcontainers-keycloak" }
 # Şema denetimi (ADR-0052): yalnızca veritabanlı servislerin testlerinde (build-logic reservation.persistence).
 pg-index-health-core = { module = "io.github.mfvanek:pg-index-health-core", version.ref = "pg-index-health" }
@@ -203,6 +225,9 @@ pitest-gradle-plugin = { module = "info.solidsoft.gradle.pitest:gradle-pitest-pl
 gatling-gradle-plugin = { module = "io.gatling.gradle:io.gatling.gradle.gradle.plugin", version.ref = "gatling-gradle-plugin" }
 stubborn-contract-gradle-plugin = { module = "sh.stubborn:stubborn-contract-gradle-plugin", version.ref = "stubborn-contract" }
 jackson-build-logic-bom = { module = "tools.jackson:jackson-bom", version.ref = "jackson-build-logic" }
+# Avro şemalarından Java sınıfları ve şema uyumluluğu denetimi (ADR-0072): build-logic'in generateAvroJava ve
+# checkAvroCompatibility görevleri. Üçüncü taraf Gradle eklentisi yok.
+avro-compiler = { module = "org.apache.avro:avro-compiler", version.ref = "avro" }
 
 # --- Kod stili araçları (ADR-0008) ---
 # Doğrudan bağımlılık olarak eklenmezler; convention plugin sürümü catalog.findVersion(...) ile okur.

@@ -15,13 +15,14 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Uygulamanın devre kesicileri tek kayıtta (Resilience4j {@link CircuitBreakerRegistry}): servisler arası çağrının
- * karşı servis başına devresi (ADR-0069) ve Redis'in devresi (ADR-0070) aynı logu ve aynı metrikleri paylaşır. Kayda
+ * karşı servis başına devresi (ADR-0069), Redis'in devresi (ADR-0070) ve olay yayınının devresi (ADR-0072) aynı logu ve
+ * aynı metrikleri paylaşır. Kayda
  * eklenen her devre izlenir: açılış WARN (düşüş oranı ve bekleme süresiyle), öbür geçişler INFO; OpenTelemetry
  * (ADR-0062) sayaçları {@value #TRANSITIONS} ({@code service}, {@code state}) ve {@value #REJECTED} ({@code service}).
  * OpenTelemetry kapalıysa sayaçlar noop'tur.
  *
  * <p>Hangi hatanın düşüş sayıldığına devreyi kuran karar verir: HTTP'de ulaşılamama ve 5xx, Redis'te ulaşılamama ve
- * komut süresi. 4xx ya da hatalı bir Redis komutu başarıdır: karşı taraf ayakta ve yanıt veriyor; devre karşı tarafın
+ * komut süresi, Kafka'da ulaşılamama. 4xx ya da hatalı bir Redis komutu başarıdır: karşı taraf ayakta ve yanıt veriyor; devre karşı tarafın
  * yokluğunu ölçer, isteklerin doğruluğunu değil.
  */
 public final class ReservationCircuitBreakers {

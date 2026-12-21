@@ -9,6 +9,7 @@ import com.reservation.booking.application.port.out.Payments.Charge;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
 import com.reservation.platform.contract.ServiceClientContractTest;
@@ -25,7 +26,7 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 
 /**
  * booking'in payment istemcisi ({@link HttpPayments}), payment'ın booking için yazdığı sözleşmeye karşı (ADR-0048;
- * {@code payment-service/src/contractTest/resources/contracts/booking}): ödeme, iade, rezervasyonun ödemeleri, eski ödemelerin sağlayıcısı (ADR-0057). Kimlikler
+ * {@code payment-service/src/contractTest/resources/contracts/booking}): ödeme, iade, rezervasyonun ödemeleri. Kimlikler
  * sözleşmedeki ({@code BookingBase}); Idempotency-Key booking'in ürettiği biçimde (UUID).
  */
 @ServiceClientContractTest
@@ -80,13 +81,6 @@ class PaymentContractTest {
         assertThat(payments.active(new BookingId(id("60")))).contains(new ActivePayment(CAPTURED, true));
     }
 
-    /** Eski ödemelerin sağlayıcısı (ADR-0057). */
-    @Test
-    void theProviderIsAssignedToTheBookingsPayments() {
-        assertThatCode(() -> payments.assignProvider(new BookingId(id("60")), PROVIDER))
-                .doesNotThrowAnyException();
-    }
-
     private static Booking booking(String suffix) {
         Instant now = Instant.parse("2026-12-14T10:00:00Z");
         return new Booking(
@@ -98,7 +92,8 @@ class PaymentContractTest {
                 BookingStatus.PENDING_PAYMENT,
                 now.plusSeconds(600),
                 now,
-                null);
+                null,
+                Contact.NONE);
     }
 
     /** booking'in ürettiği biçim: UUID (BookingService.paymentKey). */

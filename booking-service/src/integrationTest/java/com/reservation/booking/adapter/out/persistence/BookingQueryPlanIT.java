@@ -32,6 +32,9 @@ class BookingQueryPlanIT {
     /** Bu testin satırlarının işareti: silerken yalnızca onlar. */
     private static final UUID EVENT = UUID.fromString("019b2a00-0000-7000-8000-00000000b002");
 
+    /** Sağlayıcı zorunlu (V6, ADR-0057); planı etkilemez. */
+    private static final UUID PROVIDER = UUID.fromString("11111111-1111-4111-8111-111111111111");
+
     @Autowired
     private JdbcTemplate jdbc;
 
@@ -42,11 +45,11 @@ class BookingQueryPlanIT {
     void fillTheTable() {
         // uuidv7(): PostgreSQL 18'in UUIDv7 üreteci; kimlikler bu ayın partition'ına düşer.
         jdbc.update("""
-                insert into booking (id, customer_id, kind, hold_id, event_id, price_amount, price_currency, status,
-                                     expires_at, created_at)
-                select uuidv7(), ('00000000-0000-4000-8000-' || lpad((g % 2000)::text, 12, '0'))::uuid, 'SLOT',
+                insert into booking (id, customer_id, provider_id, kind, hold_id, event_id, price_amount,
+                                     price_currency, status, expires_at, created_at)
+                select uuidv7(), ('00000000-0000-4000-8000-' || lpad((g % 2000)::text, 12, '0'))::uuid, ?, 'SLOT',
                        gen_random_uuid(), ?, 10, 'EUR', 'PENDING_PAYMENT', now(), now()
-                  from generate_series(1, ?) g""", EVENT, ROWS);
+                  from generate_series(1, ?) g""", PROVIDER, EVENT, ROWS);
         jdbc.update(
                 "insert into booking_hold (hold_id, booking_id) select hold_id, id from booking where event_id = ?",
                 EVENT);

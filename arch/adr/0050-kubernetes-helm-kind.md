@@ -252,3 +252,7 @@ ConfigMap yerine Secret'ta. Açık kalan: rollout'tan hemen sonra ısınmamış 
   açıkça). Chart'a canary izi geldi: `reservation.io/track` etiketi Deployment seçicisinde (var olan Deployment'lar bir kez
   yeniden yaratılır), `canary.*` değerleriyle ikinci Deployment ve Service, HTTPRoute `backendRefs` ağırlıkları, üç Service.
   Madde 8 (göç servis açılırken) canary'de de geçerli: ilk yeni pod göçü koşar, ADR-0057 genişlet-daralt.
+* **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** `reservation-infra` chart'ına Kafka (tek düğüm KRaft, Deployment `Recreate`,
+  emptyDir), Apicurio Registry ve Mailpit geldi; servislerin chart'ı `kafka: true` ve `mail: true` ile
+  `SPRING_KAFKA_BOOTSTRAP_SERVERS`, `SPRING_KAFKA_PROPERTIES_APICURIO_REGISTRY_URL`, `SPRING_MAIL_HOST/PORT`'u
+  `global.kafka.*` ve `global.mail.*`'dan yazar. Terraform'da `registry-secrets` (dokuz Secret) ve imaj listesinde üç imaj.

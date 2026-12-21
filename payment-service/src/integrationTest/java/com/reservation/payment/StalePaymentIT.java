@@ -44,12 +44,13 @@ class StalePaymentIT {
     private PaymentId stuck(String method) {
         PaymentId id = PaymentId.newId(Instant.now().toEpochMilli());
         jdbc.sql("""
-                        insert into payment (id, booking_id, customer_id, amount, currency, method, status, created_at,
-                                             updated_at)
-                        values (:id, :booking, :customer, 750.00, 'TRY', :method, 'PENDING', :at, :at)""")
+                        insert into payment (id, booking_id, customer_id, provider_id, amount, currency, method, status,
+                                             created_at, updated_at)
+                        values (:id, :booking, :customer, :provider, 750.00, 'TRY', :method, 'PENDING', :at, :at)""")
                 .param("id", id.value())
                 .param("booking", UUID.randomUUID())
                 .param("customer", UUID.randomUUID())
+                .param("provider", UUID.randomUUID())
                 .param("method", method)
                 .param("at", Instant.now().minus(Duration.ofMinutes(1)).atOffset(ZoneOffset.UTC))
                 .update();

@@ -23,7 +23,8 @@ val coveredSuites = listOf("test", "integrationTest")
 
 // Ölçülmeyen kod: Spring Boot uygulamasının main() metodu. Hiçbir test onu çağırmaz (testler SpringApplication'ı
 // kendisi başlatır). Kök paketteki *Application sınıfı; başka paketteki aynı adlı sınıf ölçülür.
-val notMeasured = listOf("com/reservation/*/*Application.class")
+// Avro'nun ürettiği olay sınıfları da ölçülmez (com.reservation.events, ADR-0072): kodu araç yazar.
+val notMeasured = listOf("com/reservation/*/*Application.class", "com/reservation/events/**")
 val measuredClasses = sourceSets.named("main").map { main ->
     main.output.classesDirs.asFileTree.matching { exclude(notMeasured) }
 }

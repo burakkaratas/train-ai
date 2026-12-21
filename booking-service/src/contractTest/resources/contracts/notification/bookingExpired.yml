@@ -1,0 +1,35 @@
+# Aralık tutmasının rezervasyonu ödenmeden süresi doldu (ADR-0072): alıcının dili verilmemiş, varsayılan Türkçe.
+description: Süresi dolan rezervasyonun EXPIRED olayı, aralık ayrımı
+label: booking_expired
+input:
+  triggeredBy: bookingExpired()
+outputMessage:
+  sentTo: booking.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b2
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e2
+    type: EXPIRED
+    occurredAt: "2026-12-21T10:10:00Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b2
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    allocation:
+      resourceId: 0193f0a0-0000-7000-8000-0000000000f1
+      holdId: 0193f0a0-0000-7000-8000-0000000000d2
+    price:
+      amount: 1200.00
+      currency: TRY
+    expiresAt: "2026-12-21T10:10:00Z"
+    recipient:
+      email: ayse@reservation.test
+      locale: tr
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/booking/BookingEvent.avsc

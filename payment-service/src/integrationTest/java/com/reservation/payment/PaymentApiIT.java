@@ -33,7 +33,7 @@ class PaymentApiIT {
             String id,
             String bookingId,
             String customerId,
-            @Nullable String providerId,
+            String providerId,
             Amount amount,
             String method,
             String status,
@@ -54,6 +54,7 @@ class PaymentApiIT {
     final String ayse = ReservationKeycloak.accessToken("ayse");
     final UUID bookingId = UUID.randomUUID();
     final UUID customerId = UUID.randomUUID();
+    final UUID providerId = UUID.randomUUID();
 
     private String body(String method) {
         return body(bookingId, method, "750.00", "TRY");
@@ -61,7 +62,8 @@ class PaymentApiIT {
 
     private String body(UUID booking, String method, String amount, String currency) {
         return """
-                {"bookingId": "%s", "customerId": "%s", "amount": {"amount": %s, "currency": "%s"}, "method": "%s"}""".formatted(booking, customerId, amount, currency, method);
+                {"bookingId": "%s", "customerId": "%s", "providerId": "%s",
+                 "amount": {"amount": %s, "currency": "%s"}, "method": "%s"}""".formatted(booking, customerId, providerId, amount, currency, method);
     }
 
     private RestTestClient.ResponseSpec pay(@Nullable String key, String body) {
@@ -390,51 +392,15 @@ class PaymentApiIT {
         assertThat(providers()).containsExactly(provider);
     }
 
-    /**
-     * Eski ödemelerin sağlayıcısı (ADR-0057, geçiş uç noktası): rezervasyonun sağlayıcısız bütün ödemelerine yazılır,
-     * yazılmış olan değişmez, başka rezervasyonun ödemesine dokunulmaz.
-     */
+    /** Sağlayıcı zorunlu (ADR-0057, step-08.2 daraltması): sağlayıcısız istek doğrulamada düşer, ödeme açılmaz. */
     @Test
-    void oldPaymentsGetTheProviderOfTheirBooking() {
-        UUID provider = UUID.randomUUID();
-        paid(UUID.randomUUID().toString(), body("card-declined"));
-        paid(UUID.randomUUID().toString(), body("card"));
-        UUID other = UUID.randomUUID();
-        paid(UUID.randomUUID().toString(), body(other, "card", "750.00", "TRY"));
+    void aPaymentWithoutAProviderIsRejected() {
+        String body = """
+                {"bookingId": "%s", "customerId": "%s",
+                 "amount": {"amount": 750.00, "currency": "TRY"}, "method": "card"}""".formatted(bookingId, customerId);
 
-        assignProvider(booking, bookingId, provider).expectStatus().isNoContent();
-        assignProvider(booking, bookingId, UUID.randomUUID()).expectStatus().isNoContent();
-
-        assertThat(providers()).containsExactly(provider, provider);
-        assertThat(jdbc.sql("select provider_id from payment where booking_id = :booking")
-                        .param("booking", other)
-                        .query(UUID.class)
-                        .list())
-                .containsOnlyNulls();
-    }
-
-    @Test
-    void onlyAServiceAssignsAProviderAndBothIdsAreRequired() {
-        assignProvider(ayse, bookingId, UUID.randomUUID()).expectStatus().isForbidden();
-        client.post()
-                .uri("/api/v1/payments/provider-assignments")
-                .headers(headers -> headers.setBearerAuth(booking))
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("""
-                        {"bookingId": "%s"}""".formatted(bookingId))
-                .exchange()
-                .expectStatus()
-                .isBadRequest();
-    }
-
-    private RestTestClient.ResponseSpec assignProvider(String token, UUID booking, UUID provider) {
-        return client.post()
-                .uri("/api/v1/payments/provider-assignments")
-                .headers(headers -> headers.setBearerAuth(token))
-                .contentType(MediaType.APPLICATION_JSON)
-                .body("""
-                        {"bookingId": "%s", "providerId": "%s"}""".formatted(booking, provider))
-                .exchange();
+        pay(UUID.randomUUID().toString(), body).expectStatus().isBadRequest();
+        assertThat(statuses()).isEmpty();
     }
 
     private List<@Nullable UUID> providers() {

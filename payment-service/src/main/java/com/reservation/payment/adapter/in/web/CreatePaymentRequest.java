@@ -5,7 +5,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 
 /**
  * Ödeme isteği (ADR-0047): bir rezervasyonun parasını al. Çağıran servis (booking) {@code Idempotency-Key} ile gelir;
@@ -19,8 +18,8 @@ record CreatePaymentRequest(
 
         @Schema(
                 description = "Rezervasyonun sağlayıcısı (ADR-0057): etkinliğin sağlayıcısı ya da kaynağın sahibi;"
-                        + " ödeme sağlayıcısı değil. step-05.15'ten önce açılmış rezervasyonda yok.")
-        @Nullable
+                        + " ödeme sağlayıcısı değil.")
+        @NotNull
         UUID providerId,
 
         @Schema(description = "Alınacak tutar") @NotNull @Valid

@@ -203,3 +203,10 @@ Kır ve gör:
 * Martin Fowler, Contract Test: <https://martinfowler.com/bliki/ContractTest.html>
 * İlgili: ADR-0005 (bağımsız build'ler), ADR-0015 (OpenAPI ve oasdiff), ADR-0041 (servisler arası çağrı), ADR-0042,
   ADR-0046, ADR-0047; issue #5.
+* **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** mesaj sözleşmeleri de Stubborn'la, Docker'sız: booking'in
+  `contracts/notification/*.yml`'ı (`outputMessage`, `metadata.kafka.avro.schema`) üreticide yayıncının çıktısına karşı
+  (`NotificationBase`: broker yerine şablon yakalar), tüketicide stub runner'ın Avro'ya çevirdiği gövde dinleyiciye karşı
+  (`BookingEventsContractTest`) sınanır. Stub runner'ın Kafka doğrulayıcısı (`KafkaAvroContractVerifierConfiguration`,
+  Confluent serializer'ı) iki dilimde de kapalı. Stubborn'un JSON'dan Avro'ya çevirisi birleşimde ilk uyan dalı seçer ve
+  fazla alanı yok sayar: adet ayrımı (`QuantityAllocation`) slot dalına düşer; sözleşmeler slot ve aralık, adet birim ve
+  entegrasyon testinde.

@@ -1,4 +1,5 @@
-# Yerel ve CI altyapısı (ADR-0050): servislerin PostgreSQL'i, Redis'i, Keycloak ve onun veritabanı. Yalnızca dev ve
+# Yerel ve CI altyapısı (ADR-0050): servislerin PostgreSQL'i, Redis'i, Keycloak ve onun veritabanı; olaylar için Kafka,
+# şema kayıt servisi ve sahte SMTP sunucusu (ADR-0072). Yalnızca dev ve
 # test içindir; prod'da bunlar harici (yönetilen) servislerdir ve bu chart kurulmaz.
 #
 # Hazırlık betikleri compose'unkilerin aynısı, chart'ta kopyası yok: kurulumda --set-file ile okunur.
@@ -13,10 +14,10 @@
 #     --set-file redis.startScript=infra/redis/start.sh \
 #     --set-file keycloak.realm=infra/keycloak/reservation-realm.json --wait
 #
-# Parolalar Secret'larda (postgres-secrets, redis-secrets, keycloak-secrets); chart onları yaratmaz, yalnızca adlarını
+# Parolalar Secret'larda (postgres-secrets, redis-secrets, keycloak-secrets, registry-secrets); chart onları yaratmaz, yalnızca adlarını
 # bilir. Terraform compose'un yerel varsayılanlarıyla yaratır (infra/terraform/kind/secrets.tf).
 apiVersion: v2
 name: reservation-infra
-description: Yerel ve CI için PostgreSQL, Redis, Keycloak, OpenTelemetry Collector ve Grafana LGTM
+description: Yerel ve CI için PostgreSQL, Redis, Keycloak, Kafka, Apicurio Registry, Mailpit, OpenTelemetry Collector ve Grafana LGTM
 type: application
 version: 0.1.0

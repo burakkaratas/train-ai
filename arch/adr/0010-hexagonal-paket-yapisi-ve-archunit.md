@@ -229,3 +229,8 @@ denetler. Arka planda ArchUnit kullanır; jMolecules varsa onun kurallarını da
 * **Güncelleme (2026-12-20, [ADR-0065](0065-onizleme-ozellikleri-ve-modern-java.md)):** `VALUE_OBJECTS_HAVE_NO_IDENTITY`: hiçbir sınıf `System.identityHashCode` çağırmaz,
   `IdentityHashMap` kullanmaz (değer nesneleri kimliksiz record'lar; JDK 28'de value class). ArchUnit 1.5.1 önizlemeyle
   derlenmiş sınıf dosyalarını (69.65535) okudu.
+* **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** iki kural: `KAFKA_LISTENERS_ARE_INBOUND_ADAPTERS` (`@KafkaListener` yalnızca
+  `adapter.in.messaging`'de; dinleyici zamanlayıcı ve uygulama olayı gibi bir giriş adapter'ı) ve
+  `MESSAGING_STAYS_IN_ITS_ADAPTERS` (Spring Kafka, kafka-clients ve olay şemalarından üretilen sınıflar,
+  `com.reservation.events`, yalnızca `adapter.in.messaging` ve `adapter.out.messaging`'de). Üretilen sınıflar servisin
+  paketi dışında (`com.reservation.events.<üretici>`), `@AnalyzeClasses(packagesOf = ...)` onları içe almaz; kurallar 29.

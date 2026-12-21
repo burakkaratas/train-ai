@@ -119,6 +119,8 @@ services:
       BOOKING_OWNER_DB_PASSWORD: ${BOOKING_OWNER_DB_PASSWORD:-booking_owner}
       PAYMENT_OWNER_DB_PASSWORD: ${PAYMENT_OWNER_DB_PASSWORD:-payment_owner}
       NOTIFICATION_OWNER_DB_PASSWORD: ${NOTIFICATION_OWNER_DB_PASSWORD:-notification_owner}
+      # Şema kayıt servisi (ADR-0072): tek rol, şemanın sahibi.
+      REGISTRY_DB_PASSWORD: ${REGISTRY_DB_PASSWORD:-registry}
     ports:
       # Servisler bootRun ile host'ta çalışır ve localhost:5432'ye bağlanır (platform-starter varsayılanı).
       - "5432:5432"
@@ -151,6 +153,77 @@ services:
       - ./redis/start.sh:/usr/local/etc/redis/start.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "redis-cli --no-auth-warning --user admin --pass \"$$REDIS_ADMIN_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Olaylar (ADR-0072): tek düğüm Apache Kafka, KRaft (ZooKeeper yok; düğüm hem broker hem controller). İki dinleyici:
+  # host'taki bootRun localhost:9092'ye, compose ağındaki servisler kafka:19092'ye. Topic'leri üretici açar (NewTopic,
+  # platform-starter); kendiliğinden topic açılmaz, yanlış yazılmış bir ad sessizce yeni topic olmasın. Kalıcılık yok.
+  kafka:
+    image: apache/kafka:4.4.0
+    logging: *logging
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:19092,HOST://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  # Olay şemalarının kayıt servisi (ADR-0072): Apicurio Registry 3. Üreticinin serializer'ı şemayı ilk yayında kaydeder,
+  # tüketici yazanın şemasını buradan alır. Uyumluluk kuralı FULL_TRANSITIVE: varsayılansız alan ekleyen şema 409 ile
+  # reddedilir, yayın düşer. Şemalar PostgreSQL'in "registry" şemasında: mesajdaki şema kimliği yeniden başlatmada
+  # kaybolmaz. Arayüz yok (ayrı imaj); API http://localhost:8280/apis/registry/v3, sağlık 9000'de (Quarkus yönetimi).
+  registry:
+    image: apicurio/apicurio-registry:3.4.1
+    logging: *logging
+    environment:
+      APICURIO_RULES_GLOBAL_COMPATIBILITY: FULL_TRANSITIVE
+      APICURIO_STORAGE_KIND: sql
+      APICURIO_STORAGE_SQL_KIND: postgresql
+      APICURIO_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reservation?currentSchema=registry
+      APICURIO_DATASOURCE_USERNAME: registry
+      APICURIO_DATASOURCE_PASSWORD: ${REGISTRY_DB_PASSWORD:-registry}
+      # Bağlantı bütçesi (ADR-0064): Apicurio'nun varsayılanı 20 açık bağlantı; kayıt servisi az sorgulanır.
+      APICURIO_DATASOURCE_JDBC_INITIAL_SIZE: 2
+      APICURIO_DATASOURCE_JDBC_MIN_SIZE: 2
+      APICURIO_DATASOURCE_JDBC_MAX_SIZE: 10
+    ports:
+      - "8280:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:9000/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Bildirim e-postaları (ADR-0072): Mailpit sahte SMTP sunucusu; gönderilen her e-posta http://localhost:8025'te görünür.
+  # Dışarıya posta gitmez. notification-service localhost:1025'e (bootRun) ya da mailpit:1025'e (compose ağı) yazar.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    logging: *logging
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
       interval: 5s
       timeout: 3s
       retries: 10

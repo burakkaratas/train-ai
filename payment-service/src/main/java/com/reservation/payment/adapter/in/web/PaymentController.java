@@ -117,28 +117,6 @@ class PaymentController {
         return PaymentListResponse.from(queries.listByBooking(bookingId));
     }
 
-    /**
-     * Geçiş uç noktası (ADR-0057, genişlet, doldur, daralt): sütun {@code NOT NULL} olunca (daraltma) kaldırılır; belgede
-     * {@code deprecated}.
-     */
-    @PostMapping(path = "/provider-assignments", version = "1")
-    @PreAuthorize("hasRole('SERVICE')")
-    @Operation(
-            operationId = "assignPaymentProvider",
-            summary = "Rezervasyonun eski ödemelerine sağlayıcısını yazar",
-            deprecated = true,
-            description =
-                    "Sağlayıcısı yazılmamış (step-05.15'ten önce açılmış) ödemelere yazılır; yazılmışa dokunulmaz,"
-                            + " ödemesi olmayan rezervasyon için bir şey yapılmaz. Tekrarlanabilir. booking-service'in"
-                            + " doldurma işi çağırır; geçiş bitince kaldırılır.")
-    @ApiResponse(responseCode = "204", description = "Yazıldı ya da yazılacak ödeme yoktu")
-    @ApiResponse(responseCode = "400", description = "Gövde geçersiz (`PLT-VAL-0001`)")
-    @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
-    ResponseEntity<Void> assignProvider(@Valid @RequestBody ProviderAssignmentRequest request) {
-        commands.assignProvider(request.bookingId(), request.providerId());
-        return ResponseEntity.noContent().build();
-    }
-
     @GetMapping(path = "/{id}", version = "1")
     @PreAuthorize("hasRole('SERVICE')")
     @Operation(operationId = "getPayment", summary = "Ödemeyi döner")

@@ -7,8 +7,17 @@ plugins {
     id("reservation.persistence")
     // ADR-0029: Redis, kendi kullanıcısı ve öneki (application.yaml: reservation.redis.namespace).
     id("reservation.redis")
+    id("reservation.kafka")
 }
 
 dependencies {
     implementation(libs.spring.boot.starter.webmvc)
+}
+
+// Mesaj sözleşmesinin taban sınıfı yayıncının paketinde (ADR-0072): contracts/notification -> adapter.out.messaging.
+// HTTP sözleşmelerininki web adaptöründe kalır (reservation.contract-test).
+contracts {
+    setBaseClassMappings(
+        mapOf(".*notification.*" to "com.reservation.booking.adapter.out.messaging.NotificationBase"),
+    )
 }

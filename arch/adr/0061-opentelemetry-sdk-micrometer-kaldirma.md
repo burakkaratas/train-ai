@@ -280,3 +280,7 @@ API'ler jar'lardan `javap` ile doğrulandı: `SpringWebMvcTelemetry.create(otel)
   ADR-0056 (Collector, LGTM), ADR-0058 (kilit dosyaları), ADR-0059 (log yolu), ADR-0060 (erişim satırı).
 * **Kaynak kod:** `OpenTelemetrySdkAutoConfiguration`, `OpenTelemetryEnvironmentVariables` (spring-boot-opentelemetry
   4.2.0); `spring-web-7.1.0.pom`, `spring-context-7.1.0.pom` (`micrometer-observation` compile).
+* **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** Kafka da elle bağlanır: üretici fabrikasına `KafkaTelemetry.wrap`
+  (`DefaultKafkaProducerFactoryCustomizer`, `opentelemetry-kafka-clients-2.6`), dinleyiciye Spring Kafka'nın
+  `RecordInterceptor`'ı (`opentelemetry-spring-kafka-2.7`); yayının izi başlıkla (W3C traceparent) tüketicinin işine bağlanır.
+  İki modül `reservation.kafka` eklentisinden `runtimeOnly`, platformda `compileOnly`.

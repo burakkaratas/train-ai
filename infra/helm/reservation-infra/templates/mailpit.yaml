@@ -1,0 +1,78 @@
+{{- /*
+Bildirim e-postaları (ADR-0072): Mailpit sahte SMTP sunucusu, compose'unkinin aynısı. Dışarıya posta gitmez; e-postalar
+bellekte, arayüzde (8025) görünür: kubectl port-forward -n reservation svc/mailpit 8025.
+*/ -}}
+{{- $labels := dict "name" "mailpit" "root" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailpit
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "infra.selectorLabels" $labels | nindent 4 }}
+  ports:
+    - name: smtp
+      port: 1025
+      targetPort: smtp
+    - name: http
+      port: 8025
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailpit
+  labels:
+    {{- include "infra.labels" $labels | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "infra.selectorLabels" $labels | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "infra.labels" $labels | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      # Kubernetes'in servis ortam değişkenleri (MAILPIT_PORT=tcp://...) Mailpit'in MP_* dışındaki ayarlarına karışmasın.
+      enableServiceLinks: false
+      securityContext:
+        # İmaj root'la açılır; tek dosyalık program, kullanıcı gerektirmez.
+        {{- include "infra.podSecurity" (dict "uid" 1000) | nindent 8 }}
+      containers:
+        - name: mailpit
+          image: {{ .Values.mailpit.image | quote }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: http
+              containerPort: 8025
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            {{- include "infra.containerSecurity" (dict "readOnly" true) | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

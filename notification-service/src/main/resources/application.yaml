@@ -4,6 +4,16 @@ spring:
   threads:
     virtual:
       enabled: true
+  # Bildirim e-postası (ADR-0072): yerelde Mailpit (compose, http://localhost:8025). Üretimde SPRING_MAIL_HOST,
+  # SPRING_MAIL_PORT, SPRING_MAIL_USERNAME, SPRING_MAIL_PASSWORD ortamdan. Zaman aşımları kısa: SMTP takılırsa
+  # dinleyici bölümü bekletmesin, hata yeniden denemeye düşsün.
+  mail:
+    host: localhost
+    port: 1025
+    properties:
+      mail.smtp.connectiontimeout: 2000
+      mail.smtp.timeout: 3000
+      mail.smtp.writetimeout: 3000
 
 server:
   port: 8084
@@ -17,3 +27,14 @@ reservation:
   # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:
     namespace: notification
+  # Olaylar (ADR-0072): tüketici grubu "notification" (booking.events'i okur); bağlantı, deserializer, hata işleyici ve
+  # DLT platform-starter'dan.
+  kafka:
+    client-id: notification
+
+# SMTP'nin sağlık göstergesi kapalı (ADR-0072): e-posta sunucusu düşünce servis hazır olmaktan çıkmamalı; gönderilemeyen
+# bildirim yeniden denenir, denemeler biterse DLT'ye. Hazırlık kendi veritabanına ve Redis'ine bakar.
+management:
+  health:
+    mail:
+      enabled: false

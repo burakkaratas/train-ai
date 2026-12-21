@@ -210,6 +210,38 @@ public final class ReservationArchitectureRules {
                     "Redis ayrıntısı giden Redis adapter'ına aittir; domain ve uygulama yalnızca portu bilir (ADR-0029)");
 
     /**
+     * Kafka dinleyicileri ({@code @KafkaListener}) yalnızca gelen mesaj adapter'ında ({@code adapter.in.messaging}) durur
+     * (ADR-0072). Mesaj da zamanlayıcı ve uygulama olayı gibi dışarıdan gelen bir tetiktir: dinleyici olayı domain'in
+     * kavramına çevirir ve giriş portunu çağırır.
+     */
+    @ArchTest
+    public static final ArchRule KAFKA_LISTENERS_ARE_INBOUND_ADAPTERS = methods()
+            .that()
+            .areAnnotatedWith("org.springframework.kafka.annotation.KafkaListener")
+            .should()
+            .beDeclaredInClassesThat()
+            .resideInAPackage("..adapter.in.messaging..")
+            .allowEmptyShould(true)
+            .because("mesaj use case'in dışından gelen bir tetiktir; dinleyici giriş portunu çağırır (ADR-0072)");
+
+    /**
+     * Kafka (Spring Kafka, kafka-clients) ve olay şemalarından üretilen Avro sınıfları ({@code com.reservation.events})
+     * yalnızca mesajlaşma adapter'larında ({@code adapter.in.messaging}, {@code adapter.out.messaging}) kullanılır
+     * (ADR-0072). Olayın biçimi sözleşmedir, domain'in modeli değil: şema evrimi domain'i, domain'in değişmesi şemayı
+     * sessizce değiştirmesin; eşleme adapter'da elle (ADR-0071).
+     */
+    @ArchTest
+    public static final ArchRule MESSAGING_STAYS_IN_ITS_ADAPTERS = noClasses()
+            .that()
+            .resideOutsideOfPackages("..adapter.in.messaging..", "..adapter.out.messaging..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.springframework.kafka..", "org.apache.kafka..", "com.reservation.events..")
+            .allowEmptyShould(true)
+            .because("broker ve olay şeması mesajlaşma adapter'ına aittir; domain ve uygulama yalnızca portu bilir"
+                    + " (ADR-0072)");
+
+    /**
      * Her REST uç noktası kimin girebileceğini açıkça söyler (ADR-0014). Varsayılan "reddet"tir: yetkisi yazılmamış
      * bir uç nokta derlenir ama build'i kırar. Herkese açık olması gereken bir uç nokta da bunu
      * {@code @PreAuthorize("isAuthenticated()")} ile açıkça yazar.

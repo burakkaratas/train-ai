@@ -182,3 +182,7 @@ Kır ve gör:
   (`SecurityEvent` enum'u); satır `tags: ["security"]` taşır ve Collector türü bu işaretten türetir. Geçersiz token'ın
   satırında exception `setCause` ile (`error.type`), mesaj sabit ("Authentication failed"). Olay mekanizması
   (dinleyici, yayıncı, üç ret) değişmedi.
+* **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** rezervasyon olayları Kafka'ya gider; yayın giden port (`BookingEvents`) ve
+  adapter'ı (`KafkaBookingEvents`). booking'in yazmaları tek ifadelik ve işlemsiz olduğu için port yazma döndükten (commit)
+  sonra doğrudan çağrılır, `@TransactionalEventListener` gerekmez; bir yazma işleme girerse yayın buradaki AFTER_COMMIT
+  dinleyicisine taşınır. Kaybolmama hâlâ step-10'un (outbox) işi: broker kapalıyken olay uyarı loguyla kaybolur.

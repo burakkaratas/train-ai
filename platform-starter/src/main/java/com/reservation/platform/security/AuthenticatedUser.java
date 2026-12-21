@@ -4,6 +4,7 @@ import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
@@ -19,11 +20,25 @@ import org.springframework.security.oauth2.jwt.Jwt;
  * @param id Keycloak'ın kullanıcıya verdiği değişmez kimlik ({@code sub}); kullanıcı adı değişse de değişmez
  * @param username yalnızca görüntüleme ve log için ({@code preferred_username}); kimlik olarak kullanılmaz
  * @param roles token'daki bilinen roller, hiyerarşi uygulanmadan ({@link Roles})
+ * @param email bildirimin adresi ({@code email}, Keycloak'ın {@code email} kapsamı); yoksa {@code null}. Kişisel veri:
+ *     loga yazılmaz (ADR-0072)
+ * @param locale kullanıcının dili ({@code locale}, BCP 47: {@code tr}, {@code en}); Keycloak kullanıcının seçtiği dili
+ *     yazar, seçmediyse {@code null}
  */
-public record AuthenticatedUser(UUID id, String username, Set<String> roles) {
+public record AuthenticatedUser(
+        UUID id,
+        String username,
+        Set<String> roles,
+        @Nullable String email,
+        @Nullable String locale) {
 
     public AuthenticatedUser {
         roles = Set.copyOf(roles);
+    }
+
+    /** E-postası ve dili bilinmeyen kullanıcı (testler, servis hesabı olmayan eski token'lar). */
+    public AuthenticatedUser(UUID id, String username, Set<String> roles) {
+        this(id, username, roles, null, null);
     }
 
     public static AuthenticatedUser from(Jwt jwt) {
@@ -35,7 +50,9 @@ public record AuthenticatedUser(UUID id, String username, Set<String> roles) {
         return new AuthenticatedUser(
                 UUID.fromString(subject),
                 username == null ? subject : username,
-                Set.copyOf(KeycloakRealmRoleConverter.knownRealmRoles(jwt)));
+                Set.copyOf(KeycloakRealmRoleConverter.knownRealmRoles(jwt)),
+                jwt.getClaimAsString("email"),
+                jwt.getClaimAsString("locale"));
     }
 
     /** Sahiplik kuralından muaf mı? Uç noktaya kimin girebileceğini değil, kaynak üzerindeki yetkiyi belirler. */

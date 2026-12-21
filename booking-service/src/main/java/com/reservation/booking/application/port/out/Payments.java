@@ -26,12 +26,6 @@ public interface Payments {
     Optional<ActivePayment> active(BookingId booking);
 
     /**
-     * Rezervasyonun sağlayıcısı yazılmamış ödemelerine sağlayıcıyı yazar (ADR-0057, eski satırların doldurulması).
-     * Tekrarlanabilir: yazılmış sağlayıcıya dokunulmaz; ödemesi olmayan rezervasyon için bir şey yapmaz.
-     */
-    void assignProvider(BookingId booking, UUID providerId);
-
-    /**
      * Etkin ödeme.
      *
      * @param captured para alındı; {@code false}: ödeme sürüyor, sonucu henüz bilinmiyor

@@ -9,6 +9,13 @@ global:
     url: jdbc:postgresql://db.reservation.example:5432/reservation?sslmode=verify-full
   redis:
     host: redis.reservation.example
+  # Örnek adresler (ADR-0072; AWS'de MSK ve kayıt servisi, step-05.13 Terraform). Posta gerçek SMTP sunucusundan.
+  kafka:
+    bootstrapServers: kafka.reservation.example:9092
+    registryUrl: https://registry.reservation.example/apis/registry/v3
+  mail:
+    host: smtp.reservation.example
+    port: "587"
   # Collector cluster'ın gözlem ad alanında (örnek adres); her isteğin yüzde 10'u: iz ya bütün servislerde ya hiçbirinde.
   tracing:
     endpoint: http://otel-collector.observability:4318

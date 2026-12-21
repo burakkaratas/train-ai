@@ -7,6 +7,7 @@ import com.reservation.booking.application.port.out.Payments.ActivePayment;
 import com.reservation.booking.application.port.out.Payments.Charge;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
+import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -32,6 +33,7 @@ class HttpPaymentsTest {
     static final Booking BOOKING = Booking.open(
             BookingId.newId(NOW.toEpochMilli()),
             AYSE,
+            Contact.NONE,
             HOLD,
             new HoldQuote(HOLD.holdId(), AYSE, ORHAN, Money.of(new BigDecimal("750.00"), "TRY"), NOW.plusSeconds(600)),
             NOW);
@@ -164,19 +166,6 @@ class HttpPaymentsTest {
         assertThatThrownBy(() -> payments.active(BOOKING.id())).isSameAs(unreachable);
     }
 
-    /** Eski ödemelerin sağlayıcısı (ADR-0057): rezervasyonun kimliğiyle; hata çevrilmez, tur yarıda kalır. */
-    @Test
-    void theProviderIsAssignedToTheBookingsPayments() {
-        payments.assignProvider(BOOKING.id(), ORHAN);
-
-        assertThat(client.calls).containsExactly("assign " + BOOKING.id().value() + " " + ORHAN);
-
-        ApiCallException unreachable =
-                new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
-        client.failure = unreachable;
-        assertThatThrownBy(() -> payments.assignProvider(BOOKING.id(), ORHAN)).isSameAs(unreachable);
-    }
-
     /** payment'ın yerine: çağrıları yazar, verilen durumu döner ya da verilen hatayı atar. */
     static class Client implements PaymentClient {
 
@@ -201,15 +190,6 @@ class HttpPaymentsTest {
         public Payment refund(UUID paymentId) {
             calls.add("refund " + paymentId);
             return answer();
-        }
-
-        @Override
-        public void assignProvider(ProviderAssignment body) {
-            calls.add("assign " + body.bookingId() + " " + body.providerId());
-            ApiCallException thrown = failure;
-            if (thrown != null) {
-                throw thrown;
-            }
         }
 
         @Override

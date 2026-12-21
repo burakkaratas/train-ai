@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
+import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -127,7 +128,7 @@ class BookingPartitionIT {
                 UUID.randomUUID(),
                 Money.of(new BigDecimal("10.00"), "EUR"),
                 at.plus(Duration.ofMinutes(10)));
-        return Booking.open(id, customer, new HoldRef.Slot(EVENT, hold), quote, at);
+        return Booking.open(id, customer, Contact.NONE, new HoldRef.Slot(EVENT, hold), quote, at);
     }
 
     private static Instant firstDayOf(YearMonth month) {

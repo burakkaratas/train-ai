@@ -8,6 +8,12 @@ global:
     url: jdbc:postgresql://postgres:5432/reservation
   redis:
     host: redis
+  kafka:
+    bootstrapServers: kafka:9092
+    registryUrl: http://registry:8080/apis/registry/v3
+  mail:
+    host: mailpit
+    port: "1025"
   tracing:
     endpoint: http://otel-collector:4318
   profiling:

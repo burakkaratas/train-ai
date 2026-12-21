@@ -89,11 +89,6 @@ class HttpPayments implements Payments {
                 .map(payment -> new ActivePayment(payment.id(), payment.status().equals("CAPTURED")));
     }
 
-    @Override
-    public void assignProvider(BookingId booking, UUID providerId) {
-        client.assignProvider(new PaymentClient.ProviderAssignment(booking.value(), providerId));
-    }
-
     private static ReservationException translate(ApiCallException failed, @Nullable Booking booking) {
         RemoteError remote = failed.remote();
         @Nullable String code = remote == null ? null : remote.errorCode();

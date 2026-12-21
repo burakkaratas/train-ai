@@ -174,39 +174,15 @@ class PaymentServiceTest {
                         BusinessException.class, e -> assertThat(e.code()).isEqualTo("PAY-BUS-0002"));
     }
 
-    /**
-     * Eski ödemelerin sağlayıcısı (ADR-0057): rezervasyonun sağlayıcısız ödemelerinin hepsine (reddedilen de) yazılır;
-     * yazılmışa ve başka rezervasyona dokunulmaz.
-     */
-    @Test
-    void theProviderIsAssignedOnlyToTheBookingsPaymentsWithoutOne() {
-        UUID booking = UUID.randomUUID();
-        Payment declined = stuck(Duration.ZERO, "card", booking);
-        payments.rows.put(declined.id(), declined.declined("CARD_DECLINED", NOW));
-        Payment open = stuck(Duration.ZERO, "card", booking);
-        Payment other = stuck(Duration.ZERO, "card", UUID.randomUUID());
-        Payment known = service.pay(BOOKING, AYSE, ORHAN, PRICE, "card");
-
-        assertThat(service.assignProvider(booking, ORHAN)).isEqualTo(2);
-        assertThat(service.assignProvider(booking, UUID.randomUUID())).isZero();
-        assertThat(service.assignProvider(BOOKING, UUID.randomUUID())).isZero();
-
-        assertThat(service.get(declined.id()).providerId()).isEqualTo(ORHAN);
-        assertThat(service.get(declined.id()).status()).isEqualTo(PaymentStatus.DECLINED);
-        assertThat(service.get(open.id()).providerId()).isEqualTo(ORHAN);
-        assertThat(service.get(other.id()).providerId()).isNull();
-        assertThat(service.get(known.id()).providerId()).isEqualTo(ORHAN);
-    }
-
     /** Sağlayıcıya gitmiş ama yanıtı yazılamamış ödeme: {@code PENDING}, {@code age} önce açılmış. */
     private Payment stuck(Duration age, String method) {
         return stuck(age, method, UUID.randomUUID());
     }
 
-    /** step-05.15'ten önceki biçimde: sağlayıcı yok. */
+    /** Sağlayıcıya gidip yanıtı yazılamamış (takılı) ödeme. */
     private Payment stuck(Duration age, String method, UUID booking) {
         Payment pending = Payment.pending(
-                PaymentId.newId(NOW.toEpochMilli()), booking, AYSE, null, PRICE, method, NOW.minus(age));
+                PaymentId.newId(NOW.toEpochMilli()), booking, AYSE, ORHAN, PRICE, method, NOW.minus(age));
         payments.rows.put(pending.id(), pending);
         return pending;
     }
@@ -343,33 +319,6 @@ class PaymentServiceTest {
                             && row.createdAt().isBefore(cutoff))
                     .limit(limit)
                     .toList();
-        }
-
-        @Override
-        public int assignProvider(UUID bookingId, UUID providerId) {
-            int assigned = 0;
-            for (Payment row : List.copyOf(rows.values())) {
-                if (row.bookingId().equals(bookingId) && row.providerId() == null) {
-                    rows.put(row.id(), withProvider(row, providerId));
-                    assigned++;
-                }
-            }
-            return assigned;
-        }
-
-        private static Payment withProvider(Payment row, UUID providerId) {
-            return new Payment(
-                    row.id(),
-                    row.bookingId(),
-                    row.customerId(),
-                    providerId,
-                    row.amount(),
-                    row.method(),
-                    row.status(),
-                    row.declineReason(),
-                    row.providerReference(),
-                    row.createdAt(),
-                    row.updatedAt());
         }
     }
 

@@ -105,45 +105,6 @@ class HttpInventoryHoldsTest {
                 .isSameAs(unreachable);
     }
 
-    /** Eski rezervasyonun sağlayıcısı (ADR-0057): slot ve adette etkinlikten, aralıkta kaynağın sahibinden. */
-    @Test
-    void theProviderOfEachKindIsReadFromItsPlace() {
-        UUID resource = UUID.randomUUID();
-
-        assertThat(holds.providerOf(new HoldRef.Slot(EVENT, UUID.randomUUID()))).contains(PROVIDER);
-        assertThat(holds.providerOf(new HoldRef.Quantity(EVENT, "SAHA", UUID.randomUUID())))
-                .contains(PROVIDER);
-        assertThat(holds.providerOf(new HoldRef.Range(resource, UUID.randomUUID())))
-                .contains(PROVIDER);
-        assertThat(client.calls).containsExactly("event " + EVENT, "event " + EVENT, "resource " + resource);
-    }
-
-    /** Etkinlik ya da kaynak yoksa sağlayıcı da yok; başka bir hata (ör. yetki) çağırana kalır, tur yarıda kalır. */
-    @Test
-    void aMissingPlaceHasNoProvider() {
-        for (String code : new String[] {"INV-BUS-0001", "INV-BUS-0006"}) {
-            client.failure = new ApiCallException(
-                    PlatformErrorCodes.DOWNSTREAM_REJECTED, new RemoteError("inventory", 404, code, null));
-            assertThat(holds.providerOf(new HoldRef.Slot(EVENT, UUID.randomUUID())))
-                    .isEmpty();
-        }
-        for (RemoteError remote : new RemoteError[] {
-            new RemoteError("inventory", 403, "PLT-SEC-0002", null),
-            new RemoteError("inventory", 404, "PLT-API-0404", null),
-            new RemoteError("inventory", 404, null, null)
-        }) {
-            ApiCallException failure = new ApiCallException(PlatformErrorCodes.DOWNSTREAM_REJECTED, remote);
-            client.failure = failure;
-            assertThatThrownBy(() -> holds.providerOf(new HoldRef.Range(UUID.randomUUID(), UUID.randomUUID())))
-                    .isSameAs(failure);
-        }
-        ApiCallException unreachable =
-                new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
-        client.failure = unreachable;
-        assertThatThrownBy(() -> holds.providerOf(new HoldRef.Slot(EVENT, UUID.randomUUID())))
-                .isSameAs(unreachable);
-    }
-
     private void rejected(int status, String code, Reason reason, String bookingCode) {
         client.failure = new ApiCallException(
                 PlatformErrorCodes.DOWNSTREAM_REJECTED, new RemoteError("inventory", status, code, null));
@@ -182,27 +143,6 @@ class HttpInventoryHoldsTest {
         @Override
         public Quote rangeHold(UUID resourceId, UUID holdId, UUID holderId) {
             return answer("range " + resourceId + " " + holdId + " " + holderId, holdId, holderId);
-        }
-
-        @Override
-        public Event event(UUID eventId) {
-            calls.add("event " + eventId);
-            failIfAsked();
-            return new Event(eventId, PROVIDER);
-        }
-
-        @Override
-        public Resource resource(UUID resourceId) {
-            calls.add("resource " + resourceId);
-            failIfAsked();
-            return new Resource(resourceId, PROVIDER);
-        }
-
-        private void failIfAsked() {
-            ApiCallException thrown = failure;
-            if (thrown != null) {
-                throw thrown;
-            }
         }
 
         @Override

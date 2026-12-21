@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.booking.application.port.in.BookingCommands.Placement;
+import com.reservation.booking.application.port.out.BookingEvents;
 import com.reservation.booking.application.port.out.BookingExpiries;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
@@ -14,6 +15,7 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -38,7 +40,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
@@ -53,6 +54,8 @@ class BookingServiceTest {
     static final UUID ORHAN = UUID.randomUUID();
 
     static final Money PRICE = Money.of(new BigDecimal("750.00"), "TRY");
+    /** Rezervasyonu açanın e-postası ve dili (token'dan, ADR-0072). */
+    static final Contact CONTACT = new Contact("ayse@reservation.test", "tr");
 
     final Bookings bookings = new Bookings();
     final Inventory inventory = new Inventory();
@@ -60,6 +63,7 @@ class BookingServiceTest {
             new BookingExpiryProperties(Duration.ofMinutes(1), Duration.ofMinutes(2));
 
     final FakePayments payments = new FakePayments();
+    final Events events = new Events();
     final Expiries expiries = new Expiries();
     final MovableClock clock = new MovableClock();
     final InMemoryMetricReader reader = InMemoryMetricReader.create();
@@ -68,13 +72,13 @@ class BookingServiceTest {
                     SdkMeterProvider.builder().registerMetricReader(reader).build())
             .build();
     final BookingService service = new BookingService(
-            bookings, inventory, payments, expiries, EXPIRY, clock, new BookingMetrics(openTelemetry));
+            bookings, inventory, payments, expiries, EXPIRY, clock, new BookingMetrics(openTelemetry), events);
 
     @Test
     void aHoldIsBookedAtItsQuote() {
         HoldRef hold = inventory.held(AYSE);
 
-        Placement placement = service.place(hold, AYSE);
+        Placement placement = service.place(hold, AYSE, CONTACT);
 
         assertThat(placement.created()).isTrue();
         assertThat(placement.booking().price()).isEqualTo(PRICE);
@@ -84,12 +88,36 @@ class BookingServiceTest {
         assertThat(inventory.asked).containsExactly(AYSE);
     }
 
+    /** Olay (ADR-0072): açılan rezervasyon bir kez yayınlanır, açılış anıyla ve alıcısıyla; tekrarlanan istek yayınlamaz. */
+    @Test
+    void anOpenedBookingIsPublishedOnce() {
+        HoldRef hold = inventory.held(AYSE);
+        Booking booking = service.place(hold, AYSE, CONTACT).booking();
+
+        service.place(hold, AYSE, CONTACT);
+
+        assertThat(events.published).containsExactly(Map.entry(booking, NOW));
+        assertThat(booking.contact()).isEqualTo(CONTACT);
+    }
+
+    /** Yarışı kaybeden istek kazananı döner ama yayınlamaz: kazanan kendi olayını yayınladı. */
+    @Test
+    void theLoserOfARaceDoesNotPublish() {
+        HoldRef hold = inventory.held(AYSE);
+        bookings.racing = Booking.open(
+                BookingId.newId(NOW.toEpochMilli()), AYSE, CONTACT, hold, inventory.quote(hold, AYSE), NOW);
+
+        service.place(hold, AYSE, CONTACT);
+
+        assertThat(events.published).isEmpty();
+    }
+
     @Test
     void aRepeatedRequestReturnsTheBookingWithoutAskingInventory() {
         HoldRef hold = inventory.held(AYSE);
-        Booking first = service.place(hold, AYSE).booking();
+        Booking first = service.place(hold, AYSE, CONTACT).booking();
 
-        Placement again = service.place(hold, AYSE);
+        Placement again = service.place(hold, AYSE, CONTACT);
 
         assertThat(again).isEqualTo(new Placement(first, false));
         assertThat(inventory.asked).hasSize(1);
@@ -98,10 +126,11 @@ class BookingServiceTest {
     @Test
     void anotherCustomersOrAnotherAddressesBookingIsNotFound() {
         HoldRef hold = inventory.held(AYSE);
-        service.place(hold, AYSE);
+        service.place(hold, AYSE, CONTACT);
 
-        notFound(() -> service.place(hold, JOHN), "BKG-BUS-0001");
-        notFound(() -> service.place(new HoldRef.Slot(UUID.randomUUID(), hold.holdId()), AYSE), "BKG-BUS-0001");
+        notFound(() -> service.place(hold, JOHN, CONTACT), "BKG-BUS-0001");
+        notFound(
+                () -> service.place(new HoldRef.Slot(UUID.randomUUID(), hold.holdId()), AYSE, CONTACT), "BKG-BUS-0001");
         assertThat(inventory.asked).hasSize(1);
     }
 
@@ -109,11 +138,11 @@ class BookingServiceTest {
     @Test
     void theConcurrentWinnerIsReturned() {
         HoldRef hold = inventory.held(AYSE);
-        Booking winner =
-                Booking.open(BookingId.newId(NOW.toEpochMilli()), AYSE, hold, inventory.quote(hold, AYSE), NOW);
+        Booking winner = Booking.open(
+                BookingId.newId(NOW.toEpochMilli()), AYSE, CONTACT, hold, inventory.quote(hold, AYSE), NOW);
         bookings.racing = winner;
 
-        assertThat(service.place(hold, AYSE)).isEqualTo(new Placement(winner, false));
+        assertThat(service.place(hold, AYSE, CONTACT)).isEqualTo(new Placement(winner, false));
         assertThat(bookings.rows).containsOnlyKeys(winner.id());
     }
 
@@ -123,16 +152,17 @@ class BookingServiceTest {
         bookings.racing = Booking.open(
                 BookingId.newId(NOW.toEpochMilli()),
                 JOHN,
+                Contact.NONE,
                 hold,
                 new HoldQuote(hold.holdId(), JOHN, ORHAN, PRICE, NOW.plus(Duration.ofMinutes(10))),
                 NOW);
 
-        notFound(() -> service.place(hold, AYSE), "BKG-BUS-0001");
+        notFound(() -> service.place(hold, AYSE, CONTACT), "BKG-BUS-0001");
     }
 
     @Test
     void aCustomerGetsOnlyTheirOwnBooking() {
-        Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
+        Booking booking = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
 
         assertThat(service.get(booking.id(), AYSE)).isEqualTo(booking);
         notFound(() -> service.get(booking.id(), JOHN), "BKG-BUS-0003");
@@ -143,10 +173,10 @@ class BookingServiceTest {
     void theListIsPagedWithACursor() {
         List<Booking> placed = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
-            placed.add(service.place(inventory.held(AYSE), AYSE).booking());
+            placed.add(service.place(inventory.held(AYSE), AYSE, CONTACT).booking());
         }
         placed.sort(Comparator.comparing(booking -> booking.id().value()));
-        service.place(inventory.held(JOHN), JOHN);
+        service.place(inventory.held(JOHN), JOHN, CONTACT);
 
         BookingPage first = service.list(null, 2, AYSE);
         assertThat(first.items()).containsExactlyElementsOf(placed.subList(0, 2));
@@ -160,7 +190,8 @@ class BookingServiceTest {
     @Nested
     class Pay {
 
-        final Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
+        final Booking booking =
+                service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
 
         Booking pay(String key) {
             return service.pay(booking.id(), AYSE, "card", key);
@@ -178,6 +209,8 @@ class BookingServiceTest {
             assertThat(payments.chargedProviders).containsExactly(ORHAN);
             assertThat(inventory.sold).containsExactly(booking.hold().holdId());
             assertThat(payments.refunded).isEmpty();
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
+            assertThat(events.published.getLast()).isEqualTo(Map.entry(paid, NOW));
         }
 
         /** payment'a giden anahtar: aynı istek aynı anahtar, başka rezervasyon ya da istek başka anahtar. */
@@ -204,6 +237,7 @@ class BookingServiceTest {
             });
             assertThat(bookings.findById(booking.id())).contains(booking);
             assertThat(inventory.sold).isEmpty();
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
         }
 
         /** Para alındı ama inventory satmadı: para hemen iade edilir, rezervasyon FAILED. */
@@ -217,6 +251,7 @@ class BookingServiceTest {
             assertThat(failed.paymentId()).isEqualTo(payments.lastPayment);
             assertThat(payments.refunded).containsExactly(payments.lastPayment);
             assertThat(bookings.findById(booking.id())).contains(failed);
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.FAILED);
         }
 
         /** inventory'ye ulaşılamadı: hiçbir şey yazılmaz, iade de yapılmaz; aynı anahtarla yeniden denenir. */
@@ -263,6 +298,8 @@ class BookingServiceTest {
             assertThat(paid.status()).isEqualTo(BookingStatus.FAILED);
             assertThat(bookings.findById(booking.id())).contains(paid);
             assertThat(paid.paymentId()).isEqualTo(payments.lastPayment);
+            // Yazamayan yayınlamaz: olayı yazan istek yayınladı.
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
         }
     }
 
@@ -270,7 +307,8 @@ class BookingServiceTest {
     @Nested
     class Expire {
 
-        final Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
+        final Booking booking =
+                service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
         final Instant due = booking.expiresAt().plus(EXPIRY.grace());
 
         Booking stored() {
@@ -282,7 +320,7 @@ class BookingServiceTest {
         void placingABookingSchedulesItsExpiry() {
             assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due));
 
-            service.place(booking.hold(), AYSE);
+            service.place(booking.hold(), AYSE, CONTACT);
 
             assertThat(expiries.scheduled).hasSize(1);
         }
@@ -305,6 +343,8 @@ class BookingServiceTest {
             assertThat(stored().paymentId()).isNull();
             assertThat(inventory.sold).isEmpty();
             assertThat(payments.refunded).isEmpty();
+            assertThat(events.published.getLast()).isEqualTo(Map.entry(stored(), due));
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED);
         }
 
         /** Tetik erken çalıştı (düğümün saati): rezervasyon kapanmaz, tetik zamanına taşınır. */
@@ -331,6 +371,7 @@ class BookingServiceTest {
 
             assertThat(stored()).isEqualTo(paid);
             assertThat(payments.activeAsked).isEmpty();
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
         }
 
         @Test
@@ -354,6 +395,7 @@ class BookingServiceTest {
             assertThat(stored().status()).isEqualTo(BookingStatus.CONFIRMED);
             assertThat(stored().paymentId()).isEqualTo(payment);
             assertThat(inventory.sold).containsExactly(booking.hold().holdId());
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
         }
 
         /** Tutma bu arada düştü: inventory satamaz, para iade edilir, FAILED. */
@@ -381,6 +423,7 @@ class BookingServiceTest {
 
             assertThat(stored()).isEqualTo(booking);
             assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due.plus(EXPIRY.retry())));
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
         }
 
         @Test
@@ -477,38 +520,6 @@ class BookingServiceTest {
                     .limit(limit)
                     .toList();
         }
-
-        @Override
-        public List<Booking> findWithoutProvider(@Nullable BookingId after, int limit) {
-            return rows.values().stream()
-                    .filter(booking -> booking.providerId() == null)
-                    .filter(booking -> booking.status() != BookingStatus.PENDING_PAYMENT)
-                    .filter(booking -> after == null || booking.id().value().compareTo(after.value()) > 0)
-                    .sorted(Comparator.comparing(booking -> booking.id().value()))
-                    .limit(limit)
-                    .toList();
-        }
-
-        @Override
-        public boolean assignProvider(BookingId id, UUID providerId) {
-            Booking current = rows.get(id);
-            if (current == null || current.providerId() != null) {
-                return false;
-            }
-            rows.put(
-                    id,
-                    new Booking(
-                            id,
-                            current.customerId(),
-                            providerId,
-                            current.hold(),
-                            current.price(),
-                            current.status(),
-                            current.expiresAt(),
-                            current.createdAt(),
-                            current.paymentId()));
-            return true;
-        }
     }
 
     /** Sahte inventory: tuttuğu tutmalar için teklif verir, kimin adına sorulduğunu yazar. */
@@ -517,10 +528,6 @@ class BookingServiceTest {
         final Map<UUID, UUID> holders = new LinkedHashMap<>();
         final List<UUID> asked = new ArrayList<>();
         final List<UUID> sold = new ArrayList<>();
-        /** Etkinliğin ya da kaynağın sağlayıcısı (ADR-0057); yoksa "yok". */
-        final Map<UUID, UUID> providers = new LinkedHashMap<>();
-        /** {@link #providerOf} ile sorulan yerler; backfill paralel sorar (ADR-0065), liste thread-güvenli. */
-        final List<UUID> placesAsked = new CopyOnWriteArrayList<>();
 
         @Nullable
         Supplier<BusinessException> rejectSale;
@@ -555,21 +562,6 @@ class BookingServiceTest {
             }
             sold.add(hold.holdId());
         }
-
-        @Override
-        public Optional<UUID> providerOf(HoldRef hold) {
-            UUID place = switch (hold) {
-                case HoldRef.Slot slot -> slot.eventId();
-                case HoldRef.Quantity quantity -> quantity.eventId();
-                case HoldRef.Range range -> range.resourceId();
-            };
-            placesAsked.add(place);
-            ApiCallException down = unreachable;
-            if (down != null) {
-                throw down;
-            }
-            return Optional.ofNullable(providers.get(place));
-        }
     }
 
     /** Sahte payment: anahtarları ve çağrıları yazar; {@link #decline} doluysa reddeder. */
@@ -581,10 +573,8 @@ class BookingServiceTest {
         final Map<String, UUID> byKey = new LinkedHashMap<>();
         final Map<BookingId, ActivePayment> active = new LinkedHashMap<>();
         final List<BookingId> activeAsked = new ArrayList<>();
-        /** Ödemesine sağlayıcı yazılan rezervasyonlar (ADR-0057). */
-        final Map<BookingId, UUID> assigned = new LinkedHashMap<>();
         /** Ödeme isteğindeki sağlayıcılar. */
-        final List<@Nullable UUID> chargedProviders = new ArrayList<>();
+        final List<UUID> chargedProviders = new ArrayList<>();
 
         @Nullable
         ApiCallException unreachable;
@@ -622,14 +612,20 @@ class BookingServiceTest {
             }
             return Optional.ofNullable(active.get(booking));
         }
+    }
+
+    /** Yayınlanan olaylar (ADR-0072): rezervasyonun durumu ve anı, sırayla. */
+    static class Events implements BookingEvents {
+
+        final List<Map.Entry<Booking, Instant>> published = new ArrayList<>();
 
         @Override
-        public void assignProvider(BookingId booking, UUID providerId) {
-            ApiCallException down = unreachable;
-            if (down != null) {
-                throw down;
-            }
-            assigned.putIfAbsent(booking, providerId);
+        public void publish(Booking booking, Instant occurredAt) {
+            published.add(Map.entry(booking, occurredAt));
+        }
+
+        List<BookingStatus> statuses() {
+            return published.stream().map(event -> event.getKey().status()).toList();
         }
     }
 
@@ -676,13 +672,13 @@ class BookingServiceTest {
     void bookingsAreCountedByKindAndStatus() {
         HoldRef hold = inventory.held(AYSE);
         String kind = hold.kind().name().toLowerCase(Locale.ROOT);
-        Booking paid = service.place(hold, AYSE).booking();
-        service.place(hold, AYSE);
+        Booking paid = service.place(hold, AYSE, CONTACT).booking();
+        service.place(hold, AYSE, CONTACT);
         service.pay(paid.id(), AYSE, "card", "k1");
-        Booking failing = service.place(inventory.held(AYSE), AYSE).booking();
+        Booking failing = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
         inventory.rejectSale = () -> Booking.holdNotFound(failing.hold());
         assertThat(service.pay(failing.id(), AYSE, "card", "k2").status()).isEqualTo(BookingStatus.FAILED);
-        Booking expiring = service.place(inventory.held(AYSE), AYSE).booking();
+        Booking expiring = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
         clock.now = expiring.expiresAt().plus(EXPIRY.grace());
         service.expire(expiring.id());
 

@@ -4,6 +4,7 @@ import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -39,7 +40,7 @@ class JdbcBookingRepository implements BookingRepository {
 
     private static final String COLUMNS = """
             id, customer_id, provider_id, kind, hold_id, event_id, section, resource_id, price_amount, price_currency,
-            status, expires_at, created_at, payment_id""";
+            status, expires_at, created_at, payment_id, contact_email, contact_locale""";
 
     /** Tutmanın rezervasyonu: kimlik koruma tablosundan, rezervasyon kimlikle (tek partition). */
     static final String FIND_BY_HOLD = "select " + COLUMNS
@@ -52,16 +53,6 @@ class JdbcBookingRepository implements BookingRepository {
     /** Müşterinin sonraki sayfası: imleçten sonra. */
     static final String LIST_AFTER = "select " + COLUMNS
             + " from booking where customer_id = :customer and id > :after order by id limit :limit";
-
-    /**
-     * Sağlayıcısı yazılmamış, kapanmış rezervasyonlar (ADR-0057). Ödeme bekleyen beklenir: yeni bir ödemesi açılabilir.
-     */
-    static final String WITHOUT_PROVIDER = "select " + COLUMNS
-            + " from booking where provider_id is null and status <> 'PENDING_PAYMENT' and id > :after"
-            + " order by id limit :limit";
-
-    /** En küçük UUID: ilk sayfanın imleci, her UUIDv7 ondan büyük. */
-    private static final UUID FIRST = new UUID(0, 0);
 
     private final JdbcClient jdbc;
 
@@ -82,9 +73,10 @@ class JdbcBookingRepository implements BookingRepository {
                             returning booking_id)
                         insert into booking (""" + COLUMNS + """
                         )
-                        select booking_id, :customer, cast(:provider as uuid), :kind, :hold, cast(:event as uuid),
+                        select booking_id, :customer, :provider, :kind, :hold, cast(:event as uuid),
                                cast(:section as varchar), cast(:resource as uuid), :amount, :currency, :status,
-                               :expiresAt, :createdAt, cast(:payment as uuid)
+                               :expiresAt, :createdAt, cast(:payment as uuid), cast(:email as varchar),
+                               cast(:locale as varchar)
                           from claimed""")
                         .param("id", booking.id().value())
                         .param("customer", booking.customerId())
@@ -100,6 +92,8 @@ class JdbcBookingRepository implements BookingRepository {
                         .param("expiresAt", utc(booking.expiresAt()))
                         .param("createdAt", utc(booking.createdAt()))
                         .param("payment", booking.paymentId())
+                        .param("email", booking.contact().email())
+                        .param("locale", booking.contact().locale())
                         .update()
                 == 1;
     }
@@ -146,24 +140,6 @@ class JdbcBookingRepository implements BookingRepository {
                 .list();
     }
 
-    @Override
-    public List<Booking> findWithoutProvider(@Nullable BookingId after, int limit) {
-        return jdbc.sql(WITHOUT_PROVIDER)
-                .param("after", after == null ? FIRST : after.value())
-                .param("limit", limit)
-                .query(JdbcBookingRepository::booking)
-                .list();
-    }
-
-    @Override
-    public boolean assignProvider(BookingId id, UUID providerId) {
-        return jdbc.sql("update booking set provider_id = :provider where id = :id and provider_id is null")
-                        .param("provider", providerId)
-                        .param("id", id.value())
-                        .update()
-                == 1;
-    }
-
     private static @Nullable UUID eventId(HoldRef hold) {
         return switch (hold) {
             case HoldRef.Slot slot -> slot.eventId();
@@ -185,7 +161,7 @@ class JdbcBookingRepository implements BookingRepository {
         return new Booking(
                 new BookingId(Objects.requireNonNull(rs.getObject("id", UUID.class))),
                 Objects.requireNonNull(rs.getObject("customer_id", UUID.class)),
-                rs.getObject("provider_id", UUID.class),
+                Objects.requireNonNull(rs.getObject("provider_id", UUID.class)),
                 HoldRef.of(
                         HoldKind.valueOf(Objects.requireNonNull(rs.getString("kind"))),
                         holdId,
@@ -198,7 +174,8 @@ class JdbcBookingRepository implements BookingRepository {
                 BookingStatus.valueOf(Objects.requireNonNull(rs.getString("status"))),
                 instant(rs, "expires_at"),
                 instant(rs, "created_at"),
-                rs.getObject("payment_id", UUID.class));
+                rs.getObject("payment_id", UUID.class),
+                new Contact(rs.getString("contact_email"), rs.getString("contact_locale")));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

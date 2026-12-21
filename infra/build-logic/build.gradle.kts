@@ -26,4 +26,5 @@ dependencies {
     implementation(libs.pitest.gradle.plugin)
     implementation(libs.gatling.gradle.plugin)
     implementation(libs.stubborn.contract.gradle.plugin)
+    implementation(libs.avro.compiler)
 }

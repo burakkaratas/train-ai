@@ -15,40 +15,44 @@ import org.jspecify.annotations.Nullable;
  * bir rezervasyonu olur; tekrarlanan istek aynı rezervasyonu bulur.
  *
  * @param customerId rezervasyonu yapan ve tutmayı yapan kullanıcı (token'daki {@code sub})
- * @param providerId satan sağlayıcı (ADR-0057), inventory'nin teklifinden: raporlamanın güvenlik anahtarı. Yalnızca
- *     step-05.15'ten önce açılmış (ya da teklifi sağlayıcısız eski bir inventory'den gelmiş) ve henüz doldurulmamış
- *     rezervasyonda boş ({@code ProviderBackfill})
+ * @param providerId satan sağlayıcı (ADR-0057), inventory'nin teklifinden: raporlamanın güvenlik anahtarı. Her
+ *     rezervasyonda var (step-08.2'nin daraltması, V6)
  * @param price inventory'nin teklifindeki fiyat; satış da aynı fiyatı yazar
  * @param expiresAt tutmanın bitişi; ödeme bu ana kadar
  * @param paymentId payment-service'teki ödeme: rezervasyon ödendiyse ({@code CONFIRMED}) ya da ödenip satılamadıysa
  *     ({@code FAILED})
+ * @param contact bildirimin alıcısı (ADR-0072): rezervasyonu açan kullanıcının e-postası ve dili
  */
 public record Booking(
         BookingId id,
         UUID customerId,
-        @Nullable UUID providerId,
+        UUID providerId,
         HoldRef hold,
         Money price,
         BookingStatus status,
         Instant expiresAt,
         Instant createdAt,
-        @Nullable UUID paymentId) {
+        @Nullable UUID paymentId,
+        Contact contact) {
 
     public Booking {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(customerId, "customerId");
+        Objects.requireNonNull(providerId, "providerId");
         Objects.requireNonNull(hold, "hold");
         Objects.requireNonNull(price, "price");
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(expiresAt, "expiresAt");
         Objects.requireNonNull(createdAt, "createdAt");
+        Objects.requireNonNull(contact, "contact");
     }
 
     /**
      * Teklifle açılan rezervasyon. Teklif başka bir tutmanın ya da başka bir müşterinin olamaz (inventory denetler);
      * yine de olursa "tutma yok": başkasının tutmasına rezervasyon açılmaz.
      */
-    public static Booking open(BookingId id, UUID customerId, HoldRef hold, HoldQuote quote, Instant now) {
+    public static Booking open(
+            BookingId id, UUID customerId, Contact contact, HoldRef hold, HoldQuote quote, Instant now) {
         if (!quote.holdId().equals(hold.holdId()) || !quote.holderId().equals(customerId)) {
             throw holdNotFound(hold);
         }
@@ -61,7 +65,8 @@ public record Booking(
                 BookingStatus.PENDING_PAYMENT,
                 quote.expiresAt(),
                 now.truncatedTo(ChronoUnit.MICROS),
-                null);
+                null,
+                contact);
     }
 
     /**
@@ -95,7 +100,8 @@ public record Booking(
             // Use case yalnızca ödeme bekleyen rezervasyonla çağırır: buraya gelmek bir programlama hatası.
             throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
         }
-        return new Booking(id, customerId, providerId, hold, price, BookingStatus.EXPIRED, expiresAt, createdAt, null);
+        return new Booking(
+                id, customerId, providerId, hold, price, BookingStatus.EXPIRED, expiresAt, createdAt, null, contact);
     }
 
     /** Para alındı, inventory sattı. */
@@ -110,7 +116,7 @@ public record Booking(
 
     private Booking paid(BookingStatus next, UUID payment) {
         Objects.requireNonNull(payment, "payment");
-        return new Booking(id, customerId, providerId, hold, price, next, expiresAt, createdAt, payment);
+        return new Booking(id, customerId, providerId, hold, price, next, expiresAt, createdAt, payment, contact);
     }
 
     /** Bu müşterinin bu tutma için açtığı rezervasyon mu: tekrarlanan istek ancak öyleyse aynı rezervasyonu alır. */

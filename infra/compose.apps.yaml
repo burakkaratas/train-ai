@@ -45,6 +45,9 @@ x-environment: &environment
   RESERVATION_KEYCLOAK_INTERNALURI: http://keycloak:8080/realms/reservation
   SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/reservation
   SPRING_DATA_REDIS_HOST: redis
+  # Olaylar (ADR-0072): compose ağındaki dinleyici.
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+  SPRING_KAFKA_PROPERTIES_APICURIO_REGISTRY_URL: http://registry:8080/apis/registry/v3
   # İzler Collector'a (ADR-0056, ADR-0061); Spring Boot adrese /v1/traces ekler. test profili her isteği örnekler.
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
   # Profiller (ADR-0063): Pyroscope Java SDK'sı doğrudan LGTM'deki Pyroscope'a iter (Collector'dan geçmez); adres yoksa kapalı.
@@ -63,6 +66,10 @@ x-depends-on: &depends-on
   redis:
     condition: service_healthy
   keycloak:
+    condition: service_healthy
+  kafka:
+    condition: service_healthy
+  registry:
     condition: service_healthy
 
 services:
@@ -119,7 +126,12 @@ services:
       SPRING_FLYWAY_PASSWORD: ${NOTIFICATION_OWNER_DB_PASSWORD:-notification_owner}
       SPRING_DATA_REDIS_PASSWORD: ${NOTIFICATION_REDIS_PASSWORD:-notification}
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET:-notification-service}
-    depends_on: *depends-on
+      # Bildirim e-postaları Mailpit'e (ADR-0072).
+      SPRING_MAIL_HOST: mailpit
+    depends_on:
+      <<: *depends-on
+      mailpit:
+        condition: service_healthy
 
   api-gateway:
     <<: *service
