@@ -1,6 +1,7 @@
 package com.reservation.platform.contract;
 
 import com.reservation.platform.client.ReservationServiceClientAutoConfiguration;
+import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -41,6 +42,7 @@ public @interface ServiceClientContractTest {
         RestClientAutoConfiguration.class,
         HttpServiceClientPropertiesAutoConfiguration.class,
         HttpServiceClientAutoConfiguration.class,
+        ReservationResilienceAutoConfiguration.class,
         ReservationServiceClientAutoConfiguration.class
     })
     class Slice {}

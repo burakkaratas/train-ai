@@ -122,3 +122,9 @@ Ayrıntı ve tablolar [ADR-0070 Ölçüm](../adr/0070-redis-devre-kesici.md#öl�
    bilgisayarda 500 bağlantı birden açılıyor); karşılaştırılan Redis kapalı koşularında hata yok.
 5. **`jq` çıktısı `\r` taşıyor.** Git Bash'te `jq -r` satır sonuna `\r` ekledi; slot kimliği bozuk gitti, ilk koşu
    400 `PLT-VAL-0002` aldı. `| tr -d '\r'` ile düzeldi.
+6. **Dar bağlamlar yeni bean'i bilmez.** Devre kaydı (`ReservationCircuitBreakers`) ayrı bir otomatik yapılandırmaya
+   taşınınca, otomatik yapılandırmaları elle seçen iki bağlam kırıldı: `RedisNamespaceTest`
+   (`ApplicationContextRunner`) ve booking'in sözleşme testlerinin dilimi (`@ServiceClientContractTest`, CI'da
+   `UnsatisfiedDependencyException`). İkisine de `ReservationResilienceAutoConfiguration` eklendi. Ders: otomatik
+   yapılandırma bölününce `@ImportAutoConfiguration` ve `AutoConfigurations.of` kullanan yerleri tara; hedefli testler
+   bunu göstermez, modülün tam `test` ve `contractTest` görevi gösterir.
