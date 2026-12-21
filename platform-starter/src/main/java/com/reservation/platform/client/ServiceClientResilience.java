@@ -43,8 +43,8 @@ public final class ServiceClientResilience {
     private final CircuitBreakerRegistry breakers;
     private final RetryPolicy retryPolicy;
     private final RetryListener retryListener;
-    private final LongCounter transitions;
-    private final LongCounter rejected;
+    private final LongCounter transitionCounter;
+    private final LongCounter rejectedCounter;
 
     public ServiceClientResilience(ServiceClientResilienceProperties properties, OpenTelemetry openTelemetry) {
         Meter meter = openTelemetry.getMeter(ServiceClientResilience.class.getPackageName());
@@ -52,11 +52,11 @@ public final class ServiceClientResilience {
                 .setDescription("Servisler arası çağrının yeniden denemeleri")
                 .setUnit("{retry}")
                 .build();
-        this.transitions = meter.counterBuilder(TRANSITIONS)
+        this.transitionCounter = meter.counterBuilder(TRANSITIONS)
                 .setDescription("Devre kesicinin durum geçişleri; state geçilen durum")
                 .setUnit("{transition}")
                 .build();
-        this.rejected = meter.counterBuilder(REJECTED)
+        this.rejectedCounter = meter.counterBuilder(REJECTED)
                 .setDescription("Devre açıkken denenmeden reddedilen çağrılar")
                 .setUnit("{call}")
                 .build();
@@ -69,7 +69,7 @@ public final class ServiceClientResilience {
                         "{} yeniden deneniyor ({}. yeniden deneme): {}",
                         retryable.getName(),
                         state.getRetryCount(),
-                        last == null ? "?" : last.getMessage());
+                        last.getMessage());
                 retries.add(1, Attributes.of(SERVICE, retryable.getName()));
             }
         };
@@ -155,8 +155,8 @@ public final class ServiceClientResilience {
                     } else {
                         log.info("{} devresi {} durumuna geçti", service, state);
                     }
-                    transitions.add(1, Attributes.of(SERVICE, service, STATE, state));
+                    transitionCounter.add(1, Attributes.of(SERVICE, service, STATE, state));
                 })
-                .onCallNotPermitted(event -> rejected.add(1, Attributes.of(SERVICE, service)));
+                .onCallNotPermitted(event -> rejectedCounter.add(1, Attributes.of(SERVICE, service)));
     }
 }
