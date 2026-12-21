@@ -144,6 +144,8 @@ fark (p99 6,4 s'ye karşı 3,3 s) ortamın ve GC'nin etkisidir. "Connection refu
 500 eşzamanlı bağlantıdaki gürültüsüdür (ADR-0064'te de 253). Yan bulgu: pod'lar 768Mi'de bayraksız Serial GC ile
 açılıyordu (JVM'in "server-class machine" eşiği 2 işlemci ve 1792 MB); GC seçimi step-06.9'un konusu oldu (ADR-0066).
 
+CI (5205979) yeşil: build matrisi, imajlar, compose ve kind smoke önizleme bayrağıyla geçti; ADR-0065 kabul edildi.
+
 ## Kır ve gör
 
 1. **Önizleme bayrağı olmadan derleme.** build-logic'ten `--enable-preview` kaldırıldı (`-Xlint:all` kaldı), platform-starter derlendi: dokuz hata,

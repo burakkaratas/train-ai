@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-20
 decision-makers: [proje ekibi]
 ---
@@ -162,6 +162,9 @@ miras kalır, filtre bitince bağ çözülür; MDC alt görevde yok), `BookingSe
 `VirtualThreadPinningIT` (JFR `jdk.VirtualThreadPinned`: 40 paralel tutmada 20 ms üstü pinning yok). İlk build'de Spotless
 `VirtualThreadPinningIT`'in biçimini reddetti (`spotlessApply` ile düzeltildi). Gatling ve GC gözlemi
 [step-06.8](../steps/step-06.8.md) Ölçüm bölümünde.
+
+CI (5205979) yeşil: sonar kalite kapısı, yedi Gradle build'i (Error Prone, ArchUnit, JaCoCo, PIT önizleme bayrağıyla), beş imaj
+(`JAVA_TOOL_OPTIONS`'ta `--enable-preview`), compose smoke, Helm/Trivy, Terraform ve kind smoke.
 
 ## Seçeneklerin Artıları ve Eksileri
 
