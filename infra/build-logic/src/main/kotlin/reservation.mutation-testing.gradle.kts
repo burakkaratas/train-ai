@@ -42,6 +42,8 @@ pitest {
 // provider: "mockitoAgent" configuration'ı reservation.java-conventions bu eklentiden sonra oluşturur.
 pitest {
     jvmArgs.add(provider { "-javaagent:${configurations.getByName("mockitoAgent").asPath}" })
+    // ADR-0065: minion'lar önizlemeyle derlenmiş sınıfları yükler.
+    jvmArgs.add("--enable-preview")
 }
 
 tasks.named("check") {

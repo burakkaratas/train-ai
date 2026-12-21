@@ -45,7 +45,7 @@ tasks.named<BootBuildImage>("bootBuildImage") {
             // System::load ile yükler (ADR-0063); JEP 472 bunu uyarıyla karşılıyor, ilerde hata: yerel erişim açıkça verilir.
             "BPE_DELIM_JAVA_TOOL_OPTIONS" to " ",
             "BPE_APPEND_JAVA_TOOL_OPTIONS" to
-                "-XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED -XX:ReservedCodeCacheSize=96M",
+                "-XX:+UseCompactObjectHeaders --enable-native-access=ALL-UNNAMED -XX:ReservedCodeCacheSize=96M --enable-preview",
         ),
     )
 }

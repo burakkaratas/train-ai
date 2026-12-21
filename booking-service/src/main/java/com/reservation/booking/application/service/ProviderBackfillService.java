@@ -8,11 +8,19 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.platform.error.ApiCallException;
+import com.reservation.platform.error.PlatformErrorCodes;
+import com.reservation.platform.error.SystemException;
+import io.opentelemetry.context.Context;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.StructuredTaskScope;
+import java.util.concurrent.StructuredTaskScope.Joiner;
+import java.util.stream.Gatherers;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +47,9 @@ class ProviderBackfillService implements ProviderBackfill {
 
     /** Bir sorguda okunan rezervasyon. */
     static final int PAGE = 100;
+
+    /** Aynı anda inventory'ye sorulan yer sayısı (bir kapsamın alt görevleri). */
+    static final int LOOKUPS = 8;
 
     private static final Logger LOG = LoggerFactory.getLogger(ProviderBackfillService.class);
 
@@ -74,6 +85,7 @@ class ProviderBackfillService implements ProviderBackfill {
         try {
             do {
                 page = bookings.findWithoutProvider(after, PAGE);
+                askProviders(page, providers);
                 for (Booking booking : page) {
                     if (fill(booking, providers)) {
                         filled++;
@@ -88,9 +100,58 @@ class ProviderBackfillService implements ProviderBackfill {
                     "Sağlayıcı doldurma yarıda kaldı ({}): {} rezervasyon yazıldı, kalanı sonraki turda",
                     unreachable.code(),
                     filled);
+        } catch (InterruptedException interrupted) {
+            // İş kapanırken (Quartz scheduler durur) kesildi: bayrak geri konur, kalanlar sonraki turda.
+            Thread.currentThread().interrupt();
+            LOG.warn("Sağlayıcı doldurma kesildi: {} rezervasyon yazıldı, kalanı sonraki turda", filled);
         }
         return filled;
     }
+
+    /**
+     * Sayfadaki henüz sorulmamış yerler inventory'ye paralel sorulur (ADR-0065). Yerler {@value #LOOKUPS}'lik pencerelere
+     * bölünür (Stream Gatherers, JEP 485: {@code windowFixed}); her pencere bir {@link StructuredTaskScope} (Structured
+     * Concurrency, JEP 505): her yer bir alt görev, kapsam hepsini bekler. {@code allSuccessfulOrThrow}: bir soru düşünce
+     * (inventory'ye ulaşılamıyor) penceredeki kardeşler iptal edilir (kesilir) ve kapsam o hatayla kapanır; tur, eskiden
+     * sıralı sorarken olduğu gibi yarıda kalır, ama takılan bir kardeşin zaman aşımı beklenmez. Pencere, aynı anda açılan
+     * bağlantıyı sınırlar: 100 rezervasyonluk sayfa inventory'ye 100 istek birden atmaz.
+     *
+     * <p>Alt görevler iş parçacığına bağlı bağlamı ({@code ThreadLocal}: OpenTelemetry {@code Context}, MDC) miras
+     * almaz; iz bağlamı açıkça sarılır ki inventory'ye giden istekler işin izinde kalsın. Scoped Value'lar miras kalır
+     * (JEP 506), burada bağlı değer yok.
+     */
+    private void askProviders(List<Booking> page, Map<Place, Optional<UUID>> providers) throws InterruptedException {
+        Map<Place, HoldRef> unknown = new LinkedHashMap<>();
+        for (Booking booking : page) {
+            Place place = Place.of(booking.hold());
+            if (!providers.containsKey(place)) {
+                unknown.putIfAbsent(place, booking.hold());
+            }
+        }
+        Context trace = Context.current();
+        for (List<Map.Entry<Place, HoldRef>> window : unknown.entrySet().stream()
+                .gather(Gatherers.windowFixed(LOOKUPS))
+                .toList()) {
+            try (var scope = StructuredTaskScope.open(Joiner.<Lookup>allSuccessfulOrThrow())) {
+                for (Map.Entry<Place, HoldRef> entry : window) {
+                    scope.fork(trace.wrap(() -> new Lookup(entry.getKey(), inventory.providerOf(entry.getValue()))));
+                }
+                scope.join()
+                        .forEach(subtask -> providers.put(
+                                subtask.get().place(), subtask.get().provider()));
+            } catch (StructuredTaskScope.FailedException failed) {
+                // Alt görevin hatası kapsamın hatasına sarılır; çağırana alt görevinki (ApiCallException) gider.
+                Throwable cause = Objects.requireNonNullElse(failed.getCause(), failed);
+                throw switch (cause) {
+                    case RuntimeException runtime -> runtime;
+                    case Throwable checked -> new SystemException(PlatformErrorCodes.UNEXPECTED, checked);
+                };
+            }
+        }
+    }
+
+    /** Bir yerin sağlayıcısı; yer inventory'de yoksa boş. */
+    private record Lookup(Place place, Optional<UUID> provider) {}
 
     private boolean fill(Booking booking, Map<Place, Optional<UUID>> providers) {
         Place place = Place.of(booking.hold());

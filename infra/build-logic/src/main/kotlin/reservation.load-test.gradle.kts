@@ -41,6 +41,11 @@ dependencies {
     gatlingImplementation(library("jspecify"))
 }
 
+// ADR-0065: java-conventions bu projede yok (Spring BOM'u, test süitleri); derleyici bayrakları onunla aynı.
+tasks.withType<JavaCompile>().configureEach {
+    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all,-preview", "--enable-preview"))
+}
+
 gatling {
     // Eklentinin varsayılanları (yazılınca yerine geçer) ve konsolun kodlaması: Windows konsolunda istek adlarındaki Türkçe
     // harfler "?" olarak çıkıyordu (Java 18+ dosyalar için UTF-8 kullanır, konsol için sistemin kod sayfasını).
@@ -54,6 +59,8 @@ gatling {
         "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED",
         "-Dstdout.encoding=UTF-8",
         "-Dstderr.encoding=UTF-8",
+        // ADR-0065: simülasyonlar da önizlemeyle derlenir (aşağıda), çalıştıran JVM'de de bayrak gerekir.
+        "--enable-preview",
     )
     systemProperties = providers.gradlePropertiesPrefixedBy("loadtest.").get()
 }

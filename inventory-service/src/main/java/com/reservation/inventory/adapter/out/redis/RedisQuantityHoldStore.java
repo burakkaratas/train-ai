@@ -5,6 +5,8 @@ import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.QuantityHold;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.platform.error.PlatformErrorCodes;
+import com.reservation.platform.error.SystemException;
 import com.reservation.platform.redis.RedisNamespace;
 import java.time.Clock;
 import java.time.Duration;
@@ -136,7 +138,14 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
             return new Unavailable();
         }
         long outcome = Objects.requireNonNull(result, "script result");
-        return outcome < 0 ? new Held() : new Full((int) outcome);
+        // Pattern'lerde ilkel tipler (JEP 507, önizleme; ADR-0065): betik ya eksi bir sayı (tutuldu) ya da boş yer
+        // sayısını döner. `case int available` yalnızca int'e kayıpsız sığan değere uyar; eski `(int) outcome`
+        // daraltması taşan değeri sessizce keserdi. Son dal kalan her long: sayaç bozulmuş demektir.
+        return switch (outcome) {
+            case long held when held < 0 -> new Held();
+            case int available -> new Full(available);
+            case long corrupt -> throw new SystemException(PlatformErrorCodes.UNEXPECTED, null, corrupt);
+        };
     }
 
     @Override

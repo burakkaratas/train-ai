@@ -5,6 +5,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -41,8 +43,40 @@ public final class UserLogContextFilter extends OncePerRequestFilter {
         String subject = jwt.getToken().getSubject();
         // Erişim satırı (AccessLogFilter) istek bitince, MDC temizlendikten sonra okur (ADR-0060).
         request.setAttribute(ReservationRequestAttributes.USER_ID, subject);
+        // MDC log satırı için (ThreadLocal, Logback okur); Scoped Value (JEP 506) isteğin alt görevleri için
+        // (RequestScope, ADR-0065). İkisi de zincirin dönüşünde kalkar.
         try (MDC.MDCCloseable _ = MDC.putCloseable(USER_ID, subject)) {
-            chain.doFilter(request, response);
+            runAs(subject, request, response, chain);
+        }
+    }
+
+    /**
+     * Zinciri kullanıcı bağlıyken çalıştırır. {@code ScopedValue.where(...).call(op)} tek bir checked exception tipi
+     * taşır; {@code doFilter} iki tane atar ({@code ServletException}, {@code IOException}) ve ortak üst tipleri
+     * {@code Exception} filtrenin imzasına sığmaz. Bu yüzden {@code run} ve zincirin hatası tipi korunarak dışarı
+     * taşınır; yeni bir exception yaratılmaz (ADR-0016). {@code RuntimeException} zaten olduğu gibi geçer.
+     */
+    private static void runAs(
+            String subject, HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        var servletFailure = new AtomicReference<@Nullable ServletException>();
+        var ioFailure = new AtomicReference<@Nullable IOException>();
+        ScopedValue.where(RequestScope.USER_ID, subject).run(() -> {
+            try {
+                chain.doFilter(request, response);
+            } catch (ServletException e) {
+                servletFailure.set(e);
+            } catch (IOException e) {
+                ioFailure.set(e);
+            }
+        });
+        ServletException servlet = servletFailure.get();
+        if (servlet != null) {
+            throw servlet;
+        }
+        IOException io = ioFailure.get();
+        if (io != null) {
+            throw io;
         }
     }
 }

@@ -3,8 +3,8 @@ package com.reservation.platform.tracing;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.instrumentation.jdbc.datasource.JdbcTelemetry;
 import io.opentelemetry.instrumentation.jdbc.datasource.OpenTelemetryDataSource;
+import java.util.function.Supplier;
 import javax.sql.DataSource;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 
@@ -19,31 +19,26 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
  */
 final class TracingDataSourceBeanPostProcessor implements BeanPostProcessor {
 
-    private final ObjectProvider<OpenTelemetry> openTelemetry;
-    private volatile @Nullable JdbcTelemetry telemetry;
+    /**
+     * Stable Value (JEP 502, önizleme; ADR-0065): ilk {@code get}'te bir kez kurulur, sonra sabittir. Eskiden
+     * {@code volatile} alan ve "null ise kur" dalıydı; iki {@code DataSource} aynı anda gelse iki kez kurulabilirdi. Stable
+     * supplier bunu tek seferlik ve thread-güvenli yapar; JIT de değeri sabit olarak katlayabilir.
+     */
+    private final Supplier<JdbcTelemetry> telemetry;
 
     TracingDataSourceBeanPostProcessor(ObjectProvider<OpenTelemetry> openTelemetry) {
-        this.openTelemetry = openTelemetry;
+        this.telemetry = StableValue.supplier(() -> JdbcTelemetry.builder(openTelemetry.getObject())
+                .setDataSourceInstrumenterEnabled(false)
+                .setQuerySanitizationEnabled(true)
+                .setCaptureQueryParameters(false)
+                .build());
     }
 
     @Override
     public Object postProcessAfterInitialization(Object bean, String beanName) {
         if (bean instanceof DataSource dataSource && !(bean instanceof OpenTelemetryDataSource)) {
-            return telemetry().wrap(dataSource);
+            return telemetry.get().wrap(dataSource);
         }
         return bean;
-    }
-
-    private JdbcTelemetry telemetry() {
-        JdbcTelemetry current = telemetry;
-        if (current == null) {
-            current = JdbcTelemetry.builder(openTelemetry.getObject())
-                    .setDataSourceInstrumenterEnabled(false)
-                    .setQuerySanitizationEnabled(true)
-                    .setCaptureQueryParameters(false)
-                    .build();
-            telemetry = current;
-        }
-        return current;
     }
 }

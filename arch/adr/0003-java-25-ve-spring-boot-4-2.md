@@ -217,3 +217,11 @@ Bir ölçümde Spring Boot 4'ün CRUD verimi (throughput) diğer ikisinden yüks
 * Java 25 özelliklerinin projede hangi adımda kullanılacağı: [step-01.3](../steps/step-01.3.md#java-yenilikleri-projede-ileride-nerede-kullanılacak).
 * Bir sonraki LTS olan Java 29 (Eylül 2027) çıktığında bu karar yeniden değerlendirilecektir.
 * İlgili ADR'ler: [ADR-0002](0002-build-araci-gradle-kotlin-dsl.md) (Gradle toolchain), ADR-0004 (sürüm yönetimi).
+* **Güncelleme (2026-12-20, [ADR-0065](0065-onizleme-ozellikleri-ve-modern-java.md)):** "öğreticide preview özellik kullanılmayacaktır" cümlesi değişti: ADR-0000'ın "Modern
+  Java, adıyla" kuralıyla önizleme özellikleri bütün projelerde açıktır (`--enable-preview` build-logic'ten; Structured
+  Concurrency JEP 505, Stable Values JEP 502, ilkel pattern'ler JEP 507 gerçek kodda). Önizleme API'si sürümle değişir;
+  Java 25'te kaldıkça sabittir, JDK 29 (LTS) geçişinde önizleme kullanan dosyalar ADR-0065'te listelidir.
+* **Güncelleme (2026-12-20, [ADR-0065](0065-onizleme-ozellikleri-ve-modern-java.md)):** "öğreticide preview özellik kullanılmayacaktır" cümlesi değişti: ADR-0000'ın "Modern
+  Java, adıyla" kuralıyla önizleme özellikleri bütün projelerde açıktır (`--enable-preview` build-logic'ten; Structured
+  Concurrency JEP 505, Stable Values JEP 502, ilkel pattern'ler JEP 507 gerçek kodda). Önizleme API'si sürümle değişir;
+  Java 25'te kaldıkça sabittir, JDK 29 (LTS) geçişinde önizleme kullanan dosyalar ADR-0065'te listelidir.

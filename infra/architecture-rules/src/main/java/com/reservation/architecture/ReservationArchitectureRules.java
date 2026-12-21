@@ -20,6 +20,7 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -423,6 +424,23 @@ public final class ReservationArchitectureRules {
                     "org.apache.commons.logging..",
                     "java.util.logging..")
             .because("log satırı SLF4J ile yazılır; biçim ve çıktı platformun ayarıdır (ADR-0018, ADR-0060)");
+
+    /**
+     * Valhalla'ya hazırlık (ADR-0065): değer nesneleri ({@code Money}, kimlikler, teklif) kimliğe dayanmayan
+     * record'lardır. JDK 28'de (JEP 401) value class olduklarında kimlikleri kalmaz: {@code ==} iki eşit değeri ayırt
+     * edemez, kimlik hash'i anlamsızdır, {@code synchronized} derlenmez. Bugünden: {@code ==} ve {@code !=} Error Prone'un
+     * {@code ReferenceEquality} kontrolüne takılır (derleme hatası, build-logic); kimlik hash'i ve kimlik eşlemesi hiçbir
+     * sınıfta kullanılmaz. Kural record'la sınırlı değil: kimliğe dayanan bir eşleme projede zaten yoktur, biri eklenirse
+     * nedenini yazmak gerekir.
+     */
+    @ArchTest
+    public static final ArchRule VALUE_OBJECTS_HAVE_NO_IDENTITY = noClasses()
+            .should()
+            .callMethod(System.class, "identityHashCode", Object.class)
+            .orShould()
+            .dependOnClassesThat()
+            .areAssignableTo(IdentityHashMap.class)
+            .because("değer nesneleri kimliksiz record'lardır; JDK 28'de value class olurlar (JEP 401, ADR-0065)");
 
     private static ArchCondition<JavaClass> haveAUniqueSimpleName() {
         return new ArchCondition<>("have a unique simple name") {

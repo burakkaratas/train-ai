@@ -149,3 +149,7 @@ değil `RestClientException` olarak atar, handler tanımaz. Bu kararın konusu d
 * CRaC: <https://openjdk.org/projects/crac/>
 * İlgili: ADR-0013 (Keycloak'tan bağımsız açılış), ADR-0041 (servis token'ı), ADR-0049 (zaman aşımı sırası),
   ADR-0050 (probe'lar).
+* **Güncelleme (2026-12-20, [ADR-0065](0065-onizleme-ozellikleri-ve-modern-java.md)):** süre sınırı Structured Concurrency ile (JEP 505): ısınma bir
+  `StructuredTaskScope`'un alt görevi, süre kapsamın ayarı (`withTimeout`); dolunca kapsam iptal edilir, alt görev
+  kesilir, kapsam onun bitmesini bekler. Elle `Thread.ofVirtual().start` / `join(timeout)` / `interrupt` kalktı;
+  davranış ve test aynı (`ReadinessWarmupTest`, kesilme de doğrulanır).

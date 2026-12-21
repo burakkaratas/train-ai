@@ -42,6 +42,9 @@ tasks.withType<JavaCompile>().configureEach {
         // için metin) ya da kullanıcının dili (kullanıcıya gösterilen metin).
         // StringCaseLocaleUsage: locale'siz toUpperCase()/toLowerCase(). Error Prone'da zaten açık (WARNING) ve
         // -Werror ile build'i kırıyordu; burada açıkça yazılır ki kapatılmasın.
+        // ADR-0065 (Valhalla'ya hazırlık): değer nesneleri kimliksiz record'lardır; `==` ve `!=` kimlik karşılaştırmasıdır
+        // (record'lar equals'ı geçersiz kılar, kontrol onları da kapsar). -Werror zaten düşürürdü; kural açıkça yazılı.
+        check("ReferenceEquality", CheckSeverity.ERROR)
         check("StringCaseLocaleUsage", CheckSeverity.ERROR)
         // DefaultLocale: locale'siz String.format, MessageFormat, NumberFormat, DateTimeFormatter.ofPattern, Formatter...
         // Error Prone'da varsayılan olarak KAPALI; açıyoruz.

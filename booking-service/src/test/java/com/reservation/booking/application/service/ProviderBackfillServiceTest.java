@@ -18,7 +18,9 @@ import com.reservation.platform.error.PlatformErrorCodes;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -56,9 +58,48 @@ class ProviderBackfillServiceTest {
                 .containsEntry(slot.id(), ORHAN)
                 .containsEntry(quantity.id(), ORHAN)
                 .containsEntry(range.id(), ZEYNEP);
-        // Aynı etkinlik bir turda bir kez sorulur.
-        assertThat(inventory.placesAsked).containsExactly(event, room);
+        // Aynı etkinlik bir turda bir kez sorulur; sayfadaki yerler paralel sorulur, sıra belirsiz (ADR-0065).
+        assertThat(inventory.placesAsked).containsExactlyInAnyOrder(event, room);
         assertThat(backfill.fillProviders()).isZero();
+    }
+
+    /**
+     * Structured Concurrency (JEP 505, ADR-0065): sayfadaki yerler bir kapsamın alt görevleri olarak paralel sorulur. Bir
+     * soru düşünce (inventory'ye ulaşılamıyor) kardeşleri iptal edilir: takılan soru kesilir, tur onun zaman aşımını
+     * beklemeden yarıda kalır ve hiçbir rezervasyon yazılmaz. Kapsam kapanırken kesilen alt görevin bitmesini bekler.
+     */
+    @Test
+    void aFailedLookupCancelsItsSiblingsAndEndsTheRun() {
+        UUID slow = UUID.randomUUID();
+        UUID broken = UUID.randomUUID();
+        Booking waiting = old(new HoldRef.Slot(slow, UUID.randomUUID()), BookingStatus.EXPIRED, null);
+        Booking failing = old(new HoldRef.Slot(broken, UUID.randomUUID()), BookingStatus.EXPIRED, null);
+        var interrupted = new CountDownLatch(1);
+        Inventory hanging = new Inventory() {
+            @Override
+            public Optional<UUID> providerOf(HoldRef hold) {
+                if (hold instanceof HoldRef.Slot slot && slot.eventId().equals(broken)) {
+                    throw new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+                }
+                try {
+                    Thread.sleep(Duration.ofSeconds(30));
+                } catch (InterruptedException cancelled) {
+                    interrupted.countDown();
+                    Thread.currentThread().interrupt();
+                }
+                return Optional.of(ORHAN);
+            }
+        };
+        ProviderBackfillService racing = new ProviderBackfillService(bookings, hanging, payments);
+
+        long start = System.nanoTime();
+        assertThat(racing.fillProviders()).isZero();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(10));
+        assertThat(interrupted.getCount()).as("takılan soru kesildi").isZero();
+        assertThat(provider(waiting)).isNull();
+        assertThat(provider(failing)).isNull();
+        assertThat(payments.assigned).isEmpty();
     }
 
     /** Ödeme bekleyen eski rezervasyona yeni bir ödeme açılabilir: kapanınca, ödemeleriyle birlikte doldurulur. */

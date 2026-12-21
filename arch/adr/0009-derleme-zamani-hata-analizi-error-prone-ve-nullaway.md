@@ -171,3 +171,6 @@ JSpecify spesifikasyonunun referans uygulaması.
 * İleride: Error Prone'un `-XepPatchChecks` özelliğiyle bazı hatalar otomatik düzeltilebilir. Ayrıca kendi kontrollerimizi
   (ör. step-01.17'deki exception kuralları) Error Prone kontrolü olarak yazmak, ArchUnit'e bir alternatif olabilir.
 * Yeniden değerlendirme: JDK yükseltmelerinde (Error Prone uyumu) ve NullAway'in `JSpecifyMode`'u kararlı hale geldiğinde.
+* **Güncelleme (2026-12-20, [ADR-0065](0065-onizleme-ozellikleri-ve-modern-java.md)):** `ReferenceEquality` açıkça `ERROR` (Valhalla'ya hazırlık: değer record'ları `==`
+  ile karşılaştırılmaz; kontrol record'ların örtük `equals`'ını tanır, ölçüldü). Derleme `--enable-preview` ve
+  `-Xlint:all,-preview` ile; Error Prone 2.53.0 önizleme sözdizimini ve API'lerini sorunsuz işledi.

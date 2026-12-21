@@ -256,3 +256,7 @@ step-05.15'te ölçüldü ([adım dokümanı](../steps/step-05.15.md#ölçüm)):
 * İlgili kararlar: ADR-0022 (servis başına şema), ADR-0044 (Quartz), ADR-0046 (rezervasyon ve teklif), ADR-0047 (ödeme),
   ADR-0048 (servisler arası HTTP sözleşmesi), ADR-0052 (indeksler ve partition)
 * Adım: [step-05.15](../steps/step-05.15.md)
+* **Güncelleme (2026-12-20, [ADR-0065](0065-onizleme-ozellikleri-ve-modern-java.md)):** `ProviderBackfillService` sayfadaki yerleri inventory'ye paralel sorar: 8'lik
+  pencereler (`Gatherers.windowFixed`, JEP 485), her pencere bir `StructuredTaskScope` (JEP 505,
+  `Joiner.allSuccessfulOrThrow`). Bir soru düşünce kardeşleri iptal edilir ve tur eskisi gibi yarıda kalır; takılan
+  sorunun zaman aşımı beklenmez. Sıra ve yazma kuralları (önce ödeme, sonra rezervasyon) değişmedi.

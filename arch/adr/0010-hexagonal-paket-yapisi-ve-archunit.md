@@ -226,3 +226,6 @@ denetler. Arka planda ArchUnit kullanır; jMolecules varsa onun kurallarını da
   `adapter.out.persistence` içinde bulunması.
 * İleride: ArchUnit'in `FreezingArchRule` özelliği, mevcut ihlalleri dondurup sadece yenilerini engellemeye yarar. Yeni bir kural
   eskiden yazılmış kodu kırarsa kullanılabilir.
+* **Güncelleme (2026-12-20, [ADR-0065](0065-onizleme-ozellikleri-ve-modern-java.md)):** `VALUE_OBJECTS_HAVE_NO_IDENTITY`: hiçbir sınıf `System.identityHashCode` çağırmaz,
+  `IdentityHashMap` kullanmaz (değer nesneleri kimliksiz record'lar; JDK 28'de value class). ArchUnit 1.5.1 önizlemeyle
+  derlenmiş sınıf dosyalarını (69.65535) okudu.

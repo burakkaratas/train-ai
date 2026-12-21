@@ -273,6 +273,10 @@ de okur.
   Micrometer Tracing iz kimliğini MDC'ye yazar. Bağlamı Scoped Value'da tutmak, değeri MDC'ye ayrıca kopyalamayı
   gerektirir; kazanç yok. ScopedValue tabanlı bir MDC modülü Maven Central'da var (`logback-scoped-mdc`), ama
   kullanılmadı. Bağlamın alt görevlere taşınması gereken yer saga (step-09); orada yeniden bakılacak.
+  **Güncelleme (2026-12-20, [ADR-0065](0065-onizleme-ozellikleri-ve-modern-java.md)):** `RequestScope.USER_ID` eklendi: `UserLogContextFilter` `sub`'ı MDC'ye koyduğu
+  yerde Scoped Value olarak da bağlar; MDC log satırı için kalır (Logback `ThreadLocal` okur), Scoped Value isteğin
+  içinde açılan Structured Concurrency alt görevlerine miras kalır (MDC kalmaz; test gösterir). Maliyet Gatling'le
+  ölçüldü (ADR-0065 Doğrulama). `logback-scoped-mdc` yine kullanılmadı.
 * **İlgili kararlar:** ADR-0013 (JWT, `sub`), ADR-0016 (hata modeli, `traceId`), ADR-0017 (loglar çevrilmez), step-06
   (Loki, Grafana, OpenTelemetry collector).
 * **Kaynaklar:**

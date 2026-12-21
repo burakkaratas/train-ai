@@ -3,6 +3,7 @@ package com.reservation.platform.logging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.concurrent.StructuredTaskScope;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
@@ -49,6 +50,42 @@ class UserLogContextFilterTest {
         assertThat(attribute.get()).isEqualTo(SUBJECT);
         // İstek bitti: aynı thread'in sonraki işi eski kullanıcıyı taşımaz.
         assertThat(MDC.get(UserLogContextFilter.USER_ID)).isNull();
+    }
+
+    /**
+     * Scoped Value (JEP 506, ADR-0065): kullanıcı isteğin kapsamında bağlıdır ve isteğin içinde açılan bir Structured
+     * Concurrency kapsamının alt görevine miras kalır; MDC ({@code ThreadLocal}) kalmaz. İstek bitince bağ çözülür.
+     */
+    @Test
+    void theUserIsInTheRequestScopeAndInheritedByItsSubtasks() throws Exception {
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "RS256")
+                .subject(SUBJECT)
+                .issuedAt(Instant.now())
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));
+        var inTheChain = new AtomicReference<@Nullable String>();
+        var inTheSubtask = new AtomicReference<@Nullable String>();
+        var mdcInTheSubtask = new AtomicReference<@Nullable String>();
+
+        filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), (request, response) -> {
+            inTheChain.set(RequestScope.userId());
+            try (var scope = StructuredTaskScope.open()) {
+                scope.fork(() -> {
+                    inTheSubtask.set(RequestScope.userId());
+                    mdcInTheSubtask.set(MDC.get(UserLogContextFilter.USER_ID));
+                });
+                scope.join();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        assertThat(inTheChain.get()).isEqualTo(SUBJECT);
+        assertThat(inTheSubtask.get()).isEqualTo(SUBJECT);
+        assertThat(mdcInTheSubtask.get()).isNull();
+        assertThat(RequestScope.hasUser()).isFalse();
+        assertThat(RequestScope.userId()).isNull();
     }
 
     @Test

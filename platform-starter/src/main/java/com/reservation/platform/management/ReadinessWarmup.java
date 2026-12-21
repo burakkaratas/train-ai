@@ -3,6 +3,8 @@ package com.reservation.platform.management;
 import com.reservation.platform.client.ServiceClients;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.concurrent.StructuredTaskScope;
+import java.util.concurrent.StructuredTaskScope.Joiner;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -73,10 +75,17 @@ public final class ReadinessWarmup implements ApplicationRunner {
         Duration timeout = Binder.get(environment).bind(TIMEOUT, Duration.class).orElse(Duration.ofSeconds(30));
         long start = System.nanoTime();
         var progress = new Progress();
-        Thread worker = Thread.ofVirtual().name("readiness-warmup").start(() -> warm(progress));
-        boolean finished = worker.join(timeout);
-        if (!finished) {
-            worker.interrupt();
+        // Structured Concurrency (JEP 505, önizleme; ADR-0065): ısınma bu kapsamın alt görevi. Süre kapsamın ayarı
+        // (withTimeout): dolunca kapsam iptal edilir, alt görev kesilir (interrupt), join TimeoutException atar; kapsam
+        // kapanırken alt görevin bitmesini bekler. Eskiden elle: Thread.ofVirtual().start, join(timeout), interrupt.
+        // awaitAll: alt görevin hatası kapsamı düşürmez; ısınmanın hatası yalnızca loga yazılır (ADR-0051).
+        boolean finished = true;
+        try (var scope = StructuredTaskScope.<Void, Void>open(
+                Joiner.awaitAll(), config -> config.withName("readiness-warmup").withTimeout(timeout))) {
+            scope.fork(() -> warm(progress));
+            scope.join();
+        } catch (StructuredTaskScope.TimeoutException expired) {
+            finished = false;
         }
         result = new Result(
                 progress.tokenObtained,

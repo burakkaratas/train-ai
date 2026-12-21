@@ -126,11 +126,16 @@ tasks.named("check") {
     dependsOn(architectureTest)
 }
 
+// ADR-0065: önizleme özellikleri bütün projelerde açık. Derleyen bayrak çalıştıran JVM'de de olmak zorunda (sınıf dosyası
+// 69.65535); test JVM'leri burada, bootRun spring-boot-service'te, Gatling load-test'te, PIT mutation-testing'de, imaj
+// container-image'da (JAVA_TOOL_OPTIONS).
 tasks.withType<Test>().configureEach {
-    jvmArgs("-javaagent:${mockitoAgent.asPath}")
+    jvmArgs("-javaagent:${mockitoAgent.asPath}", "--enable-preview")
 }
 
 tasks.withType<JavaCompile>().configureEach {
     // -parameters: Spring'in metot parametre adlarını yansıma (reflection) ile okuyabilmesi için.
-    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all"))
+    // ADR-0065: --enable-preview; javac'ın her önizleme kullanımına verdiği [preview] uyarısı -Werror'ı düşürürdü, o
+    // kategori kapalı (karar ADR'de, uyarı dosya başına bilgi vermez). Not satırı ("uses preview features") kalır.
+    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:all,-preview", "--enable-preview"))
 }

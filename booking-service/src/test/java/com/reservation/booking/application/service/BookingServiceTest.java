@@ -38,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
@@ -518,8 +519,8 @@ class BookingServiceTest {
         final List<UUID> sold = new ArrayList<>();
         /** Etkinliğin ya da kaynağın sağlayıcısı (ADR-0057); yoksa "yok". */
         final Map<UUID, UUID> providers = new LinkedHashMap<>();
-        /** {@link #providerOf} ile sorulan yerler. */
-        final List<UUID> placesAsked = new ArrayList<>();
+        /** {@link #providerOf} ile sorulan yerler; backfill paralel sorar (ADR-0065), liste thread-güvenli. */
+        final List<UUID> placesAsked = new CopyOnWriteArrayList<>();
 
         @Nullable
         Supplier<BusinessException> rejectSale;
