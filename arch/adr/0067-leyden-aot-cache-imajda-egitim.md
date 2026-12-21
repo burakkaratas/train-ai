@@ -80,9 +80,11 @@ ZGC ile cache ne kadar işe yarıyor.
   bırakır.
 * **ADR-0051 ısınması kalır:** cache sınıf yükleme ve bağlamayı kısaltır, ilk isteğin yolunu (token, filtre zinciri,
   JIT) ısıtmaz; ikisinin birlikte etkisi kind'da ölçülür.
-* **Açılışta durum satırı** (`AotCacheStatus`, `ReservationAotAutoConfiguration`): HotSpot'un `AOTCache`, `AOTMode` ve
-  `UseSharedSpaces` bayraklarından; cache verilmiş ama eşlenememişse WARN. JVM reddi sessizdir; bu satır olmadan bir
-  bayrak farkı aylarca fark edilmezdi.
+* **Açılışta durum satırı** (`AotCacheStatus`, `ReservationAotAutoConfiguration`): verilen dosya ve kip HotSpot'un
+  `AOTCache` ve `AOTMode` bayraklarından; eşlenip eşlenmediği Linux'ta sürecin bellek haritasından (`/proc/self/maps`,
+  `.aot`/`.jsa` dosyaları). "Arşiv eşli mi" bayrağı JDK 25'te yok: `UseSharedSpaces` kaldırıldı, ilk sürüm onu okuyordu
+  ve CI'da düştü. Cache verilmiş ama haritada yoksa WARN. JVM reddi sessizdir; bu satır olmadan bir bayrak farkı aylarca
+  fark edilmezdi.
 
 ### Ölçüm (api-gateway jar'ı, Temurin 25.0.5.1 konteyneri, 768m, `-XX:+UseCompactObjectHeaders --enable-preview`)
 
@@ -158,7 +160,8 @@ sınıf yolunda olmayan bağımlılıklara dayanır; zararsız.
   `TRAINING_RUN_JAVA_TOOL_OPTIONS`, `BP_UNPACK_LAYOUT_ONLY`; "eğitimdeki `JAVA_TOOL_OPTIONS` çalışma zamanındakiyle uyumlu
   olmalı": <https://github.com/paketo-buildpacks/spring-boot>.
 * Spring Boot, `-Dspring.context.exit=onRefresh` ve AOT cache / CDS: <https://docs.spring.io/spring-boot/reference/packaging/efficient.html>.
-* HotSpot: `-Xlog:aot`, `-XX:AOTMode=on` (uymayan cache'te hata ver), `UseSharedSpaces`.
+* HotSpot: `-Xlog:aot`, `-XX:AOTMode=on` (uymayan cache'te hata ver); `UseSharedSpaces` JDK 25'te yok (JDK-8350209),
+  eşleme `/proc/self/maps`'ten.
 * İlgili: ADR-0045 (profiller), ADR-0049 (imaj), ADR-0051 (ısınma), ADR-0064 (açılış ölçümü), ADR-0065 (`--enable-preview`
   her JVM'e), ADR-0066 (ZGC); step-06.11 native image ve CRaC karşılaştırması; issue #58.
 * Yeniden değerlendirme: JDK'nın ZGC için arşivlenmiş heap desteği, Leyden'ın sonraki JEP'leri (AOT kod önbelleği), Spring

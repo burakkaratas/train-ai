@@ -29,8 +29,9 @@ Kararlar (önerilenlerle; ADR-0067):
 * **ZGC ile eğitim:** G1 ile kaydedilen cache ZGC'de yüklenmez (`Unable to map shared spaces`: ZGC'de compressed oops yok);
   ZGC ile kaydedilen yüklenir ama heap arşivi ve AOT bağlı sınıflar olmadan. Kazanç daha küçük, karar ZGC (ADR-0066) kalır.
 * **Spring AOT yok, eğitim yalnızca context yenilemesi, ADR-0051 ısınması kalır.** Gerekçeler ADR'de.
-* **Açılışta durum satırı** (`AotCacheStatus`): HotSpot'un `AOTCache`, `AOTMode`, `UseSharedSpaces` bayraklarından; cache
-  verilmiş ama eşlenememişse WARN. JVM uymayan cache'i sessizce reddeder; bu satır olmadan fark edilmezdi.
+* **Açılışta durum satırı** (`AotCacheStatus`): dosya ve kip HotSpot'un `AOTCache`, `AOTMode` bayraklarından; eşleme
+  Linux'ta `/proc/self/maps`'ten (`.aot`/`.jsa`). Cache verilmiş ama haritada yoksa WARN. JVM uymayan cache'i sessizce
+  reddeder; bu satır olmadan fark edilmezdi.
 
 | Dosya | Değişiklik |
 |---|---|
@@ -75,8 +76,11 @@ eğitim buildpack'in dışında ayrı bir aşama ister (step-06.11'de karşıla�
 
 * JEP 483 AOT Class Loading & Linking (JDK 24), JEP 514 AOT Command-Line Ergonomics (`-XX:AOTCacheOutput`, JDK 25), JEP 515
   AOT Method Profiling (JDK 25); `-XX:AOTCache`, `-XX:AOTMode=on|auto|off`, `-Xlog:aot`.
-* CDS'in mirası: `UseSharedSpaces`, `-Xshare:off`, JDK'nın varsayılan arşivi (`classes.jsa`).
-* `com.sun.management.HotSpotDiagnosticMXBean#getVMOption`: JVM bayraklarını çalışma zamanında okumak.
+* CDS'in mirası: `-Xshare:off`, JDK'nın varsayılan arşivi (`classes.jsa`); `UseSharedSpaces` bayrağı JDK 25'te yok,
+  eşleme sürecin bellek haritasından okunur.
+* `com.sun.management.HotSpotDiagnosticMXBean#getVMOption`: JVM bayraklarını çalışma zamanında okumak; olmayan bayrak
+  `IllegalArgumentException`.
+* `/proc/self/maps`: sürecin eşlediği dosyalar (CDS/AOT arşivleri dahil).
 * Spring Boot: `-Djarmode=tools extract` (buildpack'in açtığı düzen: `runner.jar` + `lib/`), `spring.context.exit`.
 
 ## Kendin dene
@@ -134,5 +138,8 @@ ADR-0064'ün yoluyla.
    farklı olabilir.
 4. **`-XX:AOTMode=on`.** Uymayan cache'te JVM açılmaz: `An error has occurred while processing the AOT cache`; CI ve "imajda
    cache var mı" denetimi için doğru kip, üretim için değil (bir bayrak farkı servisi düşürürdü).
-5. **Eğitimde altyapı aramak.** `training` olmadan `-Dspring.context.exit=onRefresh` ile açılış: Flyway `Connection refused`
+5. **Olmayan bayrak.** İlk `AotCacheStatus` "arşiv eşli mi" için `UseSharedSpaces`'ı okudu; JDK 25'te bayrak yok
+   (`getVMOption` `IllegalArgumentException`), test CI'da düştü (yerelde platform-starter'ın test görevi oluşturulamıyordu,
+   test CI'ya bırakılmıştı). Çözüm bellek haritası; ders: bayrak adları sürümle gider, `-XX:+PrintFlagsFinal` ile doğrula.
+6. **Eğitimde altyapı aramak.** `training` olmadan `-Dspring.context.exit=onRefresh` ile açılış: Flyway `Connection refused`
    ile düşer, eğitim bitmez; buildpack "training run failed" der. Profil düğmeleri bunun için.
