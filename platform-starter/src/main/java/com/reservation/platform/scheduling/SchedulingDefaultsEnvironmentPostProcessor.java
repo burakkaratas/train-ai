@@ -1,5 +1,6 @@
 package com.reservation.platform.scheduling;
 
+import com.reservation.platform.profile.ReservationProfiles;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.EnvironmentPostProcessor;
@@ -33,7 +34,9 @@ import org.springframework.core.env.MapPropertySource;
  * <p>Saatler: düğümler birbirinin saatine güvenir (son "yaşıyorum" ne zaman yazıldı). Saati kayan düğüm cluster'ı
  * bozar; konteyner ortamında saat eşitlemesi varsayılır (Quartz belgesi).
  *
- * <p>Şema yoksa (gateway) hiçbir şey eklenmez. Kaynak <b>en düşük önceliğe</b> eklenir: servisin
+ * <p>Şema yoksa (gateway) hiçbir şey eklenmez. AOT cache eğitim koşusunda da ({@code training}, ADR-0067) eklenmez:
+ * veritabanı yoktur, Quartz bellekte kalır ve {@code isClustered} gibi JDBC JobStore ayarları {@code RAMJobStore}'da
+ * setter bulamayıp açılışı düşürürdü (imaj alınırken görüldü). Kaynak <b>en düşük önceliğe</b> eklenir: servisin
  * {@code application.yaml}'ı ve ortam değişkenleri her zaman üstün gelir.
  */
 public final class SchedulingDefaultsEnvironmentPostProcessor implements EnvironmentPostProcessor {
@@ -54,7 +57,7 @@ public final class SchedulingDefaultsEnvironmentPostProcessor implements Environ
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
         String schema = environment.getProperty(SCHEMA);
-        if (schema == null) {
+        if (schema == null || ReservationProfiles.isTraining(environment)) {
             return;
         }
         Map<String, Object> defaults = new LinkedHashMap<>();

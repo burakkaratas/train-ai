@@ -57,8 +57,10 @@ ZGC ile cache ne kadar işe yarıyor.
   yapar, çalışma zamanında `-XX:AOTCache` verir (`BPL_JVM_AOTCACHE`).
 * **`training` profili** (ADR-0045'in dördüncü adı; `ReservationProfiles.TRAINING`,
   `TrainingDefaultsEnvironmentPostProcessor`): Flyway kapalı; Hikari ilk bağlantıyı denemez
-  (`initialization-fail-timeout=-1`); Hibernate sürücüden metadata okumaz, lehçe ve veritabanı türü açıkça PostgreSQL,
-  `ddl-auto=none`; Quartz bellekte ve başlatılmaz; ısınma kapalı. Kaynak en yüksek önceliktedir: eğitimde hiçbir ortam
+  (`initialization-fail-timeout=-1`); Hibernate sürücüden metadata okumaz, veritabanı türü açıkça PostgreSQL
+  (`spring.jpa.database`; lehçe ondan, açık `database-platform` Hibernate 7'de uyarı), `ddl-auto=none`; Quartz bellekte ve
+  başlatılmaz, cluster ayarları eğitimde eklenmez (`SchedulingDefaultsEnvironmentPostProcessor` atlar: `RAMJobStore`
+  `isClustered` setter'ı bulamayıp açılışı düşürdü, ilk CI imaj işi); ısınma kapalı. Kaynak en yüksek önceliktedir: eğitimde hiçbir ortam
   değişkeni bağlantı açtıramaz. Log biçimi, actuator ve belge profilsiz çalışmadaki gibi kalır; eğitimde yüklenen sınıf
   kümesi çalışma zamanındakine yakın olsun diye.
 * **Eğitim bayrakları** `TRAINING_RUN_JAVA_TOOL_OPTIONS` ile: çalışma zamanının JVM bayrakları (`-XX:+UseCompactObjectHeaders`,
@@ -124,7 +126,8 @@ sınıf yolunda olmayan bağımlılıklara dayanır; zararsız.
   `/workspace/aot-cache/application.aot`; smoke ve kind açılışı cache'le.
 * kind'da açılış süresi, ilk isteklerin p99'u ve çalışma kümesi, cache'li ve cache'siz (`BPL_JVM_AOTCACHE` boş ya da
   `-Xshare:off`): ADR-0064'ün yoluyla, step-06.11'in karşılaştırma tabanı olarak.
-* Kır ve gör: `JAVA_TOOL_OPTIONS`'a `-XX:-UseCompactObjectHeaders` ekleyince açılış satırı WARN, `-Xlog:aot` ret nedeni.
+* Kır ve gör: `JAVA_TOOL_OPTIONS`'a `-XX:-UseCompactObjectHeaders` ekleyince açılış satırı WARN, `-Xlog:aot` ret nedeni;
+  eğitimde JDBC JobStore ayarlarıyla `RAMJobStore` (`No setter for property 'isClustered'`, imaj alınamaz).
 
 ## Seçeneklerin Artı ve Eksileri
 

@@ -39,8 +39,7 @@ class TrainingDefaultsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty("spring.datasource.hikari.initialization-fail-timeout"))
                 .isEqualTo("-1");
         assertThat(environment.getProperty("spring.jpa.database")).isEqualTo("postgresql");
-        assertThat(environment.getProperty("spring.jpa.database-platform"))
-                .isEqualTo("org.hibernate.dialect.PostgreSQLDialect");
+        assertThat(environment.getProperty("spring.jpa.database-platform")).isNull();
         assertThat(environment.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("none");
         assertThat(environment.getProperty("spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access"))
                 .isEqualTo("false");

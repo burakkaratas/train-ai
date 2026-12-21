@@ -17,9 +17,12 @@ import org.springframework.core.env.MapPropertySource;
  * <ul>
  *   <li>Flyway kapalı: göç veritabanı ister. Flyway'in sınıfları cache'e girmez; göç çalışma zamanında eskisi gibi.
  *   <li>Hikari havuzu ilk bağlantıyı denemez ({@code initialization-fail-timeout=-1}); Hibernate sürücüden metadata
- *       okumaz ve şemayı denetlemez: veritabanı türü ve lehçe açıkça PostgreSQL, {@code ddl-auto=none}. Spring Boot
- *       {@code spring.jpa.database} verilmezse türü anlamak için bağlantı açardı.
- *   <li>Quartz bellekte ve başlatılmaz: JDBC JobStore işleri ve tetikleri kaydederken tablolara yazar.
+ *       okumaz ve şemayı denetlemez: veritabanı türü açıkça PostgreSQL ({@code spring.jpa.database}; lehçe ondan türer,
+ *       açıkça yazılırsa Hibernate 7 uyarır), {@code ddl-auto=none}. Spring Boot {@code spring.jpa.database} verilmezse
+ *       türü anlamak için bağlantı açardı.
+ *   <li>Quartz bellekte ve başlatılmaz: JDBC JobStore işleri ve tetikleri kaydederken tablolara yazar. Cluster ayarları
+ *       ({@code isClustered}, delegate) eğitimde hiç eklenmez ({@code SchedulingDefaultsEnvironmentPostProcessor}):
+ *       {@code RAMJobStore} onları tanımaz, açılış düşer.
  *   <li>Isınma (ADR-0051) kapalı: token ve readiness isteği atar; context yenilenince JVM zaten çıkar.
  * </ul>
  *
@@ -35,7 +38,6 @@ public final class TrainingDefaultsEnvironmentPostProcessor implements Environme
             Map.entry("spring.flyway.enabled", false),
             Map.entry("spring.datasource.hikari.initialization-fail-timeout", -1),
             Map.entry("spring.jpa.database", "postgresql"),
-            Map.entry("spring.jpa.database-platform", "org.hibernate.dialect.PostgreSQLDialect"),
             Map.entry("spring.jpa.hibernate.ddl-auto", "none"),
             Map.entry("spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access", false),
             Map.entry("spring.quartz.job-store-type", "memory"),

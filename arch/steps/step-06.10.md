@@ -21,9 +21,9 @@ Kararlar (önerilenlerle; ADR-0067):
   bayrakları (`runtimeJvmFlags`: Compact Object Headers, yerel erişim, kod önbelleği; `--enable-preview`) + `-XX:+UseZGC`
   + `-Dspring.profiles.active=training -Dspring.context.exit=onRefresh`.
 * **`training` profili platformdan** (`ReservationProfiles.TRAINING`, `TrainingDefaultsEnvironmentPostProcessor`): Flyway
-  kapalı; Hikari ilk bağlantıyı denemez; Hibernate sürücüden metadata okumaz (lehçe ve veritabanı türü açık PostgreSQL,
+  kapalı; Hikari ilk bağlantıyı denemez; Hibernate sürücüden metadata okumaz (veritabanı türü açık PostgreSQL,
   `ddl-auto=none`; Spring Boot `spring.jpa.database` verilmezse türü anlamak için bağlanırdı); Quartz bellekte ve
-  başlatılmaz (JDBC JobStore işleri kaydederken tabloya yazar); ısınma kapalı. Kaynak en yüksek öncelikte: eğitimde
+  başlatılmaz (JDBC JobStore işleri kaydederken tabloya yazar; cluster ayarları eğitimde eklenmez); ısınma kapalı. Kaynak en yüksek öncelikte: eğitimde
   hiçbir ortam değişkeni bağlantı açtıramaz. Log, actuator ve belge profilsiz çalışmadaki gibi; yüklenen sınıf kümesi
   çalışma zamanınkine yakın kalsın diye. Servislerin kodu ve `application.yaml`'ı değişmedi.
 * **ZGC ile eğitim:** G1 ile kaydedilen cache ZGC'de yüklenmez (`Unable to map shared spaces`: ZGC'de compressed oops yok);
@@ -141,5 +141,10 @@ ADR-0064'ün yoluyla.
 5. **Olmayan bayrak.** İlk `AotCacheStatus` "arşiv eşli mi" için `UseSharedSpaces`'ı okudu; JDK 25'te bayrak yok
    (`getVMOption` `IllegalArgumentException`), test CI'da düştü (yerelde platform-starter'ın test görevi oluşturulamıyordu,
    test CI'ya bırakılmıştı). Çözüm bellek haritası; ders: bayrak adları sürümle gider, `-XX:+PrintFlagsFinal` ile doğrula.
-6. **Eğitimde altyapı aramak.** `training` olmadan `-Dspring.context.exit=onRefresh` ile açılış: Flyway `Connection refused`
+6. **JDBC ayarlarıyla bellek deposu.** İlk imaj işi eğitimde düştü: `spring.quartz.job-store-type=memory` ile
+   `RAMJobStore` seçildi ama ADR-0044'ün cluster ayarları (`org.quartz.jobStore.isClustered`, delegate) yine
+   geliyordu; Quartz `No setter for property 'isClustered'` ile açılmadı, buildpack "error running build". Çözüm:
+   zamanlayıcı varsayılanları eğitimde hiç eklenmez. Ders: "bağlantıyı kapat" bir anahtar değil, her bileşenin kendi
+   bağlantı noktası.
+7. **Eğitimde altyapı aramak.** `training` olmadan `-Dspring.context.exit=onRefresh` ile açılış: Flyway `Connection refused`
    ile düşer, eğitim bitmez; buildpack "training run failed" der. Profil düğmeleri bunun için.

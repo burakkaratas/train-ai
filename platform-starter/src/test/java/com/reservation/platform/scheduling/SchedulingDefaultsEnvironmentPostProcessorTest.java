@@ -68,6 +68,21 @@ class SchedulingDefaultsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty(QUARTZ + "threadPool.threadCount")).isEqualTo("8");
     }
 
+    /** AOT cache eğitim koşusunda (ADR-0067) veritabanı yok: JDBC JobStore ayarları eklenmez, Quartz bellekte kalır. */
+    @Test
+    void inTrainingNothingIsAdded() {
+        var environment = with(Map.of("reservation.persistence.schema", "booking"));
+        environment.setActiveProfiles("training");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment
+                        .getPropertySources()
+                        .contains(SchedulingDefaultsEnvironmentPostProcessor.PROPERTY_SOURCE_NAME))
+                .isFalse();
+        assertThat(environment.getProperty(QUARTZ + "jobStore.isClustered")).isNull();
+    }
+
     /** Gateway'in veritabanı yok: Quartz'ı da yok, ayar da eklenmez. */
     @Test
     void withoutASchemaNothingIsAdded() {
