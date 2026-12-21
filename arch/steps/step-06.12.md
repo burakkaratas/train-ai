@@ -129,6 +129,8 @@ Dört koşu, kind'da (iki kopya, 768Mi, ZGC, AOT cache'li imajlar), `infra/k8s/r
 
 Sonuç: chart'ın kapanış zinciri (preStop 5 s + graceful 30 s + pay) ve iki adımlı canary ile on dakikalık yük altında
 rolling, canary geçişleri ve geri dönüş kesintisiz; Gatling'in "sıfır başarısız istek" doğrulaması geçti.
+CI (681b9c4) yeşil: config işi ilk koşuda GitHub'a bağlanamadı (araç indirme, curl 28), yeniden koşuda geçti; kind işi
+canary evresiyle kesinti testini ve smoke'u geçti.
 
 ## Kır ve gör
 

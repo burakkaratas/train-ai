@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-21
 decision-makers: [proje ekibi]
 ---
@@ -111,6 +111,8 @@ düzeltildi. İki adımlı canary `rollout-measure.sh`'e ve CI'daki `disruption.
   HTTPRoute (80/20).
 * CI kind işi: `disruption.sh` kesinti + canary evresi, tek başarısız istek düşürür.
 * kind ölçümü: `rollout-measure.sh` (yukarıdaki tablo).
+* CI (681b9c4) yeşil: build, config (chart canary açık/kapalı), kind (`disruption.sh` canary evresiyle, smoke), load-tests, sonar;
+  config işi ilk koşuda GitHub'a bağlanamadı (araç indirme), yeniden koşuda geçti.
 
 ## Seçeneklerin Artı ve Eksileri
 
