@@ -82,6 +82,9 @@ class BookingController {
             description =
                     "inventory'ye ulaşılamıyor (`PLT-API-0001`), beklenmeyen bir hata döndü (`PLT-API-0002`) ya da"
                             + " yanıtı okunamadı (`PLT-API-0003`)")
+    @ApiResponse(
+            responseCode = "503",
+            description = "inventory'nin devresi açık (`PLT-API-0004`): `Retry-After` kadar sonra yeniden deneyin")
     ResponseEntity<BookingResponse> place(@Valid @RequestBody PlaceBookingRequest request, AuthenticatedUser user) {
         Placement placement = commands.place(request.hold(), user.id());
         BookingResponse body = BookingResponse.from(placement.booking(), clock.instant());
@@ -123,6 +126,10 @@ class BookingController {
                     + " (`PLT-API-0001`), beklenmeyen bir hata döndü (`PLT-API-0002`) ya da yanıtı okunamadı"
                     + " (`PLT-API-0003`). Aynı anahtarla yeniden"
                     + " denemek güvenli.")
+    @ApiResponse(
+            responseCode = "503",
+            description = "payment ya da inventory'nin devresi açık (`PLT-API-0004`): `Retry-After` kadar sonra aynı"
+                    + " anahtarla yeniden deneyin")
     ResponseEntity<BookingResponse> pay(
             @PathVariable UUID id,
             @Valid @RequestBody PayBookingRequest request,

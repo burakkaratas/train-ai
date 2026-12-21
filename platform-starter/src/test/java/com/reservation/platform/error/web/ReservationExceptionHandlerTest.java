@@ -3,6 +3,7 @@ package com.reservation.platform.error.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.catalog.ClasspathErrorCatalog;
 import com.reservation.platform.error.web.ReservationExceptionHandler.FieldProblem;
@@ -18,6 +19,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.reflect.Method;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -231,6 +233,23 @@ class ReservationExceptionHandlerTest {
         String items(List<Item> items, int page) {
             return items.toString() + page;
         }
+    }
+
+    /** Devre açık (ADR-0069): 503, {@code Retry-After} saniye cinsinden, kod {@code PLT-API-0004}; öbür API hataları 502 kalır. */
+    @Test
+    void anUnavailableDownstreamIs503WithRetryAfter() {
+        ApiCallException open =
+                new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNAVAILABLE, null, Duration.ofSeconds(10));
+
+        ResponseEntity<ProblemDetail> response = handler.handleReservation(open, new MockHttpServletRequest());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("10");
+        assertThat(Objects.requireNonNull(response.getBody()).getProperties())
+                .containsEntry(ReservationExceptionHandler.ERROR_CODE, PlatformErrorCodes.DOWNSTREAM_UNAVAILABLE);
+        assertThat(ReservationExceptionHandler.statusOf(
+                        new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null)))
+                .isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 
     /** Sınıf düzeyinde kısıtı olan istek: başlangıç bitişten sonra olamaz. */

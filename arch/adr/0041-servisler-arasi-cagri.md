@@ -197,3 +197,7 @@ Kır ve gör (booking-service `ServiceCallIT`):
 * Spring Cloud OpenFeign (özellikleri tamamlanmış): <https://docs.spring.io/spring-cloud-openfeign/reference/>
 * İlgili: ADR-0013 (her serviste token doğrulama, zero trust), ADR-0014 (rol ve sahiplik), ADR-0016 (hata modeli),
   ADR-0034 (satış onayı servisler arası).
+* **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** zaman aşımları (1 + 2 s)
+  artık bir denemenin süresidir: platform ulaşılamamayı ve 503'ü iki kez yeniden dener (bütçe ≈ 9,3 s) ve grup başına bir devre
+  kesici tutar; ikisi aynı adaptör zincirinde, `reservation.client.*` ile ayarlanır. Servisler arası her uç noktanın idempotent
+  olması kuraldır.

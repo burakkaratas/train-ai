@@ -356,3 +356,6 @@ servisin kendi `BUS` kodudur (`INV-BUS-0004`). İki 403'ü `errorCode` ayırır.
   * [Google AIP-193: Errors](https://google.aip.dev/193)
   * [Microsoft Azure REST API Guidelines](https://github.com/microsoft/api-guidelines/blob/vNext/azure/Guidelines.md)
   * [OWASP Error Handling Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html)
+* **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** ertelenen "503 ve circuit breaker"
+  geldi: `ApiCallException` devre açıkken (`isUnavailable()`) 503 ve `Retry-After` başlığı, kod `PLT-API-0004`; öbür API hataları
+  502 kalır.

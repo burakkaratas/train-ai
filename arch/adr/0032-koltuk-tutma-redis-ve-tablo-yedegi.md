@@ -246,3 +246,7 @@ kullanmaz, veritabanı kısıtıyla korunur; adet tutması (step-04.9) Redis Lua
 
 **Güncelleme (step-04.9, [ADR-0037](0037-dogrudan-aralik-tutmasi.md)):** süre ayarı `inventory.seat-hold.ttl` →
 `inventory.hold.ttl`; slot ve aralık tutması aynı süreyi kullanır. Aralık tutması Redis'e gitmez, doluluk tablosunda.
+
+**Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** step-07 devre kesiciyi servisler
+arası HTTP çağrılarına getirdi (Resilience4j çekirdeği platformda); Redis'in "kapalıyken 1 saniye beklememek" devre kesicisi
+ayrı alt adım step-07.1 (#61), aynı çekirdekle.

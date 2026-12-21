@@ -4,6 +4,7 @@ import com.reservation.platform.client.TranslatingExchangeAdapter;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
+import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
 import com.reservation.platform.error.ValidationException;
 import com.reservation.platform.idempotency.IdempotencyKey;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import java.net.ConnectException;
+import java.time.Duration;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -75,6 +77,12 @@ class ErrorScenarioController {
     String unreachable() {
         throw TranslatingExchangeAdapter.translate(
                 "inventory", new ResourceAccessException("I/O error on GET request for http://10.0.0.7:8081/api"));
+    }
+
+    /** Bağımlı servisin devresi açık (ADR-0069): çağrı denenmedi; 503 ve {@code Retry-After} devrenin bekleme süresi. */
+    @GetMapping("/unavailable")
+    String unavailable() {
+        throw new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNAVAILABLE, null, Duration.ofSeconds(7));
     }
 
     /** Çevrilmemiş bir Spring istemci hatası handler'a düşerse: çeviri eksiği, 500. */

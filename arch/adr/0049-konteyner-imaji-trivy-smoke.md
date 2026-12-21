@@ -252,3 +252,6 @@ Kır ve gör:
   eğitim koşusu (`BP_JVM_AOTCACHE_ENABLED=true`): Spring Boot buildpack'i jar'ı açar, uygulamayı `training` profiliyle bir
   kez açar ve cache'i launch katmanına koyar; `TRAINING_RUN_JAVA_TOOL_OPTIONS` çalışma zamanının bayraklarıyla aynı
   (ortak `runtimeJvmFlags`) ve `-XX:+UseZGC`. İmaj alma süresi servis başına 2–4 dakika uzar, imaj 70–90 MB büyür.
+* **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** smoke bulgusundaki "yeniden
+  deneme step-07'de" geldi: 2 saniyelik süreyi aşan çağrı iki kez daha denenir (bütçe ≈ 9,3 s); gateway'in 10 saniyelik
+  proxy süresi bu bütçeyi kapsar.

@@ -7,6 +7,7 @@ import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.security.AuthenticatedService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -35,6 +36,11 @@ public class ServiceCallTestConfiguration {
     public static final String GROUP = "self";
 
     static final String PATH = "/api/v1/test-service-calls";
+
+    /** Yavaş ve geciken gövdeli uç noktaların kaç kez çağrıldığı: yeniden deneme sayısı buradan okunur (ADR-0069). */
+    static final AtomicInteger SLOW_CALLS = new AtomicInteger();
+
+    static final AtomicInteger STALLED_CALLS = new AtomicInteger();
 
     /** Çağıranın kim olduğu ve hangi token'la geldiği. */
     public record Caller(String clientId, String tokenId) {}
@@ -95,6 +101,7 @@ public class ServiceCallTestConfiguration {
         @GetMapping("/slow")
         @PreAuthorize("hasRole('SERVICE')")
         public void slow() throws InterruptedException {
+            SLOW_CALLS.incrementAndGet();
             Thread.sleep(AbstractServiceCallIT.SLOW_MILLIS);
         }
 
@@ -106,6 +113,7 @@ public class ServiceCallTestConfiguration {
         @GetMapping("/stalled-body")
         @PreAuthorize("hasRole('SERVICE')")
         public void stalledBody(HttpServletResponse response) throws IOException, InterruptedException {
+            STALLED_CALLS.incrementAndGet();
             response.setContentType(MediaType.APPLICATION_JSON_VALUE);
             response.getWriter().write("{\"clientId\":\"");
             response.flushBuffer();

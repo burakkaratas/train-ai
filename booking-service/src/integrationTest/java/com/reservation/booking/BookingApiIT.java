@@ -240,7 +240,10 @@ class BookingApiIT {
         expectError(place(ayse, slot(inventory.failing(500, "INV-SYS-0001"))), 502, "PLT-API-0002");
     }
 
-    /** Yavaş inventory beklenmez: platformun okuma zaman aşımı (2 saniye), sonra 502 ve rezervasyon yok. */
+    /**
+     * Yavaş inventory beklenmez: her deneme platformun okuma zaman aşımında (2 saniye) kesilir, ulaşılamama iki kez
+     * yeniden denenir (ADR-0069), sonra 502 ve rezervasyon yok.
+     */
     @Test
     void aSlowInventoryIsNotWaitedFor() {
         UUID hold = inventory.slow(ayseId);
@@ -249,7 +252,7 @@ class BookingApiIT {
         expectError(place(ayse, slot(hold)), 502, "PLT-API-0001");
 
         assertThat(Duration.ofNanos(System.nanoTime() - start))
-                .isLessThan(Duration.ofMillis(FakeInventory.SLOW_MILLIS));
+                .isLessThan(Duration.ofMillis(FakeInventory.RETRY_BUDGET_MILLIS));
         assertThat(rows(hold)).isZero();
     }
 

@@ -39,6 +39,9 @@ class FakeInventory {
     /** Platformun okuma zaman aşımından (2 saniye) uzun. */
     static final long SLOW_MILLIS = 3_000;
 
+    /** Platform ulaşılamamayı iki kez yeniden dener (ADR-0069): üç deneme × 2 s okuma + aradaki beklemeler ve pay. */
+    static final long RETRY_BUDGET_MILLIS = 3 * 2_000 + 1_000;
+
     record Price(BigDecimal amount, String currency) {}
 
     /** Sahte teklifte sağlayıcı (ADR-0057): her tutmada aynı. */

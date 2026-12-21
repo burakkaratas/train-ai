@@ -57,6 +57,11 @@ public final class PlatformErrorCodes {
      * Sözleşme hatası; yeniden denemek aynı yanıtı getirir.
      */
     public static final String DOWNSTREAM_RESPONSE_INVALID = "PLT-API-0003";
+    /**
+     * Bağımlı servisin devresi açık (503, ADR-0069): servis art arda düştü, çağrı denenmeden reddedildi. Yanıtın
+     * {@code Retry-After} başlığı devrenin bekleme süresidir; o süre dolunca yeniden denemek anlamlı.
+     */
+    public static final String DOWNSTREAM_UNAVAILABLE = "PLT-API-0004";
 
     /** Yakalanmamış her exception. */
     public static final String UNEXPECTED = "PLT-SYS-0001";

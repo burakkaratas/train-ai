@@ -257,3 +257,6 @@ Kır ve gör:
   sayım ayrı cümlede), ADR-0041 (servis token'ı, `SERVICE`).
 * Sonraki: booking-service bu uç noktaları HTTP Interface ile çağırır (step-05.4); ödeme ve `Idempotency-Key`
   (step-05.5); satışın iptali ve telafi (step-09–11).
+* **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** soru 2'nin öngördüğü yeniden
+  deneme geldi: platform ulaşılamayan ya da 503 dönen onayı iki kez daha dener; tekrarlanan onayın güvenliği bu ADR'den,
+  ek kod istemedi. Servisler arası her uç noktanın idempotent olması artık yazılı kural.

@@ -99,6 +99,22 @@ class ProblemDetailIT {
         assertThat(body.toString()).doesNotContain("10.0.0.7");
     }
 
+    /** Devre açıkken 503 ve {@code Retry-After} (ADR-0069): istemci ne kadar bekleyeceğini yanıttan okur. */
+    @Test
+    void anOpenCircuitIsServiceUnavailableWithRetryAfter() {
+        client.get()
+                .uri("/api/v1/errors/unavailable")
+                .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("orhan")))
+                .exchange()
+                .expectStatus()
+                .isEqualTo(503)
+                .expectHeader()
+                .valueEquals(HttpHeaders.RETRY_AFTER, "7")
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("PLT-API-0004");
+    }
+
     /**
      * Handler Spring'in istemci tiplerini tanımaz (ADR-0053): çevrilmeden gelen hata beklenmeyen hatadır, 500. Bu bir
      * çeviri eksiğidir; mimari kural ({@code SPRING_CLIENT_ERRORS_ARE_TRANSLATED_AT_THE_SOURCE}) onu build'de yakalar.

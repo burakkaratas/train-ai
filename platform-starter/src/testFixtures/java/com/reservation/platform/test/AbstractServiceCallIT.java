@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.PlatformErrorCodes;
+import com.reservation.platform.client.ServiceClientResilience;
 import com.reservation.platform.error.RemoteError;
 import com.reservation.platform.test.ServiceCallTestConfiguration.Caller;
 import com.reservation.platform.test.ServiceCallTestConfiguration.SelfClient;
@@ -12,6 +13,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.time.Duration;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,6 +48,12 @@ public abstract class AbstractServiceCallIT {
     /** Yavaş uç noktanın süresi; platformun okuma zaman aşımından (2 saniye) uzun. */
     static final long SLOW_MILLIS = 3_000;
 
+    /** İlk deneme + iki yeniden deneme (ADR-0069, platform varsayılanı). */
+    static final int ATTEMPTS = 3;
+
+    /** Yeniden deneme bütçesi: her deneme okuma süresinde (2 s) kesilir, aralarda 0,1 ve 0,2 s; pay 1 s. */
+    static final Duration RETRY_BUDGET = Duration.ofMillis(ATTEMPTS * 2_000 + 1_000);
+
     private static final int PORT = freePort();
 
     @DynamicPropertySource
@@ -64,6 +73,18 @@ public abstract class AbstractServiceCallIT {
 
     @Value("${spring.application.name}")
     private String application;
+
+    @Autowired
+    private ServiceClientResilience resilience;
+
+    /**
+     * Devre kesici testler arasında sıfırlanır (ADR-0069): yavaş ve takılan uç nokta testleri üçer düşüş biriktirir, pencere
+     * dolunca devre açılır ve sonraki testler karşı servise değil {@code PLT-API-0004}'e çarpardı.
+     */
+    @BeforeEach
+    void freshCircuits() {
+        resilience.circuitBreakers().getAllCircuitBreakers().forEach(CircuitBreaker::reset);
+    }
 
     /** Servis kendi istemcisinin token'ıyla gelir; çağrılan taraf onu istemcinin adıyla tanır. */
     @Test
@@ -142,18 +163,21 @@ public abstract class AbstractServiceCallIT {
     }
 
     /**
-     * Yavaş servis beklenmez: platformun okuma zaman aşımı (2 saniye). Grubun kendi ayarı değil, genel ayar: gateway'de
-     * Spring Cloud Gateway bütün {@code RestClient}'lara genel ayardan kurulan istek fabrikasını koyar, grup ayarı
-     * orada geçmez (ADR-0041). Spring'in {@code ResourceAccessException}'ı çağırana ulaşmaz: istemci onu kaynağında
-     * platformun tipine çevirir (ADR-0053).
+     * Yavaş servis beklenmez: her deneme platformun okuma zaman aşımında (2 saniye) kesilir. Grubun kendi ayarı değil,
+     * genel ayar: gateway'de Spring Cloud Gateway bütün {@code RestClient}'lara genel ayardan kurulan istek fabrikasını
+     * koyar, grup ayarı orada geçmez (ADR-0041). Spring'in {@code ResourceAccessException}'ı çağırana ulaşmaz: istemci
+     * onu kaynağında platformun tipine çevirir (ADR-0053). Ulaşılamama yeniden denenir (ADR-0069): servis üç kez
+     * çağrılır, çağıran bütçenin içinde tek bir hata görür.
      */
     @Test
-    void aSlowServiceIsNotWaitedFor() {
+    void aSlowServiceIsRetriedWithinTheBudgetAndNotWaitedFor() {
+        ServiceCallTestConfiguration.SLOW_CALLS.set(0);
         long start = System.nanoTime();
 
         assertThatThrownBy(self::slow).satisfies(AbstractServiceCallIT::isUnreachable);
 
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(SLOW_MILLIS));
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(RETRY_BUDGET);
+        assertThat(ServiceCallTestConfiguration.SLOW_CALLS).hasValue(ATTEMPTS);
     }
 
     /**
@@ -162,14 +186,16 @@ public abstract class AbstractServiceCallIT {
      * ile yapılır (ADR-0053).
      */
     @Test
-    void aStalledBodyIsNotWaitedFor() {
+    void aStalledBodyIsRetriedWithinTheBudgetAndNotWaitedFor() {
+        ServiceCallTestConfiguration.STALLED_CALLS.set(0);
         long start = System.nanoTime();
 
         assertThatThrownBy(self::stalledBody)
                 .satisfies(AbstractServiceCallIT::isUnreachable)
                 .hasRootCauseInstanceOf(IOException.class);
 
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(SLOW_MILLIS));
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(RETRY_BUDGET);
+        assertThat(ServiceCallTestConfiguration.STALLED_CALLS).hasValue(ATTEMPTS);
     }
 
     /** Kullanıcı 500 değil 502 alır: bağımlı servis zamanında yanıt veremedi (ADR-0051'in bulgusu). */

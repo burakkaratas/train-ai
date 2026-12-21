@@ -1,9 +1,16 @@
 package com.reservation.platform.client;
 
+import io.opentelemetry.api.OpenTelemetry;
+import java.net.http.HttpClient;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.http.client.JdkClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.autoconfigure.ClientHttpRequestFactoryBuilderCustomizer;
+import org.springframework.boot.opentelemetry.autoconfigure.OpenTelemetrySdkAutoConfiguration;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.HttpStatusCode;
@@ -25,14 +32,17 @@ import tools.jackson.databind.json.JsonMapper;
  *       token'ıyla çağırır (client credentials). Token süresi dolana kadar saklanır, her çağrıda alınmaz.
  *   <li><b>Hata çevirisi:</b> karşı servisin 4xx ve 5xx yanıtı {@code ApiCallException} (502, {@code PLT-API-0002}) olur;
  *       kodu {@code RemoteError}'da korunur.
+ *   <li><b>Dayanıklılık</b> (ADR-0069): ulaşılamama ve 503 yeniden denenir, grup başına bir devre kesici açıkken çağrı
+ *       denenmeden 503 {@code PLT-API-0004} olur ({@link ServiceClientResilience}, {@code reservation.client.*}).
  * </ul>
  *
  * <p>Token yöneticisi isteğe bağlı değil ({@link AuthorizedClientServiceOAuth2AuthorizedClientManager}): çağrı bir HTTP
  * isteğinin içinden de, zamanlanmış bir işten ya da (step-08) bir Kafka dinleyicisinden de gelebilir. Servisin token'ı
  * kullanıcıya bağlı değil; aynı token bütün çağrılarda paylaşılır.
  */
-@AutoConfiguration(after = OAuth2ClientAutoConfiguration.class)
+@AutoConfiguration(after = {OAuth2ClientAutoConfiguration.class, OpenTelemetrySdkAutoConfiguration.class})
 @ConditionalOnClass(OAuth2RestClientHttpServiceGroupConfigurer.class)
+@EnableConfigurationProperties(ServiceClientResilienceProperties.class)
 public final class ReservationServiceClientAutoConfiguration {
 
     @Bean
@@ -60,13 +70,34 @@ public final class ReservationServiceClientAutoConfiguration {
                 client.defaultStatusHandler(HttpStatusCode::isError, new RemoteProblemHandler(group.name(), json)));
     }
 
+    /** Yeniden deneme politikası, devre kesiciler, log ve metrikleri (ADR-0069); OpenTelemetry yoksa sayaçlar noop. */
+    @Bean
+    @ConditionalOnMissingBean
+    ServiceClientResilience reservationServiceClientResilience(
+            ServiceClientResilienceProperties properties, ObjectProvider<OpenTelemetry> openTelemetry) {
+        return new ServiceClientResilience(properties, openTelemetry.getIfAvailable(OpenTelemetry::noop));
+    }
+
     /**
-     * Ulaşılamama ve okunamayan yanıt da çağrının çıktığı yerde {@code ApiCallException} olur (ADR-0053): HTTP
-     * Interface'in adaptörü sarılır. Hata işleyicisi Spring'in istemci tiplerini tanımaz.
+     * Servisler arası HTTP/1.1 (ADR-0069): JDK {@code HttpClient} varsayılanı HTTP/2'dir ve düz HTTP'de her yeni bağlantının
+     * ilk isteğini {@code Upgrade: h2c} ile gönderir; servisler Tomcat'te yalnızca HTTP/1.1 konuşur, yükseltme hiç
+     * gerçekleşmez ve yükseltme denemesi bazı sunucularda ilk yanıtın düşüp isteğin istemci tarafından yinelenmesine yol
+     * açar (dayanıklılık IT'sinde WireMock ile görüldü). Zaman aşımları Boot'un {@code spring.http.clients.*} ayarlarından
+     * gelmeye devam eder.
      */
     @Bean
-    RestClientHttpServiceGroupConfigurer reservationClientFailureConfigurer() {
-        return groups -> groups.forEachProxyFactory((group, factory) ->
-                factory.exchangeAdapterDecorator(adapter -> new TranslatingExchangeAdapter(adapter, group.name())));
+    ClientHttpRequestFactoryBuilderCustomizer<JdkClientHttpRequestFactoryBuilder> reservationHttp11Customizer() {
+        return builder -> builder.withHttpClientCustomizer(client -> client.version(HttpClient.Version.HTTP_1_1));
+    }
+
+    /**
+     * Ulaşılamama ve okunamayan yanıt da çağrının çıktığı yerde {@code ApiCallException} olur (ADR-0053): HTTP
+     * Interface'in adaptörü sarılır. Hata işleyicisi Spring'in istemci tiplerini tanımaz. Çevirinin üstüne yeniden
+     * deneme ve devre kesici gelir (ADR-0069): onlar yalnızca açık tipleri görür.
+     */
+    @Bean
+    RestClientHttpServiceGroupConfigurer reservationClientFailureConfigurer(ServiceClientResilience resilience) {
+        return groups -> groups.forEachProxyFactory((group, factory) -> factory.exchangeAdapterDecorator(
+                adapter -> resilience.decorate(new TranslatingExchangeAdapter(adapter, group.name()), group.name())));
     }
 }

@@ -102,7 +102,7 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
                     case CONFLICT -> HttpStatus.CONFLICT;
                     case PRECONDITION_FAILED -> HttpStatus.PRECONDITION_FAILED;
                 };
-            case ApiCallException _ -> HttpStatus.BAD_GATEWAY;
+            case ApiCallException api -> api.isUnavailable() ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
             case SystemException _ -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
     }
@@ -112,7 +112,17 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
         HttpStatus status = statusOf(ex);
         logByStatus(ex, status, ex.code());
         request.setAttribute(ReservationRequestAttributes.ERROR_CODE, ex.code());
-        return respond(status, ex.code(), ex.args(), request);
+        ResponseEntity<ProblemDetail> response = respond(status, ex.code(), ex.args(), request);
+        if (ex instanceof ApiCallException api && api.retryAfter() != null) {
+            // ADR-0069: devre açık; istemci bu kadar beklesin (RFC 9110 10.2.3, saniye).
+            return ResponseEntity.status(status)
+                    .headers(response.getHeaders())
+                    .header(
+                            HttpHeaders.RETRY_AFTER,
+                            String.valueOf(Math.max(1, api.retryAfter().toSeconds())))
+                    .body(response.getBody());
+        }
+        return response;
     }
 
     /**

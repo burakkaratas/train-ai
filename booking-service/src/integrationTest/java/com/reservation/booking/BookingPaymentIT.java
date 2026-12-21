@@ -240,24 +240,28 @@ class BookingPaymentIT {
     }
 
     /**
-     * Para alındı ama yanıt geç kaldı (booking zaman aşımı, 502). Müşteri aynı anahtarla yeniden dener: payment aynı
-     * ödemeyi döner, para ikinci kez alınmaz.
+     * Para alındı ama yanıt geç kaldı (booking'in okuma zaman aşımı). Platform aynı {@code Idempotency-Key} ile yeniden
+     * dener (ADR-0069): payment aynı ödemeyi döner, para ikinci kez alınmaz, müşteri tek istekte onayı görür. step-07'den
+     * önce müşteri 502 alır ve kendisi yeniden denerdi.
      */
     @Test
-    void aTimedOutPaymentIsRetriedWithoutASecondCharge() {
+    void aTimedOutPaymentIsRetriedByThePlatformWithoutASecondCharge() {
         Placed placed = placed();
 
-        expectError(pay(ayse, placed.id(), "k1", "card-slow"), 502, "PLT-API-0001");
-        Booking retried = paid(placed.id(), "k1", "card-slow");
+        Booking paid = paid(placed.id(), "k1", "card-slow");
 
-        assertThat(retried.status()).isEqualTo("CONFIRMED");
+        assertThat(paid.status()).isEqualTo("CONFIRMED");
         assertThat(payments.charges(placed.booking())).isEqualTo(1);
         assertThat(payments.keys(placed.booking()))
+                .as("ilk deneme ve platformun yeniden denemesi, aynı anahtarla")
                 .hasSize(2)
                 .containsOnly(payments.keys(placed.booking()).getFirst());
     }
 
-    /** Satış zaman aşımına uğradı: para alınmış, iade edilmez; yeniden deneme parayı yeniden almaz, satar. */
+    /**
+     * Satış zaman aşımına uğradı (platformun üç denemesi de, ADR-0069): para alınmış, iade edilmez; müşterinin yeniden
+     * denemesi parayı yeniden almaz, satar.
+     */
     @Test
     void aTimedOutSaleIsRetriedWithoutASecondCharge() {
         Placed placed = placed();

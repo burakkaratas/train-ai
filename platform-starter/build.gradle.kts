@@ -12,6 +12,8 @@ dependencies {
     api(libs.spring.boot.starter.security.oauth2.resource.server)
     api(libs.spring.boot.starter.security.oauth2.client)
     api(libs.spring.boot.starter.restclient)
+    // ADR-0069: HTTP Interface gruplarının devre kesicisi; servisler Resilience4j tipini görmez.
+    implementation(libs.resilience4j.circuitbreaker)
     // ADR-0015: OpenAPI belgesi (/v3/api-docs) ve Swagger UI. api: servis ayrıca eklemez, belge ayarları da buradan gelir.
     api(libs.springdoc.openapi.starter.webmvc.ui)
     // ADR-0016, ADR-0061: izler. Hata yanıtındaki ve loglardaki traceId aynı; izler OTLP ile Collector'a gider (ayarlar
@@ -99,6 +101,8 @@ dependencies {
     testFixturesCompileOnly(libs.spring.boot.starter.quartz)
     testFixturesCompileOnly(libs.spring.boot.starter.jdbc)
     testFixturesCompileOnly(libs.spring.boot.starter.flyway)
+    // AbstractServiceCallIT devreleri sıfırlar; tip derlemede gerekir, çalışma zamanında platformun kendi bağımlılığı.
+    testFixturesCompileOnly(libs.resilience4j.circuitbreaker)
     testFixturesApi(libs.spring.boot.starter.webmvc.test)
     testFixturesApi(libs.spring.boot.resttestclient)
     // ADR-0061: iz testi (AbstractTracingIT) span'leri bellekte toplar.
@@ -122,6 +126,10 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.opentelemetry.lettuce)
         implementation(libs.opentelemetry.quartz)
         implementation(libs.opentelemetry.hikaricp)
+        // ADR-0069: ServiceClientResilienceIT'nin hata enjeksiyonu (503, kopan bağlantı, gecikme).
+        implementation(libs.wiremock.jetty12)
+        // ADR-0069: testler devrenin durumunu okur (CircuitBreaker.State); ana kodda implementation, dışa açılmaz.
+        implementation(libs.resilience4j.circuitbreaker)
     }
 }
 

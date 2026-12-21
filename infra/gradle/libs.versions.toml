@@ -37,6 +37,12 @@ springdoc = "3.3.0"
 # Şema denetimi (ADR-0052): indekssiz yabancı anahtar, geçersiz ve yinelenen indeks, PK'siz tablo...; Spring'siz çekirdek
 # kütüphane; Spring starter'ı Spring Boot 4.0 için, 4.2 uyumu belirtilmemiş. En az PostgreSQL 15.
 pg-index-health = "0.60.0"
+# Devre kesici (ADR-0069). Yalnızca çekirdek modül (Spring'siz, Micrometer'sız; Spring Boot BOM'unda yok); yeniden deneme
+# Spring Framework 7'nin kendi RetryTemplate'i. 2.4.0 Spring Boot 4 hattını da tanır, çekirdek Java 17 hedefli.
+resilience4j = "2.4.0"
+# Hata enjeksiyonu (ADR-0069): 503, kopan bağlantı, gecikme. Jetty 12 yapısı (Spring Boot 4'ün Jetty'si); 3.x kararlı hat,
+# 4.x henüz beta. Sözleşme testinin stub runner'ı (stubborn) aynı hattı getirir.
+wiremock = "3.13.3"
 # Test kapsamı (ADR-0019). Java 25 class dosyalarını 0.8.14'ten beri resmi olarak okur.
 jacoco = "0.8.16"
 # Bağımlılıklardaki bilinen açıklar (ADR-0021). Eklenti, tarayıcı çekirdeğiyle aynı sürüm numarasını taşır.
@@ -151,6 +157,10 @@ jakarta-servlet-api = { module = "jakarta.servlet:jakarta.servlet-api" }
 spring-webmvc = { module = "org.springframework:spring-webmvc" }
 # OpenAPI belgesi + Swagger UI (ADR-0015). platform-starter üzerinden her servise gelir.
 springdoc-openapi-starter-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+
+# --- Dayanıklılık ve hata enjeksiyonu (ADR-0069) ---
+resilience4j-circuitbreaker = { module = "io.github.resilience4j:resilience4j-circuitbreaker", version.ref = "resilience4j" }
+wiremock-jetty12 = { module = "org.wiremock:wiremock-jetty12", version.ref = "wiremock" }
 
 # --- Spring Cloud (sürüm spring-cloud BOM'undan gelir) ---
 # Gateway'in Servlet/WebMVC varyantı. WebMVC ile WebFlux karşılaştırması step-12'de ADR ile yapılacak.

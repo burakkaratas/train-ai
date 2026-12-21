@@ -308,3 +308,8 @@ Ayrıntılar step-05.12'nin belgesinde (`arch/steps/step-05.12.md`).
 * İlgili: ADR-0016 (hata modeli), ADR-0028 (eşzamanlılık), ADR-0044 (zamanlanmış işler), ADR-0041 (servisler arası
   çağrı), ADR-0049 (gateway'in okuma süresi), ADR-0051 (ısınma).
 * İş: #43.
+
+* **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** step-07 açık tiplerin üstüne
+  yeniden deneme ve devre kesiciyi koydu: `ResilientExchangeAdapter` `TranslatingExchangeAdapter`'ı sarar, yalnızca
+  `ApiCallException`'a bakar (`PLT-API-0001` ve 503 denenir; 4xx, `PLT-API-0003` denenmez). Yeni kod `PLT-API-0004` (devre
+  açık, 503, `Retry-After`); hata tablosundaki "503 step-07'de" notu kapandı.
