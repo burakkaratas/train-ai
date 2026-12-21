@@ -115,6 +115,10 @@ Testler: `ResilientExchangeAdapterTest` 12, `ServiceClientResilienceIT` 9 (WireM
 `ProblemDetailIT`; beş serviste `ServiceCallIT` 12'şer; booking'de `BookingApiIT` 10, `BookingExpiryIT` 6,
 `BookingPaymentIT` 13, `OpenApiContractIT` 3.
 
+CI (b8be373) yeşil: kind işi smoke'u geçti. Önceki üç koşu Sonar kapısında (S1845, S2583), Error Prone'da
+(`Slf4jDoNotLogMessageOfExceptionExplicitly`: hatanın mesajı loglanmaz, açık tipin kodu yazılır) ve biçim denetiminde
+(Checkstyle `ConstantName`: logger sabiti `LOG`; spotless) düştü.
+
 ## Kır ve gör
 
 1. **Deney eski kodla koştu.** İlk koşuda sekiz istek de 502, log yok, metrik yok. Booking'in yeni imajı kind düğümünde

@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-21
 decision-makers: [proje ekibi]
 ---
@@ -154,6 +154,9 @@ imajı kind düğümünde bozuktu, eski ReplicaSet trafik almaya devam ediyordu 
   (`Idempotency-Key` aynı); `BookingApiIT` yavaş inventory bütçe içinde.
 * kind deneyi (`infra/k8s`, step-07 "Kır ve gör"): inventory kapalıyken booking çağrıları önce 502 `PLT-API-0001`, devre
   açılınca 503 `PLT-API-0004` + `Retry-After`; metrikler LGTM'de.
+* CI (b8be373) yeşil: build (platform, beş servis, mimari kurallar, load-tests), imajlar, config, terraform, kind
+  (smoke), sonar. Önceki üç koşu düşmüştü: Sonar kapısı (S1845 alan/sabit adı, S2583 hep yanlış koşul), Error Prone
+  (`Slf4jDoNotLogMessageOfExceptionExplicitly`), Checkstyle `ConstantName` ve spotless; düzeltme commit'leriyle geçti.
 
 ## Seçeneklerin Artı ve Eksileri
 
