@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-21
 decision-makers: [proje ekibi]
 ---
@@ -205,6 +205,10 @@ yaklaşık 16 GB disk tüketti (990 s).
 * Şema denetimi: `checkAvroCompatibility` varsayılansız alanda ve `string → int`'te düştü, varsayılanlı alanda, enum
   değerinde ve `string → bytes`'ta geçti (kır ve gör, step-08.2).
 * Uçtan uca: smoke (compose ve kind, CI): ayşe'ye iki Türkçe e-posta (alındı, onaylandı) Mailpit'te, beş servis tek izde.
+* CI (579ce22) yeşil: build (platform, beş servis, mimari kurallar, load-tests), imajlar, config (Helm, Trivy),
+  terraform, kind (smoke), sonar. Önceki koşularda Sonar'ın kalite kapısı (Helm'de ephemeral-storage, S6870/S6897),
+  Trivy'nin `KSV-0014`'ü (Kafka'nın yazılabilir kökü) ve Dependabot'un açıklı geçişlileri (lz4-java, snappy-java,
+  Jackson 2) düzeltildi; Maven Central'ın 429'u yeniden koşuyla geçti.
 
 ## Seçeneklerin Artı ve Eksileri
 

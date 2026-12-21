@@ -145,6 +145,8 @@ Tablo ADR-0072'de (deneyler compose'ta; kind'da smoke). Özet:
 * Smoke'un ödeme izi beş serviste: booking'in `booking.events publish` span'i, notification'ın `booking.events
   process` span'i aynı izin altında.
 
+CI (579ce22) yeşil: kind işi smoke'u geçti (üç düzeltme commit'inden sonra; kır ve gör 11 ve ADR-0072 Doğrulama).
+
 ## Kır ve gör
 
 1. **Varsayılansız alan.** Şemanın commit'lenmiş sürümüne `{"name":"channel","type":"string"}` eklendi:
