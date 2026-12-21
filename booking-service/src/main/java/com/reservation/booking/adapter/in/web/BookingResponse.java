@@ -1,61 +1,155 @@
 package com.reservation.booking.adapter.in.web;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
+import io.swagger.v3.oas.annotations.media.DiscriminatorMapping;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Bir rezervasyon. Müşterinin kimliği yazılmaz: istemci zaten kendisi.
- *
- * @param providerId satan sağlayıcı (ADR-0057)
- * @param status okunduğu andaki durum: ödeme bekleyen rezervasyonun tutması düştüyse {@code EXPIRED}
- * @param expiresAt ödeme bu ana kadar; sonra tutma düşer
+ * Bir rezervasyon. Müşterinin kimliği yazılmaz: istemci zaten kendisi. Tutmanın adresi ayırma türüne göre değişir
+ * ({@code kind}, ADR-0071); türe ait olmayan alan yanıtta yoktur.
  */
-record BookingResponse(
-        UUID id,
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "kind")
+@JsonSubTypes({
+    @JsonSubTypes.Type(value = BookingResponse.SlotBookingResponse.class, name = "SLOT"),
+    @JsonSubTypes.Type(value = BookingResponse.QuantityBookingResponse.class, name = "QUANTITY"),
+    @JsonSubTypes.Type(value = BookingResponse.RangeBookingResponse.class, name = "RANGE")
+})
+@JsonPropertyOrder({"id", "providerId", "kind", "holdId", "eventId", "section", "resourceId"})
+@Schema(
+        description = "Bir rezervasyon: tutmanın adresi ayırma türüne göre",
+        oneOf = {
+            BookingResponse.SlotBookingResponse.class,
+            BookingResponse.QuantityBookingResponse.class,
+            BookingResponse.RangeBookingResponse.class
+        },
+        discriminatorProperty = "kind",
+        discriminatorMapping = {
+            @DiscriminatorMapping(value = "SLOT", schema = BookingResponse.SlotBookingResponse.class),
+            @DiscriminatorMapping(value = "QUANTITY", schema = BookingResponse.QuantityBookingResponse.class),
+            @DiscriminatorMapping(value = "RANGE", schema = BookingResponse.RangeBookingResponse.class)
+        })
+sealed interface BookingResponse {
 
-        @Schema(
-                description = "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın"
-                        + " sahibi. step-05.15'ten önce açılmış rezervasyonda doldurulana kadar yok.")
-        @Nullable
-        UUID providerId,
+    String PROVIDER = "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın sahibi."
+            + " step-05.15'ten önce açılmış rezervasyonda doldurulana kadar yok.";
+    String PAYMENT = "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda";
 
-        HoldKind kind,
-        UUID holdId,
-        @Nullable UUID eventId,
-        @Nullable String section,
-        @Nullable UUID resourceId,
-        PriceResponse price,
-        BookingStatus status,
-        Instant expiresAt,
-        Instant createdAt,
+    UUID id();
 
-        @Schema(description = "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda") @Nullable
-        UUID paymentId) {
+    @JsonProperty("kind")
+    HoldKind kind();
 
+    /** Domain'den, elle (ADR-0071): tutmanın türü kaydı seçer. */
     static BookingResponse from(Booking booking, Instant now) {
-        HoldRef hold = booking.hold();
-        return new BookingResponse(
-                booking.id().value(),
-                booking.providerId(),
-                hold.kind(),
-                hold.holdId(),
-                switch (hold) {
-                    case HoldRef.Slot slot -> slot.eventId();
-                    case HoldRef.Quantity quantity -> quantity.eventId();
-                    case HoldRef.Range range -> null;
-                },
-                hold instanceof HoldRef.Quantity quantity ? quantity.section() : null,
-                hold instanceof HoldRef.Range range ? range.resourceId() : null,
-                PriceResponse.from(booking.price()),
-                booking.statusAt(now),
-                booking.expiresAt(),
-                booking.createdAt(),
-                booking.paymentId());
+        UUID id = booking.id().value();
+        PriceResponse price = PriceResponse.from(booking.price());
+        BookingStatus status = booking.statusAt(now);
+        return switch (booking.hold()) {
+            case HoldRef.Slot slot ->
+                new SlotBookingResponse(
+                        id,
+                        booking.providerId(),
+                        slot.holdId(),
+                        slot.eventId(),
+                        price,
+                        status,
+                        booking.expiresAt(),
+                        booking.createdAt(),
+                        booking.paymentId());
+            case HoldRef.Quantity quantity ->
+                new QuantityBookingResponse(
+                        id,
+                        booking.providerId(),
+                        quantity.holdId(),
+                        quantity.eventId(),
+                        quantity.section(),
+                        price,
+                        status,
+                        booking.expiresAt(),
+                        booking.createdAt(),
+                        booking.paymentId());
+            case HoldRef.Range range ->
+                new RangeBookingResponse(
+                        id,
+                        booking.providerId(),
+                        range.holdId(),
+                        range.resourceId(),
+                        price,
+                        status,
+                        booking.expiresAt(),
+                        booking.createdAt(),
+                        booking.paymentId());
+        };
+    }
+
+    @Schema(description = "Slot tutmasının rezervasyonu")
+    record SlotBookingResponse(
+            UUID id,
+            @Schema(description = PROVIDER) @Nullable UUID providerId,
+            UUID holdId,
+            UUID eventId,
+            PriceResponse price,
+            BookingStatus status,
+            Instant expiresAt,
+            Instant createdAt,
+            @Schema(description = PAYMENT) @Nullable UUID paymentId)
+            implements BookingResponse {
+
+        @Override
+        @Schema(allowableValues = "SLOT", requiredMode = Schema.RequiredMode.REQUIRED)
+        public HoldKind kind() {
+            return HoldKind.SLOT;
+        }
+    }
+
+    @Schema(description = "Adet tutmasının rezervasyonu")
+    record QuantityBookingResponse(
+            UUID id,
+            @Schema(description = PROVIDER) @Nullable UUID providerId,
+            UUID holdId,
+            UUID eventId,
+            String section,
+            PriceResponse price,
+            BookingStatus status,
+            Instant expiresAt,
+            Instant createdAt,
+            @Schema(description = PAYMENT) @Nullable UUID paymentId)
+            implements BookingResponse {
+
+        @Override
+        @Schema(allowableValues = "QUANTITY", requiredMode = Schema.RequiredMode.REQUIRED)
+        public HoldKind kind() {
+            return HoldKind.QUANTITY;
+        }
+    }
+
+    @Schema(description = "Aralık tutmasının rezervasyonu")
+    record RangeBookingResponse(
+            UUID id,
+            @Schema(description = PROVIDER) @Nullable UUID providerId,
+            UUID holdId,
+            UUID resourceId,
+            PriceResponse price,
+            BookingStatus status,
+            Instant expiresAt,
+            Instant createdAt,
+            @Schema(description = PAYMENT) @Nullable UUID paymentId)
+            implements BookingResponse {
+
+        @Override
+        @Schema(allowableValues = "RANGE", requiredMode = Schema.RequiredMode.REQUIRED)
+        public HoldKind kind() {
+            return HoldKind.RANGE;
+        }
     }
 }

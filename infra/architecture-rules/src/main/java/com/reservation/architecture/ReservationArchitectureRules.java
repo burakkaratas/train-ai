@@ -9,10 +9,12 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.onionArchitecture;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
@@ -64,6 +66,10 @@ import org.jspecify.annotations.NullMarked;
 public final class ReservationArchitectureRules {
 
     private static final String RESERVATION_EXCEPTION = "com.reservation.platform.error.ReservationException";
+
+    /** Domain'in tipleri: web modelinin alanı olamaz, enum'lar dışında (ADR-0071). */
+    private static final DescribedPredicate<JavaClass> DOMAIN_TYPE = resideInAPackage("..domain..");
+
     private static final String CONTROLLER_ADVICE = "org.springframework.web.bind.annotation.ControllerAdvice";
     private static final String EXCEPTION_HANDLER = "org.springframework.web.bind.annotation.ExceptionHandler";
     private static final String REDIS_PACKAGE = "org.springframework.data.redis..";
@@ -374,6 +380,23 @@ public final class ReservationArchitectureRules {
             .allowEmptyShould(true)
             .because("OpenAPI şeması sınıfın kısa adıyla adlandırılır; aynı ad iki şemayı birleştirir (ADR-0037)");
 
+    /**
+     * Domain tipi HTTP gövdesine sızmaz (ADR-0071): web modellerinin (istek ve yanıt kayıtları) alanları domain'in
+     * sınıflarını ve kayıtlarını taşımaz, liste ya da harita içinde de. Domain'e bir alan eklemek sözleşmeyi sessizce
+     * değiştirmesin; eşleme web modelinin {@code from()}'unda, elle yapılır. Enum'lara izin var: adları sözleşmenin
+     * parçası, bir sabitin adı değişirse sözleşme testi ve oasdiff yakalar. Öbür yön (domain web modelini tanımaz)
+     * {@link #HEXAGONAL_LAYERS}'ta.
+     */
+    @ArchTest
+    public static final ArchRule WEB_MODELS_DO_NOT_CARRY_DOMAIN_TYPES = classes()
+            .that()
+            .resideInAPackage("..adapter.in.web..")
+            .and()
+            .areRecords()
+            .should(carryNoDomainTypeButEnums())
+            .allowEmptyShould(true)
+            .because("domain'e eklenen alan API sözleşmesini sessizce değiştirmesin; eşleme web modelinde (ADR-0071)");
+
     /** Bağımlılıklar constructor ile verilir: alan enjeksiyonu test edilemez ve final alanlara izin vermez. */
     @ArchTest
     // Alanı hiç olmayan bir serviste (ör. sadece Application sınıfı) kural "hiçbir şey denetlemedi" diye kırılmasın:
@@ -460,6 +483,21 @@ public final class ReservationArchitectureRules {
                     events.add(SimpleConditionEvent.violated(
                             javaClass, javaClass.getName() + " has the same simple name as " + same));
                 }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> carryNoDomainTypeButEnums() {
+        return new ArchCondition<>("carry no domain type except enums") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                javaClass.getFields().stream()
+                        .filter(field -> !field.getModifiers().contains(JavaModifier.STATIC))
+                        .forEach(field -> field.getType().getAllInvolvedRawTypes().stream()
+                                .filter(DOMAIN_TYPE)
+                                .filter(type -> !type.isEnum())
+                                .forEach(type -> events.add(SimpleConditionEvent.violated(
+                                        field, field.getFullName() + " carries the domain type " + type.getName()))));
             }
         };
     }

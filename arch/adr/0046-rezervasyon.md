@@ -76,6 +76,11 @@ kimliği ve bitişi görür. Sonra `POST /api/v1/bookings` ile tutmanın adresin
 Türün gerektirdiği alanlar dolu, diğerleri boş olmalı (`BKG-VAL-0001`). Bölüm kodu inventory'nin kuralıyla
 denetlenir (`BKG-VAL-0002`). İkisi de inventory'ye gitmeden döner.
 
+* **Güncelleme (2026-12-21, [ADR-0071](0071-jackson-3-json-politikasi-cok-bicimli-govde.md)):** istek ve yanıt sealed
+  arayüz oldu (`@JsonTypeInfo`, `kind` ayırıcı; OpenAPI `oneOf`). Geçerli JSON aynı; türün alanı eksikse doğrulama
+  (`PLT-VAL-0001`), `kind` yoksa okunamaz (`PLT-VAL-0002`), başka türün alanı yok sayılır. `BKG-VAL-0001` API'den
+  dönmez, `HoldRef.of` veritabanı satırını okurken kalır. Yanıtta türe ait olmayan alan (`"resourceId": null`) yok.
+
 **Teklif inventory'den.** inventory'ye her tür için bir okuma uç noktası eklendi, yalnızca `SERVICE` rolüne açık:
 
 | Tür | Uç nokta |

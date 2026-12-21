@@ -109,6 +109,9 @@ class EventController {
 * **Güncelleme (step-01.16, ADR-0015):** mapping `/api/v{version}/...` oldu. `{version}` yalnızca sayıyı yakalar; sabit
   `v` öneki yolda kalır. İstemcinin gördüğü adres değişmedi (`/api/v1/events`). Ama belge artık adresi doğru gösteriyor
   (eskisi `/api/1/events` yazıyordu) ve `/api/1/events` 404 dönüyor. `path-segment: 1` aynı kaldı.
+* **Güncelleme (2026-12-21, [ADR-0071](0071-jackson-3-json-politikasi-cok-bicimli-govde.md)):** `null` alanların yazılması
+  (`next: null`), `Instant`'ın ISO-8601 UTC biçimi ve `BigDecimal`'in düz yazımı artık platformun JSON politikasında
+  açıkça ayarlı ve testli; yanlış türdeki değer (`2.5` tamsayı alana, `"2"` sayıya) 400 `PLT-VAL-0002`.
 
 ### Kimlik: UUID v7
 

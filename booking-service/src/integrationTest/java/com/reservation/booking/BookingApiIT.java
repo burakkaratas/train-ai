@@ -197,23 +197,42 @@ class BookingApiIT {
         assertThat(rows(hold)).isOne();
     }
 
-    /** Türün adresi eksik ya da fazlaysa inventory'ye gidilmez. */
+    /**
+     * Türün adresi eksikse ya da tür bilinmiyorsa inventory'ye gidilmez. {@code kind} hangi kaydın okunacağını seçer
+     * (ADR-0071): eksik alan doğrulamada düşer, eksik ya da bilinmeyen tür gövdeyi okunamaz yapar.
+     */
     @Test
     void eachKindNeedsItsOwnAddress() {
         UUID hold = inventory.held(ayseId, "750.00", expiresAt);
 
-        expectError(place(ayse, Map.of("kind", "QUANTITY", "holdId", hold, "eventId", event)), 400, "BKG-VAL-0001");
-        expectError(
-                place(ayse, Map.of("kind", "SLOT", "holdId", hold, "eventId", event, "resourceId", event)),
-                400,
-                "BKG-VAL-0001");
+        expectError(place(ayse, Map.of("kind", "QUANTITY", "holdId", hold, "eventId", event)), 400, "PLT-VAL-0001");
+        expectError(place(ayse, Map.of("kind", "RANGE", "holdId", hold, "eventId", event)), 400, "PLT-VAL-0001");
         expectError(
                 place(ayse, Map.of("kind", "QUANTITY", "holdId", hold, "eventId", event, "section", "saha")),
                 400,
                 "BKG-VAL-0002");
-        expectError(place(ayse, Map.of("holdId", hold, "eventId", event)), 400, "PLT-VAL-0001");
+        expectError(place(ayse, Map.of("holdId", hold, "eventId", event)), 400, "PLT-VAL-0002");
         expectError(place(ayse, Map.of("kind", "TABLE", "holdId", hold, "eventId", event)), 400, "PLT-VAL-0002");
         assertThat(inventory.calls(hold)).isZero();
+    }
+
+    /** Başka bir türün alanı yok sayılır (platformun JSON politikası: alan esnek); yanıtta türe ait olmayan alan yok. */
+    @Test
+    void aFieldOfAnotherKindIsIgnored() {
+        UUID hold = inventory.held(ayseId, "750.00", expiresAt);
+
+        place(ayse, Map.of("kind", "SLOT", "holdId", hold, "eventId", event, "resourceId", event))
+                .expectStatus()
+                .isCreated()
+                .expectBody()
+                .jsonPath("$.kind")
+                .isEqualTo("SLOT")
+                .jsonPath("$.eventId")
+                .isEqualTo(event.toString())
+                .jsonPath("$.resourceId")
+                .doesNotExist()
+                .jsonPath("$.section")
+                .doesNotExist();
     }
 
     /** Başkasının tutması "yok"; başkasının rezervasyonu olan tutma da. Hiçbir şey yazılmaz. */

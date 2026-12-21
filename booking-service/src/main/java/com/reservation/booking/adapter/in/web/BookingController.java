@@ -71,8 +71,8 @@ class BookingController {
     @ApiResponse(responseCode = "200", description = "Bu tutmanın rezervasyonu zaten vardı (aynı gövde)")
     @ApiResponse(
             responseCode = "400",
-            description = "Gövde geçersiz (`PLT-VAL-0001`) ya da okunamadı, ör. bilinmeyen tür (`PLT-VAL-0002`); türün"
-                    + " alanları eksik ya da fazla (`BKG-VAL-0001`), bölüm kodu geçersiz (`BKG-VAL-0002`)")
+            description = "Gövde geçersiz, ör. türün bir alanı eksik (`PLT-VAL-0001`) ya da okunamadı, ör. bilinmeyen"
+                    + " ya da eksik tür (`PLT-VAL-0002`); bölüm kodu geçersiz (`BKG-VAL-0002`)")
     @ApiResponse(
             responseCode = "404",
             description = "Tutma yok, süresi doldu, satıldı ya da sizin değil (`BKG-BUS-0001`)")

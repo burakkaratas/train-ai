@@ -254,9 +254,9 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "Gövde geçersiz (`PLT-VAL-0001`) ya da okunamadı, ör. bilinmeyen\
-            \ tür (`PLT-VAL-0002`); türün alanları eksik ya da fazla (`BKG-VAL-0001`),\
-            \ bölüm kodu geçersiz (`BKG-VAL-0002`)"
+          description: "Gövde geçersiz, ör. türün bir alanı eksik (`PLT-VAL-0001`)\
+            \ ya da okunamadı, ör. bilinmeyen ya da eksik tür (`PLT-VAL-0002`); bö\
+            lüm kodu geçersiz (`BKG-VAL-0002`)"
         "401":
           content:
             application/problem+json:
@@ -470,70 +470,24 @@ components:
       - items
     BookingResponse:
       type: object
+      description: "Bir rezervasyon: tutmanın adresi ayırma türüne göre"
+      discriminator:
+        mapping:
+          QUANTITY: "#/components/schemas/QuantityBookingResponse"
+          RANGE: "#/components/schemas/RangeBookingResponse"
+          SLOT: "#/components/schemas/SlotBookingResponse"
+        propertyName: kind
+      oneOf:
+      - $ref: "#/components/schemas/SlotBookingResponse"
+      - $ref: "#/components/schemas/QuantityBookingResponse"
+      - $ref: "#/components/schemas/RangeBookingResponse"
       properties:
-        createdAt:
-          type: string
-          format: date-time
-        eventId:
-          type:
-          - string
-          - "null"
-          format: uuid
-        expiresAt:
-          type: string
-          format: date-time
-        holdId:
-          type: string
-          format: uuid
-        id:
-          type: string
-          format: uuid
         kind:
           type: string
           enum:
           - SLOT
           - QUANTITY
           - RANGE
-        paymentId:
-          type:
-          - string
-          - "null"
-          format: uuid
-          description: "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda"
-        price:
-          $ref: "#/components/schemas/PriceResponse"
-        providerId:
-          type:
-          - string
-          - "null"
-          format: uuid
-          description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
-            layıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda\
-            \ doldurulana kadar yok."
-        resourceId:
-          type:
-          - string
-          - "null"
-          format: uuid
-        section:
-          type:
-          - string
-          - "null"
-        status:
-          type: string
-          enum:
-          - PENDING_PAYMENT
-          - CONFIRMED
-          - FAILED
-          - EXPIRED
-      required:
-      - createdAt
-      - expiresAt
-      - holdId
-      - id
-      - kind
-      - price
-      - status
     ErrorMessageRequest:
       type: object
       properties:
@@ -577,13 +531,79 @@ components:
       - paymentMethod
     PlaceBookingRequest:
       type: object
+      description: "Rezervasyon isteği: tutmanın adresi ayırma türüne göre"
+      discriminator:
+        mapping:
+          QUANTITY: "#/components/schemas/PlaceQuantityBookingRequest"
+          RANGE: "#/components/schemas/PlaceRangeBookingRequest"
+          SLOT: "#/components/schemas/PlaceSlotBookingRequest"
+        propertyName: kind
+      oneOf:
+      - $ref: "#/components/schemas/PlaceSlotBookingRequest"
+      - $ref: "#/components/schemas/PlaceQuantityBookingRequest"
+      - $ref: "#/components/schemas/PlaceRangeBookingRequest"
+      properties:
+        kind:
+          type: string
+          enum:
+          - SLOT
+          - QUANTITY
+          - RANGE
+    PlaceQuantityBookingRequest:
+      type: object
+      description: Adet tutmasının rezervasyonu
       properties:
         eventId:
-          type:
-          - string
-          - "null"
+          type: string
           format: uuid
-          description: "Etkinlik: slot ve adet tutmalarında"
+          description: Etkinlik
+        holdId:
+          type: string
+          format: uuid
+          description: inventory'deki tutmanın kimliği
+        kind:
+          type: string
+          description: Ayırma türü
+          enum:
+          - QUANTITY
+        section:
+          type: string
+          description: Ayakta bölümün kodu
+          example: SAHA
+      required:
+      - eventId
+      - holdId
+      - kind
+      - section
+    PlaceRangeBookingRequest:
+      type: object
+      description: Aralık tutmasının rezervasyonu
+      properties:
+        holdId:
+          type: string
+          format: uuid
+          description: inventory'deki tutmanın kimliği
+        kind:
+          type: string
+          description: Ayırma türü
+          enum:
+          - RANGE
+        resourceId:
+          type: string
+          format: uuid
+          description: Kaynak
+      required:
+      - holdId
+      - kind
+      - resourceId
+    PlaceSlotBookingRequest:
+      type: object
+      description: Slot tutmasının rezervasyonu
+      properties:
+        eventId:
+          type: string
+          format: uuid
+          description: Etkinlik
         holdId:
           type: string
           format: uuid
@@ -593,21 +613,8 @@ components:
           description: Ayırma türü
           enum:
           - SLOT
-          - QUANTITY
-          - RANGE
-        resourceId:
-          type:
-          - string
-          - "null"
-          format: uuid
-          description: "Kaynak: aralık tutmalarında"
-        section:
-          type:
-          - string
-          - "null"
-          description: "Ayakta bölümün kodu: adet tutmalarında"
-          example: SAHA
       required:
+      - eventId
       - holdId
       - kind
     PriceResponse:
@@ -680,6 +687,174 @@ components:
       - errorCode
       - status
       - title
+    QuantityBookingResponse:
+      type: object
+      description: Adet tutmasının rezervasyonu
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        eventId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        holdId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - QUANTITY
+        paymentId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda"
+        price:
+          $ref: "#/components/schemas/PriceResponse"
+        providerId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
+            layıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda\
+            \ doldurulana kadar yok."
+        section:
+          type: string
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - CONFIRMED
+          - FAILED
+          - EXPIRED
+      required:
+      - createdAt
+      - eventId
+      - expiresAt
+      - holdId
+      - id
+      - kind
+      - price
+      - section
+      - status
+    RangeBookingResponse:
+      type: object
+      description: Aralık tutmasının rezervasyonu
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        holdId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - RANGE
+        paymentId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda"
+        price:
+          $ref: "#/components/schemas/PriceResponse"
+        providerId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
+            layıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda\
+            \ doldurulana kadar yok."
+        resourceId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - CONFIRMED
+          - FAILED
+          - EXPIRED
+      required:
+      - createdAt
+      - expiresAt
+      - holdId
+      - id
+      - kind
+      - price
+      - resourceId
+      - status
+    SlotBookingResponse:
+      type: object
+      description: Slot tutmasının rezervasyonu
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        eventId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        holdId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - SLOT
+        paymentId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda"
+        price:
+          $ref: "#/components/schemas/PriceResponse"
+        providerId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
+            layıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda\
+            \ doldurulana kadar yok."
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - CONFIRMED
+          - FAILED
+          - EXPIRED
+      required:
+      - createdAt
+      - eventId
+      - expiresAt
+      - holdId
+      - id
+      - kind
+      - price
+      - status
   securitySchemes:
     bearer:
       bearerFormat: JWT

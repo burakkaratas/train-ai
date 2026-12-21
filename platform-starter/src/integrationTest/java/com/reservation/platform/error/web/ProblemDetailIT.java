@@ -178,6 +178,24 @@ class ProblemDetailIT {
     }
 
     @Test
+    void aValueOfTheWrongTypeIsAnUnreadableBody() {
+        // Platformun JSON politikası (ADR-0071): 2.5 tamsayı alana kesilerek girmez, doğrulamaya da ulaşmaz.
+        Map<String, Object> body = client.post()
+                .uri("/api/v1/errors/validated")
+                .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("orhan")))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"name\":\"Sahne\",\"capacity\":2.5}")
+                .exchange()
+                .expectStatus()
+                .isBadRequest()
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(Objects.requireNonNull(body)).containsEntry("errorCode", "PLT-VAL-0002");
+    }
+
+    @Test
     void unknownPathIsNotFound() {
         assertThat(problem(HttpMethod.GET, "/api/v1/nowhere", "orhan", 404)).containsEntry("errorCode", "PLT-VAL-0005");
     }

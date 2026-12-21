@@ -107,6 +107,9 @@ runner, yeni koordinatlar (`sh.stubborn`), Apache 2.0, kütüphaneler ve Gradle 
   doğrudan okunmuyor, sınıf yoluna kopyalanıyor.
 * Kötü: YAML'daki sayının ölçeği stub'da kaybolur (`250.00` → `250.0`). Tüketici tutarı değerle karşılaştırır; üretici
   testi de sayıyı sayı olarak sınar. Tutarı metin olarak döndüren bir API'de bu fark sözleşmede görünmezdi.
+* **Güncelleme (2026-12-21, [ADR-0071](0071-jackson-3-json-politikasi-cok-bicimli-govde.md)):** ölçek kaybı Jackson'da
+  değil, yalnızca stub'da: servisin kendisi `250.00` yazar (ölçüldü). Platformun JSON politikası tutarın dize olarak
+  gelmesini (`"250.00"`) reddeder; sözleşmelerde tutar sayı kalmalı.
 * Kötü: sözleşmedeki kimlikler (UUID'ler) taban sınıfta ve tüketicinin testinde elle tekrar edilir.
 * Kötü: booking'in IT'lerindeki sahte servisler (`FakeInventory`, `FakePayment`) kaldı; biçimleri sözleşmeden
   türemiyor. Sözleşme biçimi, sahteler davranışı (yavaşlık, çağrı sayısı, reddedilen satış) sınar.

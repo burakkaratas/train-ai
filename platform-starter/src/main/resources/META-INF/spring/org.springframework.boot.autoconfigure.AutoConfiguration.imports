@@ -1,3 +1,4 @@
+com.reservation.platform.json.ReservationJsonAutoConfiguration
 com.reservation.platform.i18n.ReservationI18nAutoConfiguration
 com.reservation.platform.error.web.ReservationErrorAutoConfiguration
 com.reservation.platform.security.ReservationSecurityAutoConfiguration
