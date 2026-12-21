@@ -64,12 +64,11 @@ public final class ServiceClientResilience {
         this.retryListener = new RetryListener() {
             @Override
             public void beforeRetry(RetryPolicy policy, Retryable<?> retryable, RetryState state) {
-                Throwable last = state.getLastException();
                 log.info(
                         "{} yeniden deneniyor ({}. yeniden deneme): {}",
                         retryable.getName(),
                         state.getRetryCount(),
-                        last.getMessage());
+                        describe(state.getLastException()));
                 retries.add(1, Attributes.of(SERVICE, retryable.getName()));
             }
         };
@@ -87,6 +86,15 @@ public final class ServiceClientResilience {
     /** Grupların devre kesicileri; testler durumu buradan okur ve sıfırlar. */
     public CircuitBreakerRegistry circuitBreakers() {
         return breakers;
+    }
+
+    /** Yeniden deneme logunda hatanın kısa hali: açık tipin kodu (ve varsa karşı servisin durumu), yığın izi yok. */
+    private static String describe(Throwable failure) {
+        if (failure instanceof ApiCallException api) {
+            RemoteError remote = api.remote();
+            return remote == null ? api.code() : api.code() + " (" + remote.status() + ")";
+        }
+        return failure.toString();
     }
 
     /**
