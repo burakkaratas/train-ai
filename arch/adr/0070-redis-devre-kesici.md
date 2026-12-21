@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-21
 decision-makers: [proje ekibi]
 ---
@@ -148,6 +148,9 @@ kusur 2'deki akış). Seyirci p95'i iki koşuda da 700 ms eşiğinin altında; f
   test dilimi `ReservationResilienceAutoConfiguration`'ı içerir.
 * ArchUnit: platform 13, inventory 26 (yeni paket `@NullMarked`; `RedisCircuitOpenException` statik fabrikada kurulur).
 * kind ve Gatling ölçümleri yukarıda.
+* CI (d4180f2) yeşil: build (platform, beş servis, mimari kurallar, load-tests), imajlar, config, terraform, kind
+  (smoke), sonar. İlk koşu (a477546) booking'in sözleşme testlerinde düştü: dilim devre kaydını içermiyordu
+  (step-07.1 "Kır ve gör" 6).
 
 ## Seçeneklerin Artı ve Eksileri
 

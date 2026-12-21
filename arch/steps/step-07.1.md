@@ -106,6 +106,8 @@ Ayrıntı ve tablolar [ADR-0070 Ölçüm](../adr/0070-redis-devre-kesici.md#öl�
 * Metrikler LGTM'de: `reservation_client_circuit_breaker_transitions_total{service="redis"}` ve
   `reservation_client_circuit_breaker_rejected_total{service="redis"}`, HTTP devresiyle aynı adlarda.
 
+CI (d4180f2) yeşil: kind işi smoke'u geçti. İlk koşu booking'in sözleşme testlerinde düştü (aşağıda 6).
+
 ## Kır ve gör
 
 1. **İlk dalga yine bekler.** Gatling'de p95 sıfıra değil 1 s'ye indi. 500 istek aynı anda gelir; devre beş düşüşü
