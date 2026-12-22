@@ -169,7 +169,10 @@ sonuç 202'den ortalama 30-66 ms sonra görünüyor (ödeme başına 1,84 sorgu)
 6. **Boş olabilen sütunda tekil indeks (bulgu).** payment'ın `SchemaIT`'i düştü:
    `unique_indexes_with_nullable_columns payment_request_key` (pg-index-health). HTTP ödemelerinde `request_key` boş;
    PostgreSQL boşları ayrı sayar (NULLS DISTINCT), indeks doğru çalışıyordu ama okuyana açık değildi. İndeks kısmi
-   oldu (`where request_key is not null`), V5 henüz yayımlanmadığı için yerinde düzeltildi.
+   oldu (`where request_key is not null`), V5 henüz yayımlanmadığı için yerinde düzeltildi. CI'da bir kural daha düştü:
+   `migrationsBuildIndexesWithoutLocking` (ArchUnit, ADR-0052), çünkü `payment` var olan, dolu bir tablo ve düz
+   `create index` indeks bitene kadar yazmayı durdurur. Yerelde `architectureTest`'i (`check`'in parçası) koşmamıştım.
+   V5 yalnızca sütunu ekliyor, indeksi V6 `concurrently` ile ve işlem dışında kuruyor (`.sql.conf`).
 7. **Tekrar şimdiki hali döner (bulgu).** kind'da smoke'un tekrar adımı düştü: `aynı anahtarla tekrar aynı yanıtı
    döndü: .status = 'CONFIRMED', beklenen 'PAYING'`. Controller tekrarda kaydedilmiş yanıtı değil rezervasyonu yeniden
    okur (OpenAPI'de de yazılı); sonuç iki istek arasında gelmişti. IT görmemişti, çünkü orada sonuç olayı yoktu.

@@ -4,9 +4,5 @@
 --
 -- Bu dosya uygulandıktan sonra DEĞİŞTİRİLMEZ; değişiklik yeni bir dosyayla yapılır (V6__...).
 --
--- Varsayılansız ve boş olabilen sütun: tablo yeniden yazılmaz. Tekil indeks kısmi: yalnızca anahtarı olan satırlar
--- (HTTP ödemeleri indekste yer tutmaz). Tam indeksi pg-index-health "boş olabilen sütunda tekil indeks" diye
--- yakaladı (SchemaIT): boşlar arasında çakışma olmaması (NULLS DISTINCT) okuyana açık değil, kısmi indeks açık.
+-- Varsayılansız ve boş olabilen sütun: tablo yeniden yazılmaz. Tekil indeksi V6 kilitlemeden kurar.
 alter table payment add column request_key varchar(64);
-
-create unique index payment_request_key on payment (request_key) where request_key is not null;
