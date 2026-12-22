@@ -31,6 +31,21 @@ class JdbcPaymentRepository implements PaymentRepository {
             id, booking_id, customer_id, provider_id, amount, currency, method, status, decline_reason,
             provider_reference, created_at, updated_at""";
 
+    private static final String INSERT = "insert into payment (" + COLUMNS + """
+            , request_key) values (:id, :booking, :customer, :provider, :amount, :currency, :method, :status,
+                      :reason, :reference, :createdAt, :updatedAt, cast(:key as varchar))
+            """;
+
+    /** Etkin ödemenin indeksine çarpan satır yazılmaz. */
+    private static final String INSERT_FOR_BOOKING =
+            INSERT + "on conflict (booking_id) where status in ('PENDING', 'CAPTURED') do nothing";
+
+    /**
+     * Hedefsiz {@code on conflict do nothing}: iki tekil indeksin ikisi de (etkin ödeme, isteğin anahtarı) satırı
+     * yazdırmaz. Hedefli yazılsaydı öbür indeksin çakışması işlemi bozan bir hata olurdu.
+     */
+    private static final String INSERT_FOR_REQUEST = INSERT + "on conflict do nothing";
+
     private final JdbcClient jdbc;
 
     JdbcPaymentRepository(JdbcClient jdbc) {
@@ -39,16 +54,12 @@ class JdbcPaymentRepository implements PaymentRepository {
 
     @Override
     public boolean insert(Payment payment) {
-        return insert(payment, null, "on conflict (booking_id) where status in ('PENDING', 'CAPTURED') do nothing");
+        return insert(INSERT_FOR_BOOKING, payment, null);
     }
 
-    /**
-     * Hedefsiz {@code on conflict do nothing}: iki tekil indeksin ikisi de (etkin ödeme, isteğin anahtarı) satırı
-     * yazdırmaz. Hedefli yazılsaydı öbür indeksin çakışması işlemi bozan bir hata olurdu.
-     */
     @Override
     public boolean insert(Payment payment, String requestKey) {
-        return insert(payment, requestKey, "on conflict do nothing");
+        return insert(INSERT_FOR_REQUEST, payment, requestKey);
     }
 
     @Override
@@ -59,11 +70,9 @@ class JdbcPaymentRepository implements PaymentRepository {
                 .optional();
     }
 
-    private boolean insert(Payment payment, @Nullable String requestKey, String onConflict) {
-        return jdbc.sql("insert into payment (" + COLUMNS + """
-                        , request_key) values (:id, :booking, :customer, :provider, :amount, :currency, :method, :status,
-                                  :reason, :reference, :createdAt, :updatedAt, cast(:key as varchar))
-                        """ + onConflict)
+    /** Sorgu iki sabitten biri; çağıranın metni sorguya girmez. */
+    private boolean insert(String sql, Payment payment, @Nullable String requestKey) {
+        return jdbc.sql(sql)
                         .param("id", payment.id().value())
                         .param("booking", payment.bookingId())
                         .param("customer", payment.customerId())
