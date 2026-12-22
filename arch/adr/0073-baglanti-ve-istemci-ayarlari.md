@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-22
 decision-makers: [proje ekibi]
 ---
@@ -190,6 +190,9 @@ kovasını denetler. kind'daki eski imajlar hâlâ milisaniye kovalarında; CI'�
   düştü, `maxConnections` 150 ile chart'lar arası uyuşmazlık düştü (step-08.3 kır ve gör 6-7); smoke
   `db_client_connection_wait_time_seconds_bucket{le="0.0005"}`.
 * Ölçüm: tablo; betikler `infra/load-tests` (`BookingFlowSimulation`, `-Ploadtest.rate/seconds/rampSeconds`).
+* CI (3b36726) yeşil: build'ler, Trivy (Tomcat tabanı 11.0.29 sonrası; ilk push 218e2d0'da beş imaj CVE-2026-118028 ile
+  düştü), kind işinde yeni imajlarla smoke geçti: havuzun bekleme histogramında `le="0.0005"` kovası var. İki iş Maven
+  Central 429 ve eklenti deposu hatasıyla düştü, yeniden koşunca geçti.
 
 ## Seçeneklerin Artı ve Eksileri
 

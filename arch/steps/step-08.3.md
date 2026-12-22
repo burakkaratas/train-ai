@@ -113,7 +113,9 @@ Tablo ADR-0073'te. Özet:
   başına 1-3; p95 farkları koşu gürültüsünün içinde.
 * 20 rezervasyon/s ve üstü: hata %25-54, türü gateway 502/503; havuz boyutundan bağımsız; büyük havuz PostgreSQL'de
   `QRTZ_LOCKS` kilit kuyruğunu büyüttü (4 → 32 → 42 örnek).
-* Collector: düzeltme öncesi 15/s'te 9,5 çekirdek, hata %26; sonrası 27-212 millicore, hata 0.
+* Collector: düzeltme öncesi 15/s'te 9,5 çekirdek, hata %26; sonrası en çok 27-137 millicore (20/s'te 311), hata 0.
+
+CI (3b36726) yeşil: kind işi yeni imajlarla smoke'u geçti, havuz histogramı saniye kovalarında (kır ve gör 4 ve 13).
 
 ## Kır ve gör
 
