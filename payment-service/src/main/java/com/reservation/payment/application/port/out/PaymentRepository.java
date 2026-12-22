@@ -17,6 +17,15 @@ public interface PaymentRepository {
      */
     boolean insert(Payment payment);
 
+    /**
+     * Olayla istenen ödemeyi (ADR-0074) isteğin anahtarıyla yazar. Anahtar zaten varsa (istek ikinci kez geldi) ya da
+     * rezervasyonun etkin bir ödemesi varsa yazmaz, {@code false} döner.
+     */
+    boolean insert(Payment payment, String requestKey);
+
+    /** İsteğin anahtarıyla açılmış ödeme (ADR-0074); yoksa boş. */
+    Optional<Payment> findByRequestKey(String requestKey);
+
     /** Ödemeyi {@code next} durumuna geçirir, ancak durumu hâlâ {@code expected} ise; değilse {@code false}. */
     boolean update(Payment next, PaymentStatus expected);
 

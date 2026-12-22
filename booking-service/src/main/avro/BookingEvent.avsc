@@ -14,8 +14,8 @@
       "type": {
         "type": "enum",
         "name": "BookingEventType",
-        "doc": "Rezervasyon açıldı, ödendi ve satıldı, ödendi ama satılamadı (para iade edildi), ödenmeden süresi doldu. Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
-        "symbols": ["UNKNOWN", "CREATED", "CONFIRMED", "FAILED", "EXPIRED"],
+        "doc": "Rezervasyon açıldı, ödendi ve satıldı, ödendi ama satılamadı (para iade edildi), ödenmeden süresi doldu; müşteri ödemeyi istedi (PAYMENT_REQUESTED, step-09: payment parayı alır, ADR-0074). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CREATED", "CONFIRMED", "FAILED", "EXPIRED", "PAYMENT_REQUESTED"],
         "default": "UNKNOWN"
       }
     },
@@ -95,6 +95,26 @@
           {"name": "locale", "type": "string", "default": "tr", "doc": "BCP 47 dil etiketi (tr, en)."}
         ]
       }
+    },
+    {
+      "name": "payment",
+      "doc": "Müşterinin ödeme isteği (ADR-0074): yalnızca PAYMENT_REQUESTED'da dolu. step-09'da varsayılanla eklendi.",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "PaymentRequest",
+          "fields": [
+            {"name": "method", "type": "string", "doc": "Ödeme yöntemi (card, card-declined)."},
+            {
+              "name": "requestKey",
+              "type": "string",
+              "doc": "Ödemenin tekrarlanabilirlik anahtarı (UUID): rezervasyondan ve müşterinin Idempotency-Key'inden türer. payment aynı anahtarla ikinci ödeme açmaz."
+            }
+          ]
+        }
+      ],
+      "default": null
     }
   ]
 }

@@ -3,6 +3,7 @@ package com.reservation.payment.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.reservation.payment.application.port.out.PaymentEvents;
 import com.reservation.payment.application.port.out.PaymentProvider;
 import com.reservation.payment.application.port.out.PaymentRepository;
 import com.reservation.payment.domain.Money;
@@ -47,8 +48,14 @@ class PaymentServiceTest {
             .setMeterProvider(
                     SdkMeterProvider.builder().registerMetricReader(reader).build())
             .build();
+    final Events events = new Events();
     final PaymentService service = new PaymentService(
-            payments, provider, Clock.fixed(NOW, ZoneOffset.UTC), STALE_AFTER, new PaymentMetrics(openTelemetry));
+            payments,
+            provider,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            STALE_AFTER,
+            new PaymentMetrics(openTelemetry),
+            events);
 
     @Test
     void theMoneyIsCapturedAndRecorded() {
@@ -61,6 +68,8 @@ class PaymentServiceTest {
         assertThat(provider.charged).containsExactly(payment.id());
         // Sağlayıcıya gitmeden önce PENDING yazılmıştı.
         assertThat(payments.history).containsExactly(PaymentStatus.PENDING, PaymentStatus.CAPTURED);
+        // Sonuç yayınlanır (ADR-0074); PENDING yayınlanmaz.
+        assertThat(events.published).containsExactly(payment);
     }
 
     @Test
@@ -88,6 +97,97 @@ class PaymentServiceTest {
 
         provider.unreachable = false;
         assertThat(service.pay(BOOKING, AYSE, ORHAN, PRICE, "card").status()).isEqualTo(PaymentStatus.CAPTURED);
+    }
+
+    /** Olayla gelen istek (ADR-0074): para alınır, sonuç yayınlanır; anahtar ödemenin satırında. */
+    @Test
+    void aRequestedPaymentIsChargedAndPublished() {
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        Payment payment = payments.findByRequestKey("key-1").orElseThrow();
+        assertThat(payment.status()).isEqualTo(PaymentStatus.CAPTURED);
+        assertThat(payment.bookingId()).isEqualTo(BOOKING);
+        assertThat(payment.providerId()).isEqualTo(ORHAN);
+        assertThat(provider.charged).containsExactly(payment.id());
+        assertThat(events.published).containsExactly(payment);
+    }
+
+    @Test
+    void aDeclinedRequestIsPublishedWithItsReason() {
+        provider.decline = "INSUFFICIENT_FUNDS";
+
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        assertThat(events.published).singleElement().satisfies(payment -> {
+            assertThat(payment.status()).isEqualTo(PaymentStatus.DECLINED);
+            assertThat(payment.declineReason()).isEqualTo("INSUFFICIENT_FUNDS");
+        });
+    }
+
+    /** Sağlayıcıya ulaşılamadı: hata dinleyiciye dönmez (yeniden deneme ikinci ödeme açardı), FAILED yayınlanır. */
+    @Test
+    void anUnreachableProviderPublishesAFailedPayment() {
+        provider.unreachable = true;
+
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        assertThat(events.published).extracting(Payment::status).containsExactly(PaymentStatus.FAILED);
+        // Para alınmadı: rezervasyon başka bir anahtarla yeniden ödenebilir.
+        provider.unreachable = false;
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-2");
+        assertThat(events.published)
+                .extracting(Payment::status)
+                .containsExactly(PaymentStatus.FAILED, PaymentStatus.CAPTURED);
+    }
+
+    /** Olay en az bir kez gelir: aynı anahtar ikinci kez para almaz, sonucu yeniden yayınlar (ilki kaybolmuş olabilir). */
+    @Test
+    void aRepeatedRequestRepublishesItsResult() {
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        assertThat(provider.charged).hasSize(1);
+        assertThat(payments.rows).hasSize(1);
+        assertThat(events.published).hasSize(2).allMatch(payment -> payment.status() == PaymentStatus.CAPTURED);
+    }
+
+    /** Sürmekte olan ödemenin tekrarı beklenir: sonucunu isteğin kendisi ya da takılı ödeme işi yayınlar. */
+    @Test
+    void aRepeatedPendingRequestWaits() {
+        Payment pending =
+                Payment.pending(PaymentId.newId(NOW.toEpochMilli()), BOOKING, AYSE, ORHAN, PRICE, "card", NOW);
+        payments.insert(pending, "key-1");
+
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        assertThat(provider.charged).isEmpty();
+        assertThat(events.published).isEmpty();
+    }
+
+    /** Aynı istek aynı anda iki kez: anahtarın tekil indeksi birini yazar, öbürü onun sonucunu yeniden yayınlar. */
+    @Test
+    void aConcurrentRepeatIsTheWinnersResult() {
+        Payment winner = Payment.pending(PaymentId.newId(NOW.toEpochMilli()), BOOKING, AYSE, ORHAN, PRICE, "card", NOW)
+                .captured("ref-winner", NOW);
+        payments.beforeKeyedInsert = () -> payments.insert(winner, "key-1");
+
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        assertThat(provider.charged).isEmpty();
+        assertThat(events.published).containsExactly(winner);
+    }
+
+    /** Rezervasyonun başka bir anahtarla etkin ödemesi var: ikinci ödeme açılmaz, hiçbir şey yayınlanmaz. */
+    @Test
+    void anotherActivePaymentSkipsTheRequest() {
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-2");
+
+        assertThat(provider.charged).hasSize(1);
+        assertThat(payments.findByRequestKey("key-2")).isEmpty();
+        assertThat(events.published).hasSize(1);
     }
 
     @Test
@@ -122,6 +222,8 @@ class PaymentServiceTest {
         assertThat(again).isEqualTo(refunded);
         assertThat(provider.refunded).containsExactly("ref-" + payment.id());
         assertThat(payments.findById(payment.id())).contains(refunded);
+        // Tekrarlanan iade sonucu yeniden yayınlar (satılamadı olayı en az bir kez gelir).
+        assertThat(events.published).containsExactly(payment, refunded, refunded);
     }
 
     @Test
@@ -267,10 +369,33 @@ class PaymentServiceTest {
     static class Payments implements PaymentRepository {
 
         final Map<PaymentId, Payment> rows = new LinkedHashMap<>();
+        final Map<String, PaymentId> keys = new LinkedHashMap<>();
         final List<PaymentStatus> history = new ArrayList<>();
 
         @Nullable
         Runnable beforeUpdate;
+
+        @Nullable
+        Runnable beforeKeyedInsert;
+
+        @Override
+        public boolean insert(Payment payment, String requestKey) {
+            Runnable hook = beforeKeyedInsert;
+            if (hook != null) {
+                beforeKeyedInsert = null;
+                hook.run();
+            }
+            if (keys.containsKey(requestKey) || !insert(payment)) {
+                return false;
+            }
+            keys.put(requestKey, payment.id());
+            return true;
+        }
+
+        @Override
+        public Optional<Payment> findByRequestKey(String requestKey) {
+            return Optional.ofNullable(keys.get(requestKey)).map(rows::get);
+        }
 
         @Override
         public boolean insert(Payment payment) {
@@ -319,6 +444,17 @@ class PaymentServiceTest {
                             && row.createdAt().isBefore(cutoff))
                     .limit(limit)
                     .toList();
+        }
+    }
+
+    /** Yayınlanan sonuçlar, sırayla. */
+    static class Events implements PaymentEvents {
+
+        final List<Payment> published = new ArrayList<>();
+
+        @Override
+        public void publish(Payment payment, Instant occurredAt) {
+            published.add(payment);
         }
     }
 

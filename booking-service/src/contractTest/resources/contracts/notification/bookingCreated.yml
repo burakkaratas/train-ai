@@ -1,5 +1,5 @@
 # booking'in notification için yayınladığı olay (ADR-0072): rezervasyon açıldı, slot ayrımı, alıcı İngilizce. Gövde
-# Avro kaydının alanları (BookingEvent.avsc); stub runner onu şemayla Avro'ya çevirir. Kimlikler NotificationBase'de.
+# Avro kaydının alanları (BookingEvent.avsc); stub runner onu şemayla Avro'ya çevirir. Kimlikler BookingEventsBase'de.
 description: Rezervasyon açılınca CREATED olayı, anahtar rezervasyonun kimliği
 label: booking_created
 input:

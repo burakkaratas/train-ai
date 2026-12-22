@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -38,10 +39,31 @@ class JdbcPaymentRepository implements PaymentRepository {
 
     @Override
     public boolean insert(Payment payment) {
+        return insert(payment, null, "on conflict (booking_id) where status in ('PENDING', 'CAPTURED') do nothing");
+    }
+
+    /**
+     * Hedefsiz {@code on conflict do nothing}: iki tekil indeksin ikisi de (etkin ödeme, isteğin anahtarı) satırı
+     * yazdırmaz. Hedefli yazılsaydı öbür indeksin çakışması işlemi bozan bir hata olurdu.
+     */
+    @Override
+    public boolean insert(Payment payment, String requestKey) {
+        return insert(payment, requestKey, "on conflict do nothing");
+    }
+
+    @Override
+    public Optional<Payment> findByRequestKey(String requestKey) {
+        return jdbc.sql("select " + COLUMNS + " from payment where request_key = :key")
+                .param("key", requestKey)
+                .query(JdbcPaymentRepository::payment)
+                .optional();
+    }
+
+    private boolean insert(Payment payment, @Nullable String requestKey, String onConflict) {
         return jdbc.sql("insert into payment (" + COLUMNS + """
-                        ) values (:id, :booking, :customer, :provider, :amount, :currency, :method, :status, :reason,
-                                  :reference, :createdAt, :updatedAt)
-                        on conflict (booking_id) where status in ('PENDING', 'CAPTURED') do nothing""")
+                        , request_key) values (:id, :booking, :customer, :provider, :amount, :currency, :method, :status,
+                                  :reason, :reference, :createdAt, :updatedAt, cast(:key as varchar))
+                        """ + onConflict)
                         .param("id", payment.id().value())
                         .param("booking", payment.bookingId())
                         .param("customer", payment.customerId())
@@ -54,6 +76,7 @@ class JdbcPaymentRepository implements PaymentRepository {
                         .param("reference", payment.providerReference())
                         .param("createdAt", utc(payment.createdAt()))
                         .param("updatedAt", utc(payment.updatedAt()))
+                        .param("key", requestKey)
                         .update()
                 == 1;
     }

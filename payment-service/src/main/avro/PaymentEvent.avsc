@@ -1,0 +1,36 @@
+{
+  "type": "record",
+  "name": "PaymentEvent",
+  "namespace": "com.reservation.events.payment",
+  "doc": "Ödemenin sonucu (ADR-0074). Topic payment.events, anahtar bookingId: aynı rezervasyonun ödeme olayları aynı bölümde, sırayla. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir, varsayılanı olan alan çıkarılabilir.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "Olayın kimliği (UUID). Aynı sonuç yeniden yayınlanabilir (tekrar gelen ödeme isteği); tüketici idempotent."
+    },
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "PaymentEventType",
+        "doc": "Para alındı, sağlayıcı reddetti, sağlayıcıya ulaşılamadı (para alınmadı), para iade edildi. Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CAPTURED", "DECLINED", "FAILED", "REFUNDED"],
+        "default": "UNKNOWN"
+      }
+    },
+    {
+      "name": "occurredAt",
+      "type": {"type": "long", "logicalType": "timestamp-millis"},
+      "doc": "Ödemenin durumunun değiştiği an (UTC)."
+    },
+    {"name": "bookingId", "type": "string", "doc": "Ödenen rezervasyon (UUID v7); mesajın anahtarı da bu."},
+    {"name": "paymentId", "type": "string", "doc": "Ödemenin kimliği (UUID v7)."},
+    {
+      "name": "declineReason",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Sağlayıcının ret nedeni (card-declined, insufficient-funds); yalnızca DECLINED'da dolu."
+    }
+  ]
+}

@@ -2,11 +2,12 @@ package com.reservation.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.reservation.events.payment.PaymentEventType;
 import com.reservation.platform.test.ReservationKeycloak;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.math.BigDecimal;
 import java.net.ServerSocket;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,17 +32,22 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Rezervasyonun ödemesi, uçtan uca (ADR-0047): gerçek sunucu, Keycloak, PostgreSQL; inventory ve payment sahte
- * ({@link FakeInventory}, {@link FakePayment}).
+ * Rezervasyonun ödemesi, uçtan uca (ADR-0047, ADR-0074): gerçek sunucu, Keycloak, PostgreSQL, Kafka. İstek 202 ve
+ * {@code PAYING} döner; sonucu payment'ın ve inventory'nin olayları getirir, test onları yayınlar ({@link SagaEvents}).
  */
 @SpringBootTest(webEnvironment = WebEnvironment.DEFINED_PORT)
 @AutoConfigureRestTestClient
-@Import({FakeInventory.class, FakePayment.class})
+@Import({FakeInventory.class, FakePayment.class, SagaEvents.class})
 class BookingPaymentIT {
 
     private static final int PORT = freePort();
+    private static final Duration WAIT = Duration.ofSeconds(30);
 
-    record Booking(String id, String status, @Nullable String paymentId) {}
+    record Booking(
+            String id,
+            String status,
+            @Nullable String paymentId,
+            @Nullable String paymentFailure) {}
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -58,7 +64,7 @@ class BookingPaymentIT {
     FakeInventory.Holds inventory;
 
     @Autowired
-    FakePayment.Ledger payments;
+    SagaEvents.Publisher saga;
 
     @Autowired
     JdbcClient jdbc;
@@ -72,12 +78,7 @@ class BookingPaymentIT {
     final String run = UUID.randomUUID() + "-";
 
     /** Ayşe'nin ödeme bekleyen rezervasyonu: tutması ve kimliği. */
-    record Placed(UUID hold, String id) {
-
-        UUID booking() {
-            return UUID.fromString(id);
-        }
-    }
+    record Placed(UUID hold, String id) {}
 
     private Placed placed() {
         UUID hold = inventory.held(ayseId, "750.00", Instant.now().plusSeconds(600));
@@ -108,177 +109,193 @@ class BookingPaymentIT {
                 .exchange();
     }
 
-    private Booking paid(String id, String key, String method) {
-        Booking booking = pay(ayse, id, key, method)
+    private Booking paying(String id, String key) {
+        Booking booking = pay(ayse, id, key, "card")
                 .expectStatus()
-                .isOk()
+                .isAccepted()
                 .returnResult(Booking.class)
                 .getResponseBody();
         assertThat(booking).isNotNull();
         return booking;
     }
 
+    /** Müşterinin sorgusu: 202'nin {@code Location}'ı. */
+    private Booking polled(String id) {
+        Booking booking = client.get()
+                .uri("/api/v1/bookings/{id}", id)
+                .headers(headers -> headers.setBearerAuth(ayse))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .returnResult(Booking.class)
+                .getResponseBody();
+        return Objects.requireNonNull(booking);
+    }
+
     private String stored(String id) {
-        return jdbc.sql(
-                        "select status || ' ' || coalesce(cast(payment_id as text), '-') from booking where id = cast(:id as uuid)")
+        return jdbc.sql("select status || ' ' || coalesce(cast(payment_id as text), '-') from booking"
+                        + " where id = cast(:id as uuid)")
                 .param("id", id)
                 .query(String.class)
                 .single();
     }
 
-    /** Önce para, sonra satış: rezervasyon CONFIRMED, ödemesiyle. inventory Ayşe adına satar. */
+    /** Olay işlenene kadar: rezervasyonun sonucu beklenen durumdan ayrılınca. */
+    private Booking settled(String id) throws InterruptedException {
+        Instant deadline = Instant.now().plus(WAIT);
+        while (Instant.now().isBefore(deadline) && stored(id).startsWith("PAYING")) {
+            Thread.sleep(100);
+        }
+        return polled(id);
+    }
+
+    /** İstek beklemeden döner: 202, rezervasyonun adresi, PAYING. Para henüz alınmadı, satış yok. */
     @Test
-    void aPaidBookingIsConfirmed() {
+    void aPaymentRequestIsAccepted() {
         Placed placed = placed();
 
         Booking booking = pay(ayse, placed.id(), "k1", "card")
                 .expectStatus()
-                .isOk()
+                .isAccepted()
+                .expectHeader()
+                .valueEquals("Location", "http://localhost:" + PORT + "/api/v1/bookings/" + placed.id())
                 .expectHeader()
                 .doesNotExist("Idempotent-Replayed")
                 .returnResult(Booking.class)
                 .getResponseBody();
 
         assertThat(booking).isNotNull();
-        assertThat(booking.status()).isEqualTo("CONFIRMED");
-        assertThat(booking.paymentId()).isNotNull();
-        assertThat(stored(placed.id())).isEqualTo("CONFIRMED " + booking.paymentId());
-        assertThat(inventory.sales(placed.hold())).isEqualTo(1);
-        assertThat(inventory.path(placed.hold())).contains("confirm events/" + event);
-        assertThat(payments.requests(placed.booking())).singleElement().satisfies(request -> {
-            assertThat(request.bookingId()).hasToString(placed.id());
-            assertThat(request.customerId()).isEqualTo(ayseId);
-            assertThat(request.amount()).isEqualTo(new FakePayment.Amount(new BigDecimal("750.00"), "TRY"));
-            assertThat(request.method()).isEqualTo("card");
-            assertThat(request.providerId()).isEqualTo(FakeInventory.PROVIDER);
-        });
-        // Müşterinin anahtarı payment'a olduğu gibi gitmez: rezervasyondan türetilmiş bir UUID.
-        assertThat(payments.keys(placed.booking()))
-                .singleElement()
-                .satisfies(key -> assertThat(UUID.fromString(key)).isNotNull());
+        assertThat(booking.status()).isEqualTo("PAYING");
+        assertThat(booking.paymentId()).isNull();
+        assertThat(stored(placed.id())).isEqualTo("PAYING -");
+        assertThat(polled(placed.id()).status()).isEqualTo("PAYING");
+        assertThat(inventory.sales(placed.hold())).isZero();
     }
 
-    /** Aynı anahtar: para yeniden alınmaz, aynı sonuç döner. */
+    /** Para alındı, inventory sattı: satış olayı rezervasyonu ödemesiyle CONFIRMED yapar. */
+    @Test
+    void aSoldHoldConfirmsTheBooking() throws InterruptedException {
+        Placed placed = placed();
+        paying(placed.id(), "k1");
+        UUID payment = UUID.randomUUID();
+
+        // Paranın alındığı olay booking'in değil (satışı inventory yapar): atlanır.
+        saga.payment(PaymentEventType.CAPTURED, placed.id(), payment, null);
+        saga.sold(placed.id(), payment, placed.hold());
+
+        Booking confirmed = settled(placed.id());
+        assertThat(confirmed.status()).isEqualTo("CONFIRMED");
+        assertThat(confirmed.paymentId()).isEqualTo(payment.toString());
+        expectError(pay(ayse, placed.id(), "k2", "card"), 409, "BKG-BUS-0004");
+    }
+
+    /** Ret: rezervasyon yeniden ödeme bekler, müşteri nedeni görür; başka bir anahtarla yeniden öder. */
+    @Test
+    void aDeclinedPaymentCanBeRetried() throws InterruptedException {
+        Placed placed = placed();
+        paying(placed.id(), "k1");
+
+        saga.payment(PaymentEventType.DECLINED, placed.id(), UUID.randomUUID(), "CARD_DECLINED");
+
+        Booking declined = settled(placed.id());
+        assertThat(declined.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(declined.paymentFailure()).isEqualTo("CARD_DECLINED");
+        assertThat(declined.paymentId()).isNull();
+
+        Booking again = paying(placed.id(), "k2");
+        assertThat(again.status()).isEqualTo("PAYING");
+        assertThat(again.paymentFailure()).isNull();
+    }
+
+    /** Sağlayıcıya ulaşılamadı: para alınmadı, aynı biçimde yeniden ödenir. */
+    @Test
+    void anUnreachableProviderReopensTheBooking() throws InterruptedException {
+        Placed placed = placed();
+        paying(placed.id(), "k1");
+
+        saga.payment(PaymentEventType.FAILED, placed.id(), UUID.randomUUID(), null);
+
+        Booking failed = settled(placed.id());
+        assertThat(failed.status()).isEqualTo("PENDING_PAYMENT");
+        assertThat(failed.paymentFailure()).isEqualTo("provider-unreachable");
+    }
+
+    /** inventory satamadı, payment iade etti: FAILED, ödemesiyle; yeniden ödenmez. */
+    @Test
+    void aRefundedPaymentFailsTheBooking() throws InterruptedException {
+        Placed placed = placed();
+        paying(placed.id(), "k1");
+        UUID payment = UUID.randomUUID();
+
+        saga.payment(PaymentEventType.REFUNDED, placed.id(), payment, null);
+
+        Booking failed = settled(placed.id());
+        assertThat(failed.status()).isEqualTo("FAILED");
+        assertThat(failed.paymentId()).isEqualTo(payment.toString());
+        expectError(pay(ayse, placed.id(), "k2", "card"), 409, "BKG-BUS-0004");
+    }
+
+    /** Aynı anahtar: ikinci istek yayınlanmaz, aynı yanıt döner. */
     @Test
     void aRepeatedPaymentIsReplayed() {
         Placed placed = placed();
-        Booking first = paid(placed.id(), "k1", "card");
+        Booking first = paying(placed.id(), "k1");
 
         pay(ayse, placed.id(), "k1", "card")
                 .expectStatus()
-                .isOk()
+                .isAccepted()
                 .expectHeader()
                 .valueEquals("Idempotent-Replayed", "true")
                 .expectBody(Booking.class)
                 .isEqualTo(first);
-        assertThat(payments.keys(placed.booking())).hasSize(1);
-        assertThat(inventory.sales(placed.hold())).isEqualTo(1);
     }
 
+    /**
+     * Tekrar rezervasyonun şimdiki halini döner, kaydedilmiş yanıtı değil: sonuç bu arada geldiyse CONFIRMED. İstemci
+     * tekrarla da sorgulamış olur; ödeme yeniden istenmez.
+     */
     @Test
-    void aPaidBookingIsNotPaidWithAnotherKey() {
+    void aRepeatAfterTheOutcomeShowsIt() throws InterruptedException {
         Placed placed = placed();
-        paid(placed.id(), "k1", "card");
+        paying(placed.id(), "k1");
+        UUID payment = UUID.randomUUID();
+        saga.sold(placed.id(), payment, placed.hold());
+        settled(placed.id());
+
+        Booking replayed = pay(ayse, placed.id(), "k1", "card")
+                .expectStatus()
+                .isAccepted()
+                .expectHeader()
+                .valueEquals("Idempotent-Replayed", "true")
+                .returnResult(Booking.class)
+                .getResponseBody();
+
+        assertThat(replayed).isNotNull();
+        assertThat(replayed.status()).isEqualTo("CONFIRMED");
+        assertThat(replayed.paymentId()).isEqualTo(payment.toString());
+    }
+
+    /** Sonucu beklenen rezervasyon başka bir anahtarla ödenmez. */
+    @Test
+    void aPayingBookingIsNotPaidWithAnotherKey() {
+        Placed placed = placed();
+        paying(placed.id(), "k1");
 
         expectError(pay(ayse, placed.id(), "k2", "card"), 409, "BKG-BUS-0004");
-        assertThat(payments.keys(placed.booking())).hasSize(1);
     }
 
     @Test
     void theSameKeyForAnotherRequestIsRejected() {
         Placed placed = placed();
-        paid(placed.id(), "k1", "card");
+        paying(placed.id(), "k1");
 
         expectError(pay(ayse, placed.id(), "k1", "card-other"), 422, "PLT-BUS-0004");
         expectError(pay(ayse, placed().id(), "k1", "card"), 422, "PLT-BUS-0004");
     }
 
-    /** Ret: rezervasyon ödeme bekler, başka bir yöntemle yeni anahtarla ödenir. */
+    /** Ayrı anahtarlarla aynı anda: biri PAYING yazar, öbürleri 409 (koşullu güncelleme). */
     @Test
-    void aDeclinedPaymentCanBeRetriedWithAnotherMethod() {
-        Placed placed = placed();
-
-        expectError(pay(ayse, placed.id(), "k1", "card-declined"), 422, "BKG-BUS-0005");
-        assertThat(stored(placed.id())).isEqualTo("PENDING_PAYMENT -");
-        assertThat(inventory.sales(placed.hold())).isZero();
-
-        assertThat(paid(placed.id(), "k2", "card").status()).isEqualTo("CONFIRMED");
-    }
-
-    /** Para alındı ama tutma bu arada düştü: para hemen iade edilir, rezervasyon FAILED. */
-    @Test
-    void aSaleRejectedAfterTheChargeIsRefunded() {
-        Placed placed = placed();
-        inventory.rejectSale(placed.hold(), 404, "INV-BUS-0012");
-
-        Booking failed = paid(placed.id(), "k1", "card");
-
-        assertThat(failed.status()).isEqualTo("FAILED");
-        assertThat(payments.refunds(placed.booking()))
-                .containsExactly(UUID.fromString(String.valueOf(failed.paymentId())));
-        assertThat(stored(placed.id())).isEqualTo("FAILED " + failed.paymentId());
-        expectError(pay(ayse, placed.id(), "k2", "card"), 409, "BKG-BUS-0004");
-    }
-
-    @Test
-    void aSoldOutSaleIsRefundedToo() {
-        Placed placed = placed();
-        inventory.rejectSale(placed.hold(), 409, "INV-BUS-0020");
-
-        assertThat(paid(placed.id(), "k1", "card").status()).isEqualTo("FAILED");
-        assertThat(payments.refunds(placed.booking())).hasSize(1);
-    }
-
-    /** Sağlayıcıya ulaşılamadı: para alınmadı, rezervasyon ödeme bekler; aynı anahtarla yeniden denenir. */
-    @Test
-    void anUnreachableProviderIsABadGatewayWithNoCharge() {
-        Placed placed = placed();
-
-        expectError(pay(ayse, placed.id(), "k1", "card-unavailable"), 502, "BKG-API-0001");
-        assertThat(stored(placed.id())).isEqualTo("PENDING_PAYMENT -");
-        assertThat(inventory.sales(placed.hold())).isZero();
-    }
-
-    /**
-     * Para alındı ama yanıt geç kaldı (booking'in okuma zaman aşımı). Platform aynı {@code Idempotency-Key} ile yeniden
-     * dener (ADR-0069): payment aynı ödemeyi döner, para ikinci kez alınmaz, müşteri tek istekte onayı görür. step-07'den
-     * önce müşteri 502 alır ve kendisi yeniden denerdi.
-     */
-    @Test
-    void aTimedOutPaymentIsRetriedByThePlatformWithoutASecondCharge() {
-        Placed placed = placed();
-
-        Booking paid = paid(placed.id(), "k1", "card-slow");
-
-        assertThat(paid.status()).isEqualTo("CONFIRMED");
-        assertThat(payments.charges(placed.booking())).isEqualTo(1);
-        assertThat(payments.keys(placed.booking()))
-                .as("ilk deneme ve platformun yeniden denemesi, aynı anahtarla")
-                .hasSize(2)
-                .containsOnly(payments.keys(placed.booking()).getFirst());
-    }
-
-    /**
-     * Satış zaman aşımına uğradı (platformun üç denemesi de, ADR-0069): para alınmış, iade edilmez; müşterinin yeniden
-     * denemesi parayı yeniden almaz, satar.
-     */
-    @Test
-    void aTimedOutSaleIsRetriedWithoutASecondCharge() {
-        Placed placed = placed();
-        inventory.slowSale(placed.hold(), true);
-
-        expectError(pay(ayse, placed.id(), "k1", "card"), 502, "PLT-API-0001");
-        assertThat(stored(placed.id())).isEqualTo("PENDING_PAYMENT -");
-        assertThat(payments.refunds(placed.booking())).isEmpty();
-
-        inventory.slowSale(placed.hold(), false);
-        assertThat(paid(placed.id(), "k1", "card").status()).isEqualTo("CONFIRMED");
-        assertThat(payments.charges(placed.booking())).isEqualTo(1);
-    }
-
-    /** Ayrı anahtarlarla aynı anda: biri öder, öbürleri 409; para bir kez alınır. */
-    @Test
-    void concurrentPaymentsChargeOnce() throws Exception {
+    void concurrentPaymentsRequestOnce() throws Exception {
         Placed placed = placed();
         CountDownLatch start = new CountDownLatch(1);
         List<Integer> statuses = new ArrayList<>();
@@ -300,9 +317,8 @@ class BookingPaymentIT {
             }
         }
 
-        assertThat(statuses).containsOnlyOnce(200).allMatch(status -> status == 200 || status == 409);
-        assertThat(payments.charges(placed.booking())).isEqualTo(1);
-        assertThat(stored(placed.id())).startsWith("CONFIRMED ");
+        assertThat(statuses).containsOnlyOnce(202).allMatch(status -> status == 202 || status == 409);
+        assertThat(stored(placed.id())).isEqualTo("PAYING -");
     }
 
     @Test
@@ -311,19 +327,19 @@ class BookingPaymentIT {
 
         expectError(pay(john, placed.id(), "k1", "card"), 404, "BKG-BUS-0003");
         expectError(pay(ayse, placed.id(), null, "card"), 400, "PLT-VAL-0011");
-        assertThat(payments.keys(placed.booking())).isEmpty();
+        assertThat(stored(placed.id())).isEqualTo("PENDING_PAYMENT -");
     }
 
-    /** Tutması düşmüş rezervasyon ödenmez: para alınmaz. */
+    /** Tutması düşmüş rezervasyon ödenmez: istek yayınlanmaz. */
     @Test
-    void anExpiredBookingIsNotCharged() {
+    void anExpiredBookingIsNotPaid() {
         Placed placed = placed();
         jdbc.sql("update booking set expires_at = now() - interval '1 second' where id = cast(:id as uuid)")
                 .param("id", placed.id())
                 .update();
 
         expectError(pay(ayse, placed.id(), "k1", "card"), 409, "BKG-BUS-0004");
-        assertThat(payments.keys(placed.booking())).isEmpty();
+        assertThat(stored(placed.id())).isEqualTo("PENDING_PAYMENT -");
     }
 
     private static void expectError(RestTestClient.ResponseSpec response, int status, String code) {

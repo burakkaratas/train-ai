@@ -319,3 +319,8 @@ Kır ve gör:
   <https://learn.microsoft.com/en-us/azure/architecture/patterns/saga>
 * Sonraki: süresi dolan rezervasyon ve takılı ödeme için işler (step-05.6), sözleşme testleri (step-05.8), olaylar
   (step-08), saga (step-09–11).
+* **Güncelleme (2026-12-22, [ADR-0074](0074-saga-koreografi.md)):** ödeme koreografiyle: istek `PAYING` yazar ve `PAYMENT_REQUESTED` yayınlar, 202
+  döner; para payment'ın dinleyicisinde alınır. payment'a giden anahtar aynı (`paymentKey`, UUID v3), artık olayda ve
+  payment'ın `request_key` sütununda. Ret yine yeniden ödeme bekletir; nedeni `BKG-BUS-0005` yerine yanıtta
+  (`paymentFailure`). `BKG-BUS-0005`, `BKG-BUS-0007` ve `BKG-API-0001` emekli. Satılamayan ödemenin iadesini payment yapar
+  (inventory'nin `REJECTED` olayı). Idempotency-Key ve payment'ın etkin ödeme indeksi değişmedi.

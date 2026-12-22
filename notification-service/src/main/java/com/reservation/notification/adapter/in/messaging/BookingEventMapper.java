@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Olaydan bildirime (ADR-0072), elle. Tanınmayan tür boş döner. */
+/** Olaydan bildirime (ADR-0072), elle. Bildirimi olmayan tür (ödeme isteği) ve tanınmayan tür boş döner. */
 final class BookingEventMapper {
 
     private BookingEventMapper() {}
@@ -25,7 +25,8 @@ final class BookingEventMapper {
             case CONFIRMED -> NoticeType.CONFIRMED;
             case FAILED -> NoticeType.FAILED;
             case EXPIRED -> NoticeType.EXPIRED;
-            case UNKNOWN -> null;
+            // Ödeme isteği (ADR-0074) payment'ın işi, müşteriye bildirim yok; sonucu (CONFIRMED, FAILED) bildirilir.
+            case PAYMENT_REQUESTED, UNKNOWN -> null;
         };
         if (type == null) {
             return Optional.empty();

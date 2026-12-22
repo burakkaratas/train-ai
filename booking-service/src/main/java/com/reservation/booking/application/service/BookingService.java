@@ -2,13 +2,13 @@ package com.reservation.booking.application.service;
 
 import com.reservation.booking.application.port.in.BookingCommands;
 import com.reservation.booking.application.port.in.BookingQueries;
+import com.reservation.booking.application.port.in.PaymentOutcomes;
 import com.reservation.booking.application.port.out.BookingEvents;
 import com.reservation.booking.application.port.out.BookingExpiries;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
 import com.reservation.booking.application.port.out.Payments;
 import com.reservation.booking.application.port.out.Payments.ActivePayment;
-import com.reservation.booking.application.port.out.Payments.Charge;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,13 +39,18 @@ import org.springframework.stereotype.Service;
  * {@code insert}, kendi işleminde. Aynı tutmanın iki isteği aynı anda gelirse ikisi de teklifi alır, tablodaki tekil
  * kısıt birini yazar; öbürü kazananı okur.
  *
+ * <p><b>Ödeme, koreografiyle</b> (ADR-0074): müşterinin isteği {@code PAYING} yazar ve {@code PAYMENT_REQUESTED}
+ * yayınlar; payment parayı alır, inventory satar, sonuç olaylarla gelir ({@link PaymentOutcomes}). booking kimseye
+ * komut vermez, yalnızca kendi olayını yayınlar ve başkalarınınkini dinler.
+ *
  * <p><b>Süre aşımı</b> (ADR-0044): rezervasyon açılırken kalıcı bir tetik kurulur (tutmanın bitişi ve
- * {@code booking.expiry.grace}); ödeme gelirse kaldırılır. Tetik cluster'da bir kez çalışır ve {@link #expire}'ı
- * çağırır.
+ * {@code booking.expiry.grace}); rezervasyon kapanınca kaldırılır. Tetik cluster'da bir kez çalışır ve {@link #expire}'ı
+ * çağırır. Koreografinin emniyet ağı da odur: bir olay kaybolursa (yayından önce süreç öldü, outbox step-10'da)
+ * {@code PAYING} rezervasyonu payment'a ve inventory'ye HTTP ile sorarak kapatır.
  */
 @Service
 @EnableConfigurationProperties(BookingExpiryProperties.class)
-class BookingService implements BookingCommands, BookingQueries {
+class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes {
 
     private static final Logger LOG = LoggerFactory.getLogger(BookingService.class);
 
@@ -98,30 +104,74 @@ class BookingService implements BookingCommands, BookingQueries {
     }
 
     /**
-     * Önce para, sonra satış (ADR-0047): müşteri ödeyemezse tutma satılmaz. Satış para alındıktan sonra reddedilirse
-     * (tutma bu arada düştü, etkinlik iptal edildi) para hemen iade edilir; rezervasyon {@code FAILED}.
+     * Ödeme isteği (ADR-0074): rezervasyon {@code PAYING}, ardından {@code PAYMENT_REQUESTED}. Para burada alınmaz;
+     * istek payment'a beklemeden gider, müşteri 202 alır ve sonucu sorgular.
      *
      * <p><b>Yeniden deneme güvenli.</b> payment'a giden anahtar rezervasyondan ve müşterinin anahtarından türetilir
-     * ({@link #paymentKey}): aynı istek yeniden denenince payment aynı ödemeyi döner, para ikinci kez alınmaz; inventory'nin
-     * onayı da tekrarlanabilir (ADR-0042). İkisinin arasında bir hata (502) bırakırsa müşteri aynı anahtarla yeniden dener.
+     * ({@link #paymentKey}): aynı istek iki kez gelirse payment ikinci ödemeyi açmaz. Aynı anahtarla tekrarlanan HTTP
+     * isteğini giriş adapter'ı (Idempotency-Key) ayırır; buraya gelmez.
      */
     @Override
     public Booking pay(BookingId id, UUID customerId, String paymentMethod, String requestKey) {
         Booking booking = get(id, customerId);
-        booking.requirePayable(clock.instant());
-        Charge charge = payments.charge(booking, paymentMethod, paymentKey(id, requestKey));
-        if (!charge.captured()) {
-            throw new BusinessException(Reason.RULE_VIOLATION, "BKG-BUS-0005", id.value(), charge.declineReason());
+        Instant now = clock.instant();
+        booking.requirePayable(now);
+        Booking paying = booking.paying();
+        if (!bookings.update(paying, BookingStatus.PENDING_PAYMENT)) {
+            // Aynı anda başka bir anahtarla gelen istek kazandı: rezervasyon artık ödeme beklemiyor.
+            Booking current = get(id, customerId);
+            throw new BusinessException(Reason.CONFLICT, "BKG-BUS-0004", id.value(), current.statusAt(now));
         }
-        Booking paid = sell(booking, charge.paymentId());
-        if (bookings.update(paid)) {
-            events.publish(paid, clock.instant());
-            // Tetik kalsa da zararsız (kapanmış rezervasyona dokunmaz); kaldırmak boşa çalışmasını önler.
-            expiries.cancel(id);
-            return paid;
+        events.paymentRequested(paying, paymentMethod, paymentKey(id, requestKey), now);
+        return paying;
+    }
+
+    @Override
+    public void paymentFailed(BookingId id, String reason) {
+        // Rezervasyon yeniden ödeme bekler; tetik yerinde kalır (tutmanın bitişinde kapatır). Bildirim yok.
+        settle(id, paying -> paying.paymentFailed(reason));
+    }
+
+    @Override
+    public void sold(BookingId id, UUID paymentId) {
+        settle(id, paying -> paying.confirmed(paymentId)).ifPresent(confirmed -> {
+            metrics.confirmed(confirmed.hold().kind());
+            closed(confirmed);
+        });
+    }
+
+    @Override
+    public void refunded(BookingId id, UUID paymentId) {
+        settle(id, paying -> paying.failed(paymentId)).ifPresent(failed -> {
+            metrics.failed(failed.hold().kind());
+            closed(failed);
+        });
+    }
+
+    /**
+     * Sonucu bekleyen rezervasyona olayın sonucunu yazar. Tekrarlanabilir: rezervasyon {@code PAYING} değilse (olay ikinci
+     * kez geldi, süre aşımı işi kapattı, rezervasyon bu serviste yok) ya da aynı anda başkası yazdıysa boş döner.
+     */
+    private Optional<Booking> settle(BookingId id, UnaryOperator<Booking> outcome) {
+        Optional<Booking> paying = bookings.findById(id).filter(found -> found.status() == BookingStatus.PAYING);
+        if (paying.isEmpty()) {
+            LOG.atInfo()
+                    .addKeyValue("event.action", "booking.payment.outcome")
+                    .addKeyValue("booking.id", id.value())
+                    .log("Payment outcome skipped, booking is not awaiting one");
+            return Optional.empty();
         }
-        // Aynı anda başka bir istek yazdı (yalnızca aynı ödemeyle olabilir: payment ikinci ödemeyi açmaz).
-        return get(id, customerId);
+        Booking next = outcome.apply(paying.get());
+        return bookings.update(next, BookingStatus.PAYING) ? Optional.of(next) : Optional.empty();
+    }
+
+    /**
+     * Kapanan rezervasyonun olayı. Tetik kalsa da zararsız (kapanmış rezervasyona dokunmaz); kaldırmak boşa çalışmasını
+     * önler.
+     */
+    private void closed(Booking booking) {
+        events.publish(booking, clock.instant());
+        expiries.cancel(booking.id());
     }
 
     /** Satış: inventory satarsa CONFIRMED; satamazsa para tutulmaz, iade edilir, FAILED. */
@@ -139,18 +189,19 @@ class BookingService implements BookingCommands, BookingQueries {
     }
 
     /**
-     * Süre aşımı: tetik tutmanın bitişinden {@code grace} sonra çalışır. Ödeme bitişten önce kabul edilir
-     * ({@link Booking#requirePayable}); son anda başlayan ödeme isteği bu arada biter.
+     * Süre aşımı: tetik tutmanın bitişinden {@code grace} sonra çalışır. Ödeme isteği bitişten önce kabul edilir
+     * ({@link Booking#requirePayable}); sonucu bu arada olaylarla gelir.
      *
-     * <p>Kapanmış rezervasyona dokunulmaz; tetik erken çalıştıysa (düğümlerin saati) zamanına yeniden kurulur. Etkin
-     * ödeme yoksa para alınmamıştır: {@code EXPIRED}. Para alınmış ama rezervasyona yazılamamışsa (ödeme isteği
-     * satıştan önce yarıda kaldı) ödemenin kalanı yapılır: inventory satış onayını tekrarlanabilir yapar; tutma bu
-     * arada satılmışsa aynı satışı alır, düşmüşse para iade edilir. Ödeme sürüyorsa (payment'ın takılı ödeme işi
-     * kapatacak) ya da bir servise ulaşılamazsa tetik {@code retry} sonraya kurulur.
+     * <p>Kapanmış rezervasyona dokunulmaz; tetik erken çalıştıysa (düğümlerin saati) zamanına yeniden kurulur. Sonuç
+     * gelmediyse (ödeme bekleyen ya da {@code PAYING}) koreografinin emniyet ağı çalışır (ADR-0074): etkin ödeme yoksa
+     * para alınmamıştır, {@code EXPIRED}. Para alınmış ama sonucu gelmemişse (bir olay kayboldu ya da DLT'ye düştü)
+     * satış HTTP ile yapılır: inventory satış onayını tekrarlanabilir yapar; tutma bu arada satılmışsa aynı satışı
+     * alır, düşmüşse para iade edilir. Ödeme sürüyorsa (payment'ın takılı ödeme işi kapatacak) ya da bir servise
+     * ulaşılamazsa tetik {@code retry} sonraya kurulur.
      */
     @Override
     public void expire(BookingId id) {
-        Optional<Booking> found = bookings.findById(id).filter(b -> b.status() == BookingStatus.PENDING_PAYMENT);
+        Optional<Booking> found = bookings.findById(id).filter(Booking::isOpen);
         if (found.isEmpty()) {
             return;
         }
@@ -176,7 +227,7 @@ class BookingService implements BookingCommands, BookingQueries {
                         metrics.expired(booking.hold().kind());
                         return booking.expired();
                     });
-            if (bookings.update(closed)) {
+            if (bookings.update(closed, booking.status())) {
                 events.publish(closed, clock.instant());
             }
         } catch (ApiCallException unreachable) {

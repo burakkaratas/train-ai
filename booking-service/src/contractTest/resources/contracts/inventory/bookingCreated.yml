@@ -1,0 +1,36 @@
+# booking'in inventory için yayınladığı olay (ADR-0074): rezervasyon açıldı; inventory ayırmasını saklar (slot). Gövde
+# notification'ınkiyle aynı olay, inventory yalnızca ayırmayı ve müşteriyi okur. Kimlikler BookingEventsBase'de.
+description: Rezervasyon açılınca CREATED olayı, slot ayırmasıyla
+label: booking_created
+input:
+  triggeredBy: bookingCreated()
+outputMessage:
+  sentTo: booking.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b1
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e1
+    type: CREATED
+    occurredAt: "2026-12-21T10:00:00Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b1
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    allocation:
+      eventId: 0193f0a0-0000-7000-8000-0000000000c1
+      holdId: 0193f0a0-0000-7000-8000-0000000000d1
+    price:
+      amount: 250.00
+      currency: TRY
+    expiresAt: "2026-12-21T10:10:00Z"
+    recipient:
+      email: john@reservation.test
+      locale: en
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/booking/BookingEvent.avsc

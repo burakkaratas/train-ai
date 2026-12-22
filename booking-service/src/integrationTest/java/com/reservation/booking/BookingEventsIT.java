@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.events.booking.BookingEvent;
 import com.reservation.events.booking.BookingEventType;
+import com.reservation.events.booking.PaymentRequest;
 import com.reservation.events.booking.SlotAllocation;
 import com.reservation.platform.test.ReservationKafka;
 import com.reservation.platform.test.ReservationKeycloak;
@@ -45,7 +46,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
  */
 @SpringBootTest(webEnvironment = WebEnvironment.DEFINED_PORT)
 @AutoConfigureRestTestClient
-@Import({FakeInventory.class, FakePayment.class})
+@Import({FakeInventory.class, FakePayment.class, SagaEvents.class})
 class BookingEventsIT {
 
     private static final int PORT = freePort();
@@ -71,28 +72,34 @@ class BookingEventsIT {
     @Autowired
     ConsumerFactory<?, ?> consumers;
 
+    @Autowired
+    SagaEvents.Publisher saga;
+
     final String ayse = ReservationKeycloak.accessToken("ayse");
     final UUID ayseId = ReservationKeycloak.subject(ayse);
     final UUID event = UUID.randomUUID();
     final String run = UUID.randomUUID() + "-";
 
     /**
-     * Açılan ve ödenen rezervasyon: anahtarı rezervasyonun kimliği olan iki olay, sırayla CREATED ve CONFIRMED. Olay
-     * sağlayıcıyı, ayırmayı, fiyatı ve alıcıyı (token'daki e-posta ve dil) taşır; ödeme olayı token olmadan yayınlanır,
-     * alıcıyı rezervasyonun satırından alır.
+     * Açılan ve ödenen rezervasyon: anahtarı rezervasyonun kimliği olan üç olay, sırayla CREATED, PAYMENT_REQUESTED
+     * (ADR-0074) ve satış olayından sonra CONFIRMED. Olay sağlayıcıyı, ayırmayı, fiyatı ve alıcıyı (token'daki e-posta ve
+     * dil) taşır; satış olayından sonraki yayın token olmadan yapılır, alıcıyı rezervasyonun satırından alır. Ödeme
+     * isteği yöntemi ve payment'ın anahtarını taşır; öbürleri taşımaz.
      */
     @Test
-    void aPaidBookingIsPublishedAsCreatedThenConfirmed() {
+    void aPaidBookingIsPublishedAsCreatedRequestedThenConfirmed() {
         UUID hold = inventory.held(ayseId, "750.00", Instant.now().plusSeconds(600));
         String id = place(hold);
-        Booking paid = pay(id);
-        assertThat(paid.status()).isEqualTo("CONFIRMED");
+        assertThat(pay(id).status()).isEqualTo("PAYING");
+        UUID payment = UUID.randomUUID();
+        saga.sold(id, payment, hold);
 
-        List<BookingEvent> events = eventsOf(id, 2);
+        List<BookingEvent> events = eventsOf(id, 3);
 
         assertThat(events)
                 .extracting(BookingEvent::getType)
-                .containsExactly(BookingEventType.CREATED, BookingEventType.CONFIRMED);
+                .containsExactly(
+                        BookingEventType.CREATED, BookingEventType.PAYMENT_REQUESTED, BookingEventType.CONFIRMED);
         assertThat(events).extracting(BookingEvent::getEventId).doesNotHaveDuplicates();
         assertThat(events).allSatisfy(published -> {
             assertThat(published.getBookingId()).isEqualTo(id);
@@ -104,6 +111,12 @@ class BookingEventsIT {
             assertThat(published.getRecipient().getEmail()).isEqualTo("ayse@reservation.test");
             assertThat(published.getRecipient().getLocale()).isEqualTo("tr");
         });
+        PaymentRequest request = Objects.requireNonNull(events.get(1).getPayment());
+        assertThat(request.getMethod()).isEqualTo("card");
+        // Müşterinin anahtarı payment'a olduğu gibi gitmez: rezervasyondan türetilmiş bir UUID.
+        assertThat(UUID.fromString(request.getRequestKey())).isNotNull();
+        assertThat(events.get(0).getPayment()).isNull();
+        assertThat(events.get(2).getPayment()).isNull();
     }
 
     /**
@@ -171,7 +184,7 @@ class BookingEventsIT {
                 })
                 .exchange()
                 .expectStatus()
-                .isOk()
+                .isAccepted()
                 .returnResult(Booking.class)
                 .getResponseBody();
         return Objects.requireNonNull(booking);

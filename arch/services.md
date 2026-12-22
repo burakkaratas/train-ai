@@ -41,19 +41,28 @@ flowchart LR
     gw --> ev[inventory-service<br/>Etkinlik kataloğu]
     gw --> bk[booking-service<br/>Rezervasyon]
 
-    bk -- "HTTP: slot tut / bırak / sat<br/>(customer-supplier)" --> ev
-    bk -- "HTTP: ödeme al / iade et<br/>(anti-corruption layer)" --> pay[payment-service<br/>Ödeme]
+    bk -- "HTTP: teklif; emniyet ağında sat<br/>(customer-supplier)" --> ev
+    bk -- "HTTP: emniyet ağında etkin ödeme, iade<br/>(anti-corruption layer)" --> pay[payment-service<br/>Ödeme]
 
-    bk -. "Kafka: BookingConfirmed,<br/>BookingCancelled<br/>(published language)" .-> nt[notification-service<br/>Bildirim]
-    pay -. "Kafka: PaymentCompleted,<br/>PaymentFailed" .-> bk
+    bk -. "booking.events: CREATED, PAYMENT_REQUESTED,<br/>CONFIRMED, FAILED, EXPIRED" .-> pay
+    bk -. "booking.events" .-> ev
+    bk -. "booking.events<br/>(published language)" .-> nt[notification-service<br/>Bildirim]
+    pay -. "payment.events: CAPTURED, DECLINED,<br/>FAILED, REFUNDED" .-> ev
+    pay -. "payment.events" .-> bk
+    ev -. "inventory.events: SOLD, REJECTED" .-> bk
+    ev -. "inventory.events" .-> pay
 ```
 
 - Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08.2).
+- **Koreografi (step-09, [ADR-0074](adr/0074-saga-koreografi.md)):** ödeme olaylarla ilerler; servisler birbirine komut
+  vermez, kendi olayını yayınlar. booking'in HTTP çağrıları rezervasyonu açarken teklif almak ve süre aşımı işinin
+  emniyet ağı (sonucu gelmeyen ödeme) için kalır.
 - **Customer-supplier:** booking-service (müşteri) inventory-service'in (tedarikçi) API'sine bağımlıdır.
   Tedarikçi, müşteriyi kırmadan API'sini geliştirmekle yükümlüdür (contract test, step-05).
 - **Anti-corruption layer:** booking-service, ödeme sağlayıcısının modelini kendi modeline çeviren bir katmanla konuşur.
   Sağlayıcı değişirse rezervasyon modeli etkilenmez.
-- **Published language:** Olaylar, servislerin ortak sözleşmesidir. Kod olarak paylaşılmaz, şema olarak belgelenir (step-08.3, Avro).
+- **Published language:** Olaylar, servislerin ortak sözleşmesidir. Kod olarak paylaşılmaz, şema olarak belgelenir
+  (step-08.2, Avro; her topic'in şeması üreticisinde).
 
 ## Kurallar
 

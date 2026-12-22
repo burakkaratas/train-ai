@@ -53,7 +53,8 @@ class BookingTest {
                 EXPIRES,
                 booking.createdAt(),
                 null,
-                Contact.NONE);
+                Contact.NONE,
+                null);
         assertThat(expired.statusAt(NOW)).isEqualTo(BookingStatus.EXPIRED);
     }
 
@@ -69,6 +70,45 @@ class BookingTest {
         assertThat(expired).usingRecursiveComparison().ignoringFields("status").isEqualTo(booking);
         assertThatThrownBy(expired::expired).isInstanceOf(SystemException.class);
         assertThatThrownBy(() -> booking.confirmed(UUID.randomUUID()).expired()).isInstanceOf(SystemException.class);
+        // Sonucu beklenen de düşer (ADR-0074 emniyet ağı): para alınmamışsa.
+        assertThat(booking.paying().expired().status()).isEqualTo(BookingStatus.EXPIRED);
+    }
+
+    /** Ödeme isteği (ADR-0074): PAYING; ret yeniden ödeme bekletir ve nedenini taşır, yeni istek nedeni siler. */
+    @Test
+    void aPaymentRequestAwaitsItsOutcome() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
+
+        Booking paying = booking.paying();
+        Booking declined = paying.paymentFailed("INSUFFICIENT_FUNDS");
+
+        assertThat(paying.status()).isEqualTo(BookingStatus.PAYING);
+        assertThat(paying.isOpen()).isTrue();
+        // Tutma düştü ama sonuç gelmedi: PAYING kalır, süre aşımı işi sonucu sorar.
+        assertThat(paying.statusAt(EXPIRES.plusSeconds(1))).isEqualTo(BookingStatus.PAYING);
+        notPayable(paying, NOW, BookingStatus.PAYING);
+        assertThat(declined.status()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+        assertThat(declined.paymentFailure()).isEqualTo("INSUFFICIENT_FUNDS");
+        assertThat(declined.paymentId()).isNull();
+        assertThat(declined.paying().paymentFailure()).isNull();
+        assertThatThrownBy(paying::paying).isInstanceOf(SystemException.class);
+        assertThatThrownBy(() -> booking.paymentFailed("late")).isInstanceOf(SystemException.class);
+        assertThatThrownBy(() -> paying.confirmed(UUID.randomUUID()).paymentFailed("late"))
+                .isInstanceOf(SystemException.class);
+    }
+
+    /** Ödenmiş ya da düşmüş rezervasyon kapalıdır: sonucu yazılmaz. */
+    @Test
+    void aClosedBookingTakesNoOutcome() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
+        UUID payment = UUID.randomUUID();
+
+        for (Booking closed : new Booking[] {booking.expired(), booking.confirmed(payment), booking.failed(payment)}) {
+            assertThat(closed.isOpen()).isFalse();
+            assertThatThrownBy(() -> closed.confirmed(payment)).isInstanceOf(SystemException.class);
+            assertThatThrownBy(() -> closed.failed(payment)).isInstanceOf(SystemException.class);
+        }
+        assertThat(booking.isOpen()).isTrue();
     }
 
     @Test

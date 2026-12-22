@@ -7,6 +7,7 @@ plugins {
     id("reservation.persistence")
     // ADR-0029: Redis, kendi kullanıcısı ve öneki (application.yaml: reservation.redis.namespace).
     id("reservation.redis")
+    // ADR-0072, ADR-0074: booking.events'i yayınlar; ödemenin sonucunu payment'tan ve inventory'den dinler.
     id("reservation.kafka")
 }
 
@@ -14,10 +15,16 @@ dependencies {
     implementation(libs.spring.boot.starter.webmvc)
 }
 
-// Mesaj sözleşmesinin taban sınıfı yayıncının paketinde (ADR-0072): contracts/notification -> adapter.out.messaging.
-// HTTP sözleşmelerininki web adaptöründe kalır (reservation.contract-test).
+reservationEvents {
+    // Ödeme koreografisi (ADR-0074): şemalar payment-service/ ve inventory-service/src/main/avro'dan.
+    consumes("payment-service", "inventory-service")
+}
+
+// Mesaj sözleşmelerinin taban sınıfı yayıncının paketinde (ADR-0072, ADR-0074): booking'in bütün sözleşmeleri
+// olaylarının (contracts/notification, contracts/payment, contracts/inventory) -> adapter.out.messaging. booking HTTP
+// sözleşmesi yazmaz, yalnızca tüketir (reservation.contract-test).
 contracts {
     setBaseClassMappings(
-        mapOf(".*notification.*" to "com.reservation.booking.adapter.out.messaging.NotificationBase"),
+        mapOf(".*" to "com.reservation.booking.adapter.out.messaging.BookingEventsBase"),
     )
 }

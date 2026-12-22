@@ -2,21 +2,10 @@ package com.reservation.booking.adapter.out.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.booking.application.port.out.Payments.ActivePayment;
-import com.reservation.booking.application.port.out.Payments.Charge;
-import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
-import com.reservation.booking.domain.BookingStatus;
-import com.reservation.booking.domain.Contact;
-import com.reservation.booking.domain.HoldRef;
-import com.reservation.booking.domain.Money;
 import com.reservation.platform.contract.ServiceClientContractTest;
-import com.reservation.platform.error.ApiCallException;
-import com.reservation.platform.error.BusinessException;
-import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,8 +15,9 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 
 /**
  * booking'in payment istemcisi ({@link HttpPayments}), payment'ın booking için yazdığı sözleşmeye karşı (ADR-0048;
- * {@code payment-service/src/contractTest/resources/contracts/booking}): ödeme, iade, rezervasyonun ödemeleri. Kimlikler
- * sözleşmedeki ({@code BookingBase}); Idempotency-Key booking'in ürettiği biçimde (UUID).
+ * {@code payment-service/src/contractTest/resources/contracts/booking}): iade ve rezervasyonun ödemeleri, süre aşımı
+ * işinin emniyet ağı (ADR-0074). Parayı booking olayla ister; o sözleşme {@code contracts/booking/events}'te
+ * ({@code PaymentEventsContractTest}). Kimlikler sözleşmedeki ({@code BookingBase}).
  */
 @ServiceClientContractTest
 @Import(HttpPayments.class)
@@ -45,33 +35,6 @@ class PaymentContractTest {
     HttpPayments payments;
 
     @Test
-    void theMoneyIsTaken() {
-        assertThat(payments.charge(booking("60"), "card", key())).isEqualTo(new Charge(CAPTURED, null));
-    }
-
-    @Test
-    void aDeclineCarriesItsReason() {
-        assertThat(payments.charge(booking("61"), "card-insufficient", key()))
-                .isEqualTo(new Charge(id("81"), "INSUFFICIENT_FUNDS"));
-    }
-
-    @Test
-    void anActivePaymentIsABookingConflict() {
-        assertThatThrownBy(() -> payments.charge(booking("62"), "card", key()))
-                .isInstanceOfSatisfying(
-                        BusinessException.class,
-                        failed -> assertThat(failed.code()).isEqualTo("BKG-BUS-0007"));
-    }
-
-    @Test
-    void anUnreachableProviderMeansNoMoneyWasTaken() {
-        assertThatThrownBy(() -> payments.charge(booking("63"), "card-unavailable", key()))
-                .isInstanceOfSatisfying(
-                        ApiCallException.class,
-                        failed -> assertThat(failed.code()).isEqualTo("BKG-API-0001"));
-    }
-
-    @Test
     void theMoneyIsGivenBack() {
         assertThatCode(() -> payments.refund(CAPTURED)).doesNotThrowAnyException();
     }
@@ -79,26 +42,6 @@ class PaymentContractTest {
     @Test
     void theActivePaymentOfABookingIsFound() {
         assertThat(payments.active(new BookingId(id("60")))).contains(new ActivePayment(CAPTURED, true));
-    }
-
-    private static Booking booking(String suffix) {
-        Instant now = Instant.parse("2026-12-14T10:00:00Z");
-        return new Booking(
-                new BookingId(id(suffix)),
-                CUSTOMER,
-                PROVIDER,
-                new HoldRef.Slot(id("10"), id("20")),
-                Money.of(new BigDecimal("250.00"), "TRY"),
-                BookingStatus.PENDING_PAYMENT,
-                now.plusSeconds(600),
-                now,
-                null,
-                Contact.NONE);
-    }
-
-    /** booking'in ürettiği biçim: UUID (BookingService.paymentKey). */
-    private static String key() {
-        return UUID.randomUUID().toString();
     }
 
     private static UUID id(String suffix) {

@@ -17,6 +17,7 @@ import io.gatling.javaapi.core.ScenarioBuilder;
 import io.gatling.javaapi.core.Session;
 import io.gatling.javaapi.core.Simulation;
 import io.gatling.javaapi.http.HttpProtocolBuilder;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -26,8 +27,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Rezervasyon akışı uçtan uca (ADR-0073): her kullanıcı gateway üzerinden bir yer tutar, rezervasyonu açar ve öder. Üç
- * isteğin her biri veritabanına yazar (inventory, booking, payment; ödeme booking → payment → inventory zinciri), olaylar
- * Kafka'ya gider. Ölçülen şey bağlantı havuzunun yük altındaki davranışı: havuz boyutu Helm values'la değiştirilip aynı
+ * isteğin her biri veritabanına yazar; ödeme koreografiyle ilerler (ADR-0074: booking.events → payment → payment.events →
+ * inventory → inventory.events → booking), istemci sonucu sorgular. Ölçülen şey bağlantı havuzunun yük altındaki davranışı: havuz boyutu Helm values'la değiştirilip aynı
  * koşu tekrarlanır, gecikme yüzdelikleri ve havuzun bekleyen isteği ({@code db_client_connection_pending_requests})
  * karşılaştırılır.
  *
@@ -35,8 +36,8 @@ import org.jspecify.annotations.Nullable;
  *   <li><b>Hazırlık</b> (1 kullanıcı): token'lar, ayakta bölümü {@value #CAPACITY} yerlik bir kaynak, yayınlanmış bir
  *       etkinlik.
  *   <li><b>Rezervasyon yapan</b> (açık model: önce {@code loadtest.rampSeconds} s'de 1'den {@code loadtest.rate}'e,
- *       sonra {@code loadtest.seconds} s sabit): 1 yer tut (201), rezervasyonu aç (201), kartla öde (200, yeni
- *       {@code Idempotency-Key}).
+ *       sonra {@code loadtest.seconds} s sabit): 1 yer tut (201), rezervasyonu aç (201), kartla öde (202, yeni
+ *       {@code Idempotency-Key}), sonucu {@code pollMillis} arayla sorgula (CONFIRMED; ADR-0074).
  *   <li><b>Yenileyici</b> (dört dakikada bir): belirteçleri tazeler; Keycloak erişim belirteci beş dakika yaşar.
  * </ol>
  *
@@ -45,7 +46,8 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>Ayarlar ({@code -Ploadtest.xxx=...}): {@code baseUrl} (gateway, varsayılan {@value #DEFAULT_BASE_URL}),
  * {@code tokenUrl}, {@code rate} (kullanıcı/s, varsayılan 10), {@code rampSeconds} (varsayılan 30), {@code seconds}
- * (varsayılan 120), {@code maxFailed} (varsayılan 0), {@code p95Millis} (her adım, varsayılan 2000).
+ * (varsayılan 120), {@code maxFailed} (varsayılan 0), {@code p95Millis} (her adım, varsayılan 2000), {@code pollMillis}
+ * (sonucu sorgulama aralığı, varsayılan {@value #POLL_EVERY_MILLIS}; küçük aralık uçtan uca süreyi inceltir).
  */
 public final class BookingFlowSimulation extends Simulation {
 
@@ -55,6 +57,13 @@ public final class BookingFlowSimulation extends Simulation {
     static final String HOLD = "1 yer tut";
     static final String BOOK = "rezervasyon";
     static final String PAY = "ödeme";
+    static final String POLL = "sonucu sorgula";
+    static final String SETTLED = "öde ve onay";
+    /** Sonucu bekleyen sorgunun varsayılan aralığı (ADR-0074). */
+    static final long POLL_EVERY_MILLIS = 200;
+
+    /** Sonuç en çok bu kadar beklenir; sorgu sayısı aralıktan hesaplanır. */
+    static final Duration SETTLE_TIMEOUT = Duration.ofSeconds(30);
 
     /** Bölümün yeri; en çok {@code Section.MAX_STANDING} (50 000). Varsayılan koşu ~1 500 rezervasyon. */
     static final int CAPACITY = 50_000;
@@ -68,6 +77,8 @@ public final class BookingFlowSimulation extends Simulation {
     private final int rampSeconds = Integer.getInteger("loadtest.rampSeconds", 30);
     private final int seconds = Integer.getInteger("loadtest.seconds", 120);
     private final long maxFailed = Long.getLong("loadtest.maxFailed", 0L);
+    private final Duration pollEvery = Duration.ofMillis(Long.getLong("loadtest.pollMillis", POLL_EVERY_MILLIS));
+    private final long maxPolls = SETTLE_TIMEOUT.toMillis() / pollEvery.toMillis();
     private final int p95Millis = Integer.getInteger("loadtest.p95Millis", 2_000);
 
     private final AtomicReference<@Nullable Arena> arena = new AtomicReference<>();
@@ -123,13 +134,28 @@ public final class BookingFlowSimulation extends Simulation {
                     .check(status().is(201), jmesPath("id").saveAs("bookingId")))
             .exitHereIfFailed()
             .exec(session -> session.set("idempotencyKey", UUID.randomUUID().toString()))
-            .exec(http(PAY)
-                    .post("/api/v1/bookings/#{bookingId}/payment")
-                    .header("Authorization", "Bearer #{token}")
-                    .header("Idempotency-Key", "#{idempotencyKey}")
-                    .body(StringBody("{\"paymentMethod\":\"card\"}"))
-                    .asJson()
-                    .check(status().is(200), jmesPath("status").is("CONFIRMED")));
+            // Grubun süresi (bekleme dahil) ödeme isteğinden sonucun görüldüğü sorguya kadar: koreografinin uçtan
+            // uca süresi, sorgu aralığının çözünürlüğüyle (ADR-0074).
+            .group(SETTLED)
+            .on(exec(http(PAY)
+                            .post("/api/v1/bookings/#{bookingId}/payment")
+                            .header("Authorization", "Bearer #{token}")
+                            .header("Idempotency-Key", "#{idempotencyKey}")
+                            .body(StringBody("{\"paymentMethod\":\"card\"}"))
+                            .asJson()
+                            .check(status().is(202), jmesPath("status").saveAs("bookingStatus")))
+                    .exitHereIfFailed()
+                    // Koreografi (ADR-0074): sonuç olaylarla gelir, istemci rezervasyonu sorgular.
+                    .asLongAs(session -> "PAYING".equals(session.getString("bookingStatus")), "poll")
+                    .on(exec(session -> session.getInt("poll") >= maxPolls ? session.markAsFailed() : session)
+                            .exitHereIfFailed()
+                            .pause(pollEvery)
+                            .exec(http(POLL)
+                                    .get("/api/v1/bookings/#{bookingId}")
+                                    .header("Authorization", "Bearer #{token}")
+                                    .check(status().is(200), jmesPath("status").saveAs("bookingStatus"))))
+                    .exec(session ->
+                            "CONFIRMED".equals(session.getString("bookingStatus")) ? session : session.markAsFailed()));
 
     private final ScenarioBuilder refresher = scenario("yenileyici")
             .exec(token("ayse"), token("john"))
@@ -154,7 +180,8 @@ public final class BookingFlowSimulation extends Simulation {
                         global().failedRequests().count().lte(maxFailed),
                         details(HOLD).responseTime().percentile(95.0).lt(p95Millis),
                         details(BOOK).responseTime().percentile(95.0).lt(p95Millis),
-                        details(PAY).responseTime().percentile(95.0).lt(p95Millis));
+                        details(SETTLED, PAY).responseTime().percentile(95.0).lt(p95Millis),
+                        details(SETTLED, POLL).responseTime().percentile(95.0).lt(p95Millis));
     }
 
     private Session enterArena(Session session) {

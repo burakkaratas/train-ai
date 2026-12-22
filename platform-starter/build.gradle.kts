@@ -169,6 +169,10 @@ dependencies {
     "contractTestFixturesApi"(libs.spring.boot.starter.webmvc.test)
     "contractTestFixturesApi"(libs.spring.boot.starter.security.oauth2.resource.server.test)
     "contractTestFixturesImplementation"(libs.jspecify)
+    // Mesaj sözleşmelerinin yardımcıları (ADR-0072, ADR-0074): Kafka şablonu ve Avro kaydı. Yalnızca derlemede: olay
+    // yayınlayan ya da dinleyen servis ikisini reservation.kafka ile zaten getirir, öbürleri bu sınıflara dokunmaz.
+    "contractTestFixturesCompileOnly"(libs.spring.boot.starter.kafka)
+    "contractTestFixturesCompileOnly"(libs.avro)
 }
 
 // Tek kaynak: Keycloak container'ı, docker compose'un kullandığı realm dosyasının aynısını içe aktarır.

@@ -12,9 +12,6 @@ import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
 import com.reservation.platform.contract.AbstractProducerContractBase;
-import com.reservation.platform.error.ApiCallException;
-import com.reservation.platform.error.BusinessException;
-import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.idempotency.IdempotencyKey;
 import com.reservation.platform.idempotency.IdempotentRequests;
 import com.reservation.platform.idempotency.IdempotentRequests.Outcome;
@@ -29,8 +26,10 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * booking-service'in sözleşmeleri ({@code contracts/booking}) için payment'ın tarafı (ADR-0048): ödeme, iade ve
- * rezervasyonun ödemeleri (ADR-0047), eski ödemelerin sağlayıcısı (ADR-0057). Use case'ler sözleşmedeki rezervasyon ve ödeme kimliklerine göre yanıt verir.
+ * booking-service'in HTTP sözleşmeleri ({@code contracts/booking}) için payment'ın tarafı (ADR-0048): iade ve
+ * rezervasyonun ödemeleri (ADR-0047); step-09'dan beri booking'in süre aşımı işinin emniyet ağı (ADR-0074). Parayı
+ * booking olayla ister, o sözleşme {@code contracts/booking/events}'te ({@code PaymentEventsBase}). Use case'ler
+ * sözleşmedeki rezervasyon ve ödeme kimliklerine göre yanıt verir.
  *
  * <p>Idempotency-Key tablosu ({@link IdempotentRequests}) veritabanı ister; burada işi her seferinde ilk kez yapar.
  * Anahtarın biçimi ve zorunluluğu yine platformun çözücüsünden: başlık eksik ya da bozuk olsaydı 400 dönerdi.
@@ -47,12 +46,8 @@ abstract class BookingBase extends AbstractProducerContractBase {
     static final Money AMOUNT = Money.of(new BigDecimal("250.00"), "TRY");
 
     static final UUID CAPTURED_BOOKING = id("60");
-    static final UUID DECLINED_BOOKING = id("61");
-    static final UUID ACTIVE_BOOKING = id("62");
-    static final UUID UNREACHABLE_BOOKING = id("63");
 
     static final PaymentId CAPTURED = new PaymentId(id("80"));
-    static final PaymentId DECLINED = new PaymentId(id("81"));
 
     @MockitoBean
     PaymentCommands commands;
@@ -83,19 +78,7 @@ abstract class BookingBase extends AbstractProducerContractBase {
 
     private void payments() {
         Payment captured = payment(CAPTURED, CAPTURED_BOOKING, "card", PaymentStatus.CAPTURED, null);
-        Payment declined =
-                payment(DECLINED, DECLINED_BOOKING, "card-insufficient", PaymentStatus.DECLINED, "INSUFFICIENT_FUNDS");
-        // Tutar sözleşmede sayı (250.00); JSON'dan gelince ölçeği değişebilir: rezervasyonla eşleşir, tutarla değil.
-        given(commands.pay(eq(CAPTURED_BOOKING), eq(CUSTOMER), eq(PROVIDER), any(), eq("card")))
-                .willReturn(captured);
-        given(commands.pay(eq(DECLINED_BOOKING), eq(CUSTOMER), eq(PROVIDER), any(), eq("card-insufficient")))
-                .willReturn(declined);
-        given(commands.pay(eq(ACTIVE_BOOKING), eq(CUSTOMER), eq(PROVIDER), any(), eq("card")))
-                .willThrow(new BusinessException(Reason.CONFLICT, "PAY-BUS-0001", ACTIVE_BOOKING));
-        given(commands.pay(eq(UNREACHABLE_BOOKING), eq(CUSTOMER), eq(PROVIDER), any(), eq("card-unavailable")))
-                .willThrow(new ApiCallException("PAY-API-0001", (Throwable) null));
         given(queries.get(CAPTURED)).willReturn(captured);
-        given(queries.get(DECLINED)).willReturn(declined);
 
         given(commands.refund(CAPTURED))
                 .willReturn(payment(CAPTURED, CAPTURED_BOOKING, "card", PaymentStatus.REFUNDED, null));

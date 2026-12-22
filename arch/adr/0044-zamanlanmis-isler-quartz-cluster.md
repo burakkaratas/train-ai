@@ -189,3 +189,6 @@ Kır ve gör:
 * **Güncelleme (2026-12-21, [ADR-0068](0068-kesintisiz-dagitim-graceful-shutdown-canary.md)):** `wait-for-jobs-to-complete-on-shutdown`
   kapanış zincirinin bir parçası: Spring Boot'un graceful fazı (30 s) Quartz'ın çalışan işi bitirmesini de kapsar; daha uzun
   süren iş SIGKILL'e kalır ve `requestsRecovery` ile öbür kopyada yeniden çalışır.
+* **Güncelleme (2026-12-22, [ADR-0074](0074-saga-koreografi.md)):** süre aşımı işi koreografinin emniyet ağı: sonucu gelmeyen `PAYING` rezervasyonu
+  da kapatır (ödeme yoksa `EXPIRED`, alınmışsa satış HTTP ile, reddedilirse iade). Kayıp olayın penceresi outbox'la
+  (step-10) kapanacak.

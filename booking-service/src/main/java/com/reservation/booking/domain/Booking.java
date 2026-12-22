@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
  * @param paymentId payment-service'teki ödeme: rezervasyon ödendiyse ({@code CONFIRMED}) ya da ödenip satılamadıysa
  *     ({@code FAILED})
  * @param contact bildirimin alıcısı (ADR-0072): rezervasyonu açan kullanıcının e-postası ve dili
+ * @param paymentFailure son ödeme denemesi neden alınamadı (ADR-0074): sağlayıcının ret nedeni ya da
+ *     {@link #PROVIDER_UNREACHABLE}. Yalnızca ödeme bekleyen rezervasyonda; yeni deneme siler
  */
 public record Booking(
         BookingId id,
@@ -33,7 +35,11 @@ public record Booking(
         Instant expiresAt,
         Instant createdAt,
         @Nullable UUID paymentId,
-        Contact contact) {
+        Contact contact,
+        @Nullable String paymentFailure) {
+
+    /** Ödeme sağlayıcısına ulaşılamadı, para alınmadı (payment'ın {@code FAILED} olayı); yeniden ödenebilir. */
+    public static final String PROVIDER_UNREACHABLE = "provider-unreachable";
 
     public Booking {
         Objects.requireNonNull(id, "id");
@@ -66,7 +72,8 @@ public record Booking(
                 quote.expiresAt(),
                 now.truncatedTo(ChronoUnit.MICROS),
                 null,
-                contact);
+                contact,
+                null);
     }
 
     /**
@@ -92,16 +99,31 @@ public record Booking(
     }
 
     /**
-     * Ödeme gelmeden süresi doldu (ADR-0044): süre aşımı işi yazar. Yalnızca ödeme bekleyen rezervasyon düşer; işi çağıran
-     * use case bunu, para alınmadığını payment'a sorarak bilir.
+     * Müşteri ödemeyi istedi (ADR-0074): rezervasyon {@code PAYING}, sonucu payment'ın ve inventory'nin olayları getirir.
+     * Önceki denemenin ret nedeni silinir. Yalnızca ödenebilir rezervasyon ({@link #requirePayable}).
+     */
+    public Booking paying() {
+        requireStatus(BookingStatus.PENDING_PAYMENT);
+        return with(BookingStatus.PAYING, null, null);
+    }
+
+    /**
+     * Para alınamadı (ADR-0074): sağlayıcı reddetti ya da ona ulaşılamadı. Rezervasyon yeniden ödeme bekler; müşteri
+     * nedeni görür, başka bir yöntemle ve yeni bir anahtarla dener.
+     */
+    public Booking paymentFailed(String reason) {
+        Objects.requireNonNull(reason, "reason");
+        requireStatus(BookingStatus.PAYING);
+        return with(BookingStatus.PENDING_PAYMENT, null, reason);
+    }
+
+    /**
+     * Ödeme gelmeden süresi doldu (ADR-0044): süre aşımı işi yazar. Ödeme bekleyen ya da sonucu gelmemiş ({@code PAYING})
+     * rezervasyon düşer; işi çağıran use case bunu, para alınmadığını payment'a sorarak bilir.
      */
     public Booking expired() {
-        if (status != BookingStatus.PENDING_PAYMENT) {
-            // Use case yalnızca ödeme bekleyen rezervasyonla çağırır: buraya gelmek bir programlama hatası.
-            throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
-        }
-        return new Booking(
-                id, customerId, providerId, hold, price, BookingStatus.EXPIRED, expiresAt, createdAt, null, contact);
+        requireOpen();
+        return with(BookingStatus.EXPIRED, null, null);
     }
 
     /** Para alındı, inventory sattı. */
@@ -116,7 +138,32 @@ public record Booking(
 
     private Booking paid(BookingStatus next, UUID payment) {
         Objects.requireNonNull(payment, "payment");
-        return new Booking(id, customerId, providerId, hold, price, next, expiresAt, createdAt, payment, contact);
+        requireOpen();
+        return with(next, payment, null);
+    }
+
+    /** Henüz kapanmamış: ödeme bekliyor ya da sonucu bekleniyor. */
+    public boolean isOpen() {
+        return status == BookingStatus.PENDING_PAYMENT || status == BookingStatus.PAYING;
+    }
+
+    private void requireOpen() {
+        if (!isOpen()) {
+            // Use case yalnızca açık rezervasyonla çağırır: buraya gelmek bir programlama hatası.
+            throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
+        }
+    }
+
+    private void requireStatus(BookingStatus expected) {
+        if (status != expected) {
+            // Use case durumu okuyup çağırır (yarışı koşullu güncelleme yakalar): buraya gelmek bir programlama hatası.
+            throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
+        }
+    }
+
+    private Booking with(BookingStatus next, @Nullable UUID payment, @Nullable String failure) {
+        return new Booking(
+                id, customerId, providerId, hold, price, next, expiresAt, createdAt, payment, contact, failure);
     }
 
     /** Bu müşterinin bu tutma için açtığı rezervasyon mu: tekrarlanan istek ancak öyleyse aynı rezervasyonu alır. */

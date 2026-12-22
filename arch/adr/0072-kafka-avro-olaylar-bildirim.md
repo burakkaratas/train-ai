@@ -395,6 +395,13 @@ girdi: `acks=all` ve idempotent üretici açıkça, `linger.ms` 5, lz4, `deliver
 tüketici `max.poll.records` 100, `max.poll.interval.ms` 600 s (yeniden deneme toplamına göre), dinleyici eşzamanlılığı
 bölüm sayısı (3). Bu ADR'nin kararları değişmedi.
 
+**Güncelleme (2026-12-22, [ADR-0074](0074-saga-koreografi.md)):** olaylar servisler arası işi de taşıyor (koreografi
+saga): yeni topic'ler `payment.events` ve `inventory.events` (üreticileri açar), `BookingEvent`'e `PAYMENT_REQUESTED` ve
+varsayılanı `null` olan `payment` alanı (FULL_TRANSITIVE içinde). `<topic>.DLT` artık birden çok grubun (`booking.events.DLT`:
+payment, inventory, notification); kayıtlar `kafka_dlt-original-consumer-group` başlığıyla ayrılır. Saga tüketicileri
+tekrarı `processed_event` yerine durum geçişiyle karşılar. Platformun Kafka test özelleştiricisi Testcontainers'ın Kafka
+modülü sınıf yolunda yoksa bağlanmaz (`@WebMvcTest` dilimleri).
+
 * Apache Kafka KRaft: <https://kafka.apache.org/documentation/#kraft>; Docker imajı:
   <https://github.com/apache/kafka/blob/trunk/docker/examples/README.md>
 * Spring Kafka hata işleme ve DLT: <https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html>

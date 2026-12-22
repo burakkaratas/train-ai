@@ -2,6 +2,8 @@ package com.reservation.payment.application.service;
 
 import com.reservation.payment.application.port.in.PaymentCommands;
 import com.reservation.payment.application.port.in.PaymentQueries;
+import com.reservation.payment.application.port.in.PaymentRequests;
+import com.reservation.payment.application.port.out.PaymentEvents;
 import com.reservation.payment.application.port.out.PaymentProvider;
 import com.reservation.payment.application.port.out.PaymentProvider.Captured;
 import com.reservation.payment.application.port.out.PaymentProvider.Charge;
@@ -11,6 +13,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.time.Clock;
@@ -20,6 +23,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -38,9 +43,15 @@ import org.springframework.stereotype.Service;
  * {@code payment.pending.stale-after} (varsayılan bir dakika) kadar eskiyen {@code PENDING} ödemenin sonucunu
  * sağlayıcıya sorar (ADR-0044, Quartz işi). Süre, bir isteğin sağlayıcıyı beklediği en uzun süreden çok uzun olmalı:
  * sürmekte olan bir ödeme "takılı" sayılmasın.
+ *
+ * <p><b>Sonuç olayı</b> (ADR-0074): ödeme sonuçlanınca (alındı, reddedildi, sağlayıcıya ulaşılamadı, iade edildi)
+ * {@code payment.events}'e yazılır; ödemenin HTTP ile mi olayla mı açıldığına bakılmaz. Koreografide booking ve
+ * inventory rezervasyonun ödemesini böyle öğrenir.
  */
 @Service
-class PaymentService implements PaymentCommands, PaymentQueries {
+class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests {
+
+    private static final Logger LOG = LoggerFactory.getLogger(PaymentService.class);
 
     /** Bir turda en çok kaç takılı ödeme kapatılır; kalanı sonraki turda. */
     static final int BATCH = 100;
@@ -50,18 +61,21 @@ class PaymentService implements PaymentCommands, PaymentQueries {
     private final Clock clock;
     private final Duration staleAfter;
     private final PaymentMetrics metrics;
+    private final PaymentEvents events;
 
     PaymentService(
             PaymentRepository payments,
             PaymentProvider provider,
             Clock clock,
             @Value("${payment.pending.stale-after:1m}") Duration staleAfter,
-            PaymentMetrics metrics) {
+            PaymentMetrics metrics,
+            PaymentEvents events) {
         this.payments = payments;
         this.provider = provider;
         this.clock = clock;
         this.staleAfter = staleAfter;
         this.metrics = metrics;
+        this.events = events;
     }
 
     @Override
@@ -71,17 +85,74 @@ class PaymentService implements PaymentCommands, PaymentQueries {
         if (!payments.insert(pending)) {
             throw new BusinessException(Reason.CONFLICT, "PAY-BUS-0001", bookingId);
         }
+        return charge(pending);
+    }
+
+    @Override
+    public void request(
+            UUID bookingId, UUID customerId, UUID providerId, Money amount, String method, String requestKey) {
+        Optional<Payment> earlier = payments.findByRequestKey(requestKey);
+        if (earlier.isPresent()) {
+            repeated(earlier.get());
+            return;
+        }
+        Payment pending = Payment.pending(
+                PaymentId.newId(clock.millis()), bookingId, customerId, providerId, amount, method, clock.instant());
+        if (!payments.insert(pending, requestKey)) {
+            // Aynı istek aynı anda iki kez (anahtar) ya da rezervasyonun başka bir anahtarla etkin ödemesi var.
+            payments.findByRequestKey(requestKey)
+                    .ifPresentOrElse(
+                            this::repeated,
+                            () -> LOG.atWarn()
+                                    .addKeyValue("event.action", "payment.request")
+                                    .addKeyValue("booking.id", bookingId)
+                                    .log("Payment request skipped, the booking has another active payment"));
+            return;
+        }
+        try {
+            charge(pending);
+        } catch (ApiCallException unreachable) {
+            // Para alınmadı; FAILED yazıldı ve yayınlandı: booking müşteriye yeniden ödeme açar.
+            LOG.atInfo()
+                    .addKeyValue("event.action", "payment.request")
+                    .addKeyValue("booking.id", bookingId)
+                    .addKeyValue("error.code", unreachable.code())
+                    .log("Payment request failed, provider unreachable");
+        }
+    }
+
+    /** Tekrar gelen istek: sonuçlanmışsa sonucu yeniden yayınlanır (ilk yayın kaybolmuş olabilir); sürüyorsa beklenir. */
+    private void repeated(Payment payment) {
+        if (payment.status() != PaymentStatus.PENDING) {
+            events.publish(payment, clock.instant());
+        }
+    }
+
+    /**
+     * Sağlayıcıya gider, sonucu yazar ve yayınlar. Sağlayıcıya ulaşılamazsa {@code FAILED} yazılır ve yayınlanır, hata
+     * çağırana döner. Bu arada takılı ödeme işi ödemeyi kapattıysa (koşullu güncelleme) sonucu o yayınlamıştır.
+     */
+    private Payment charge(Payment pending) {
         Charge charge;
         try {
-            charge = provider.charge(pending.id(), amount, method);
+            charge = provider.charge(pending.id(), pending.amount(), pending.method());
         } catch (RuntimeException unreachable) {
             // Para alınmadı: ödeme etkin değil, rezervasyon yeni bir ödemeyle yeniden denenebilir.
-            payments.update(failed(pending, clock.instant()), PaymentStatus.PENDING);
+            settle(failed(pending, clock.instant()), PaymentStatus.PENDING);
             throw unreachable;
         }
         Payment done = settled(pending, charge, clock.instant());
-        payments.update(done, PaymentStatus.PENDING);
+        settle(done, PaymentStatus.PENDING);
         return done;
+    }
+
+    /** Ödemeyi {@code next} durumuna geçirir ve sonucunu yayınlar; durumu artık {@code expected} değilse {@code false}. */
+    private boolean settle(Payment next, PaymentStatus expected) {
+        if (!payments.update(next, expected)) {
+            return false;
+        }
+        events.publish(next, next.updatedAt());
+        return true;
     }
 
     /**
@@ -92,6 +163,8 @@ class PaymentService implements PaymentCommands, PaymentQueries {
     public Payment refund(PaymentId id) {
         Payment payment = get(id);
         if (payment.status() == PaymentStatus.REFUNDED) {
+            // Tekrar gelen iade (HTTP ya da satılamadı olayı): sonuç yeniden yayınlanır, ilk yayın kaybolmuş olabilir.
+            events.publish(payment, clock.instant());
             return payment;
         }
         Payment refunded = payment.refunded(clock.instant());
@@ -106,6 +179,7 @@ class PaymentService implements PaymentCommands, PaymentQueries {
             throw unreachable;
         }
         metrics.refunded();
+        events.publish(refunded, refunded.updatedAt());
         return refunded;
     }
 
@@ -117,7 +191,7 @@ class PaymentService implements PaymentCommands, PaymentQueries {
             Instant now = clock.instant();
             Payment done = charge.map(seen -> settled(pending, seen, now)).orElseGet(() -> failed(pending, now));
             // Bu arada ödemeyi isteğin kendisi kapattıysa (koşullu güncelleme) ona dokunulmaz.
-            if (payments.update(done, PaymentStatus.PENDING)) {
+            if (settle(done, PaymentStatus.PENDING)) {
                 closed++;
             }
         }

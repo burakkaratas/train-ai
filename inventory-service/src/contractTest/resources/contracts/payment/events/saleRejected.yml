@@ -1,0 +1,27 @@
+# inventory'nin payment için yayınladığı olay (ADR-0074): parası alınan rezervasyon satılamadı (tutmanın süresi doldu);
+# payment parayı iade eder (telafi). Kimlikler SaleEventsBase'de.
+description: Satılamayınca REJECTED olayı, inventory'nin hata koduyla
+label: sale_rejected
+input:
+  triggeredBy: saleRejected()
+outputMessage:
+  sentTo: inventory.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b5
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e7
+    type: REJECTED
+    occurredAt: "2026-12-21T10:01:02Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b5
+    paymentId: 0193f0a0-0000-7000-8000-000000000095
+    holdId: 0193f0a0-0000-7000-8000-0000000000d5
+    rejection: INV-BUS-0012
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/inventory/SaleEvent.avsc

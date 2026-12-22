@@ -1,0 +1,37 @@
+{
+  "type": "record",
+  "name": "SaleEvent",
+  "namespace": "com.reservation.events.inventory",
+  "doc": "Parası alınmış rezervasyonun satışı (ADR-0074). Topic inventory.events, anahtar bookingId. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir, varsayılanı olan alan çıkarılabilir.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "Olayın kimliği (UUID). Aynı satış yeniden yayınlanabilir (tekrar gelen ödeme olayı); tüketici idempotent."
+    },
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "SaleEventType",
+        "doc": "Tutma satıldı ya da satılamadı (bu arada düştü, etkinlik iptal edildi, yer kalmadı: para iade edilmeli). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "SOLD", "REJECTED"],
+        "default": "UNKNOWN"
+      }
+    },
+    {
+      "name": "occurredAt",
+      "type": {"type": "long", "logicalType": "timestamp-millis"},
+      "doc": "Satışın denendiği an (UTC)."
+    },
+    {"name": "bookingId", "type": "string", "doc": "Rezervasyon (UUID v7); mesajın anahtarı da bu."},
+    {"name": "paymentId", "type": "string", "doc": "Satışı tetikleyen ödeme (UUID v7): satılamazsa iade edilecek olan."},
+    {"name": "holdId", "type": "string", "doc": "Satılan ya da satılamayan tutma (UUID)."},
+    {
+      "name": "rejection",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Satılamadıysa inventory'nin hata kodu (INV-BUS-0012: tutma yok ya da süresi doldu); yalnızca REJECTED'da dolu."
+    }
+  ]
+}

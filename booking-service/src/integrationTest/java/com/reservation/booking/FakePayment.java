@@ -1,6 +1,5 @@
 package com.reservation.booking;
 
-import java.math.BigDecimal;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -18,25 +17,18 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Sahte payment-service (ADR-0047), booking'in kendi içinde; {@link FakeInventory} gibi booking kendini çağırır. Gerçek
- * payment gibi davranır: aynı anahtar aynı ödemeyi döner, rezervasyonun alınmış ödemesi varken yenisi 409. Sonucu ödeme
- * yöntemi seçer: {@code card-declined} reddedilir, {@code card-unavailable} sağlayıcıya ulaşamaz (502),
- * {@code card-slow} booking'in okuma zaman aşımından uzun sürer ama para alınır.
+ * Sahte payment-service (ADR-0047), booking'in kendi içinde; {@link FakeInventory} gibi booking kendini çağırır.
+ * Koreografide (ADR-0074) booking ödeme açmaz: payment'a HTTP ile yalnızca süre aşımı işi gider, etkin ödemeyi sorar ve
+ * satılamayanı iade eder. Ödemeleri test yazar ({@link Ledger#capturedWithoutReply}).
  */
 @TestConfiguration(proxyBeanMethods = false)
 @Import(FakePayment.Endpoints.class)
 class FakePayment {
-
-    record Amount(BigDecimal amount, String currency) {}
-
-    record NewPayment(UUID bookingId, UUID customerId, UUID providerId, Amount amount, String method) {}
 
     record Payment(
             UUID id,
@@ -49,22 +41,7 @@ class FakePayment {
 
         private final Map<String, Payment> byKey = new ConcurrentHashMap<>();
         private final Map<UUID, Payment> captured = new ConcurrentHashMap<>();
-        private final List<Map.Entry<String, NewPayment>> requests = new CopyOnWriteArrayList<>();
         private final List<Payment> refunds = new CopyOnWriteArrayList<>();
-        /** Rezervasyon için gelen anahtarlar, sırayla (tekrarlar dahil). Uygulama testler arasında paylaşılır: hep süzülür. */
-        List<String> keys(UUID booking) {
-            return requests.stream()
-                    .filter(request -> request.getValue().bookingId().equals(booking))
-                    .map(Map.Entry::getKey)
-                    .toList();
-        }
-
-        List<NewPayment> requests(UUID booking) {
-            return requests.stream()
-                    .map(Map.Entry::getValue)
-                    .filter(request -> request.bookingId().equals(booking))
-                    .toList();
-        }
 
         /** Rezervasyonun iade edilen ödemeleri. */
         List<UUID> refunds(UUID booking) {
@@ -72,41 +49,6 @@ class FakePayment {
                     .filter(payment -> payment.bookingId().equals(booking))
                     .map(Payment::id)
                     .toList();
-        }
-
-        /** Paranın kaç kez alındığı: aynı anahtarın tekrarı sayılmaz. */
-        long charges(UUID booking) {
-            return byKey.values().stream()
-                    .filter(payment -> payment.bookingId().equals(booking) && !"DECLINED".equals(payment.status()))
-                    .count();
-        }
-
-        synchronized ResponseEntity<?> create(String key, NewPayment body) throws InterruptedException {
-            requests.add(Map.entry(key, body));
-            Payment existing = byKey.get(key);
-            if (existing != null) {
-                return ResponseEntity.ok(existing);
-            }
-            if (captured.containsKey(body.bookingId())) {
-                return problem(409, "PAY-BUS-0001");
-            }
-            Payment payment = switch (body.method()) {
-                case "card-unavailable" -> null;
-                case "card-declined" -> new Payment(UUID.randomUUID(), body.bookingId(), "DECLINED", "CARD_DECLINED");
-                default -> new Payment(UUID.randomUUID(), body.bookingId(), "CAPTURED", null);
-            };
-            if (payment == null) {
-                return problem(502, "PAY-API-0001");
-            }
-            byKey.put(key, payment);
-            if ("CAPTURED".equals(payment.status())) {
-                captured.put(body.bookingId(), payment);
-            }
-            if ("card-slow".equals(body.method())) {
-                // Para alındı, yanıt geç kalır: booking zaman aşımıyla 502 görür, yeniden dener.
-                Thread.sleep(FakeInventory.SLOW_MILLIS);
-            }
-            return ResponseEntity.status(201).body(payment);
         }
 
         ResponseEntity<?> refund(UUID id) {
@@ -122,7 +64,7 @@ class FakePayment {
         }
 
         /**
-         * Para alınmış ama booking'e hiç yanıt dönmemiş ödeme (ADR-0044): booking'in isteği satıştan önce yarıda kaldı.
+         * Para alınmış ama sonucu booking'e hiç gelmemiş ödeme (ADR-0044, ADR-0074): olay kayboldu ya da DLT'ye düştü.
          */
         synchronized Payment capturedWithoutReply(UUID booking) {
             Payment payment = new Payment(UUID.randomUUID(), booking, "CAPTURED", null);
@@ -166,13 +108,6 @@ class FakePayment {
 
         Endpoints(Ledger ledger) {
             this.ledger = ledger;
-        }
-
-        @PostMapping
-        @PreAuthorize("hasRole('SERVICE')")
-        ResponseEntity<?> create(@RequestHeader("Idempotency-Key") String key, @RequestBody NewPayment body)
-                throws InterruptedException {
-            return ledger.create(key, body);
         }
 
         @GetMapping

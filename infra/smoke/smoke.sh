@@ -5,11 +5,13 @@
 #   infra/smoke/smoke.sh
 #
 # Akış: token (Keycloak) -> kaynak ve etkinlik (sağlayıcı) -> adet tutması -> rezervasyon -> reddedilen ödeme ->
-# ödeme -> aynı anahtarla tekrar -> satış inventory'de -> e-postalar Mailpit'te -> ödemenin izi Tempo'da (ADR-0056). Her adım durum kodunu ve
+# ödeme -> aynı anahtarla tekrar -> satış inventory'de -> e-postalar Mailpit'te -> ödemenin izi Tempo'da (ADR-0056).
+# Ödeme koreografiyle (ADR-0074): istek 202 ve PAYING döner, sonuç rezervasyon sorgulanarak beklenir. Her adım durum kodunu ve
 # yanıttaki alanı denetler; ilk uyuşmazlıkta isteği, yanıtı yazar ve 1 ile çıkar. Gereken araçlar: bash, curl, jq.
 #
-# İz: ödeme isteği bilinen bir traceparent'la gider (örneklenmiş). Gateway izi sürdürür; booking, payment ve inventory
-# aynı izin altında span yazar, onay olayıyla notification da (Kafka başlığı, ADR-0072). Betik izi Tempo'nun API'sinden
+# İz: ödeme isteği bilinen bir traceparent'la gider (örneklenmiş). Gateway izi sürdürür; booking'in ödeme isteği olayı,
+# payment'ın sonucu, inventory'nin satışı ve onay olayıyla notification aynı izin altında span yazar (Kafka başlığı,
+# ADR-0072, ADR-0074). Betik izi Tempo'nun API'sinden
 # (TEMPO_URL) okur ve beklenen servisleri ve span'leri arar.
 # TEMPO_URL boşsa iz denetimi atlanır.
 #
@@ -56,6 +58,18 @@ call() {
   local status
   status="$(curl "${args[@]}" "$GATEWAY_URL$path")"
   [[ "$status" == "$expected" ]] || fail "$method $path: durum $status, beklenen $expected"
+}
+
+# settled <rezervasyon>: ödemenin sonucu gelene dek (PAYING değil) rezervasyonu sorgular, en çok 30 saniye (ADR-0074).
+settled() {
+  local status=""
+  for _ in $(seq 1 60); do
+    call GET "/api/v1/bookings/$1" "$CUSTOMER" 200
+    status="$(jq -r .status "$RESPONSE")"
+    [[ "$status" != "PAYING" ]] && return 0
+    sleep 0.5
+  done
+  fail "rezervasyon $1 30 saniyede sonuçlanmadı (hâlâ PAYING)"
 }
 
 # expect <jq ifadesi> <beklenen değer> <açıklama>
@@ -111,22 +125,31 @@ expect .status PENDING_PAYMENT "rezervasyon $BOOKING_ID ödeme bekliyor"
 expect ".price.amount == 600" true "fiyat inventory'den (2 x 300; sayı olarak: yanıt 600.00)"
 expect .providerId "$PROVIDER_ID" "sağlayıcı tekliften (etkinliğin sağlayıcısı, ADR-0057)"
 
-echo "Ödeme (booking -> payment -> inventory)"
-call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 422 '{"paymentMethod":"card-insufficient"}' \
+echo "Ödeme (booking.events -> payment -> payment.events -> inventory -> inventory.events -> booking)"
+call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 202 '{"paymentMethod":"card-insufficient"}' \
   "Idempotency-Key: $(new_key)"
-expect .errorCode BKG-BUS-0005 "yetersiz bakiye reddedildi"
+expect .status PAYING "ödeme istendi (202)"
+settled "$BOOKING_ID"
+expect .status PENDING_PAYMENT "yetersiz bakiye reddedildi, rezervasyon yeniden ödeme bekliyor"
+expect .paymentFailure INSUFFICIENT_FUNDS "ret nedeni rezervasyonda"
 
 KEY="$(new_key)"
 # W3C traceparent: 00-<iz, 32 hex>-<ebeveyn span, 16 hex>-01 (örneklenmiş).
 TRACE_ID="$(od -An -N16 -tx1 /dev/urandom | tr -d " \n")"
-call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 200 '{"paymentMethod":"card"}' "Idempotency-Key: $KEY" \
+call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 202 '{"paymentMethod":"card"}' "Idempotency-Key: $KEY" \
   "traceparent: 00-$TRACE_ID-$(od -An -N8 -tx1 /dev/urandom | tr -d " \n")-01"
-expect .status CONFIRMED "ödendi"
-PAYMENT_ID="$(jq -er .paymentId "$RESPONSE")"
+expect .status PAYING "ödeme istendi (202)"
+grep -qi "^location: .*/api/v1/bookings/$BOOKING_ID" "$HEADERS" || fail "202'de rezervasyonun Location'ı yok"
 
-call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 200 '{"paymentMethod":"card"}' "Idempotency-Key: $KEY"
+call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 202 '{"paymentMethod":"card"}' "Idempotency-Key: $KEY"
 grep -qi '^idempotent-replayed: true' "$HEADERS" || fail "aynı anahtarla tekrar: Idempotent-Replayed başlığı yok"
-expect .paymentId "$PAYMENT_ID" "aynı anahtarla tekrar aynı ödemeyi döndü"
+# Tekrar rezervasyonun şimdiki halini döner (ADR-0074): sonuç bu arada geldiyse CONFIRMED.
+expect '.status == "PAYING" or .status == "CONFIRMED"' true "aynı anahtarla tekrar yeniden ödeme istemedi"
+
+settled "$BOOKING_ID"
+expect .status CONFIRMED "ödendi ve satıldı"
+expect '.paymentId != null' true "ödemesiyle"
+expect .paymentFailure null "önceki ret nedeni silindi"
 
 call GET "/api/v1/events/$EVENT_ID/sections/SAHA/availability" "$CUSTOMER" 200
 expect .available 8 "satış inventory'de (10 yerden 8'i boş)"
@@ -166,7 +189,7 @@ if [[ -n "$TEMPO_URL" ]]; then
       databases="$(jq -r '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
       servers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length' "$RESPONSE")"
       consumers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER")] | length' "$RESPONSE")"
-      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 4 && "$consumers" -ge 1 ]] && break
+      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 2 && "$consumers" -ge 4 ]] && break
     fi
     sleep 2
   done
@@ -176,11 +199,16 @@ if [[ -n "$TEMPO_URL" ]]; then
     true "PostgreSQL sorguları izde"
   expect '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | index("redis") != null' \
     true "Redis komutları izde"
-  expect '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length >= 4' true "dört sunucu span'i"
+  # Koreografide (ADR-0074) HTTP yalnızca istemciden: gateway ve booking. Servisler arası adımlar Kafka'dan.
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length >= 2' true "sunucu span'leri (gateway, booking)"
   expect '[.. | objects | select(.kind? == "SPAN_KIND_PRODUCER" and .name == "booking.events publish")] | length >= 1' \
-    true "olay Kafka'ya izle yazıldı (booking)"
-  expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "booking.events process")] | length >= 1' \
-    true "olay aynı izde işlendi (notification)"
+    true "ödeme isteği Kafka'ya izle yazıldı (booking)"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "booking.events process")] | length >= 2' \
+    true "istek ve onay aynı izde işlendi (payment, inventory, notification)"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "payment.events process")] | length >= 1' \
+    true "ödemenin sonucu aynı izde işlendi (inventory)"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "inventory.events process")] | length >= 1' \
+    true "satış aynı izde işlendi (booking)"
   # Ölçüm, denetim değil: servis başına span sayısı.
   spans="$(jq -r '[.. | objects | select(has("resource") and has("scopeSpans"))
     | {service: ([.resource.attributes[]? | select(.key == "service.name") | .value.stringValue] | first),

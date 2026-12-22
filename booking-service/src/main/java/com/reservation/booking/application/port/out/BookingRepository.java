@@ -2,6 +2,7 @@ package com.reservation.booking.application.port.out;
 
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
+import com.reservation.booking.domain.BookingStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,10 +18,10 @@ public interface BookingRepository {
     boolean insert(Booking booking);
 
     /**
-     * Ödenen rezervasyonu yazar: durumu ve ödemesi. Rezervasyon hâlâ ödeme bekliyorsa yazılır; beklemiyorsa (aynı anda
-     * başka bir istek yazdı) yazmaz, {@code false} döner.
+     * Rezervasyonun yeni durumunu yazar: durumu, ödemesi ve ret nedeni. Rezervasyon hâlâ {@code expected} durumundaysa
+     * yazılır; değilse (aynı anda başka bir istek yazdı, olay ikinci kez geldi) yazmaz, {@code false} döner.
      */
-    boolean update(Booking paid);
+    boolean update(Booking next, BookingStatus expected);
 
     Optional<Booking> findById(BookingId id);
 

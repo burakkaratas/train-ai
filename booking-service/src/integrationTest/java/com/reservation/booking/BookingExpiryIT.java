@@ -32,7 +32,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
         webEnvironment = WebEnvironment.DEFINED_PORT,
         properties = {"booking.expiry.grace=0s", "booking.expiry.retry=500ms"})
 @AutoConfigureRestTestClient
-@Import({FakeInventory.class, FakePayment.class})
+@Import({FakeInventory.class, FakePayment.class, SagaEvents.class})
 class BookingExpiryIT {
 
     private static final int PORT = freePort();
@@ -56,6 +56,9 @@ class BookingExpiryIT {
 
     @Autowired
     FakePayment.Ledger payments;
+
+    @Autowired
+    SagaEvents.Publisher saga;
 
     @Autowired
     JdbcClient jdbc;
@@ -93,10 +96,28 @@ class BookingExpiryIT {
 
     private String awaitClosed(UUID booking) throws InterruptedException {
         Instant deadline = Instant.now().plus(WAIT);
-        while (Instant.now().isBefore(deadline) && stored(booking).startsWith("PENDING_PAYMENT")) {
+        while (Instant.now().isBefore(deadline) && isOpen(stored(booking))) {
             Thread.sleep(100);
         }
         return stored(booking);
+    }
+
+    private static boolean isOpen(String stored) {
+        return stored.startsWith("PENDING_PAYMENT") || stored.startsWith("PAYING");
+    }
+
+    private void pay(UUID booking) {
+        client.post()
+                .uri("/api/v1/bookings/{id}/payment", booking)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("paymentMethod", "card"))
+                .headers(headers -> {
+                    headers.setBearerAuth(ayse);
+                    headers.set("Idempotency-Key", UUID.randomUUID().toString());
+                })
+                .exchange()
+                .expectStatus()
+                .isAccepted();
     }
 
     /** Rezervasyonun tetiği: süre aşımı işine bağlı, tutmanın bitişinde (milisaniye, Quartz'ın saklayışı). */
@@ -128,24 +149,43 @@ class BookingExpiryIT {
         assertThat(trigger(booking)).isEmpty();
     }
 
+    /** Satış olayı rezervasyonu kapatınca tetik kalkar. */
     @Test
-    void aPaidBookingsTriggerIsRemoved() {
-        UUID booking = placed(hold(Duration.ofMinutes(10)));
+    void aPaidBookingsTriggerIsRemoved() throws InterruptedException {
+        UUID hold = hold(Duration.ofMinutes(10));
+        UUID booking = placed(hold);
+        pay(booking);
+        UUID payment = UUID.randomUUID();
 
-        client.post()
-                .uri("/api/v1/bookings/{id}/payment", booking)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("paymentMethod", "card"))
-                .headers(headers -> {
-                    headers.setBearerAuth(ayse);
-                    headers.set("Idempotency-Key", UUID.randomUUID().toString());
-                })
-                .exchange()
-                .expectStatus()
-                .isOk();
+        saga.sold(booking.toString(), payment, hold);
 
+        assertThat(awaitClosed(booking)).isEqualTo("CONFIRMED " + payment);
         assertThat(trigger(booking)).isEmpty();
-        assertThat(stored(booking)).startsWith("CONFIRMED ");
+    }
+
+    /**
+     * Emniyet ağı (ADR-0074): ödeme istendi ama sonucu hiç gelmedi, payment'ta da ödeme yok (istek olayı kayboldu). Süre
+     * aşımı işi PAYING'i de kapatır: EXPIRED.
+     */
+    @Test
+    void aPayingBookingWithoutAnOutcomeExpires() throws InterruptedException {
+        UUID booking = placed(hold(Duration.ofSeconds(2)));
+        pay(booking);
+
+        assertThat(awaitClosed(booking)).isEqualTo("EXPIRED -");
+        assertThat(trigger(booking)).isEmpty();
+    }
+
+    /** Emniyet ağı: para alındı ama satış olayı gelmedi; iş satışı HTTP ile tamamlar. */
+    @Test
+    void aPayingBookingWhoseOutcomeWasLostIsCompleted() throws InterruptedException {
+        UUID hold = hold(Duration.ofSeconds(2));
+        UUID booking = placed(hold);
+        pay(booking);
+        FakePayment.Payment lost = payments.capturedWithoutReply(booking);
+
+        assertThat(awaitClosed(booking)).isEqualTo("CONFIRMED " + lost.id());
+        assertThat(inventory.sales(hold)).isEqualTo(1);
     }
 
     /**

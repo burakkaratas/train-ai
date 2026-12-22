@@ -64,6 +64,14 @@ class BookingEventMapperTest {
                 .isEmpty();
     }
 
+    /** Ödeme isteği (ADR-0074) müşteriye bildirilmez: sonucu (CONFIRMED ya da FAILED) bildirilir. */
+    @Test
+    void aPaymentRequestHasNoNotice() {
+        assertThat(BookingEventMapper.toNotice(event(
+                        new SlotAllocation(EVENT, UUID.randomUUID().toString()), BookingEventType.PAYMENT_REQUESTED)))
+                .isEmpty();
+    }
+
     @ParameterizedTest
     @CsvSource({"CREATED,CREATED", "CONFIRMED,CONFIRMED", "FAILED,FAILED", "EXPIRED,EXPIRED"})
     void eachKnownTypeHasItsNotice(BookingEventType type, NoticeType expected) {

@@ -210,3 +210,8 @@ Kır ve gör:
   Confluent serializer'ı) iki dilimde de kapalı. Stubborn'un JSON'dan Avro'ya çevirisi birleşimde ilk uyan dalı seçer ve
   fazla alanı yok sayar: adet ayrımı (`QuantityAllocation`) slot dalına düşer; sözleşmeler slot ve aralık, adet birim ve
   entegrasyon testinde.
+* **Güncelleme (2026-12-22, [ADR-0074](0074-saga-koreografi.md)):** mesaj sözleşmeleri üç yönde (booking, payment, inventory birbirinin olaylarını
+  tüketir). Üretici tarafı platformda (`ProducerMessagingContract`, `SentMessages`), tüketici tarafı `ConsumerMessages`.
+  Birleşimin dal sorunu çözüldü: `ConsumerMessages.strict` dalı gövdenin anahtarlarıyla seçer (dalın alanları bütün
+  anahtarları kapsamalı); adet ayırması da sözleşmede (inventory'nin satış sözleşmesi). payment'ın `createPayment` HTTP
+  sözleşmesi kalktı.

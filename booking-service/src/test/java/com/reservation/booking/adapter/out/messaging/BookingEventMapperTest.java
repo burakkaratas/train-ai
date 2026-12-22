@@ -11,6 +11,7 @@ import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
 import com.reservation.events.booking.BookingEvent;
 import com.reservation.events.booking.BookingEventType;
+import com.reservation.events.booking.PaymentRequest;
 import com.reservation.events.booking.QuantityAllocation;
 import com.reservation.events.booking.RangeAllocation;
 import com.reservation.events.booking.SlotAllocation;
@@ -77,7 +78,22 @@ class BookingEventMapperTest {
         assertThat(typeOf(pending.confirmed(payment))).isEqualTo(BookingEventType.CONFIRMED);
         assertThat(typeOf(pending.failed(payment))).isEqualTo(BookingEventType.FAILED);
         assertThat(typeOf(pending.expired())).isEqualTo(BookingEventType.EXPIRED);
-        assertThat(BookingStatus.values()).hasSize(4);
+        assertThat(typeOf(pending.paying())).isEqualTo(BookingEventType.PAYMENT_REQUESTED);
+        assertThat(BookingStatus.values()).hasSize(5);
+    }
+
+    /** Ödeme isteği (ADR-0074): yöntem ve payment'ın anahtarı olayda; öbür olaylarda alan boş. */
+    @Test
+    void aPaymentRequestCarriesTheMethodAndTheKey() {
+        Booking paying =
+                open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE).paying();
+
+        BookingEvent event = BookingEventMapper.toEvent(paying, EVENT_ID, NOW, new PaymentRequest("card", "key-1"));
+
+        assertThat(event.getType()).isEqualTo(BookingEventType.PAYMENT_REQUESTED);
+        assertThat(event.getPayment()).isEqualTo(new PaymentRequest("card", "key-1"));
+        assertThat(BookingEventMapper.toEvent(paying, EVENT_ID, NOW).getPayment())
+                .isNull();
     }
 
     /** E-postası yoksa alıcı boş (bildirim gitmez); dili yoksa varsayılan dil. */

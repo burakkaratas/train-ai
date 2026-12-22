@@ -260,3 +260,7 @@ Kır ve gör:
 * **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** soru 2'nin öngördüğü yeniden
   deneme geldi: platform ulaşılamayan ya da 503 dönen onayı iki kez daha dener; tekrarlanan onayın güvenliği bu ADR'den,
   ek kod istemedi. Servisler arası her uç noktanın idempotent olması artık yazılı kural.
+* **Güncelleme (2026-12-22, [ADR-0074](0074-saga-koreografi.md)):** satış onayını artık inventory kendisi çağırır: ödeme olayı (`payment.events`,
+  `CAPTURED`) gelince `BookingSaleService` müşteri adına onaylar, satıcı yine `booking-service`. Ayırmayı rezervasyonun
+  olayından öğrenir (`booking_allocation`). HTTP onayı kalır; booking'in süre aşımı işi (emniyet ağı) onu çağırır.
+  Onayın tekrarlanabilirliği tekrarlanan ödeme olayını da karşılar: aynı satış döner, `SOLD` yeniden yayınlanır.

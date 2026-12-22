@@ -103,34 +103,25 @@ class BookingController {
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(
             operationId = "payBooking",
-            summary = "Rezervasyonu öder",
-            description = "Önce para alınır (payment), sonra tutma satılır (inventory). Para alınıp satış reddedilirse"
-                    + " (tutma bu arada düştü, etkinlik iptal edildi) para hemen iade edilir; rezervasyon FAILED döner."
-                    + " Aynı Idempotency-Key ile tekrarlanan istek parayı yeniden almaz, aynı sonucu döner"
-                    + " (`Idempotent-Replayed: true`). 502 alan istemci aynı anahtarla yeniden dener.")
-    @ApiResponse(responseCode = "200", description = "Ödendi (CONFIRMED) ya da para iade edildi (FAILED)")
+            summary = "Rezervasyonun ödemesini ister",
+            description =
+                    "Ödeme beklemeden kabul edilir (202): rezervasyon PAYING olur, para alınması ve satış olaylarla"
+                            + " ilerler (ADR-0074). Sonuç rezervasyonun kendisinden okunur (GET, `Location`): para alınıp"
+                            + " satılırsa CONFIRMED; satılamazsa para iade edilir, FAILED; para alınamazsa (ret, sağlayıcıya"
+                            + " ulaşılamadı) yeniden PENDING_PAYMENT, nedeni `paymentFailure`'da, başka bir yöntemle ve yeni bir"
+                            + " anahtarla denenir. Aynı Idempotency-Key ile tekrarlanan istek yeniden ödeme istemez,"
+                            + " rezervasyonun şimdiki halini döner (`Idempotent-Replayed: true`).")
+    @ApiResponse(
+            responseCode = "202",
+            description = "Ödeme istendi (PAYING); sonucu `Location`'daki rezervasyondan sorgulayın",
+            headers = @Header(name = "Location", description = "Rezervasyonun adresi"))
     @ApiResponse(
             responseCode = "400",
             description = "Gövde geçersiz (`PLT-VAL-0001`), Idempotency-Key yok ya da geçersiz (`PLT-VAL-0011`)")
     @ApiResponse(responseCode = "404", description = "Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)")
     @ApiResponse(
             responseCode = "409",
-            description = "Rezervasyon ödeme beklemiyor: ödendi, düştü (`BKG-BUS-0004`); başka bir ödemesi sürüyor"
-                    + " (`BKG-BUS-0007`)")
-    @ApiResponse(
-            responseCode = "422",
-            description = "Ödeme reddedildi (`BKG-BUS-0005`); rezervasyon ödeme bekler, başka bir yöntemle ve yeni bir"
-                    + " anahtarla denenebilir")
-    @ApiResponse(
-            responseCode = "502",
-            description = "Ödeme sağlayıcısına ulaşılamıyor (`BKG-API-0001`); payment ya da inventory'ye ulaşılamıyor"
-                    + " (`PLT-API-0001`), beklenmeyen bir hata döndü (`PLT-API-0002`) ya da yanıtı okunamadı"
-                    + " (`PLT-API-0003`). Aynı anahtarla yeniden"
-                    + " denemek güvenli.")
-    @ApiResponse(
-            responseCode = "503",
-            description = "payment ya da inventory'nin devresi açık (`PLT-API-0004`): `Retry-After` kadar sonra aynı"
-                    + " anahtarla yeniden deneyin")
+            description = "Rezervasyon ödeme beklemiyor: ödendi, düştü ya da ödemesi sürüyor (`BKG-BUS-0004`)")
     ResponseEntity<BookingResponse> pay(
             @PathVariable UUID id,
             @Valid @RequestBody PayBookingRequest request,
@@ -144,10 +135,15 @@ class BookingController {
                 () -> commands.pay(new BookingId(id), user.id(), request.paymentMethod(), key.value())
                         .id());
         BookingResponse body = BookingResponse.from(queries.get(outcome.value(), user.id()), clock.instant());
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/v1/bookings/{id}")
+                .buildAndExpand(body.id())
+                .toUri();
+        ResponseEntity.BodyBuilder accepted = ResponseEntity.accepted().location(location);
         if (outcome.replayed()) {
-            return ResponseEntity.ok().header(REPLAYED, "true").body(body);
+            accepted.header(REPLAYED, "true");
         }
-        return ResponseEntity.ok(body);
+        return accepted.body(body);
     }
 
     @GetMapping(path = "/{id}", version = "1")

@@ -26,15 +26,16 @@ public interface BookingCommands {
     Placement place(HoldRef hold, UUID customerId, Contact contact);
 
     /**
-     * Rezervasyonu öder (ADR-0047): payment'tan parayı alır, sonra inventory'de tutmayı satar.
+     * Rezervasyonun ödemesini ister (ADR-0047, ADR-0074): rezervasyon {@code PAYING} olur, {@code PAYMENT_REQUESTED}
+     * yayınlanır. Para alınması ve satış olaylarla ilerler (koreografi); sonucu müşteri rezervasyonu sorgulayarak görür.
      *
      * <ul>
-     *   <li>Rezervasyon yok ya da başkasınınsa 404 ({@code BKG-BUS-0003}); ödeme beklemiyorsa (ödendi, düştü) 409
-     *       ({@code BKG-BUS-0004}).
-     *   <li>Ödeme reddedilirse 422 ({@code BKG-BUS-0005}); rezervasyon ödeme bekler, başka bir yöntemle denenebilir.
+     *   <li>Rezervasyon yok ya da başkasınınsa 404 ({@code BKG-BUS-0003}); ödeme beklemiyorsa (ödendi, düştü, ödemesi
+     *       sürüyor) 409 ({@code BKG-BUS-0004}).
+     *   <li>Ödeme reddedilirse ya da sağlayıcıya ulaşılamazsa rezervasyon yeniden ödeme bekler, nedeni
+     *       {@code paymentFailure}'da; müşteri başka bir yöntemle, yeni bir anahtarla dener.
      *   <li>Para alındı ve satıldı: {@code CONFIRMED}. Para alındı ama inventory satamadı: para iade edilir,
      *       {@code FAILED}.
-     *   <li>payment ya da inventory'ye ulaşılamazsa 502; aynı {@code requestKey} ile yeniden denemek güvenlidir.
      * </ul>
      *
      * @param requestKey müşterinin isteğinin anahtarı (Idempotency-Key); payment'a giden anahtar ondan türetilir

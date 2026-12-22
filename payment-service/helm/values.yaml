@@ -6,3 +6,5 @@ port: 8083
 # Veritabanı ve Redis adresi global'den (global.datasource.url, global.redis.host).
 database: true
 redis: true
+# Ödeme koreografisi (ADR-0074): broker ve kayıt servisi adresi global'den (global.kafka.*).
+kafka: true
