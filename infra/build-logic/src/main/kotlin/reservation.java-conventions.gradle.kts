@@ -57,8 +57,15 @@ dependencies {
 // implementation'daki platformu yalnızca çalışma zamanına taşır, integrationTest ve contractTest'in derleme sınıf yolu
 // onu görmez (orada 2.22.1 kalıyordu).
 val jackson2Floor = library("jackson2-bom-floor")
+// Gömülü Tomcat'in tabanı da aynı kovalarda (catalog'daki "tomcat-floor" notu): servisler ve testleri aynı Tomcat'le koşar.
+val tomcatFloors = listOf("tomcat-embed-core-floor", "tomcat-embed-el-floor", "tomcat-embed-websocket-floor")
+    .map { library(it).get() }
+    .map { "${it.module}:${it.versionConstraint.requiredVersion}" }
 configurations.matching { it.name == "implementation" || it.name.endsWith("Implementation") }.configureEach {
     project.dependencies.add(name, project.dependencies.platform(jackson2Floor))
+    tomcatFloors.forEach { floor ->
+        project.dependencies.constraints.add(name, floor) { because("tomcat-embed 11.0.28 ve öncesi açıklı (CVE-2026-118028)") }
+    }
 }
 
 // ADR-0061: Micrometer projede yok. Spring Boot'un starter'ları (actuator, opentelemetry) Micrometer'ın metrik, iz ve registry

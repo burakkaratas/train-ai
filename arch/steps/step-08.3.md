@@ -153,3 +153,9 @@ Tablo ADR-0073'te. Özet:
 12. **Docker Desktop kapalı bulundu.** Ölçümün ikinci gününde Docker'a ulaşılamıyordu (`dockerDesktopLinuxEngine`
     yok); `wsl --shutdown` ve Docker Desktop'ı başlatmak kind pod'larını olduğu gibi geri getirdi, Kafka pod'u yeniden
     açılmadı (topic'ler yerinde, step-08.2 kır ve gör 12'nin tuzağı oluşmadı).
+13. **CI'da Trivy kapısı.** İlk push'ta (218e2d0) beş imaj da düştü: gömülü Tomcat 11.0.27'de CVE-2026-118028
+    (RewriteValve, CRITICAL; düzeltme 11.0.29). Açık bu adımdan önce yayımlanmıştı (Dependabot 21 Aralık), Spring Boot
+    4.2.0'ın BOM'u 11.0.27 seçiyor. Tomcat'in üç modülüne taban (`tomcat-floor`, reservation.java-conventions'ta Jackson
+    tabanıyla aynı kovalarda), kilitler yenilendi. Kilit yenilemede `lockAll` dokuz build'de build-logic'i aynı anda
+    derleyip Kotlin derleyicisini bellek yetmezliğine düşürdü (`OutOfMemoryError: Java heap space`); build'ler sırayla
+    yazıldı.
