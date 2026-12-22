@@ -558,6 +558,8 @@ infra/k8s/check-charts.sh
 
 * `helm lint --strict`: library, altyapı, umbrella (üç ortam), her servis chart'ı tek başına.
 * Render: `build/k8s/env-dev`, `env-test`, `env-prod`, `infra`.
+* Bağlantı bütçesi (ADR-0073): her ortam için Σ (kopya + maxSurge) × havuz + kayıt servisi + 3 + 10 ≤
+  `global.datasource.maxConnections`; dev ve test'te bu değer reservation-infra'nın `max_connections`'ı ile aynı olmalı.
 * kubeconform: render çıktısı Kubernetes 1.36.4 şemasına ve Gateway API / Envoy CRD şemalarına karşı. Şemalar
   `build/kubeconform-cache`'te önbelleğe alınır.
 

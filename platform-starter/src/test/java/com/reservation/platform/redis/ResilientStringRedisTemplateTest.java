@@ -10,6 +10,8 @@ import static org.mockito.Mockito.when;
 import com.reservation.platform.resilience.CircuitBreakerSettings;
 import com.reservation.platform.resilience.ReservationCircuitBreakers;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.lettuce.core.RedisCommandExecutionException;
+import io.lettuce.core.RedisException;
 import io.opentelemetry.api.OpenTelemetry;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -62,6 +64,27 @@ class ResilientStringRedisTemplateTest {
         failTwice(new QueryTimeoutException("Redis command timed out"));
 
         assertThat(redis.circuitBreaker().getState()).isEqualTo(CircuitBreaker.State.OPEN);
+    }
+
+    /** Bağlantı kopukken Lettuce komutu tamponlamaz, reddeder (ADR-0073): bu da Redis'in yokluğudur. */
+    @Test
+    void aCommandRejectedWhileDisconnectedCountsAsRedisBeingDown() {
+        failTwice(new RedisSystemException(
+                "Redis exception", new RedisException("Currently not connected. Commands are rejected.")));
+
+        assertThat(redis.circuitBreaker().getState()).isEqualTo(CircuitBreaker.State.OPEN);
+    }
+
+    /** Sunucunun döndürdüğü hata ({@code RedisCommandExecutionException}) Redis'in yanıtıdır, devreyi açmaz. */
+    @Test
+    void aServerErrorWrappedBySpringKeepsTheCircuitClosed() {
+        for (int i = 0; i < 4; i++) {
+            assertThatThrownBy(() -> redis.execute(failing(new RedisSystemException(
+                            "Error in execution", new RedisCommandExecutionException("ERR unknown command")))))
+                    .isInstanceOf(RedisSystemException.class);
+        }
+
+        assertThat(redis.circuitBreaker().getState()).isEqualTo(CircuitBreaker.State.CLOSED);
     }
 
     @Test

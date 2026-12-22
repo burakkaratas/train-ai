@@ -3,7 +3,7 @@
 **Konu:** booking rezervasyonun her durum değişikliğini Kafka'ya Avro olayı olarak yayınlar; notification-service olayı
 dinler ve kullanıcıya kendi dilinde e-posta gönderir. Olayın şeması bir sözleşmedir: kırıcı değişiklik build'de ve
 kayıt servisinde yakalanır. **ADR:** [ADR-0072](../adr/0072-kafka-avro-olaylar-bildirim.md). **Issue:** #10 (#21,
-Avro, bu adıma birleşti). **Önceki:** [step-08.1](step-08.1.md) (Jackson 3). **Sonraki:** step-08.3 (bağlantı ve
+Avro, bu adıma birleşti). **Önceki:** [step-08.1](step-08.1.md) (Jackson 3). **Sonraki:** [step-08.3](step-08.3.md) (bağlantı ve
 istemci ince ayarı).
 
 ## Bu adımda ne yaptık?

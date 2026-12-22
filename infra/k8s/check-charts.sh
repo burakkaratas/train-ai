@@ -59,6 +59,46 @@ helm template reservation-infra infra/helm/reservation-infra -n reservation --ku
 helm template reservation-kind-gateway infra/helm/reservation-kind-gateway -n reservation \
   --kube-version "$KUBERNETES_VERSION" --output-dir "$OUT/infra" >/dev/null
 
+echo "==> Bağlantı bütçesi (ADR-0073)"
+# Σ_servis (kopya + maxSurge) × havuz + kayıt servisi + superuser_reserved_connections (3) + yedek (bakım, pg_stat: 10)
+# ≤ global.datasource.maxConnections. Girdiler render edilmiş manifestlerden: Deployment'ın replicas ve maxSurge'ü
+# (canary açıksa onun Deployment'ı da aynı dosyada), ConfigMap'in SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE'ı (yoksa
+# platformun varsayılanı 10), kayıt servisinin APICURIO_DATASOURCE_JDBC_MAX_SIZE'ı. Veritabanı olmayan servis (gateway) sayılmaz.
+RESERVED=3
+SPARE=10
+PLATFORM_POOL=10
+registry_pool=$(awk '/APICURIO_DATASOURCE_JDBC_MAX_SIZE/ {getline; gsub(/"/, "", $2); print $2}' "$OUT/infra/reservation-infra/templates/registry.yaml")
+infra_max=$(grep -oE 'max_connections=[0-9]+' "$OUT/infra/reservation-infra/templates/postgres.yaml" | cut -d= -f2)
+for environment in dev test prod; do
+  values="infra/helm/reservation/values-$environment.yaml"
+  max=$(awk '/^ *maxConnections:/ {gsub(/"/, "", $2); print $2}' "$values")
+  [[ -n "$max" ]] || { echo "$values: global.datasource.maxConnections yok"; exit 1; }
+  total=$((RESERVED + SPARE + registry_pool))
+  detail=""
+  for file in "$OUT/env-$environment"/reservation/charts/*/templates/*.yaml; do
+    read -r slots pool < <(awk -v pool="$PLATFORM_POOL" '
+      function flush() { if (kind == "Deployment") slots += replicas + surge; kind = ""; replicas = 0; surge = 0 }
+      /^---/ { flush(); next }
+      /^kind: / { kind = $2 }
+      /^  replicas: / { replicas = $2 }
+      /maxSurge: / { surge = $2 }
+      /SPRING_DATASOURCE_URL:/ { db = 1 }
+      /SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE:/ { gsub(/"/, "", $2); pool = $2 }
+      END { flush(); if (db) print slots, pool; else print 0, 0 }' "$file")
+    if (( slots > 0 )); then
+      total=$((total + slots * pool))
+      detail+=" $(basename "$(dirname "$(dirname "$file")")")=${slots}×${pool}"
+    fi
+  done
+  echo "  $environment:${detail} + kayıt $registry_pool + ayrılmış $RESERVED + yedek $SPARE = $total / $max"
+  if (( total > max )); then
+    echo "  $environment: bağlantı bütçesi aşıldı ($total > $max); havuzu ya da kopyayı küçült, maxConnections'ı büyüt"; exit 1
+  fi
+  if [[ "$environment" != prod && "$max" != "$infra_max" ]]; then
+    echo "  $environment: global.datasource.maxConnections ($max) ile reservation-infra'nın max_connections'ı ($infra_max) farklı"; exit 1
+  fi
+done
+
 echo "==> kubeconform (Kubernetes $KUBERNETES_VERSION)"
 # Gateway API ve Envoy Gateway kaynaklarının şemaları CRD kataloğundan. İndirilen şemalar önbellekte kalır.
 mkdir -p "$SCHEMA_CACHE"

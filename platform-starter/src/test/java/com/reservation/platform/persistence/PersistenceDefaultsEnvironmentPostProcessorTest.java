@@ -39,6 +39,59 @@ class PersistenceDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("inventory");
     }
 
+    /** Havuz (ADR-0073): sabit 10, dolunca 2 s bekleme, 25 dakika ömür, dakikada bir yoklama; ortam havuzu değiştirir. */
+    @Test
+    void poolIsFixedAndWaitsAsLongAsTheCallerReads() {
+        var environment = withSchema("inventory");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.datasource.hikari.maximum-pool-size"))
+                .isEqualTo("10");
+        assertThat(environment.getProperty("spring.datasource.hikari.minimum-idle"))
+                .isEqualTo("10");
+        assertThat(environment.getProperty("spring.datasource.hikari.connection-timeout"))
+                .isEqualTo("2000");
+        assertThat(environment.getProperty("spring.datasource.hikari.max-lifetime"))
+                .isEqualTo("1500000");
+        assertThat(environment.getProperty("spring.datasource.hikari.keepalive-time"))
+                .isEqualTo("60000");
+    }
+
+    @Test
+    void theEnvironmentChangesThePoolSize() {
+        var environment = withSchema("inventory");
+        environment
+                .getPropertySources()
+                .addFirst(new MapPropertySource("env", Map.of("spring.datasource.hikari.maximum-pool-size", "5")));
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.datasource.hikari.maximum-pool-size"))
+                .isEqualTo("5");
+    }
+
+    /** Sızıntı tespiti yalnızca dev ve test'te; üretimde her alımda yığın izi toplanmaz. */
+    @Test
+    void leakDetectionIsOnOnlyOutsideProduction() {
+        var production = withSchema("inventory");
+        var dev = withSchema("inventory");
+        dev.setActiveProfiles("dev");
+        var test = withSchema("inventory");
+        test.setActiveProfiles("test");
+
+        postProcessor.postProcessEnvironment(production, new SpringApplication());
+        postProcessor.postProcessEnvironment(dev, new SpringApplication());
+        postProcessor.postProcessEnvironment(test, new SpringApplication());
+
+        assertThat(production.getProperty("spring.datasource.hikari.leak-detection-threshold"))
+                .isNull();
+        assertThat(dev.getProperty("spring.datasource.hikari.leak-detection-threshold"))
+                .isEqualTo("10000");
+        assertThat(test.getProperty("spring.datasource.hikari.leak-detection-threshold"))
+                .isEqualTo("10000");
+    }
+
     /** Flyway şemanın sahibiyle bağlanır (ADR-0023); uygulama yalnızca veri rolüyle. */
     @Test
     void flywayConnectsAsTheSchemaOwner() {

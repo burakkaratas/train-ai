@@ -73,25 +73,31 @@ spec:
           env:
             - name: LGTM_ENDPOINT
               value: http://lgtm:4318
-            # memory_limiter'ın yüzdeleri bu sınırdan hesaplanır (cgroup).
+            # memory_limiter'ın yüzdeleri bu sınırdan hesaplanır (cgroup); GOMEMLIMIT sınırın yaklaşık %80'i.
             - name: GOMEMLIMIT
-              value: 200MiB
+              value: 400MiB
+          # Yoklamalarda 5 s zaman aşımı (varsayılan 1 s yük altında düştü; ADR-0073).
           readinessProbe:
             httpGet:
               path: /
               port: health
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /
               port: health
             periodSeconds: 10
+            timeoutSeconds: 5
+          # CPU sınırı (ADR-0073): sınırsızken bellek baskısındaki Collector düğümün (kind'da bütün makinenin)
+          # CPU'sunu aldı, servisler 502/503 verdi. Bir çekirdek 15 rezervasyon/s'nin izlerine yetiyor.
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
+              cpu: 100m
               memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
           securityContext:
             {{- include "infra.containerSecurity" (dict "readOnly" true) | nindent 12 }}
           volumeMounts:
@@ -204,18 +210,31 @@ spec:
               command: ["/otel-lgtm/docker/healthcheck.sh"]
             periodSeconds: 5
             timeoutSeconds: 5
+          # Açılış (ADR-0073): yük altında Grafana bir dakikadan geç açılabilir; açılana dek liveness bakmaz.
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: grafana
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 30
+          # timeoutSeconds yokken (varsayılan 1 s) yük altında yoklama düştü, kapsayıcı öldürüldü ve döngüye girdi
+          # (kind'da 21 yeniden başlama, Tempo'nun blok listesi bozuldu; ADR-0073).
           livenessProbe:
             httpGet:
               path: /api/health
               port: grafana
             periodSeconds: 10
-            failureThreshold: 12
+            timeoutSeconds: 5
+            failureThreshold: 6
+          # Bellek (ADR-0073): 1536Mi'de açılıştan hemen sonra 1,39 GB; yazılan verinin sayfa önbelleği de sınıra sayılır,
+          # çekirdek durmadan geri kazanınca Grafana'nın sağlık ucu 10 s'de yanıt vermedi.
           resources:
             requests:
               cpu: 100m
-              memory: 512Mi
+              memory: 1Gi
             limits:
-              memory: 1536Mi
+              memory: 3Gi
           securityContext:
             # Salt okunur kökle çalıştığı belgelenmemiş (bilinen yazma yerleri: /data, /var/tempo, /tmp);
             # gerekçeli istisna: infra/trivy/trivyignore.yaml.

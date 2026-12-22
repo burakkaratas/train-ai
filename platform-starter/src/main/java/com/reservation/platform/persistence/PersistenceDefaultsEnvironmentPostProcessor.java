@@ -32,6 +32,15 @@ import org.springframework.core.env.MapPropertySource;
  *       ({@code ddl-auto=validate}); open-in-view kapalıdır. Koleksiyon fetch join'i ile sayfalama bellekte yapılmaz,
  *       hata verir (ADR-0025).
  *   <li><b>Satır kilidi</b> en çok 5 saniye beklenir, sonra hata ve 409 (ADR-0028).
+ *   <li><b>Bağlantı havuzu</b> (HikariCP, ADR-0073): kopya başına {@value #POOL_SIZE} bağlantı, boşta da o kadar (sabit
+ *       havuz; bağlantı açmak pahalı, boşta bağlantı ucuz). Havuz doluyken istek en çok {@value #CONNECTION_TIMEOUT_MILLIS}
+ *       ms bekler, sonra hata: çağıranın okuma süresi (2 s, ADR-0041) kadar; daha uzun beklemenin yanıtı zaten kimseye
+ *       ulaşmaz. Bağlantı en çok 25 dakika yaşar (ara kutuların, PgBouncer ve RDS Proxy'nin 30 dakikalık boşta
+ *       sınırlarının altında) ve boştayken dakikada bir yoklanır (NAT ve yük dengeleyicinin sessiz bağlantıyı
+ *       düşürmesi; ölü bağlantı istekte değil yoklamada fark edilir). Ortam havuzu
+ *       {@code SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE} ile değiştirir (Helm {@code global.datasource.poolSize}).
+ *   <li><b>Sızıntı tespiti</b> yalnızca {@code dev} ve {@code test}'te: 10 saniyeden uzun tutulan bağlantı uyarı loglar
+ *       (satır kilidi 5 s'de düşer; 10 s işlem dışına çıkmış bir bağlantıdır).
  * </ul>
  *
  * <p>Rolleri ve şemayı {@code infra/postgres/init/10-service-schemas.sh} açar.
@@ -52,6 +61,25 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
 
     /** Satır kilidini beklemenin üst sınırı, milisaniye (ADR-0028). */
     static final int LOCK_TIMEOUT_MILLIS = 5000;
+
+    /**
+     * Kopya başına bağlantı (ADR-0073). Ölçüm (kind, 15 rezervasyon/s, dört veritabanı servisi × 2 kopya): 10'luk havuzda
+     * bekleyen istek yok; 5'te ve 20'de ölçülen fark ADR-0073'te. Sanal thread'ler havuzu sınırlamaz (ADR-0064): eşzamanlı
+     * istek bu sayıyı aşınca kuyruk burada oluşur.
+     */
+    static final int POOL_SIZE = 10;
+
+    /** Havuzdan bağlantı beklemenin üst sınırı, milisaniye (ADR-0073); çağıranın okuma süresi kadar (ADR-0041). */
+    static final int CONNECTION_TIMEOUT_MILLIS = 2000;
+
+    /** Bağlantının en uzun ömrü, milisaniye: 25 dakika (ADR-0073). */
+    static final long MAX_LIFETIME_MILLIS = 25 * 60 * 1000L;
+
+    /** Boştaki bağlantının yoklama aralığı, milisaniye: 1 dakika (ADR-0073; HikariCP'nin alt sınırı 30 s). */
+    static final long KEEPALIVE_MILLIS = 60 * 1000L;
+
+    /** Sızıntı tespiti eşiği, milisaniye (dev ve test). */
+    static final long LEAK_DETECTION_MILLIS = 10 * 1000L;
 
     /**
      * Platformun Flyway callback'leri ({@code afterMigrate.sql}). Servisin migration'larıyla aynı yerde olsaydı her
@@ -88,8 +116,16 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
         // Her bağlantı şemayla açılır (PostgreSQL'de search_path). Rolün kendi varsayılanı da aynı (hazırlık betiği);
         // burada da olması, rolün ayarı unutulmuş bir veritabanında tabloların public'e gitmesini önler.
         defaults.put("spring.datasource.hikari.schema", schema);
-        // Havuzun adı loglarda ve metriklerde (hikaricp_connections{pool="inventory"}) görünür.
+        // Havuzun adı loglarda ve metriklerde (db.client.connection.pool.name="inventory") görünür.
         defaults.put("spring.datasource.hikari.pool-name", schema);
+        // Havuz (ADR-0073): sabit boyut; dolunca bekleme çağıranın okuma süresi kadar (varsayılan 30 s: bağlantı
+        // bekleyen istek, çağıran çoktan vazgeçmişken bağlantıyı alıp işi yine yapardı). Ömür ve yoklama ağdaki ara
+        // kutulara göre. Ortam havuzu SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE ile değiştirir.
+        defaults.put("spring.datasource.hikari.maximum-pool-size", POOL_SIZE);
+        defaults.put("spring.datasource.hikari.minimum-idle", POOL_SIZE);
+        defaults.put("spring.datasource.hikari.connection-timeout", CONNECTION_TIMEOUT_MILLIS);
+        defaults.put("spring.datasource.hikari.max-lifetime", MAX_LIFETIME_MILLIS);
+        defaults.put("spring.datasource.hikari.keepalive-time", KEEPALIVE_MILLIS);
 
         // Flyway'in kullanıcısı verilince Boot ona ayrı bir bağlantı açar; adres verilmezse spring.datasource.url.
         defaults.put("spring.flyway.user", owner);
@@ -126,6 +162,10 @@ public final class PersistenceDefaultsEnvironmentPostProcessor implements Enviro
         if (ReservationProfiles.isDev(environment)) {
             defaults.put("spring.datasource.password", schema);
             defaults.put("spring.flyway.password", owner);
+        }
+        if (ReservationProfiles.isDevOrTest(environment)) {
+            // Üretimde kapalı: her bağlantı alımında yığın izi toplar (ADR-0073).
+            defaults.put("spring.datasource.hikari.leak-detection-threshold", LEAK_DETECTION_MILLIS);
         }
         environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));
     }

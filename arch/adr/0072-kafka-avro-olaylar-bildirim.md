@@ -390,6 +390,11 @@ yaklaşık 16 GB disk tüketti (990 s).
 
 ## Ek Bilgiler
 
+**Güncelleme (2026-12-22, [ADR-0073](0073-baglanti-ve-istemci-ayarlari.md)):** üretici ve tüketici ayarları platforma
+girdi: `acks=all` ve idempotent üretici açıkça, `linger.ms` 5, lz4, `delivery.timeout.ms` 10 s (`request.timeout.ms` 5 s);
+tüketici `max.poll.records` 100, `max.poll.interval.ms` 600 s (yeniden deneme toplamına göre), dinleyici eşzamanlılığı
+bölüm sayısı (3). Bu ADR'nin kararları değişmedi.
+
 * Apache Kafka KRaft: <https://kafka.apache.org/documentation/#kraft>; Docker imajı:
   <https://github.com/apache/kafka/blob/trunk/docker/examples/README.md>
 * Spring Kafka hata işleme ve DLT: <https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html>

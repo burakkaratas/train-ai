@@ -8,6 +8,9 @@ global:
     internalUri: http://keycloak:8080/realms/reservation
   datasource:
     url: jdbc:postgresql://postgres:5432/reservation
+    # ADR-0073: kind'da 15 rezervasyon/s'te 10'luk havuzda bekleyen istek yok; bütçe 4 × (2 + 1) × 10 + 10 + 3 + 10 = 143 ≤ 200.
+    poolSize: "10"
+    maxConnections: "200"
   redis:
     host: redis
   kafka:

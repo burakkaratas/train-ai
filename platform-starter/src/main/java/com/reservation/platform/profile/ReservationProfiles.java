@@ -55,6 +55,11 @@ public final class ReservationProfiles {
 
     /** API belgesi ve Swagger UI açık mı: yalnızca {@code dev} ve {@code test}. */
     public static boolean documentsApi(Environment environment) {
+        return isDevOrTest(environment);
+    }
+
+    /** Üretim dışı mı ({@code dev} ya da {@code test}): geliştiriciye yönelik denetimler (ör. bağlantı sızıntısı tespiti) açık. */
+    public static boolean isDevOrTest(Environment environment) {
         return environment.matchesProfiles(DEV, TEST);
     }
 }

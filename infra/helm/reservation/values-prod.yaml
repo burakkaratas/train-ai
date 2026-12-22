@@ -7,6 +7,10 @@ global:
     internalUri: https://auth.reservation.example/realms/reservation
   datasource:
     url: jdbc:postgresql://db.reservation.example:5432/reservation?sslmode=verify-full
+    # ADR-0073: bütçe (3 + 1) × 10 × 2 + (2 + 1) × 10 × 2 + 10 + 3 + 10 = 163 ≤ 200; maxConnections yönetilen veritabanının
+    # parametre grubundan (RDS'te örnek bellek formülü: db.t4g.medium ~400). Örnek değer; Terraform (step-05.13) ile birlikte.
+    poolSize: "10"
+    maxConnections: "200"
   redis:
     host: redis.reservation.example
   # Örnek adresler (ADR-0072; AWS'de MSK ve kayıt servisi, step-05.13 Terraform). Posta gerçek SMTP sunucusundan.

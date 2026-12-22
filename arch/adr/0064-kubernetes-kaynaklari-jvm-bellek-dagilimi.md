@@ -208,3 +208,8 @@ denetimleriyle) seçilen ayarlarla kind'da geçti, hesaplayıcı her pod'da `Thr
 * **Güncelleme (2026-12-21, [ADR-0072](0072-kafka-avro-olaylar-bildirim.md)):** bağlantı bütçesine kayıt servisi girer: Apicurio'nun havuzu varsayılan 20 yerine
   2-10 (`APICURIO_DATASOURCE_JDBC_*`, compose ve Helm). notification-service (veritabanı servisi) zaten hesabın içindeydi.
   Kafka (640Mi, heap 256 MB), kayıt servisi (512Mi) ve Mailpit (64Mi) kind düğümünün belleğine eklenir.
+* **Güncelleme (2026-12-22, [ADR-0073](0073-baglanti-ve-istemci-ayarlari.md)):** havuz boyutu artık ölçüldü ve platformdan
+  gelir (`maximum-pool-size` 10, `minimum-idle` 10; Helm `global.datasource.poolSize` ortam başına ezer); bütçe formülü
+  `check-charts.sh`'te denetlenir (`global.datasource.maxConnections`, dev ve test'te `postgres.settings`'le aynı). Collector'a
+  CPU sınırı kondu: bu ADR'nin "CPU sınırı yok" kararı servisler (JVM) içindir, Collector'da sınırsız CPU bellek baskısında
+  düğümü yedi (ADR-0073 bulgusu).

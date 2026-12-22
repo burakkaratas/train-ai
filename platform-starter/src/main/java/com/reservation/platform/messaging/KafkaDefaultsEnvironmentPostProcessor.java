@@ -32,6 +32,17 @@ import org.springframework.core.env.MapPropertySource;
  *       beklemeden DLT'ye yazar ({@link ReservationKafkaAutoConfiguration}).
  *   <li>Yeni tüketici grubu topic'in başından okur ({@code earliest}): ilk dağıtımdan önce yayınlanan olay kaybolmaz.
  *   <li>Broker'a ulaşılamazsa {@code send} 2 saniyede düşer (Kafka'nın varsayılanı 60 saniye): yayın isteği bekletmez.
+ *   <li><b>Üretici</b> (ADR-0073): {@code acks=all} ve idempotent üretici açıkça (Kafka 3+'ın varsayılanı; yazılı
+ *       olsun: olay bir kez ve bölümdeki bütün kopyalara yazılınca onaylanır), 5 ms bekleyip partileme
+ *       ({@code linger.ms}; aynı anda yayınlanan olaylar tek istekte), lz4 sıkıştırma (Avro olay 280 B, parti
+ *       sıkışır; lz4 CPU'ya en ucuzu), teslim en çok {@value #DELIVERY_TIMEOUT_MILLIS} ms ({@code delivery.timeout.ms};
+ *       varsayılan 120 s: yavaş broker'da gönderim iki dakika askıda kalır, devre (ADR-0072) hiç açılmazdı; broker
+ *       isteği {@value #REQUEST_TIMEOUT_MILLIS} ms'de yanıtlamazsa yeniden denenir).
+ *   <li><b>Tüketici</b> (ADR-0073): bir {@code poll} en çok {@value #MAX_POLL_RECORDS} kayıt (varsayılan 500; her
+ *       kayıt bir e-posta, uzun parti bir kopyada yığılır), dinleyici topic'in bölüm sayısı kadar (3) thread ile
+ *       ({@code ReservationTopics.PARTITIONS}; fazlası boşta durur), iki {@code poll} arası en çok {@value #MAX_POLL_INTERVAL_MILLIS} ms:
+ *       en kötü parti (100 kaydın hepsi dört denemeyle, ~3,5 s bekleme + işleme) 300 s'lik varsayılanı aşar ve broker
+ *       tüketiciyi gruptan atardı. Çökmüş tüketiciyi kalp atışı yakalar ({@code session.timeout.ms} 45 s, varsayılan).
  *   <li>İstemcinin açılıştaki ayar dökümü ({@code AbstractConfig}, INFO) yazılmaz.
  * </ul>
  *
@@ -44,6 +55,21 @@ public final class KafkaDefaultsEnvironmentPostProcessor implements EnvironmentP
     static final String CLIENT_ID = "reservation.kafka.client-id";
 
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9-]{0,62}");
+
+    /** Üreticinin teslim üst sınırı (ms): kuyruğa girişten onaya; {@code linger.ms + request.timeout.ms}'den büyük olmalı. */
+    static final int DELIVERY_TIMEOUT_MILLIS = 10_000;
+
+    /** Broker'ın bir isteğe yanıt süresi (ms); aşınca istek yeniden denenir (teslim süresi içinde). */
+    static final int REQUEST_TIMEOUT_MILLIS = 5_000;
+
+    /** Partileme beklemesi (ms). */
+    static final int LINGER_MILLIS = 5;
+
+    /** Bir {@code poll}'un en çok kaydı. */
+    static final int MAX_POLL_RECORDS = 100;
+
+    /** İki {@code poll} arası üst sınır (ms): {@code MAX_POLL_RECORDS × (yeniden deneme toplamı + işleme)} için pay. */
+    static final int MAX_POLL_INTERVAL_MILLIS = 600_000;
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
@@ -63,6 +89,12 @@ public final class KafkaDefaultsEnvironmentPostProcessor implements EnvironmentP
         defaults.put("spring.kafka.producer.value-serializer", "io.apicurio.registry.serde.avro.AvroKafkaSerializer");
         defaults.put("spring.kafka.producer.properties.apicurio.registry.auto-register", "true");
         defaults.put("spring.kafka.producer.properties.max.block.ms", "2000");
+        defaults.put("spring.kafka.producer.acks", "all");
+        defaults.put("spring.kafka.producer.properties.enable.idempotence", "true");
+        defaults.put("spring.kafka.producer.compression-type", "lz4");
+        defaults.put("spring.kafka.producer.properties.linger.ms", String.valueOf(LINGER_MILLIS));
+        defaults.put("spring.kafka.producer.properties.request.timeout.ms", String.valueOf(REQUEST_TIMEOUT_MILLIS));
+        defaults.put("spring.kafka.producer.properties.delivery.timeout.ms", String.valueOf(DELIVERY_TIMEOUT_MILLIS));
 
         defaults.put("spring.kafka.consumer.group-id", clientId);
         defaults.put("spring.kafka.consumer.auto-offset-reset", "earliest");
@@ -75,6 +107,9 @@ public final class KafkaDefaultsEnvironmentPostProcessor implements EnvironmentP
                 "spring.kafka.consumer.properties.spring.deserializer.value.delegate.class",
                 "io.apicurio.registry.serde.avro.AvroKafkaDeserializer");
         defaults.put("spring.kafka.consumer.properties.apicurio.registry.use-specific-avro-reader", "true");
+        defaults.put("spring.kafka.consumer.max-poll-records", String.valueOf(MAX_POLL_RECORDS));
+        defaults.put("spring.kafka.consumer.properties.max.poll.interval.ms", String.valueOf(MAX_POLL_INTERVAL_MILLIS));
+        defaults.put("spring.kafka.listener.concurrency", String.valueOf(ReservationTopics.PARTITIONS));
         // İstemci açılışta bütün ayarlarını INFO'da, yüz satırlık tek bir kayıtta yazar (parola alanlarının
         // adları dahil): log şemasının denetimine (ADR-0059) takılır, okuyana da gürültü. Uyarı ve hatalar kalır.
         defaults.put("logging.level.org.apache.kafka.common.config.AbstractConfig", "WARN");

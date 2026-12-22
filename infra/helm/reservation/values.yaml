@@ -14,6 +14,12 @@ global:
     internalUri: ""
   datasource:
     url: ""
+    # Bağlantı havuzu (ADR-0073): kopya başına HikariCP bağlantısı; boşsa platformun varsayılanı (10). Bütçe:
+    # Σ_servis (kopya + maxSurge) × poolSize + kayıt servisi + superuser_reserved_connections (3) + yedek ≤ maxConnections;
+    # check-charts.sh her ortam için denetler. maxConnections: PostgreSQL'in max_connections'ı (dev ve test'te
+    # reservation-infra chart'ının postgres.settings'i ile aynı olmalı; prod'da yönetilen veritabanının parametre grubu).
+    poolSize: ""
+    maxConnections: ""
   redis:
     host: ""
   # İzler (ADR-0056): Collector'ın adresi ve örnekleme oranı (0.0-1.0). Boşsa iz dışarı gitmez, oran profilden.

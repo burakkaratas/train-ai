@@ -229,6 +229,12 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   echo "  ödeme sayacı Prometheus'ta"
   [[ -n "$(promq "$gateway")" ]] || fail "gateway'in http_server_request_duration_seconds_count serisi rotayla (http_route=/api/v...) yok"
   echo "  gateway'in istek histogramı rotayla Prometheus'ta"
+  # Havuzun bekleme histogramı saniye kovalarında (ADR-0073, HistogramBucketAdvice): SDK'nın varsayılan kovaları (0, 5, 10 ...)
+  # milisaniye içindir, bütün beklemeler ilk kovaya düşerdi. En küçük kova 0,5 ms.
+  pool='count(db_client_connection_wait_time_seconds_bucket{service_name="booking-service", le="0.0005"}) > 0'
+  for _ in $(seq 1 30); do [[ -n "$(promq "$pool")" ]] && break; sleep 2; done
+  [[ -n "$(promq "$pool")" ]] || fail "db_client_connection_wait_time_seconds_bucket'ta le=\"0.0005\" kovası yok: havuz histogramı milisaniye kovalarında"
+  echo "  havuzun bekleme histogramı saniye kovalarında"
   # Öznitelik disiplini (ADR-0062): kullanıcı ya da kayıt kimliği etiket olamaz. service_instance_id kaynak özniteliğidir
   # (target_info; örnek başına bir değer, pod sayısıyla sınırlı), kimlik değil.
   bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(. != "service_instance_id") | select(test("(^|[._])(id|uuid)$"; "i") or test("(user|customer|booking|payment|hold)_?id$"; "i"))] | join(", ")')"

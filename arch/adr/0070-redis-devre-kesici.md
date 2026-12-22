@@ -205,3 +205,10 @@ ekledi: olay yayınının devresi `kafka` (`platform.messaging.KafkaPublishCircu
 varsayılanlar `CircuitBreakerSettings`'inkiler). Ölçüm Redis'tekiyle aynı biçimdeydi: broker kapalıyken her rezervasyon
 `max.block.ms` (2 s) bekledi, devreyle ilk üç istekten sonra 50–63 ms. Düşüş yalnızca ulaşılamama (Kafka'nın yeniden
 denenebilir hataları, kayıt servisine G/Ç hatası); şemanın reddi başarı.
+
+**Güncelleme (2026-12-22, [ADR-0073](0073-baglanti-ve-istemci-ayarlari.md)):** Lettuce bağlantı kopukken komutu artık
+tamponlamaz, reddeder (`disconnectedBehavior=REJECT_COMMANDS`, `LettuceClientOptions`): "Lettuce `REJECT_COMMANDS`"
+seçeneği bu ADR'de devrenin yerine geçemediği için elenmişti, step-08.3'te devrenin **yanına** geldi. Reddedilen komut
+Spring'de `RedisSystemException` (sebebi Lettuce `RedisException`) olur; `isRedisDown` sunucudan gelmeyen her Lettuce
+hatasını (sebep `RedisCommandExecutionException` değilse) yokluk sayar. Deneyde (Testcontainers Redis, bağlantı
+açıkken kapsayıcı öldürüldü) komut başına 1000 ms bekleme 0 ms'ye indi (ADR-0073).

@@ -10,6 +10,7 @@ postgres:
     - auto_explain.log_min_duration=250ms
     # Bağlantı bütçesi (ADR-0064): kopya × havuz (Hikari 10) × (1 + surge) + yedek; test ortamında (4 veritabanı servisi × 2
     # kopya × 10, rolling update'te 3. kopya) 100 varsayılanı doldu, yeni kopyalar açılamadı. compose ile aynı.
+    # Umbrella chart'ın global.datasource.maxConnections değeriyle aynı olmalı; check-charts.sh ikisini karşılaştırır (ADR-0073).
     - max_connections=200
 redis:
   image: redis:8.12.2

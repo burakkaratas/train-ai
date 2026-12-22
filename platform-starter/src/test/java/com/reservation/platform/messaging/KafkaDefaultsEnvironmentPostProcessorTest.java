@@ -69,6 +69,51 @@ class KafkaDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("2000");
     }
 
+    /** Üretici (ADR-0073): bir kez ve bütün kopyalara, partili ve sıkıştırılmış, teslim 10 saniyede biter ya da düşer. */
+    @Test
+    void producerWritesOnceToAllReplicasAndGivesUpInTenSeconds() {
+        var environment = withClientId("booking");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.kafka.producer.acks")).isEqualTo("all");
+        assertThat(environment.getProperty("spring.kafka.producer.properties.enable.idempotence"))
+                .isEqualTo("true");
+        assertThat(environment.getProperty("spring.kafka.producer.compression-type"))
+                .isEqualTo("lz4");
+        assertThat(environment.getProperty("spring.kafka.producer.properties.linger.ms"))
+                .isEqualTo("5");
+        assertThat(environment.getProperty("spring.kafka.producer.properties.request.timeout.ms"))
+                .isEqualTo("5000");
+        assertThat(environment.getProperty("spring.kafka.producer.properties.delivery.timeout.ms"))
+                .isEqualTo("10000");
+        // Kafka'nın kuralı: teslim süresi bekleme + istek süresinden küçükse üretici açılmaz.
+        assertThat(KafkaDefaultsEnvironmentPostProcessor.DELIVERY_TIMEOUT_MILLIS)
+                .isGreaterThanOrEqualTo(KafkaDefaultsEnvironmentPostProcessor.LINGER_MILLIS
+                        + KafkaDefaultsEnvironmentPostProcessor.REQUEST_TIMEOUT_MILLIS);
+    }
+
+    /** Tüketici (ADR-0073): kısa parti, bölüm sayısı kadar thread, en kötü partiye yetecek poll aralığı. */
+    @Test
+    void consumerPollsShortBatchesWithOneThreadPerPartition() {
+        var environment = withClientId("notification");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.kafka.consumer.max-poll-records"))
+                .isEqualTo("100");
+        assertThat(environment.getProperty("spring.kafka.consumer.properties.max.poll.interval.ms"))
+                .isEqualTo("600000");
+        assertThat(environment.getProperty("spring.kafka.listener.concurrency"))
+                .isEqualTo(String.valueOf(ReservationTopics.PARTITIONS));
+        // 100 kaydın hepsi düşse: dört deneme, 0,5 + 1 + 2 s bekleme ve işleme payı; aralık bunu aşmalı.
+        // Bekleme toplamı: ilk bekleme × (1 + 2 + 4); işleme payı kayıt başına 0,5 s.
+        long backOffMillis = 500L * (1 + 2 + 4);
+        long worstBatchMillis = KafkaDefaultsEnvironmentPostProcessor.MAX_POLL_RECORDS * (backOffMillis + 500L);
+        assertThat((long) KafkaDefaultsEnvironmentPostProcessor.MAX_POLL_INTERVAL_MILLIS)
+                .isGreaterThan(worstBatchMillis);
+    }
+
     /** İstemcinin ayar dökümü parola alanlarının adlarını taşır; log şeması onu hassas sayar (ADR-0059). */
     @Test
     void theClientConfigurationDumpIsNotLogged() {

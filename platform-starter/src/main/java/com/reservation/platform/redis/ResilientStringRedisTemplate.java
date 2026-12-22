@@ -3,10 +3,13 @@ package com.reservation.platform.redis;
 import com.reservation.platform.resilience.CircuitBreakerSettings;
 import com.reservation.platform.resilience.ReservationCircuitBreakers;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.lettuce.core.RedisCommandExecutionException;
+import io.lettuce.core.RedisException;
 import java.util.concurrent.TimeUnit;
 import org.jspecify.annotations.Nullable;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.RedisSystemException;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -47,9 +50,22 @@ public class ResilientStringRedisTemplate extends StringRedisTemplate {
         this.breaker = breaker;
     }
 
-    /** Redis'in yokluğu: ulaşılamama ve komut süresi. Başka her hata Redis'in yanıtıdır. */
+    /**
+     * Redis'in yokluğu: ulaşılamama, komut süresi ve bağlantı kopukken reddedilen komut. Başka her hata Redis'in yanıtıdır.
+     *
+     * <p>Reddedilen komut (ADR-0073, {@link LettuceClientOptions}: {@code REJECT_COMMANDS}) Lettuce'tan düz
+     * {@code RedisException} ("Currently not connected") olarak gelir ve Spring onu {@link RedisSystemException}'a sarar;
+     * sunucunun döndürdüğü hata ise {@code RedisCommandExecutionException}'dır (WRONGTYPE, NOSCRIPT, betik hatası).
+     * İstemci tarafında doğan her Lettuce hatası (kopuk, kapanmış bağlantı) yokluk sayılır.
+     */
     public static boolean isRedisDown(Throwable failure) {
-        return failure instanceof RedisConnectionFailureException || failure instanceof QueryTimeoutException;
+        return failure instanceof RedisConnectionFailureException
+                || failure instanceof QueryTimeoutException
+                || (failure instanceof RedisSystemException system && isClientSide(system.getCause()));
+    }
+
+    private static boolean isClientSide(@Nullable Throwable cause) {
+        return cause instanceof RedisException && !(cause instanceof RedisCommandExecutionException);
     }
 
     /** Şablonun devresi; platformun testleri durumu buradan okur. */

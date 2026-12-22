@@ -153,9 +153,13 @@ exporters:
     endpoint: ${env:LGTM_ENDPOINT}
     compression: gzip
     # Arka uç kısa süre kapalıysa veri bellekte bekler ve yeniden denenir; kuyruk dolunca düşer. Servisler etkilenmez.
+    # Kuyruk baytla sınırlı (ADR-0073): parti sayısıyla (eskiden 1000 parti, her biri 1024 öğeye kadar) kuyruk bellek
+    # sınırından çok veri tutabiliyordu; memory_limiter kuyruğa girmiş veriyi bırakamaz, yığın GOMEMLIMIT'e dayanınca
+    # çöp toplayıcı durmadan çalıştı (kind'da 15 rezervasyon/s, LGTM yavaşlayınca: 9,5 çekirdek).
     sending_queue:
       enabled: true
-      queue_size: 1000
+      sizer: bytes
+      queue_size: 67108864
     retry_on_failure:
       enabled: true
       max_elapsed_time: 60s

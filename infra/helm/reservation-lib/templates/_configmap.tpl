@@ -21,6 +21,10 @@ data:
   RESERVATION_KEYCLOAK_INTERNALURI: {{ required "global.keycloak.internalUri gerekli" $keycloak.internalUri | quote }}
   {{- if .Values.database }}
   SPRING_DATASOURCE_URL: {{ required "global.datasource.url gerekli" ($global.datasource | default dict).url | quote }}
+  {{- with ($global.datasource | default dict).poolSize }}
+  # Bağlantı havuzu (ADR-0073): kopya başına; bütçeyi check-charts.sh denetler. Boşsa platformun varsayılanı.
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: {{ . | quote }}
+  {{- end }}
   {{- end }}
   {{- if .Values.redis }}
   SPRING_DATA_REDIS_HOST: {{ required "global.redis.host gerekli" ($global.redis | default dict).host | quote }}
