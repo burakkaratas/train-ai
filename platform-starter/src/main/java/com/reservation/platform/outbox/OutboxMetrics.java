@@ -30,17 +30,17 @@ final class OutboxMetrics implements DisposableBean {
     private static final Attributes SENT = Attributes.of(OUTCOME, "sent");
     private static final Attributes FAILED = Attributes.of(OUTCOME, "failed");
 
-    private final LongCounter events;
-    private final ObservableLongGauge pending;
-    private final ObservableDoubleGauge age;
+    private final LongCounter eventCounter;
+    private final ObservableLongGauge pendingGauge;
+    private final ObservableDoubleGauge ageGauge;
 
     OutboxMetrics(OpenTelemetry openTelemetry, JdbcClient jdbc) {
         Meter meter = openTelemetry.getMeter(OutboxMetrics.class.getPackageName());
-        events = meter.counterBuilder(EVENTS)
+        eventCounter = meter.counterBuilder(EVENTS)
                 .setDescription("Outbox'tan çıkan olaylar: gönderilen ve kenara konan")
                 .setUnit("{event}")
                 .build();
-        pending = meter.gaugeBuilder(PENDING)
+        pendingGauge = meter.gaugeBuilder(PENDING)
                 .ofLongs()
                 .setDescription("Gönderilmeyi bekleyen olaylar")
                 .setUnit("{event}")
@@ -50,7 +50,7 @@ final class OutboxMetrics implements DisposableBean {
                         measurement.record(backlog.count());
                     }
                 });
-        age = meter.gaugeBuilder(AGE)
+        ageGauge = meter.gaugeBuilder(AGE)
                 .setDescription("En eski bekleyen olayın yaşı; bekleyen yoksa 0")
                 .setUnit("s")
                 .buildWithCallback(measurement -> {
@@ -62,11 +62,11 @@ final class OutboxMetrics implements DisposableBean {
     }
 
     void sent(int count) {
-        events.add(count, SENT);
+        eventCounter.add(count, SENT);
     }
 
     void failed() {
-        events.add(1, FAILED);
+        eventCounter.add(1, FAILED);
     }
 
     private static @Nullable Backlog backlog(JdbcClient jdbc) {
@@ -86,8 +86,8 @@ final class OutboxMetrics implements DisposableBean {
 
     @Override
     public void destroy() {
-        pending.close();
-        age.close();
+        pendingGauge.close();
+        ageGauge.close();
     }
 
     private record Backlog(long count, double oldestAgeSeconds) {}

@@ -172,6 +172,8 @@ public final class OutboxRelay implements SmartLifecycle {
                 wakeUp.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS);
                 wakeUp.drainPermits();
             } catch (InterruptedException interrupted) {
+                // stop(): kesme işareti thread biterken de görünür kalsın.
+                Thread.currentThread().interrupt();
                 return;
             }
         }
