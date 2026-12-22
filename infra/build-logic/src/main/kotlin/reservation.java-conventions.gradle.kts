@@ -61,10 +61,15 @@ val jackson2Floor = library("jackson2-bom-floor")
 val tomcatFloors = listOf("tomcat-embed-core-floor", "tomcat-embed-el-floor", "tomcat-embed-websocket-floor")
     .map { library(it).get() }
     .map { "${it.module}:${it.versionConstraint.requiredVersion}" }
+// WireMock'un handlebars'ı (catalog'daki "handlebars-floor" notu) integrationTest ve contractTest kovalarında.
+val handlebarsFloor = library("handlebars-floor").get().let { "${it.module}:${it.versionConstraint.requiredVersion}" }
 configurations.matching { it.name == "implementation" || it.name.endsWith("Implementation") }.configureEach {
     project.dependencies.add(name, project.dependencies.platform(jackson2Floor))
     tomcatFloors.forEach { floor ->
         project.dependencies.constraints.add(name, floor) { because("tomcat-embed 11.0.28 ve öncesi açıklı (CVE-2026-118028)") }
+    }
+    project.dependencies.constraints.add(name, handlebarsFloor) {
+        because("handlebars 4.5.1 ve öncesi açıklı (CVE-2026-55760)")
     }
 }
 

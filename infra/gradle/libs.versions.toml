@@ -72,6 +72,10 @@ jackson2-floor = "2.22.4"
 # Gömülü Tomcat'in tabanı (Trivy, Dependabot): Spring Boot 4.2.0 BOM'u 11.0.27 seçer, CVE-2026-118028 (RewriteValve,
 # CRITICAL) 11.0.29'da düzeldi. Üç modül aynı sürümde (core, el, websocket). Boot BOM'u 11.0.29+ seçince satır silinir.
 tomcat-floor = "11.0.29"
+# WireMock'un handlebars'ının tabanı (Dependabot, geliştirme kapsamı): WireMock 3.13.3 4.3.1 getirir, GHSA-r4gv-qr8j-p3pg
+# (CVE-2026-55760, FileTemplateLoader yol aşımı) 4.5.2'de düzeldi. Spring Cloud Contract 4.5.5 getiriyor, ikisi aynı sürümde.
+# WireMock 4.5.2+ getirince satır silinir.
+handlebars-floor = "4.5.5"
 # build-logic'in sınıf yolundaki Jackson 3 tabanı: stubborn eklentisi açıklı 3.1.5'i ister. Spring Boot eklentisinin
 # çalışırken getirdiği sürümle aynı tutulur (Boot yükseltilince bakılır).
 jackson-build-logic = "3.1.8"
@@ -227,6 +231,7 @@ tomcat-embed-core-floor = { module = "org.apache.tomcat.embed:tomcat-embed-core"
 tomcat-embed-el-floor = { module = "org.apache.tomcat.embed:tomcat-embed-el", version.ref = "tomcat-floor" }
 tomcat-embed-websocket-floor = { module = "org.apache.tomcat.embed:tomcat-embed-websocket", version.ref = "tomcat-floor" }
 jackson2-bom-floor = { module = "com.fasterxml.jackson:jackson-bom", version.ref = "jackson2-floor" }
+handlebars-floor = { module = "com.github.jknack:handlebars", version.ref = "handlebars-floor" }
 
 # --- Gradle eklentileri (build-logic'in bağımlılıkları, ADR-0007) ---
 # Convention plugin'lerin uyguladığı eklentiler burada "kütüphane" olarak tanımlanır: build-logic bunları
