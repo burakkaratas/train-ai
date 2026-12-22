@@ -402,6 +402,12 @@ payment, inventory, notification); kayıtlar `kafka_dlt-original-consumer-group`
 tekrarı `processed_event` yerine durum geçişiyle karşılar. Platformun Kafka test özelleştiricisi Testcontainers'ın Kafka
 modülü sınıf yolunda yoksa bağlanmaz (`@WebMvcTest` dilimleri).
 
+**Güncelleme (2026-12-22, [ADR-0075](0075-transactional-outbox.md)):** yayın artık "en çok bir kez" değil, en az bir kez:
+olay durumu yazan işlemde `outbox_event` tablosuna yazılır, platformun yayınlayıcısı (`OutboxRelay`) commit'ten sonra
+gönderir. Broker kapalıyken istek beklemez ve olay kaybolmaz; yayın devresi (`KafkaPublishCircuit`) yayınlayıcının
+gönderimlerini korur. Tekrar teslim tüketicilerin var olan tekrar korumasıyla (`processed_event`, durum geçişi) karşılanır.
+Topic'ler, şemalar ve eşleme değişmedi.
+
 * Apache Kafka KRaft: <https://kafka.apache.org/documentation/#kraft>; Docker imajı:
   <https://github.com/apache/kafka/blob/trunk/docker/examples/README.md>
 * Spring Kafka hata işleme ve DLT: <https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html>

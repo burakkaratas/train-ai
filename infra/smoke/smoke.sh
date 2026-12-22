@@ -263,6 +263,13 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   for _ in $(seq 1 30); do [[ -n "$(promq "$pool")" ]] && break; sleep 2; done
   [[ -n "$(promq "$pool")" ]] || fail "db_client_connection_wait_time_seconds_bucket'ta le=\"0.0005\" kovası yok: havuz histogramı milisaniye kovalarında"
   echo "  havuzun bekleme histogramı saniye kovalarında"
+  # Outbox (ADR-0075): üç yayıncının (booking, payment, inventory) olayları outbox'tan gönderildi, hiçbiri kenara
+  # konmadı (okunamayan yük, reddedilen şema).
+  outbox='count(sum by (service_name) (reservation_outbox_events_total{outbox_outcome="sent"}) > 0)'
+  for _ in $(seq 1 30); do [[ "$(promq "$outbox")" == 3 ]] && break; sleep 2; done
+  [[ "$(promq "$outbox")" == 3 ]] || fail "reservation_outbox_events_total{outbox_outcome=\"sent\"} üç serviste yok: $(promq "$outbox") servis"
+  [[ -z "$(promq 'sum(reservation_outbox_events_total{outbox_outcome="failed"}) > 0')" ]] || fail "outbox'ta kenara konan olay var (outbox_outcome=failed)"
+  echo "  olaylar outbox'tan gönderildi (üç servis), kenara konan yok"
   # Öznitelik disiplini (ADR-0062): kullanıcı ya da kayıt kimliği etiket olamaz. service_instance_id kaynak özniteliğidir
   # (target_info; örnek başına bir değer, pod sayısıyla sınırlı), kimlik değil.
   bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(. != "service_instance_id") | select(test("(^|[._])(id|uuid)$"; "i") or test("(user|customer|booking|payment|hold)_?id$"; "i"))] | join(", ")')"

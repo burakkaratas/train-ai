@@ -69,6 +69,16 @@ public final class PlatformErrorCodes {
     public static final String IDENTITY_UNREADABLE = "PLT-SYS-0002";
     /** Uygulama yanlış yapılandırılmış ve açılamıyor (ör. varsayılan dil desteklenen diller arasında değil). */
     public static final String CONFIGURATION_INVALID = "PLT-SYS-0003";
+    /**
+     * Olay bir işlem dışında outbox'a yazıldı (ADR-0075): durumla birlikte geri alınamazdı. Programlama hatası; yazma ile
+     * olay aynı işlemde olmalı.
+     */
+    public static final String OUTBOX_WITHOUT_TRANSACTION = "PLT-SYS-0004";
+    /**
+     * Outbox olayı kodlanamadı ya da okunamadı (ADR-0075): {@code eventId} yok, tür olay paketinde değil, yük bozuk.
+     * Yayınlayıcı böyle satırı kenara koyar ({@code failed_at}).
+     */
+    public static final String OUTBOX_EVENT_UNREADABLE = "PLT-SYS-0005";
 
     private PlatformErrorCodes() {}
 }

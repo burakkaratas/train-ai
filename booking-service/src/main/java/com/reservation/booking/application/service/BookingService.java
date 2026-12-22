@@ -25,19 +25,22 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Rezervasyon use case'leri (ADR-0046).
  *
- * <p><b>İşlem yok.</b> inventory beklenirken veritabanı bağlantısı tutulmaz (ADR-0033 ile aynı ders): yazma tek bir
- * {@code insert}, kendi işleminde. Aynı tutmanın iki isteği aynı anda gelirse ikisi de teklifi alır, tablodaki tekil
- * kısıt birini yazar; öbürü kazananı okur.
+ * <p><b>İşlem yalnızca yazma ve olay için.</b> inventory ve payment beklenirken veritabanı bağlantısı tutulmaz (ADR-0033
+ * ile aynı ders). Rezervasyonun yazılması ile olayı outbox'a yazmak tek işlemdir (ADR-0075, {@link #written}): biri olup
+ * öbürü olmaz. Aynı tutmanın iki isteği aynı anda gelirse ikisi de teklifi alır, tablodaki tekil kısıt birini yazar;
+ * öbürü kazananı okur, olayı yalnızca kazanan yazar.
  *
  * <p><b>Ödeme, koreografiyle</b> (ADR-0074): müşterinin isteği {@code PAYING} yazar ve {@code PAYMENT_REQUESTED}
  * yayınlar; payment parayı alır, inventory satar, sonuç olaylarla gelir ({@link PaymentOutcomes}). booking kimseye
@@ -45,7 +48,7 @@ import org.springframework.stereotype.Service;
  *
  * <p><b>Süre aşımı</b> (ADR-0044): rezervasyon açılırken kalıcı bir tetik kurulur (tutmanın bitişi ve
  * {@code booking.expiry.grace}); rezervasyon kapanınca kaldırılır. Tetik cluster'da bir kez çalışır ve {@link #expire}'ı
- * çağırır. Koreografinin emniyet ağı da odur: bir olay kaybolursa (yayından önce süreç öldü, outbox step-10'da)
+ * çağırır. Koreografinin emniyet ağı da odur: başka servisin olayı gelmezse (DLT'ye düştü, o servis işlemeden çöktü)
  * {@code PAYING} rezervasyonu payment'a ve inventory'ye HTTP ile sorarak kapatır.
  */
 @Service
@@ -62,6 +65,7 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
     private final Clock clock;
     private final BookingMetrics metrics;
     private final BookingEvents events;
+    private final TransactionOperations transactions;
 
     BookingService(
             BookingRepository bookings,
@@ -71,7 +75,8 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
             BookingExpiryProperties expiry,
             Clock clock,
             BookingMetrics metrics,
-            BookingEvents events) {
+            BookingEvents events,
+            TransactionOperations transactions) {
         this.bookings = bookings;
         this.inventory = inventory;
         this.payments = payments;
@@ -80,6 +85,7 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
         this.clock = clock;
         this.metrics = metrics;
         this.events = events;
+        this.transactions = transactions;
     }
 
     @Override
@@ -94,9 +100,8 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
         // Önce tetik, sonra kayıt: kayıt yazılamazsa (yarışı kaybetti, veritabanı hatası) tetik boşa çalışır ve
         // rezervasyonu bulamaz. Tersi tetiği olmayan, hiç kapanmayan bir rezervasyon bırakabilirdi.
         expiries.schedule(booking.id(), dueAt(booking));
-        if (bookings.insert(booking)) {
+        if (written(() -> bookings.insert(booking), () -> events.publish(booking, now))) {
             metrics.created(hold.kind());
-            events.publish(booking, now);
             return new Placement(booking, true);
         }
         Booking winner = bookings.findByHold(hold.holdId()).orElseThrow(() -> Booking.holdNotFound(hold));
@@ -117,24 +122,25 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
         Instant now = clock.instant();
         booking.requirePayable(now);
         Booking paying = booking.paying();
-        if (!bookings.update(paying, BookingStatus.PENDING_PAYMENT)) {
+        if (!written(
+                () -> bookings.update(paying, BookingStatus.PENDING_PAYMENT),
+                () -> events.paymentRequested(paying, paymentMethod, paymentKey(id, requestKey), now))) {
             // Aynı anda başka bir anahtarla gelen istek kazandı: rezervasyon artık ödeme beklemiyor.
             Booking current = get(id, customerId);
             throw new BusinessException(Reason.CONFLICT, "BKG-BUS-0004", id.value(), current.statusAt(now));
         }
-        events.paymentRequested(paying, paymentMethod, paymentKey(id, requestKey), now);
         return paying;
     }
 
     @Override
     public void paymentFailed(BookingId id, String reason) {
-        // Rezervasyon yeniden ödeme bekler; tetik yerinde kalır (tutmanın bitişinde kapatır). Bildirim yok.
-        settle(id, paying -> paying.paymentFailed(reason));
+        // Rezervasyon yeniden ödeme bekler; tetik yerinde kalır (tutmanın bitişinde kapatır). Olay ve bildirim yok.
+        settle(id, paying -> paying.paymentFailed(reason), false);
     }
 
     @Override
     public void sold(BookingId id, UUID paymentId) {
-        settle(id, paying -> paying.confirmed(paymentId)).ifPresent(confirmed -> {
+        settle(id, paying -> paying.confirmed(paymentId), true).ifPresent(confirmed -> {
             metrics.confirmed(confirmed.hold().kind());
             closed(confirmed);
         });
@@ -142,7 +148,7 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
 
     @Override
     public void refunded(BookingId id, UUID paymentId) {
-        settle(id, paying -> paying.failed(paymentId)).ifPresent(failed -> {
+        settle(id, paying -> paying.failed(paymentId), true).ifPresent(failed -> {
             metrics.failed(failed.hold().kind());
             closed(failed);
         });
@@ -151,8 +157,9 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
     /**
      * Sonucu bekleyen rezervasyona olayın sonucunu yazar. Tekrarlanabilir: rezervasyon {@code PAYING} değilse (olay ikinci
      * kez geldi, süre aşımı işi kapattı, rezervasyon bu serviste yok) ya da aynı anda başkası yazdıysa boş döner.
+     * {@code announced} ise yeni durumun olayı aynı işlemde yazılır.
      */
-    private Optional<Booking> settle(BookingId id, UnaryOperator<Booking> outcome) {
+    private Optional<Booking> settle(BookingId id, UnaryOperator<Booking> outcome, boolean announced) {
         Optional<Booking> paying = bookings.findById(id).filter(found -> found.status() == BookingStatus.PAYING);
         if (paying.isEmpty()) {
             LOG.atInfo()
@@ -162,16 +169,36 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
             return Optional.empty();
         }
         Booking next = outcome.apply(paying.get());
-        return bookings.update(next, BookingStatus.PAYING) ? Optional.of(next) : Optional.empty();
+        boolean written = written(() -> bookings.update(next, BookingStatus.PAYING), () -> {
+            if (announced) {
+                events.publish(next, clock.instant());
+            }
+        });
+        return written ? Optional.of(next) : Optional.empty();
     }
 
     /**
-     * Kapanan rezervasyonun olayı. Tetik kalsa da zararsız (kapanmış rezervasyona dokunmaz); kaldırmak boşa çalışmasını
-     * önler.
+     * Kapanan rezervasyonun tetiği kaldırılır. Kalsa da zararsız (kapanmış rezervasyona dokunmaz); kaldırmak boşa
+     * çalışmasını önler.
      */
     private void closed(Booking booking) {
-        events.publish(booking, clock.instant());
         expiries.cancel(booking.id());
+    }
+
+    /**
+     * Yazma ve olayı tek işlemde (ADR-0075): yazma tutarsa olay outbox'a yazılır, ikisi birlikte commit edilir. Yazma
+     * tutmazsa (yarışı kaybetti) olay yazılmaz; olay yazılamazsa yazma da geri alınır.
+     *
+     * @return yazma tuttu mu
+     */
+    private boolean written(BooleanSupplier write, Runnable announce) {
+        return Boolean.TRUE.equals(transactions.execute(_ -> {
+            if (!write.getAsBoolean()) {
+                return false;
+            }
+            announce.run();
+            return true;
+        }));
     }
 
     /** Satış: inventory satarsa CONFIRMED; satamazsa para tutulmaz, iade edilir, FAILED. */
@@ -227,9 +254,7 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
                         metrics.expired(booking.hold().kind());
                         return booking.expired();
                     });
-            if (bookings.update(closed, booking.status())) {
-                events.publish(closed, clock.instant());
-            }
+            written(() -> bookings.update(closed, booking.status()), () -> events.publish(closed, clock.instant()));
         } catch (ApiCallException unreachable) {
             LOG.warn(
                     "Rezervasyon {}: süre aşımı yapılamadı ({}), {} sonra yeniden",

@@ -110,6 +110,9 @@ dependencies {
     testFixturesCompileOnly(libs.spring.boot.starter.quartz)
     // Kafka ve kayıt servisi (ADR-0072): KafkaContainer'ı olay kullanan servis getirir (build-logic reservation.kafka).
     testFixturesCompileOnly(libs.testcontainers.kafka)
+    // ADR-0075: AbstractOutboxIT olayı servisin Avro sınıfıyla yazar, Kafka'dan servisin tüketici ayarlarıyla okur.
+    testFixturesCompileOnly(libs.spring.boot.starter.kafka)
+    testFixturesCompileOnly(libs.avro)
     testFixturesCompileOnly(libs.spring.boot.starter.jdbc)
     testFixturesCompileOnly(libs.spring.boot.starter.flyway)
     // AbstractServiceCallIT devreleri sıfırlar; tip derlemede gerekir, çalışma zamanında platformun kendi bağımlılığı.
@@ -141,6 +144,11 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.wiremock.jetty12)
         // ADR-0069: testler devrenin durumunu okur (CircuitBreaker.State); ana kodda implementation, dışa açılmaz.
         implementation(libs.resilience4j.circuitbreaker)
+        // ADR-0075: OutboxRelayIT: yayınlayıcı gerçek PostgreSQL'de, Kafka'nın yerine MockProducer (kafka-clients),
+        // temizlik işi Quartz Job'u. Starter değil: Boot'un Kafka ve Quartz auto-configuration'ı öbür IT'lere girmesin.
+        implementation(libs.spring.kafka)
+        implementation(libs.avro)
+        implementation(libs.quartz)
     }
 }
 

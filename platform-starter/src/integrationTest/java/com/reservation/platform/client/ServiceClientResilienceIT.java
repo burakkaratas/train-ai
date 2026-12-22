@@ -53,12 +53,14 @@ import org.springframework.web.service.registry.ImportHttpServices;
 /**
  * Yeniden deneme ve devre kesici gerçek ağda (ADR-0069): karşı servis WireMock, hata enjeksiyonu onunla (503, kopan
  * bağlantı, okuma süresini aşan gecikme, bozuk gövde). Bağlam yalnızca HTTP istemcisi dilimi: token yok, veritabanı yok.
- * Süreler kısa: okuma 500 ms, yeniden deneme 10 ms arayla, devre 4 çağrılık pencere ve 1 s açık. İstemci fabrikası JDK'ya
+ * Süreler kısa: okuma 1 s, yeniden deneme 10 ms arayla, devre 4 çağrılık pencere ve 1 s açık. İstemci fabrikası JDK'ya
  * sabit: WireMock test sınıf yoluna Apache HttpClient 5 getirir, Boot onu seçerdi ve onun kendi yeniden denemesi (503 ve
  * I/O hatasında bir kez) sayımları ikiye katlardı; çalışma zamanında HC5 yok, tek yeniden deneme katmanı platformunki. Devre
  * testler arasında sıfırlanır: aynı bağlam, aynı kayıt defteri. WireMock bir istekle ısıtılır: soğuk Jetty ilk isteği
- * 300–400 ms'de alır, 500 ms'lik okuma süresi dolar ve ilk test "denenmeyen" çağrının ikinci isteğini görürdü (o ikinci
- * istek platformun yeniden denemesiydi, hata değil; ama sayılan testte sayı önemli).
+ * 300–400 ms'de alır, okuma süresi dolar ve ilk test "denenmeyen" çağrının ikinci isteğini görürdü (o ikinci istek
+ * platformun yeniden denemesiydi, hata değil; ama sayılan testte sayı önemli). Okuma süresi bu yüzden 500 ms değil 1 s:
+ * WireMock testle aynı JVM'de, tam {@code check} koşusunda (birçok önbellekli bağlam, GC) ısınmış Jetty de bir yanıtı
+ * 500 ms'yi aşarak verdi ve bozuk gövde testi iki istek saydı (step-10).
  */
 @SpringBootTest(
         classes = ServiceClientResilienceIT.Slice.class,
@@ -66,7 +68,7 @@ import org.springframework.web.service.registry.ImportHttpServices;
         properties = {
             "spring.http.clients.imperative.factory=jdk",
             "spring.http.clients.connect-timeout=500ms",
-            "spring.http.clients.read-timeout=500ms",
+            "spring.http.clients.read-timeout=1s",
             "reservation.client.retry.delay=10ms",
             "reservation.client.retry.max-delay=10ms",
             "reservation.client.retry.jitter=0",
@@ -151,13 +153,13 @@ class ServiceClientResilienceIT {
         DOWNSTREAM.verify(2, getRequestedFor(urlEqualTo("/items/2")));
     }
 
-    /** Okuma süresini aşan yanıt beklenmez: 500 ms'de kesilir ve yeniden denenir. */
+    /** Okuma süresini aşan yanıt beklenmez: 1 s'de kesilir ve yeniden denenir. */
     @Test
     void aSlowAnswerTimesOutAndIsRetried() {
         DOWNSTREAM.stubFor(get(urlEqualTo("/items/3"))
                 .inScenario("slow")
                 .whenScenarioStateIs(Scenario.STARTED)
-                .willReturn(okJson("{\"id\":\"3\",\"name\":\"late\"}").withFixedDelay(1_500))
+                .willReturn(okJson("{\"id\":\"3\",\"name\":\"late\"}").withFixedDelay(3_000))
                 .willSetStateTo("up"));
         DOWNSTREAM.stubFor(get(urlEqualTo("/items/3"))
                 .inScenario("slow")
@@ -167,7 +169,7 @@ class ServiceClientResilienceIT {
 
         assertThat(downstream.item("3")).isEqualTo(new Item("3", "ok"));
 
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(1_400));
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(2_800));
         DOWNSTREAM.verify(2, getRequestedFor(urlEqualTo("/items/3")));
     }
 

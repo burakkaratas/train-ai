@@ -67,7 +67,8 @@ public final class KafkaPublishCircuit {
         }
     }
 
-    static boolean isUnreachable(Throwable failure) {
+    /** Broker'a ya da kayıt servisine ulaşılamadı mı (yeniden denenebilir hata ya da G/Ç); outbox da bunu sorar. */
+    public static boolean isUnreachable(Throwable failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof RetriableException || cause instanceof IOException) {
                 return true;

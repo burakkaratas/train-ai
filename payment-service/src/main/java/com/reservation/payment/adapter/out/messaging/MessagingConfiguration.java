@@ -11,6 +11,6 @@ class MessagingConfiguration {
 
     @Bean
     NewTopic paymentEventsTopic() {
-        return ReservationTopics.topic(KafkaPaymentEvents.TOPIC);
+        return ReservationTopics.topic(OutboxPaymentEvents.TOPIC);
     }
 }

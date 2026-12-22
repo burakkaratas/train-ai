@@ -7,9 +7,6 @@ import com.reservation.payment.domain.PaymentStatus;
 import com.reservation.platform.contract.ProducerMessagingContract;
 import com.reservation.platform.contract.SentMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
-import com.reservation.platform.messaging.KafkaPublishCircuit;
-import com.reservation.platform.resilience.CircuitBreakerSettings;
-import com.reservation.platform.resilience.ReservationCircuitBreakers;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -20,8 +17,8 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
  * payment'ın olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0074): booking ve inventory için
- * ({@code contracts/<tüketici>/events}). Tetik yayıncıyı ({@link KafkaPaymentEvents}) gerçek eşlemesiyle çağırır, broker
- * yerine platformun şablonu yakalar. HTTP sözleşmelerinin tabanı ayrı ({@code adapter.in.web.BookingBase}).
+ * ({@code contracts/<tüketici>/events}). Tetik yayıncıyı ({@link OutboxPaymentEvents}) gerçek eşlemesiyle çağırır, broker
+ * yerine platformun outbox'ı yakalar (ADR-0075). HTTP sözleşmelerinin tabanı ayrı ({@code adapter.in.web.BookingBase}).
  */
 @SpringJUnitConfig(ProducerMessagingContract.class)
 public abstract class PaymentEventsBase {
@@ -33,15 +30,13 @@ public abstract class PaymentEventsBase {
     @Autowired
     SentMessages sent;
 
-    private KafkaPaymentEvents events;
+    private OutboxPaymentEvents events;
 
     @BeforeEach
     protected void publisher() {
         AvroEventTrust.install();
         sent.clear();
-        events = new KafkaPaymentEvents(
-                sent.template(),
-                new KafkaPublishCircuit(ReservationCircuitBreakers.noop(), CircuitBreakerSettings.defaults()));
+        events = new OutboxPaymentEvents(sent.outbox());
     }
 
     /** Para alındı: inventory satar. */

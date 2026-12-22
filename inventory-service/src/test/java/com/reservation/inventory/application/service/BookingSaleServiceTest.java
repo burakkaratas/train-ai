@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionOperations;
 
 /** Ödenen rezervasyonun satışı (ADR-0074): ayırma olaydan bilinir, satış her türün kendi onayıyla. */
 class BookingSaleServiceTest {
@@ -48,8 +49,14 @@ class BookingSaleServiceTest {
     final QuantityHoldCommands quantities = mock(QuantityHoldCommands.class);
     final RangeHoldCommands ranges = mock(RangeHoldCommands.class);
     final Events events = new Events();
-    final BookingSaleService service =
-            new BookingSaleService(allocations, slots, quantities, ranges, events, Clock.fixed(NOW, ZoneOffset.UTC));
+    final BookingSaleService service = new BookingSaleService(
+            allocations,
+            slots,
+            quantities,
+            ranges,
+            events,
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            TransactionOperations.withoutTransaction());
 
     @Test
     void eachKindIsSoldWithItsOwnConfirmation() {

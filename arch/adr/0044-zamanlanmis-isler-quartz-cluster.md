@@ -192,3 +192,7 @@ Kır ve gör:
 * **Güncelleme (2026-12-22, [ADR-0074](0074-saga-koreografi.md)):** süre aşımı işi koreografinin emniyet ağı: sonucu gelmeyen `PAYING` rezervasyonu
   da kapatır (ödeme yoksa `EXPIRED`, alınmışsa satış HTTP ile, reddedilirse iade). Kayıp olayın penceresi outbox'la
   (step-10) kapanacak.
+* **Güncelleme (2026-12-22, [ADR-0075](0075-transactional-outbox.md)):** platformun ikinci tekrarlayan işi
+  `OutboxPurgeJob` (`outbox-purge`, saatte bir, `@DisallowConcurrentExecution`): saklama süresi (7 gün) dolan gönderilmiş
+  outbox satırlarını 1000'erlik partilerle siler. Outbox'ın yayınlayıcısı Quartz işi değil (saniye altı gecikme,
+  uyandırma); tek etkinliği advisory lock'la. Kayıp olay penceresi kapandı; emniyet ağı DLT'ye düşen olay için kalır.

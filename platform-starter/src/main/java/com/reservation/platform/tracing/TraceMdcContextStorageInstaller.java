@@ -24,7 +24,11 @@ public final class TraceMdcContextStorageInstaller implements EnvironmentPostPro
         install();
     }
 
-    static void install() {
+    /**
+     * Saklayıcıyı takar; ikinci çağrı bir şey yapmaz. Spring'siz bir test bağlamı kullanmadan önce bunu çağırır, yoksa
+     * aynı JVM'de sonra açılan uygulamalar sarmalayıcısız kalır.
+     */
+    public static void install() {
         if (INSTALLED.compareAndSet(false, true)) {
             ContextStorage.addWrapper(TraceMdcContextStorage::new);
         }

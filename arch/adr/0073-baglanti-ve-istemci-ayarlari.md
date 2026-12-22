@@ -245,6 +245,11 @@ kovasını denetler. kind'daki eski imajlar hâlâ milisaniye kovalarında; CI'�
 
 ## Ek Bilgiler
 
+**Güncelleme (2026-12-22, [ADR-0075](0075-transactional-outbox.md)):** outbox Kafka işlemi (`transactional.id`) kullanmıyor:
+gönderim ile satırın işaretlenmesi iki ayrı sistemde kalırdı. `isolation.level` varsayılanında (`read_uncommitted`)
+kalır; işlemsiz üreticide `read_committed`'ın etkisi yok. Yayınlayıcının parti beklemesi (`reservation.outbox.send-timeout`,
+15 s) buradaki `delivery.timeout.ms`'ten (10 s) uzun tutuldu. Bu ADR'nin kararları değişmedi.
+
 * HikariCP ayarları ve havuz boyutu: <https://github.com/brettwooldridge/HikariCP#gear-configuration-knobs-baby>,
   <https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing>
 * PgBouncer: <https://www.pgbouncer.org/features.html> (pooling modları, hazırlanmış sorgular 1.21+),

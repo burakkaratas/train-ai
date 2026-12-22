@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Mesaj sözleşmesinin üretici tarafı (ADR-0048, ADR-0072): üretilen testin iki alanı, yakalanan kaydı veren doğrulayıcı
  * ve gövdeyi JSON'a çeviren eşleyici. Taban sınıf bunu {@code @SpringJUnitConfig} ile alır, yayıncısını
- * {@link SentMessages#template()} ile kurar.
+ * {@link SentMessages#outbox()} ile kurar (ADR-0075).
  *
  * <pre>
  * &#64;SpringJUnitConfig(ProducerMessagingContract.class)

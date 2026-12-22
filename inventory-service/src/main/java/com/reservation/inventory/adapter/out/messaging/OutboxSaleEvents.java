@@ -4,34 +4,26 @@ import com.reservation.events.inventory.SaleEvent;
 import com.reservation.events.inventory.SaleEventType;
 import com.reservation.inventory.application.port.out.SaleEvents;
 import com.reservation.inventory.domain.BookingAllocation;
-import com.reservation.platform.messaging.KafkaPublishCircuit;
+import com.reservation.platform.outbox.Outbox;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Satış olayları {@code inventory.events}'e (ADR-0074). Anahtar rezervasyonun kimliği: aynı rezervasyonun olayları aynı
- * bölüme düşer. Yayın beklenmez, booking'inki gibi (ADR-0072): hata geri çağrıda loglanır
- * ({@code inventory.event.publish}), olay kaybolur; outbox step-10'da.
+ * Satış olayları {@code inventory.events}'e (ADR-0074), outbox üzerinden (ADR-0075). Anahtar rezervasyonun kimliği: aynı
+ * rezervasyonun olayları aynı bölüme düşer. Olay çağıranın işleminde {@code outbox_event}'e yazılır, platformun
+ * yayınlayıcısı commit'ten sonra gönderir.
  */
 @Component
-class KafkaSaleEvents implements SaleEvents {
+class OutboxSaleEvents implements SaleEvents {
 
     static final String TOPIC = "inventory.events";
 
-    private static final Logger LOG = LoggerFactory.getLogger(KafkaSaleEvents.class);
+    private final Outbox outbox;
 
-    private final KafkaTemplate<String, SaleEvent> kafka;
-    private final KafkaPublishCircuit circuit;
-
-    KafkaSaleEvents(KafkaTemplate<String, SaleEvent> kafka, KafkaPublishCircuit circuit) {
-        this.kafka = kafka;
-        this.circuit = circuit;
+    OutboxSaleEvents(Outbox outbox) {
+        this.outbox = outbox;
     }
 
     @Override
@@ -63,16 +55,6 @@ class KafkaSaleEvents implements SaleEvents {
     }
 
     private void send(SaleEvent event) {
-        CompletableFuture<?> _ = circuit.send(() -> kafka.send(TOPIC, event.getBookingId(), event))
-                .whenComplete((_, failure) -> {
-                    if (failure != null) {
-                        LOG.atWarn()
-                                .addKeyValue("event.action", "inventory.event.publish")
-                                .addKeyValue("booking.id", event.getBookingId())
-                                .addKeyValue("sale.event.type", event.getType().name())
-                                .setCause(failure)
-                                .log("Sale event not published, it is lost");
-                    }
-                });
+        outbox.add(TOPIC, event.getBookingId(), event);
     }
 }

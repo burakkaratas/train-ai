@@ -11,6 +11,6 @@ class MessagingConfiguration {
 
     @Bean
     NewTopic inventoryEventsTopic() {
-        return ReservationTopics.topic(KafkaSaleEvents.TOPIC);
+        return ReservationTopics.topic(OutboxSaleEvents.TOPIC);
     }
 }

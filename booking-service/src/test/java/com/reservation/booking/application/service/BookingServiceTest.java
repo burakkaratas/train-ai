@@ -43,6 +43,9 @@ import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 
 class BookingServiceTest {
 
@@ -62,7 +65,8 @@ class BookingServiceTest {
             new BookingExpiryProperties(Duration.ofMinutes(1), Duration.ofMinutes(2));
 
     final FakePayments payments = new FakePayments();
-    final Events events = new Events();
+    final Transactions transactions = new Transactions();
+    final Events events = new Events(transactions);
     final Expiries expiries = new Expiries();
     final MovableClock clock = new MovableClock();
     final InMemoryMetricReader reader = InMemoryMetricReader.create();
@@ -71,7 +75,15 @@ class BookingServiceTest {
                     SdkMeterProvider.builder().registerMetricReader(reader).build())
             .build();
     final BookingService service = new BookingService(
-            bookings, inventory, payments, expiries, EXPIRY, clock, new BookingMetrics(openTelemetry), events);
+            bookings,
+            inventory,
+            payments,
+            expiries,
+            EXPIRY,
+            clock,
+            new BookingMetrics(openTelemetry),
+            events,
+            transactions);
 
     @Test
     void aHoldIsBookedAtItsQuote() {
@@ -422,6 +434,18 @@ class BookingServiceTest {
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED);
         }
 
+        /** Süre aşımıyla aynı anda başkası yazdı (ödeme isteği): yazma tutmaz, süre aşımının olayı da yazılmaz. */
+        @Test
+        void aConcurrentWriterBeatsTheExpiry() {
+            clock.now = due;
+            bookings.beforeUpdate = () -> bookings.rows.put(booking.id(), booking.paying());
+
+            service.expire(booking.id());
+
+            assertThat(stored().status()).isEqualTo(BookingStatus.PAYING);
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
+        }
+
         /** Tetik erken çalıştı (düğümün saati): rezervasyon kapanmaz, tetik zamanına taşınır. */
         @Test
         void anEarlyTriggerIsMovedToItsTime() {
@@ -708,19 +732,51 @@ class BookingServiceTest {
 
         final List<Map.Entry<Booking, Instant>> published = new ArrayList<>();
         final List<Requested> requests = new ArrayList<>();
+        private final Transactions transactions;
+
+        Events(Transactions transactions) {
+            this.transactions = transactions;
+        }
 
         @Override
         public void publish(Booking booking, Instant occurredAt) {
+            transactions.requireActive();
             published.add(Map.entry(booking, occurredAt));
         }
 
         @Override
         public void paymentRequested(Booking booking, String method, String requestKey, Instant occurredAt) {
+            transactions.requireActive();
             requests.add(new Requested(booking, method, requestKey, occurredAt));
         }
 
         List<BookingStatus> statuses() {
             return published.stream().map(event -> event.getKey().status()).toList();
+        }
+    }
+
+    /**
+     * İşlemin sahtesi: geri alamaz, yalnızca içinde olunup olunmadığını bilir. Olay, gerçek outbox gibi (ADR-0075)
+     * işlem dışında yazılırsa reddedilir.
+     */
+    static final class Transactions implements TransactionOperations {
+
+        private boolean active;
+
+        @Override
+        public <T extends @Nullable Object> T execute(TransactionCallback<T> action) {
+            active = true;
+            try {
+                return action.doInTransaction(new SimpleTransactionStatus());
+            } finally {
+                active = false;
+            }
+        }
+
+        void requireActive() {
+            if (!active) {
+                throw new IllegalStateException("olay işlem dışında yazıldı");
+            }
         }
     }
 

@@ -23,10 +23,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Ödeme use case'leri (ADR-0047).
@@ -35,8 +37,8 @@ import org.springframework.stereotype.Service;
  * Sağlayıcı parayı alıp yanıt kaybolsa bile elde bir kayıt ve sağlayıcıya verilmiş bir anahtar (ödeme kimliği) kalır.
  * Tersi (önce sağlayıcı) parası alınmış ama kaydı olmayan ödeme bırakabilirdi.
  *
- * <p><b>İşlem yok.</b> Sağlayıcı beklenirken veritabanı bağlantısı tutulmaz (ADR-0033 ile aynı ders); her yazma kendi
- * işleminde.
+ * <p><b>İşlem yalnızca yazma ve olay için.</b> Sağlayıcı beklenirken veritabanı bağlantısı tutulmaz (ADR-0033 ile aynı
+ * ders). Sonucun yazılması ile olayı outbox'a yazmak tek işlemdir (ADR-0075, {@link #written}).
  *
  * <p><b>Takılı ödeme.</b> Servis {@code PENDING} yazıp sağlayıcının yanıtını yazamadan durursa (çökme, dağıtım) ödeme
  * {@code PENDING} kalır ve rezervasyonun yeni ödemesini engeller (kısmi tekil indeks). {@link #settleStalePayments}
@@ -62,6 +64,7 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
     private final Duration staleAfter;
     private final PaymentMetrics metrics;
     private final PaymentEvents events;
+    private final TransactionOperations transactions;
 
     PaymentService(
             PaymentRepository payments,
@@ -69,13 +72,15 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
             Clock clock,
             @Value("${payment.pending.stale-after:1m}") Duration staleAfter,
             PaymentMetrics metrics,
-            PaymentEvents events) {
+            PaymentEvents events,
+            TransactionOperations transactions) {
         this.payments = payments;
         this.provider = provider;
         this.clock = clock;
         this.staleAfter = staleAfter;
         this.metrics = metrics;
         this.events = events;
+        this.transactions = transactions;
     }
 
     @Override
@@ -124,7 +129,7 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
     /** Tekrar gelen istek: sonuçlanmışsa sonucu yeniden yayınlanır (ilk yayın kaybolmuş olabilir); sürüyorsa beklenir. */
     private void repeated(Payment payment) {
         if (payment.status() != PaymentStatus.PENDING) {
-            events.publish(payment, clock.instant());
+            announce(payment, clock.instant());
         }
     }
 
@@ -148,11 +153,28 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
 
     /** Ödemeyi {@code next} durumuna geçirir ve sonucunu yayınlar; durumu artık {@code expected} değilse {@code false}. */
     private boolean settle(Payment next, PaymentStatus expected) {
-        if (!payments.update(next, expected)) {
-            return false;
-        }
-        events.publish(next, next.updatedAt());
-        return true;
+        return written(() -> payments.update(next, expected), () -> events.publish(next, next.updatedAt()));
+    }
+
+    /**
+     * Yazma ve olayı tek işlemde (ADR-0075): yazma tutarsa olay outbox'a yazılır, ikisi birlikte commit edilir. Yazma
+     * tutmazsa (koşullu güncellemeyi başkası kazandı) olay yazılmaz; olay yazılamazsa yazma da geri alınır.
+     *
+     * @return yazma tuttu mu
+     */
+    private boolean written(BooleanSupplier write, Runnable announce) {
+        return Boolean.TRUE.equals(transactions.execute(_ -> {
+            if (!write.getAsBoolean()) {
+                return false;
+            }
+            announce.run();
+            return true;
+        }));
+    }
+
+    /** Yazması olmayan olay (tekrar gelen istek, sağlayıcıdan sonraki iade): kendi işleminde. */
+    private void announce(Payment payment, Instant occurredAt) {
+        transactions.executeWithoutResult(_ -> events.publish(payment, occurredAt));
     }
 
     /**
@@ -163,8 +185,9 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
     public Payment refund(PaymentId id) {
         Payment payment = get(id);
         if (payment.status() == PaymentStatus.REFUNDED) {
-            // Tekrar gelen iade (HTTP ya da satılamadı olayı): sonuç yeniden yayınlanır, ilk yayın kaybolmuş olabilir.
-            events.publish(payment, clock.instant());
+            // Tekrar gelen iade (HTTP ya da satılamadı olayı): sonuç yeniden yayınlanır; iade sağlayıcıdan sonra, olayı
+            // yazılmadan durmuş olabilir.
+            announce(payment, clock.instant());
             return payment;
         }
         Payment refunded = payment.refunded(clock.instant());
@@ -179,7 +202,7 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
             throw unreachable;
         }
         metrics.refunded();
-        events.publish(refunded, refunded.updatedAt());
+        announce(refunded, refunded.updatedAt());
         return refunded;
     }
 

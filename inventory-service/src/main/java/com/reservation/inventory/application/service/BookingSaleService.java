@@ -15,6 +15,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Parası alınan rezervasyonun satışı (ADR-0074, koreografi). Satış onayı HTTP yolundakinin aynısı (ADR-0042): tutanın
@@ -23,6 +24,11 @@ import org.springframework.stereotype.Service;
  * <p><b>Ret ile arıza ayrı.</b> İş kuralı satışı reddederse (tutma düştü, etkinlik iptal edildi, yer kalmadı) sonuç
  * {@code REJECTED} yayınlanır, para iade edilir. Arıza (Redis, veritabanı, ayırma henüz bilinmiyor) fırlar: olay
  * yeniden denenir; denemeler biterse DLT'ye düşer, booking'in süre aşımı işi satışı HTTP ile yapar.
+ *
+ * <p><b>Olay satışla aynı işlemde değil</b> (ADR-0075). Satış onayı tutma türüne göre Redis'e de dokunur ve kendi
+ * işlemini kendisi kurar (ADR-0033: Redis beklenirken bağlantı tutulmaz); sonucun olayı ayrı bir işlemde outbox'a
+ * yazılır. Aradaki pencerede süreç ölürse satış yapılmış, olay yazılmamış olur: tetik olayı commit edilmediği için
+ * Kafka onu yeniden getirir, satış onayı tekrarlanabilir (aynı tutana aynı satış), sonuç bu kez yazılır.
  */
 @Service
 class BookingSaleService implements BookingSales {
@@ -41,6 +47,7 @@ class BookingSaleService implements BookingSales {
     private final RangeHoldCommands ranges;
     private final SaleEvents events;
     private final Clock clock;
+    private final TransactionOperations transactions;
 
     BookingSaleService(
             BookingAllocations allocations,
@@ -48,13 +55,15 @@ class BookingSaleService implements BookingSales {
             QuantityHoldCommands quantities,
             RangeHoldCommands ranges,
             SaleEvents events,
-            Clock clock) {
+            Clock clock,
+            TransactionOperations transactions) {
         this.allocations = allocations;
         this.slots = slots;
         this.quantities = quantities;
         this.ranges = ranges;
         this.events = events;
         this.clock = clock;
+        this.transactions = transactions;
     }
 
     @Override
@@ -79,10 +88,11 @@ class BookingSaleService implements BookingSales {
                     .addKeyValue("booking.id", bookingId)
                     .addKeyValue("error.code", rejected.code())
                     .log("Paid booking not sold, the payment is to be refunded");
-            events.rejected(allocation, paymentId, rejected.code(), clock.instant());
+            transactions.executeWithoutResult(
+                    _ -> events.rejected(allocation, paymentId, rejected.code(), clock.instant()));
             return;
         }
-        events.sold(allocation, paymentId, clock.instant());
+        transactions.executeWithoutResult(_ -> events.sold(allocation, paymentId, clock.instant()));
     }
 
     private void confirm(BookingAllocation allocation) {

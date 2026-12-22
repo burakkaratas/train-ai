@@ -57,6 +57,9 @@ flowchart LR
 - **Koreografi (step-09, [ADR-0074](adr/0074-saga-koreografi.md)):** ödeme olaylarla ilerler; servisler birbirine komut
   vermez, kendi olayını yayınlar. booking'in HTTP çağrıları rezervasyonu açarken teklif almak ve süre aşımı işinin
   emniyet ağı (sonucu gelmeyen ödeme) için kalır.
+- **Transactional Outbox (step-10, [ADR-0075](adr/0075-transactional-outbox.md)):** kesikli çizgilerin her biri
+  yayıncının `outbox_event` tablosundan çıkar: olay durumla aynı işlemde yazılır, platformun yayınlayıcısı commit'ten
+  sonra gönderir. Broker kapalıyken servis çalışmaya devam eder, olaylar bekler.
 - **Customer-supplier:** booking-service (müşteri) inventory-service'in (tedarikçi) API'sine bağımlıdır.
   Tedarikçi, müşteriyi kırmadan API'sini geliştirmekle yükümlüdür (contract test, step-05).
 - **Anti-corruption layer:** booking-service, ödeme sağlayıcısının modelini kendi modeline çeviren bir katmanla konuşur.

@@ -186,3 +186,8 @@ Kır ve gör:
   adapter'ı (`KafkaBookingEvents`). booking'in yazmaları tek ifadelik ve işlemsiz olduğu için port yazma döndükten (commit)
   sonra doğrudan çağrılır, `@TransactionalEventListener` gerekmez; bir yazma işleme girerse yayın buradaki AFTER_COMMIT
   dinleyicisine taşınır. Kaybolmama hâlâ step-10'un (outbox) işi: broker kapalıyken olay uyarı loguyla kaybolur.
+* **Güncelleme (2026-12-22, [ADR-0075](0075-transactional-outbox.md)):** servisler arası olaylar Transactional Outbox'tan
+  gider: adapter'lar `Outbox.add` ile olayı durumu yazan işleme yazar (`OutboxBookingEvents`, `OutboxPaymentEvents`,
+  `OutboxSaleEvents`), platformun yayınlayıcısı commit'ten sonra gönderir. Yazma ile olay `TransactionOperations` ile
+  tek işlemde; AFTER_COMMIT dinleyicisine taşımak gerekmedi. Buradaki "Modulith kaydı" sorusu orada yanıtlandı: kendi
+  yayınlayıcımız seçildi. Servis içi olaylar (iptal, Redis) bu ADR'deki gibi.

@@ -352,6 +352,12 @@ Okuma:
 
 ## Ek Bilgiler
 
+**Güncelleme (2026-12-22, [ADR-0075](0075-transactional-outbox.md)):** kayıp olay penceresi kapandı: üç servisin olayları
+durumu yazan işlemle aynı işlemde `outbox_event`'e yazılır (inventory'de satış onayından sonra ayrı işlemde; pencereyi
+Kafka'nın yeniden teslimi kapatır), platformun yayınlayıcısı commit'ten sonra gönderir. Teslim en az bir kez; buradaki
+tekrar tablosu (durum makinesi) değişmeden geçerli. Süre aşımı işinin emniyet ağı kalır: DLT'ye düşen ya da tüketicinin
+işleyemediği olay için.
+
 * Saga kalıbı, koreografi ve orkestrasyon: <https://microservices.io/patterns/data/saga.html>; Garcia-Molina ve Salem,
   "Sagas" (1987): <https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf>
 * Telafi işlemi: <https://learn.microsoft.com/en-us/azure/architecture/patterns/compensating-transaction>;

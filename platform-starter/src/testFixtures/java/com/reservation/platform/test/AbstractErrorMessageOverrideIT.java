@@ -63,14 +63,14 @@ public abstract class AbstractErrorMessageOverrideIT {
 
     /**
      * Platformun migration'ı servisinkilerden ayrı geçmişte: başlangıç satırı (0), hata mesajı tablosu (1),
-     * tekrarlanabilir istek tablosu (2, ADR-0047) ve Quartz'ın tabloları (3, ADR-0044).
+     * tekrarlanabilir istek tablosu (2, ADR-0047), Quartz'ın tabloları (3, ADR-0044) ve outbox tablosu (4, ADR-0075).
      */
     @Test
     void platformMigrationsHaveTheirOwnHistory() {
         assertThat(jdbc.queryForList(
                         "select version from platform_schema_history where success order by installed_rank",
                         String.class))
-                .containsExactly("0", "1", "2", "3");
+                .containsExactly("0", "1", "2", "3", "4");
     }
 
     @Test

@@ -172,6 +172,10 @@ spring-boot-starter-quartz = { module = "org.springframework.boot:spring-boot-st
 # Olaylar (ADR-0072): Spring Kafka ve kafka-clients. Olay yayınlayan ya da dinleyen serviste build-logic reservation.kafka
 # getirir; platform-starter yalnızca derler (JSON politikası, hata işleyici, DLT, OpenTelemetry).
 spring-boot-starter-kafka = { module = "org.springframework.boot:spring-boot-starter-kafka" }
+# Starter'sız Spring Kafka ve Quartz: yalnızca platform-starter'ın OutboxRelayIT'si (ADR-0075); Boot'un Kafka ve Quartz
+# auto-configuration'ı platformun öbür IT bağlamlarına girmesin.
+spring-kafka = { module = "org.springframework.kafka:spring-kafka" }
+quartz = { module = "org.quartz-scheduler:quartz" }
 # Bildirim e-postası (ADR-0072): JavaMailSender (Jakarta Mail, Angus). Yalnızca notification-service.
 spring-boot-starter-mail = { module = "org.springframework.boot:spring-boot-starter-mail" }
 # Avro (ADR-0072): olayların çalışma zamanı. Sınıfları build-logic'in generateAvroJava görevi üretir (avro-compiler).

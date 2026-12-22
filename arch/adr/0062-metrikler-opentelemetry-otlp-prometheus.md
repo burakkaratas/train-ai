@@ -233,6 +233,11 @@ paketi (`com.reservation.inventory`); sınıf `OpenTelemetry` bean'ini alır, en
 * **Güncelleme (2026-12-20, [ADR-0063](0063-apm-grafana-yigini-servis-grafigi-profiller.md)):** `infra/lgtm/rules/reservation.yaml`'a
   iz tabanlı iki kural eklendi (`DependencyErrorRate`, `SlowDependency`; Tempo metrics-generator'ın servis grafiği serileri,
   kenar başına); servis grafiği ve span metrikleri Prometheus'a remote write ile gelir (`traces_*`), OTLP alıcısından değil.
+* **Güncelleme (2026-12-22, bilinen hata, [#64](https://github.com/burakkaratas/train-ai/issues/64)):** Her enstrümana
+  konan öznitelik süzgeci (`View.setAttributeFilter(MetricAttributes::isAllowedKey)`) OpenTelemetry enstrümantasyonunun
+  öznitelik önerisini (advice) geçersiz kılıyor. HTTP sunucu süresi bu yüzden `url.path`, `user_agent.original` ve
+  `network.peer.address` taşıyor, yoldaki kimlik her rezervasyonda yeni bir seri açıyor. step-10'un kind ölçümünde
+  booking ve api-gateway 2000 serilik sınıra dayandı. Düzeltme #64'te.
 * **AWS'de:** Collector'ın yerine ADOT Collector, `otlphttp/lgtm` yerine `prometheusremotewrite` ile Amazon Managed
   Prometheus (SigV4), panolar Amazon Managed Grafana'ya aynı JSON ile; servis tarafı değişmez.
 * Micrometer taslağı (`wip/step-06.5-metrics-draft`) bu ADR'den sonra silinir: panolar ve kurallar OTel adlarıyla

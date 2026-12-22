@@ -1,5 +1,6 @@
 package com.reservation.platform.test;
 
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.kafka.KafkaContainer;
@@ -52,6 +53,25 @@ public final class ReservationKafka {
 
     public static String bootstrapServers() {
         return Holder.KAFKA.getBootstrapServers();
+    }
+
+    /**
+     * Broker'ı dondurur (ADR-0075): bağlantılar açık kalır ama yanıt gelmez, üretici zaman aşımına düşer. Ağın koptuğu
+     * ya da broker'ın asılı kaldığı durum; kapalı porttan farklı olarak istemci hemen hata almaz.
+     */
+    public static void pause() {
+        DockerClientFactory.instance()
+                .client()
+                .pauseContainerCmd(Holder.KAFKA.getContainerId())
+                .exec();
+    }
+
+    /** Dondurulan broker'ı sürdürür. */
+    public static void unpause() {
+        DockerClientFactory.instance()
+                .client()
+                .unpauseContainerCmd(Holder.KAFKA.getContainerId())
+                .exec();
     }
 
     /** Kayıt servisinin v3 API'si: serializer ve deserializer bu adresle konuşur. */

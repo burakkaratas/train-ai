@@ -29,6 +29,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 
 class PaymentServiceTest {
 
@@ -48,14 +51,16 @@ class PaymentServiceTest {
             .setMeterProvider(
                     SdkMeterProvider.builder().registerMetricReader(reader).build())
             .build();
-    final Events events = new Events();
+    final Transactions transactions = new Transactions();
+    final Events events = new Events(transactions);
     final PaymentService service = new PaymentService(
             payments,
             provider,
             Clock.fixed(NOW, ZoneOffset.UTC),
             STALE_AFTER,
             new PaymentMetrics(openTelemetry),
-            events);
+            events,
+            transactions);
 
     @Test
     void theMoneyIsCapturedAndRecorded() {
@@ -451,10 +456,41 @@ class PaymentServiceTest {
     static class Events implements PaymentEvents {
 
         final List<Payment> published = new ArrayList<>();
+        private final Transactions transactions;
+
+        Events(Transactions transactions) {
+            this.transactions = transactions;
+        }
 
         @Override
         public void publish(Payment payment, Instant occurredAt) {
+            transactions.requireActive();
             published.add(payment);
+        }
+    }
+
+    /**
+     * İşlemin sahtesi: geri alamaz, yalnızca içinde olunup olunmadığını bilir. Olay, gerçek outbox gibi (ADR-0075)
+     * işlem dışında yazılırsa reddedilir.
+     */
+    static final class Transactions implements TransactionOperations {
+
+        private boolean active;
+
+        @Override
+        public <T extends @Nullable Object> T execute(TransactionCallback<T> action) {
+            active = true;
+            try {
+                return action.doInTransaction(new SimpleTransactionStatus());
+            } finally {
+                active = false;
+            }
+        }
+
+        void requireActive() {
+            if (!active) {
+                throw new IllegalStateException("olay işlem dışında yazıldı");
+            }
         }
     }
 
