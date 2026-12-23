@@ -28,6 +28,14 @@
             <max_rows_to_read>100000000</max_rows_to_read>
             <max_result_rows>100000</max_result_rows>
             <result_overflow_mode>throw</result_overflow_mode>
+            <!--
+              ADR-0084: sorgunun kapsamı satır politikasına bu ayarla gelir (SETTINGS SQL_provider = '<uuid>' ya da 'all').
+              readonly=1 kalır: salt okur kullanıcı yalnızca bu ayarı değiştirebilir, sınırları değil. Varsayılan yok:
+              ayarsız sorgu politikalı tabloda UNKNOWN_SETTING ile düşer (açık kalmaz, kapanır).
+            -->
+            <constraints>
+                <SQL_provider><changeable_in_readonly/></SQL_provider>
+            </constraints>
         </reader>
     </profiles>
 
@@ -62,6 +70,8 @@
             <quota>default</quota>
             <grants>
                 <query>GRANT CREATE DATABASE, CREATE TABLE, CREATE VIEW, CREATE DICTIONARY, ALTER, DROP, TRUNCATE, OPTIMIZE, SELECT, INSERT ON reporting.*</query>
+                <!-- Satır politikaları göçte, tablolarla birlikte (ADR-0084). -->
+                <query>GRANT CREATE ROW POLICY, ALTER ROW POLICY, DROP ROW POLICY ON reporting.*</query>
             </grants>
         </reporting_owner>
 

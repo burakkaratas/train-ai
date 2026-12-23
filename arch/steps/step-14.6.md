@@ -4,7 +4,7 @@
 dayanıklı toplama artımlı MV'de, toplam ve birleştirme dakikada bir yenilenen MV'de, dönemi istek veren hesap ham
 sorguyla. Doluluğun verisi inventory'den: satış olayına satılan, yeni katalog topic'i.
 **ADR:** [ADR-0083](../adr/0083-onceden-hesaplama-materialized-view.md). **Issue:** #29. **Önceki:**
-[step-14.5](step-14.5.md). **Sonraki:** step-14.7.
+[step-14.5](step-14.5.md). **Sonraki:** [step-14.7](step-14.7.md).
 
 ## Bu adımda ne yaptık?
 

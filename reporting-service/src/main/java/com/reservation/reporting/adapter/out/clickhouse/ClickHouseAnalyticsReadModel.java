@@ -33,8 +33,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
 
-    private static final String SCOPE = "  AND provider_id = toUUID(:provider)\n";
-
     private final JdbcClient jdbc;
 
     ClickHouseAnalyticsReadModel(JdbcClient jdbc) {
@@ -55,8 +53,8 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
                 WHERE day >= toDate(:from) AND day < toDate(:to)
                 """);
         Map<String, Object> parameters = days(days);
-        scope(scope, sql, parameters);
-        sql.append("GROUP BY day, currency\nORDER BY day, currency");
+        ScopeFilter.where(scope, sql, parameters);
+        sql.append("GROUP BY day, currency\nORDER BY day, currency").append(ScopeFilter.SETTINGS);
         List<RevenueReport.Day> rows = jdbc.sql(sql.toString())
                 .params(parameters)
                 .query((rs, _) -> new RevenueReport.Day(
@@ -66,7 +64,7 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
                         rs.getLong("captured_total"),
                         rs.getLong("refunded_total")))
                 .list();
-        return new RevenueReport(rows, revenueRefreshedAt());
+        return new RevenueReport(rows, revenueRefreshedAt(scope));
     }
 
     @Override
@@ -79,8 +77,8 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
                 """);
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("event", eventId.toString());
-        scope(scope, sql, parameters);
-        sql.append("ORDER BY section");
+        ScopeFilter.where(scope, sql, parameters);
+        sql.append("ORDER BY section").append(ScopeFilter.SETTINGS);
         List<OccupancyRow> rows = jdbc.sql(sql.toString())
                 .params(parameters)
                 .query(ClickHouseAnalyticsReadModel::occupancy)
@@ -118,7 +116,8 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
         parameters.put("resource", resourceId.toString());
         parameters.put("from", period.from().toEpochMilli());
         parameters.put("to", period.to().toEpochMilli());
-        scope(scope, sql, parameters);
+        ScopeFilter.where(scope, sql, parameters);
+        sql.append(ScopeFilter.SETTINGS);
         long booked = jdbc.sql(sql.toString())
                 .params(parameters)
                 .query((rs, _) -> rs.getLong("minutes"))
@@ -139,8 +138,8 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
                 WHERE day >= toDate(:from) AND day < toDate(:to)
                 """);
         Map<String, Object> parameters = days(days);
-        scope(scope, sql, parameters);
-        sql.append("GROUP BY status");
+        ScopeFilter.where(scope, sql, parameters);
+        sql.append("GROUP BY status").append(ScopeFilter.SETTINGS);
         Map<BookingStatus, Long> counts = new EnumMap<>(BookingStatus.class);
         jdbc.sql(sql.toString())
                 .params(parameters)
@@ -174,21 +173,10 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
         return parameters;
     }
 
-    private static void scope(ReportScope scope, StringBuilder sql, Map<String, Object> parameters) {
-        switch (scope) {
-            case ReportScope.Provider provider -> {
-                sql.append(SCOPE);
-                parameters.put("provider", provider.providerId().toString());
-            }
-            case ReportScope.Everyone _ -> {
-                // Yönetici: süzgeç yok.
-            }
-        }
-    }
-
     /** Gelir yenilemesinin gördüğü su seviyesi; hedef boşsa (henüz yenilenmediyse ya da olay yoksa) yok. */
-    private @Nullable Instant revenueRefreshedAt() {
-        return jdbc.sql("SELECT toUnixTimestamp64Milli(max(as_of)) AS latest FROM revenue_daily")
+    private @Nullable Instant revenueRefreshedAt(ReportScope scope) {
+        return jdbc.sql("SELECT toUnixTimestamp64Milli(max(as_of)) AS latest FROM revenue_daily" + ScopeFilter.SETTINGS)
+                .param("scope", ScopeFilter.value(scope))
                 .query((rs, _) -> {
                     long latest = rs.getLong("latest");
                     return rs.wasNull() ? null : Instant.ofEpochMilli(latest);

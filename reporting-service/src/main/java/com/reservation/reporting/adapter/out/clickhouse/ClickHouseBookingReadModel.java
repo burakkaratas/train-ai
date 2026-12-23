@@ -55,15 +55,7 @@ class ClickHouseBookingReadModel implements BookingReadModel {
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("from", query.period().from().toEpochMilli());
         parameters.put("to", query.period().to().toEpochMilli());
-        switch (scope) {
-            case ReportScope.Provider provider -> {
-                sql.append("  AND provider_id = toUUID(:provider)\n");
-                parameters.put("provider", provider.providerId().toString());
-            }
-            case ReportScope.Everyone _ -> {
-                // Yönetici: süzgeç yok.
-            }
-        }
+        ScopeFilter.where(scope, sql, parameters);
         BookingStatus status = query.status();
         if (status != null) {
             sql.append("  AND status = :status\n");
@@ -75,7 +67,7 @@ class ClickHouseBookingReadModel implements BookingReadModel {
             parameters.put("afterCreatedAt", after.createdAt().toEpochMilli());
             parameters.put("afterBookingId", after.bookingId().toString());
         }
-        sql.append("ORDER BY created_at, booking_id\nLIMIT :limit");
+        sql.append("ORDER BY created_at, booking_id\nLIMIT :limit").append(ScopeFilter.SETTINGS);
         parameters.put("limit", limit);
         List<BookingRow> rows = jdbc.sql(sql.toString())
                 .params(parameters)

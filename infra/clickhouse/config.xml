@@ -1,0 +1,12 @@
+<!--
+  Sunucu ayarları (ADR-0084), users.xml'in yanında; docker compose ve testler aynı dosya.
+  Satır politikası olan bir tabloda politikası olmayan kullanıcı hiç satır görmez. Varsayılan (true) tersi: yeni bir
+  kullanıcı ya da listeye eklenmeyi unutulan biri bütün sağlayıcıların satırlarını okurdu. Bedeli: şemanın sahibi,
+  yönetici ve Grafana da her politikalı tabloda bir PERMISSIVE politikayla anılmalı (reporting göçü V11); yoksa
+  sahibin yetkisiyle çalışan MV'ler boş hesaplar.
+-->
+<clickhouse>
+    <access_control_improvements>
+        <users_without_row_policies_can_read_rows>false</users_without_row_policies_can_read_rows>
+    </access_control_improvements>
+</clickhouse>

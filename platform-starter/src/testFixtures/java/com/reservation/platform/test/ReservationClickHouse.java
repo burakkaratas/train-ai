@@ -11,8 +11,8 @@ import org.testcontainers.utility.MountableFile;
 
 /**
  * Testler için gerçek bir ClickHouse (Testcontainers), yereldekiyle aynı kullanıcılarla: docker compose'un kullanıcı
- * dosyası ({@code infra/clickhouse/users.xml}) burada da aynı yere konur (ADR-0079). Testteki kullanıcılar, yetkiler ve
- * sınırlar yereldekiyle birebir aynıdır.
+ * dosyası ({@code infra/clickhouse/users.xml}) ve sunucu ayarı ({@code config.xml}, ADR-0084) burada da aynı yere konur
+ * (ADR-0079). Testteki kullanıcılar, yetkiler ve sınırlar yereldekiyle birebir aynıdır.
  *
  * <p>Testcontainers'ın ClickHouse modülü değil: modül kendi kullanıcısını ortam değişkeniyle kurar, bu projede
  * {@code default} kullanıcısı yok.
@@ -39,6 +39,7 @@ public final class ReservationClickHouse {
 
     static final int HTTP_PORT = 8123;
     static final String USERS = "/etc/clickhouse-server/users.d/reservation.xml";
+    static final String CONFIG = "/etc/clickhouse-server/config.d/reservation.xml";
 
     private ReservationClickHouse() {}
 
@@ -57,6 +58,7 @@ public final class ReservationClickHouse {
                     .withEnv("REPORTING_RO_CLICKHOUSE_PASSWORD", password(READER))
                     .withEnv("GRAFANA_RO_CLICKHOUSE_PASSWORD", password(GRAFANA))
                     .withCopyFileToContainer(MountableFile.forClasspathResource("clickhouse/users.xml", 0644), USERS)
+                    .withCopyFileToContainer(MountableFile.forClasspathResource("clickhouse/config.xml", 0644), CONFIG)
                     .waitingFor(Wait.forHttp("/ping").forPort(HTTP_PORT).forStatusCode(200));
             container.start();
             return container;

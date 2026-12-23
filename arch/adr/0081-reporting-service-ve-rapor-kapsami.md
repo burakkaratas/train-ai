@@ -174,3 +174,8 @@ Yeni hexagonal servis `reporting-service` (port 8086), saga'nın iskeletinden: `
   <https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/jdbc>.
 * İlgili: ADR-0014 (sahiplik), ADR-0045 (dev-only parolalar), ADR-0051 (ısınma), ADR-0078 (okuma modeli ve rapor
   kataloğu), ADR-0079 (kullanıcılar), ADR-0080 (göçler). Issue #27.
+
+**Güncelleme (step-14.7, [ADR-0084](0084-clickhouse-satir-politikasi.md)):** kapsam artık sunucuda da: her sorgu
+`SETTINGS SQL_provider = :scope` ile biter (sağlayıcının kimliği ya da `all`), salt okur kullanıcı politikalı
+tablolarda yalnızca o sağlayıcının satırlarını görür. Uygulamanın süzgeci (`ScopeFilter.where`) asıl kontrol olarak
+kalır; ArchUnit kuralı ve mühürlü `ReportScope` değişmedi.

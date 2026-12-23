@@ -20,8 +20,10 @@ import org.junit.jupiter.params.provider.ValueSource;
  *   <li>{@code default} yok: parolasız bağlantı reddedilir.
  *   <li>{@code reporting_owner}: şemanın sahibi; okuma modelinin veritabanında DDL, başka veritabanında değil.
  *   <li>{@code reporting_ingest}: yalnızca INSERT; okuyamaz, DDL yapamaz, silemez.
- *   <li>{@code reporting_ro}, {@code grafana_ro}: yalnızca SELECT, salt okur profil; ayar değiştiremez, sistem
- *       tablolarındaki kullanıcıları göremez; okunan satır sınırlı.
+ *   <li>{@code reporting_ro}, {@code grafana_ro}: yalnızca SELECT, salt okur profil; ayar değiştiremez (kapsam
+ *       ayarı {@code SQL_provider} dışında, ADR-0084), sistem tablolarındaki kullanıcıları göremez; okunan satır sınırlı.
+ *   <li>Satır politikası olan tabloda politikanın anmadığı kullanıcı hiç satır görmez
+ *       ({@code users_without_row_policies_can_read_rows = false}, ADR-0084); politikaları sahip yazar.
  * </ul>
  */
 public abstract class AbstractClickHouseIsolationIT {
@@ -86,6 +88,45 @@ public abstract class AbstractClickHouseIsolationIT {
                 .hasMessageContaining("readonly");
     }
 
+    /** Kapsam ayarı salt okur profilde de değişir: satır politikası sorgunun kapsamını bundan okur (ADR-0084). */
+    @Test
+    void aReaderMayChangeOnlyTheScopeSetting() throws SQLException {
+        assertThat(text(
+                        ReservationClickHouse.READER,
+                        "SELECT getSetting('SQL_provider') SETTINGS SQL_provider = 'all'"))
+                .isEqualTo("all");
+        assertThatThrownBy(() -> count(ReservationClickHouse.READER, "SELECT 1 SETTINGS max_rows_to_read = 0"))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("readonly");
+    }
+
+    /**
+     * Sunucu ayarı: politikası olan tabloda politikanın anmadığı kullanıcı satır görmez, varsayılandaki gibi hepsini
+     * değil. Politikayı şemanın sahibi yazar (göçte, ADR-0084).
+     */
+    @Test
+    void aRowPolicyHidesTheRowsFromEveryUserItDoesNotName() throws SQLException {
+        String table = TABLE + "_policy";
+        execute(ReservationClickHouse.OWNER, "DROP ROW POLICY IF EXISTS isolation_owner ON " + table);
+        execute(ReservationClickHouse.OWNER, "DROP TABLE IF EXISTS " + table);
+        execute(ReservationClickHouse.OWNER, "CREATE TABLE " + table + " (id UInt32) ENGINE = MergeTree ORDER BY id");
+        execute(ReservationClickHouse.OWNER, "INSERT INTO " + table + " VALUES (1), (2)");
+        execute(
+                ReservationClickHouse.OWNER,
+                "CREATE ROW POLICY isolation_owner ON " + table + " AS PERMISSIVE FOR SELECT USING 1 TO "
+                        + ReservationClickHouse.OWNER);
+
+        assertThat(count(ReservationClickHouse.OWNER, "SELECT count() FROM " + table))
+                .isEqualTo(2);
+        assertThat(count(ReservationClickHouse.READER, "SELECT count() FROM " + table))
+                .isZero();
+        assertThat(count(ReservationClickHouse.GRAFANA, "SELECT count() FROM " + table))
+                .isZero();
+        assertThat(count(ReservationClickHouse.READER, "SELECT count() FROM " + TABLE))
+                .as("politikasız tablo herkese açık")
+                .isPositive();
+    }
+
     /** Okunan satır sınırı (max_rows_to_read): yüz milyonu aşan tarama yarıda kesilir. */
     @Test
     void aReaderCannotScanWithoutLimit() {
@@ -123,6 +164,15 @@ public abstract class AbstractClickHouseIsolationIT {
         try (Connection connection = ReservationClickHouse.connect(user);
                 Statement statement = connection.createStatement()) {
             statement.execute(sql);
+        }
+    }
+
+    private static String text(String user, String sql) throws SQLException {
+        try (Connection connection = ReservationClickHouse.connect(user);
+                Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery(sql)) {
+            result.next();
+            return result.getString(1);
         }
     }
 

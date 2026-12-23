@@ -3,6 +3,7 @@
 // yalnızca reporting-service.
 //
 //   kullanıcılar, yetkiler, kotalar  -> infra/clickhouse/users.xml (docker compose ve testler aynı dosya)
+//   satır politikası                 -> reporting göçü (V11) + infra/clickhouse/config.xml (ADR-0084)
 //   tablolar                         -> servisin src/main/resources/db/clickhouse/migration/V<n>__<açıklama>.sql
 //                                       (platform-starter ClickHouseMigrator, açılışta şemanın sahibiyle)
 //   servisin DataSource'u            -> platform-starter: salt okur kullanıcı (reporting_ro), HikariCP

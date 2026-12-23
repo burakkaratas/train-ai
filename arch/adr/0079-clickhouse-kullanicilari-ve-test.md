@@ -158,3 +158,9 @@ yeniden kurulur.
 sahibinin yetkisiyle çalışır (`DEFINER = CURRENT_USER SQL SECURITY DEFINER`). Yan tümce yazılmayınca artımlı MV
 ekleyenin yetkisini istedi: `reporting_ingest`'in INSERT'i kaynak tabloya SELECT yetkisi olmadığı için düştü. Yazar
 yalnızca INSERT'le kalır; MV'ye yetki sahipten gelir.
+
+**Güncelleme (step-14.7, [ADR-0084](0084-clickhouse-satir-politikasi.md)):** salt okur profil `readonly=1` kalır,
+yalnızca kapsam ayarı `SQL_provider` değişebilir (`changeable_in_readonly`); sınırlar yine yükseltilemez. Sahip satır
+politikası yaratır, değiştirir, siler (`CREATE`, `ALTER`, `DROP ROW POLICY ON reporting.*`). Sunucu ayarı yeni dosyada,
+`infra/clickhouse/config.xml` (`config.d`): politikası olmayan kullanıcı politikalı tabloda satır görmez. Compose ve
+testler aynı dosyayı kullanır.

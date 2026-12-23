@@ -162,8 +162,8 @@ services:
       retries: 10
 
   # Okuma modeli (ADR-0078, ADR-0079): ClickHouse 26.8 LTS, raporların deposu; sahibi reporting-service. Kullanıcılar
-  # ve sınırlar infra/clickhouse/users.xml'de (testler aynı dosyayı kullanır); default kullanıcısı yok. Kalıcılık
-  # yok: okuma modeli olaylardan yeniden kurulur.
+  # ve sınırlar infra/clickhouse/users.xml'de, sunucu ayarı (satır politikası, ADR-0084) config.xml'de (testler aynı
+  # dosyaları kullanır); default kullanıcısı yok. Kalıcılık yok: okuma modeli olaylardan yeniden kurulur.
   clickhouse:
     image: clickhouse/clickhouse-server:26.8.73.10-alpine
     logging: *logging
@@ -180,6 +180,7 @@ services:
       - "8123:8123"
     volumes:
       - ./clickhouse/users.xml:/etc/clickhouse-server/users.d/reservation.xml:ro
+      - ./clickhouse/config.xml:/etc/clickhouse-server/config.d/reservation.xml:ro
     ulimits:
       nofile:
         soft: 262144

@@ -211,7 +211,7 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
 // Tek kaynak: ClickHouse container'ı, docker compose'un kullanıcı dosyasının aynısıyla açılır (ADR-0079).
 tasks.named<ProcessResources>("processTestFixturesResources") {
     from(layout.projectDirectory.dir("../infra/clickhouse")) {
-        include("users.xml")
+        include("users.xml", "config.xml")
         into("clickhouse")
     }
 }
