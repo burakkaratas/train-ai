@@ -10,10 +10,10 @@
 #   spring-boot-starter-webmvc  ->  libs.spring.boot.starter.webmvc
 
 [versions]
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 # Spring Cloud release train: Boot 4.2.x ile 2026.0.x (Paddington) eşleşir. Birlikte yükseltilmeli;
 # uyumsuz sürüm, derlemede değil çalışma anında (compatibility verifier) hata verir.
-spring-cloud = "2026.0.0"
+spring-cloud = "2026.0.1"
 # Kod stili araçları (ADR-0008). Kütüphane olarak da tanımlılar ki Dependabot sürümleri güncelleyebilsin.
 spotless = "8.12.0"
 palantir-java-format = "2.103.0"
