@@ -152,7 +152,7 @@ jobs:
       dir: platform-starter
       java: true
 
-  # Beş servis, birbirine paralel; image bunları bekler.
+  # Servisler, birbirine paralel; image bunları bekler.
   build:
     name: build (${{ matrix.project }})
     needs: platform
@@ -160,7 +160,7 @@ jobs:
       # Bir servis kırılınca diğerleri durdurulmaz: hepsinin durumu tek koşuda görülür.
       fail-fast: false
       matrix:
-        project: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service]
+        project: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service]
     uses: ./.github/workflows/gradle-build.yml
     with:
       project: ${{ matrix.project }}
@@ -206,7 +206,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service]
+        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

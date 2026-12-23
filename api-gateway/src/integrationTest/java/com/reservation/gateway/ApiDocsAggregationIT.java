@@ -80,6 +80,8 @@ class ApiDocsAggregationIT {
                 .isEqualTo(List.of("/v3/api-docs/inventory-service"))
                 .jsonPath("$.urls[?(@.name == 'booking-service')].url")
                 .isEqualTo(List.of("/v3/api-docs/booking-service"))
+                .jsonPath("$.urls[?(@.name == 'reporting-service')].url")
+                .isEqualTo(List.of("/v3/api-docs/reporting-service"))
                 .jsonPath("$['urls.primaryName']")
                 .isEqualTo("inventory-service");
     }

@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: reporting-service
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    apiversion:
+      # Yerleşik API sürümleme (ADR-0011), öbür servislerle aynı: sürüm yolun 1. segmentinde, /api/v1/...
+      use:
+        path-segment: 1
+      supported: 1
+
+server:
+  port: 8086
+
+# Okuma modeli (ADR-0079, ADR-0080, ADR-0081): ClickHouse, "reporting" veritabanı. Göçler açılışta şemanın sahibiyle
+# (reporting_owner), raporlar salt okur kullanıcıyla (reporting_ro). Adres platform-starter'dan; üretimde
+# RESERVATION_CLICKHOUSE_URL, RESERVATION_CLICKHOUSE_OWNER_PASSWORD, RESERVATION_CLICKHOUSE_READER_PASSWORD ortamdan.
+# PostgreSQL'i ve Redis'i yok.
+reservation:
+  clickhouse:
+    database: reporting

@@ -47,6 +47,14 @@ spring:
               filters:
                 - RateLimit=api
                 - CircuitBreaker=booking-service
+            # Raporlar (ADR-0078, ADR-0081): okuma modelinden, salt okur GET'ler; sağlayıcı ve yönetici.
+            - id: reporting-service
+              uri: ${services.reporting-service.url}
+              predicates:
+                - Path=/api/v1/reports/**
+              filters:
+                - RateLimit=api
+                - CircuitBreaker=reporting-service
             # ADR-0015: inventory-service'in API belgesi, gateway'deki Swagger UI için. Belge token istemez (iki tarafta
             # da platform-starter'ın belge zinciri). İstek servise /v3/api-docs olarak gider.
             - id: inventory-service-api-docs
@@ -61,6 +69,12 @@ spring:
                 - Path=/v3/api-docs/booking-service
               filters:
                 - SetPath=/v3/api-docs
+            - id: reporting-service-api-docs
+              uri: ${services.reporting-service.url}
+              predicates:
+                - Path=/v3/api-docs/reporting-service
+              filters:
+                - SetPath=/v3/api-docs
 
 # ADR-0015: gateway'in kendi controller'ı yok; Swagger UI servislerin belgelerini listeler. Belgelerde sunucu adresi
 # göreli ("/") olduğu için "Try it out" istekleri de gateway'den geçer. Yeni servisin API'si gelince buraya eklenir.
@@ -71,6 +85,8 @@ springdoc:
         url: /v3/api-docs/inventory-service
       - name: booking-service
         url: /v3/api-docs/booking-service
+      - name: reporting-service
+        url: /v3/api-docs/reporting-service
     urls-primary-name: inventory-service
 
 # Servis adresleri. Ortam değişkeniyle değişir: SERVICES_INVENTORYSERVICE_URL=http://inventory-service:8081
@@ -79,6 +95,8 @@ services:
     url: http://localhost:8081
   booking-service:
     url: http://localhost:8082
+  reporting-service:
+    url: http://localhost:8086
 
 # ADR-0049: gateway'in servise ilettiği isteği ne kadar beklediği (ProxyTimeoutConfiguration); servis istemcileri
 # platformun 2 saniyesinde kalır. ADR-0077: önündeki Envoy'un rota süresi (helm route.timeout) bundan uzun olmalı,

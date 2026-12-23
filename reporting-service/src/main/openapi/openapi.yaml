@@ -1,0 +1,286 @@
+openapi: 3.1.0
+info:
+  description: "Reservation platformu, reporting-service API'si. Deneme için \"Authorize\"\
+    \ ile Keycloak'a giriş yapın (kullanıcılar: README)."
+  title: reporting-service
+  version: dev
+servers:
+- url: /
+security:
+- keycloak:
+  - openid
+- bearer: []
+tags:
+- description: "Raporlar: okuma modelinden, salt okur; veri asOf anına kadar (ADR-0078)"
+  name: reports
+paths:
+  /api/v1/reports/bookings:
+    get:
+      description: |-
+        Açılış anı [from, to) aralığında (en çok 366 gün), durum verildiyse o durumdaki rezervasyonlar, eskiden yeniye. Sonraki sayfa için yanıttaki next değeri cursor olarak gönderilir. Veri okuma modelinden: son birkaç saniyenin değişikliği henüz yansımamış olabilir, yanıtın asOf'u verinin hangi ana kadar olduğunu söyler.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: reportBookings
+      parameters:
+      - description: "Açılış anının alt sınırı, dahil (ISO 8601, ör. 2026-12-01T00:00:00Z)"
+        in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - description: "Açılış anının üst sınırı, hariç"
+        in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - description: Son durum; yoksa hepsi
+        in: query
+        name: status
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          enum:
+          - PENDING_PAYMENT
+          - PAYING
+          - CONFIRMED
+          - FAILED
+          - EXPIRED
+      - description: Yönetici için sağlayıcı seçimi; yoksa hepsi. Sağlayıcı yalnızca
+          kendi kimliğini verebilir
+        in: query
+        name: providerId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      - description: Önceki yanıtın next değeri; ilk sayfada yok
+        in: query
+        name: cursor
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+      - description: Sayfadaki en çok satır
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 100
+          maximum: 500
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingReportResponse"
+          description: Bir sayfa rezervasyon
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "size 1 ile 500 arasında değil (`PLT-VAL-0001`); from ya da\
+            \ to yok, tarih, durum ya da sağlayıcı okunamadı (`PLT-VAL-0002`); from\
+            \ to'dan önce değil (`RPT-VAL-0001`); aralık 366 günden uzun (`RPT-VAL-0002`);\
+            \ cursor okunamadı (`RPT-VAL-0003`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir\
+            \ sağlayıcının raporunu istedi (`RPT-BUS-0001`)"
+      summary: Kapsamdaki rezervasyonları açılış sırasıyla sayfa sayfa listeler
+      tags:
+      - reports
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
+components:
+  schemas:
+    BookingReportItem:
+      type: object
+      properties:
+        allocation:
+          type: string
+          enum:
+          - SLOT
+          - QUANTITY
+          - RANGE
+        bookingId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        eventId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "SLOT ve QUANTITY'de etkinlik, RANGE'de null"
+        expiresAt:
+          type: string
+          format: date-time
+        price:
+          $ref: "#/components/schemas/BookingReportPrice"
+        providerId:
+          type: string
+          format: uuid
+        resourceId:
+          type:
+          - string
+          - "null"
+          format: uuid
+          description: "RANGE'de kaynak, ötekilerde null"
+        section:
+          type:
+          - string
+          - "null"
+          description: "QUANTITY'de bölüm, ötekilerde null"
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - PAYING
+          - CONFIRMED
+          - FAILED
+          - EXPIRED
+        updatedAt:
+          type: string
+          format: date-time
+          description: Son durum değişikliğinin anı
+      required:
+      - allocation
+      - bookingId
+      - createdAt
+      - expiresAt
+      - price
+      - providerId
+      - status
+      - updatedAt
+    BookingReportPrice:
+      type: object
+      properties:
+        amount:
+          type: number
+          example: 750.0
+        currency:
+          type: string
+          example: TRY
+      required:
+      - amount
+      - currency
+    BookingReportResponse:
+      type: object
+      properties:
+        asOf:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Veri bu ana kadar (okuma modelinin en yeni olayı); model boşsa
+            null
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingReportItem"
+        next:
+          type:
+          - string
+          - "null"
+          description: Sonraki sayfa için cursor; son sayfada null
+      required:
+      - items
+    ProblemDetail:
+      type: object
+      description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\
+        \ türünü HTTP durumu ve `errorCode` söyler. İstemci `detail` metnini değil\
+        \ `errorCode` değerini karşılaştırır."
+      properties:
+        detail:
+          type: string
+          description: "Kullanıcıya gösterilecek mesaj, hata kataloğundan, isteğin\
+            \ dilinde"
+          example: Bu işlem için yetkiniz yok.
+        errorCode:
+          type: string
+          description: "Hata kodu: SERVİS-TİP-NUMARA. Yayınlandıktan sonra anlamı\
+            \ değişmez; çevrilmez"
+          example: PLT-SEC-0002
+          pattern: "^[A-Z]{3}-(BUS|VAL|API|SYS|SEC)-[0-9]{4}$"
+        errors:
+          type: array
+          description: "Yalnızca PLT-VAL-0001'de: geçersiz alanların listesi"
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                description: Kısıtın hata kodu; çevrilmez
+                example: PLT-VAL-0110
+              field:
+                type: string
+                description: Alan ya da parametre adı
+              message:
+                type: string
+                description: "Alanın neden geçersiz olduğu, isteğin dilinde"
+            required:
+            - code
+            - field
+            - message
+        status:
+          type: integer
+          format: int32
+          description: HTTP durum kodu
+          example: 403
+        title:
+          type: string
+          description: "HTTP durumunun ifadesi, isteğin dilinde (Content-Language);\
+            \ aynı durumda değişmez"
+          example: Erişim reddedildi
+        traceId:
+          type: string
+          description: İsteğin izi (W3C Trace Context). Destek ekibi logdaki kaydı
+            bununla bulur
+          example: 4bf92f3577b34da6a3ce929d0e0e4736
+          pattern: "^[0-9a-f]{32}$"
+      required:
+      - detail
+      - errorCode
+      - status
+      - title
+  securitySchemes:
+    bearer:
+      bearerFormat: JWT
+      description: Başka yoldan alınmış access token (ör. step-01.13'teki Get-Token)
+      scheme: bearer
+      type: http
+    keycloak:
+      description: "Keycloak ile giriş: Authorization Code + PKCE"
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/auth
+          refreshUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/token
+          scopes:
+            openid: OpenID Connect girişi
+          tokenUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/token
+      type: oauth2

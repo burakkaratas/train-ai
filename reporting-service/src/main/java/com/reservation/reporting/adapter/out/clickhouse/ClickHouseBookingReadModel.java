@@ -1,0 +1,115 @@
+package com.reservation.reporting.adapter.out.clickhouse;
+
+import com.reservation.reporting.application.port.out.BookingReadModel;
+import com.reservation.reporting.domain.AllocationKind;
+import com.reservation.reporting.domain.BookingCursor;
+import com.reservation.reporting.domain.BookingQuery;
+import com.reservation.reporting.domain.BookingRow;
+import com.reservation.reporting.domain.BookingStatus;
+import com.reservation.reporting.domain.ReportScope;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/**
+ * {@code booking_current} üstünde rezervasyon listesi. Okuma {@code FINAL} ile: birleştirilmemiş eski sürümler tek
+ * satıra iner, süzgeç son sürüme uygulanır (Kendin dene 2). Zamanlar milisaniye olarak taşınır
+ * ({@code fromUnixTimestamp64Milli}): sürücünün saat dilimi yorumuna kalmaz.
+ */
+@Repository
+class ClickHouseBookingReadModel implements BookingReadModel {
+
+    /**
+     * Takma adlar sütun adlarından farklı: ClickHouse takma adı WHERE ve ORDER BY'da da kullanır, sütunu gölgeler
+     * ({@code toString(provider_id) AS provider_id} olsaydı süzgeç metni UUID'le karşılaştırırdı, sıra da metnin
+     * sırası olurdu; Kendin dene 3).
+     */
+    private static final String COLUMNS = """
+            SELECT toString(booking_id) AS booking, toString(provider_id) AS provider, status, allocation,
+                   toString(event_id) AS event, section, toString(resource_id) AS resource, amount, currency,
+                   toUnixTimestamp64Milli(created_at) AS created_ms, toUnixTimestamp64Milli(expires_at) AS expires_ms,
+                   toUnixTimestamp64Milli(updated_at) AS updated_ms
+            FROM booking_current FINAL
+            WHERE created_at >= fromUnixTimestamp64Milli(:from, 'UTC')
+              AND created_at < fromUnixTimestamp64Milli(:to, 'UTC')
+            """;
+
+    private final JdbcClient jdbc;
+
+    ClickHouseBookingReadModel(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public Slice bookings(ReportScope scope, BookingQuery query, @Nullable BookingCursor after, int limit) {
+        StringBuilder sql = new StringBuilder(COLUMNS);
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("from", query.period().from().toEpochMilli());
+        parameters.put("to", query.period().to().toEpochMilli());
+        switch (scope) {
+            case ReportScope.Provider provider -> {
+                sql.append("  AND provider_id = toUUID(:provider)\n");
+                parameters.put("provider", provider.providerId().toString());
+            }
+            case ReportScope.Everyone _ -> {
+                // Yönetici: süzgeç yok.
+            }
+        }
+        BookingStatus status = query.status();
+        if (status != null) {
+            sql.append("  AND status = :status\n");
+            parameters.put("status", status.name());
+        }
+        if (after != null) {
+            sql.append("  AND (created_at, booking_id) > (fromUnixTimestamp64Milli(:afterCreatedAt, 'UTC'),"
+                    + " toUUID(:afterBookingId))\n");
+            parameters.put("afterCreatedAt", after.createdAt().toEpochMilli());
+            parameters.put("afterBookingId", after.bookingId().toString());
+        }
+        sql.append("ORDER BY created_at, booking_id\nLIMIT :limit");
+        parameters.put("limit", limit);
+        List<BookingRow> rows = jdbc.sql(sql.toString())
+                .params(parameters)
+                .query(ClickHouseBookingReadModel::row)
+                .list();
+        return new Slice(rows, asOf().orElse(null));
+    }
+
+    /** Tablonun en yeni olayı, kapsamdan bağımsız (ADR-0081); boş tabloda yok. */
+    private Optional<Instant> asOf() {
+        return jdbc.sql(
+                        "SELECT count() AS events, toUnixTimestamp64Milli(max(updated_at)) AS latest FROM booking_current")
+                .query((rs, _) -> rs.getLong("events") == 0
+                        ? Optional.<Instant>empty()
+                        : Optional.of(Instant.ofEpochMilli(rs.getLong("latest"))))
+                .single();
+    }
+
+    private static BookingRow row(ResultSet rs, int rowNumber) throws SQLException {
+        return new BookingRow(
+                UUID.fromString(rs.getString("booking")),
+                UUID.fromString(rs.getString("provider")),
+                BookingStatus.valueOf(rs.getString("status")),
+                AllocationKind.valueOf(rs.getString("allocation")),
+                uuid(rs.getString("event")),
+                rs.getString("section"),
+                uuid(rs.getString("resource")),
+                rs.getBigDecimal("amount"),
+                rs.getString("currency"),
+                Instant.ofEpochMilli(rs.getLong("created_ms")),
+                Instant.ofEpochMilli(rs.getLong("expires_ms")),
+                Instant.ofEpochMilli(rs.getLong("updated_ms")));
+    }
+
+    private static @Nullable UUID uuid(@Nullable String value) {
+        return value == null ? null : UUID.fromString(value);
+    }
+}

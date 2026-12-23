@@ -247,6 +247,33 @@
       ]
     },
     {
+      "clientId": "reporting-service",
+      "name": "reporting-service servis hesabı",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "reporting-service",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "grafana",
       "name": "Grafana: log ve iz arayüzü",
       "description": "Grafana'ya Keycloak ile giriş (ADR-0059): Authorization Code + PKCE (S256). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan. Yalnızca ADMIN rolü girer (Grafana Admin); rol ID token'daki roles claim'inden.",
@@ -372,6 +399,12 @@
       "username": "service-account-saga-service",
       "enabled": true,
       "serviceAccountClientId": "saga-service",
+      "realmRoles": ["SERVICE"]
+    },
+    {
+      "username": "service-account-reporting-service",
+      "enabled": true,
+      "serviceAccountClientId": "reporting-service",
       "realmRoles": ["SERVICE"]
     }
   ]

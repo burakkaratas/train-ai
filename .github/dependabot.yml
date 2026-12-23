@@ -8,7 +8,7 @@
 version: 2
 
 updates:
-  # Gradle: katalog (infra/gradle/libs.versions.toml, ADR-0039) ve dokuz Gradle wrapper'ı. Projelerin build
+  # Gradle: katalog (infra/gradle/libs.versions.toml, ADR-0039) ve projelerin Gradle wrapper'ları. Build
   # betiklerinde sürüm yok, hepsi katalogdan. Dependabot kataloğu dizinlerin settings.gradle.kts dosyasındaki
   # from(files("../infra/gradle/libs.versions.toml")) satırından bulur; dizinler wrapper'lar için de listeli.
   - package-ecosystem: gradle
@@ -22,6 +22,7 @@ updates:
       - "/payment-service"
       - "/notification-service"
       - "/saga-service"
+      - "/reporting-service"
       - "/infra/load-tests"
       # build-logic'in kendi kilidi (eklentiler ve geçişlileri, ADR-0058). Dependabot lock dosyasını dizin dizin
       # günceller; katalog ortak olduğu için bir sürüm değişikliği buradaki her dizinin kilidini değiştirir. Grup PR'ı
@@ -39,7 +40,7 @@ updates:
     commit-message:
       prefix: deps
     groups:
-      # Sekiz wrapper tek PR'da: hepsi aynı Gradle sürümüne birlikte geçer (ADR-0002). Dependabot
+      # Bütün wrapper'lar tek PR'da: hepsi aynı Gradle sürümüne birlikte geçer (ADR-0002). Dependabot
       # distributionSha256Sum'ı da Gradle'ın yayınladığı .sha256 dosyasından günceller.
       gradle-wrapper:
         patterns: ["gradle-wrapper"]

@@ -145,7 +145,15 @@ public abstract class AbstractMetricsIT {
                         .isNotEmpty()
                         .allSatisfy(
                                 point -> assertThat(point.getAttributes().get(AttributeKey.stringKey("db.system.name")))
-                                        .isEqualTo("postgresql")));
+                                        .isEqualTo(databaseSystem())));
+    }
+
+    /**
+     * Servisin veritabanı ({@code db.system.name}): PostgreSQL; reporting-service'inki ClickHouse'un okuyucusu
+     * (ADR-0081).
+     */
+    protected String databaseSystem() {
+        return "postgresql";
     }
 
     /** Kardinalite ve kişisel veri (ADR-0062): hiçbir noktada kimlik ya da hassas ad anahtarı; kaynak dört özniteliği taşır. */

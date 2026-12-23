@@ -1,0 +1,13 @@
+// Ortak ayarların tamamı (Java 25, test suite'leri, Mockito agent, BOM, Actuator, bootRun) convention
+// plugin'den gelir: infra/build-logic/src/main/kotlin/reservation.spring-boot-service.gradle.kts (ADR-0007).
+// Burada sadece bu servise özel olanlar durur.
+plugins {
+    id("reservation.spring-boot-service")
+    // ADR-0079, ADR-0080, ADR-0081: okuma modeli ClickHouse'ta; göçler açılışta, raporlar salt okur kullanıcıyla
+    // (application.yaml: reservation.clickhouse). PostgreSQL'i ve Redis'i yok.
+    id("reservation.clickhouse")
+}
+
+dependencies {
+    implementation(libs.spring.boot.starter.webmvc)
+}

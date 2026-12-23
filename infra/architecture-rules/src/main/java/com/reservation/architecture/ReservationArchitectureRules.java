@@ -210,6 +210,24 @@ public final class ReservationArchitectureRules {
                     "Redis ayrıntısı giden Redis adapter'ına aittir; domain ve uygulama yalnızca portu bilir (ADR-0029)");
 
     /**
+     * Okuma modeli (ClickHouse sürücüsü, platformun ClickHouse paketi, JDBC) yalnızca ClickHouse adapter'ında
+     * ({@code adapter.out.clickhouse}) kullanılır (ADR-0081). SQL, tablo adları ve okuma modelinin sürümü adapter'da
+     * kalır; rapor servisi yalnızca portu bilir. Spring JDBC de bu iki adapter'ın dışında yok: PostgreSQL'in JDBC'si
+     * kalıcılık adapter'ında ({@link #PERSISTENCE_STAYS_IN_ITS_ADAPTER}).
+     */
+    @ArchTest
+    public static final ArchRule CLICKHOUSE_STAYS_IN_ITS_ADAPTER = noClasses()
+            .that()
+            .resideOutsideOfPackages("..adapter.out.clickhouse..", "..adapter.out.persistence..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "com.clickhouse..", "com.reservation.platform.clickhouse..", "org.springframework.jdbc..")
+            .allowEmptyShould(true)
+            .because(
+                    "okuma modelinin SQL'i ClickHouse adapter'ına aittir; rapor servisi yalnızca portu bilir (ADR-0081)");
+
+    /**
      * Kafka dinleyicileri ({@code @KafkaListener}) yalnızca gelen mesaj adapter'ında ({@code adapter.in.messaging}) durur
      * (ADR-0072). Mesaj da zamanlayıcı ve uygulama olayı gibi dışarıdan gelen bir tetiktir: dinleyici olayı domain'in
      * kavramına çevirir ve giriş portunu çağırır.

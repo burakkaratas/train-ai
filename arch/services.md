@@ -16,6 +16,7 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "slot" in
 | **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
 | **saga-service** | Ödeme orkestrasyonu | Destekleyici | Ödeme saga'sını yürütür: katılımcıların olaylarını okur, sıradaki komutu verir, cevapsız komutu yeniden gönderir, ret ve hatada telafi (iade, yeniden açma) | `saga_db`: saga ve adımları, outbox | 8085 |
+| **reporting-service** | Raporlama (okuma modeli) | Genel | Liste, KPI ve raporlar: adı belli, salt okur `GET`'ler; sağlayıcı yalnızca kendi satırlarını görür (`ReportScope`, step-14.4) | ClickHouse `reporting`: okuma modeli (olaylardan, step-14.5), göç geçmişi | 8086 |
 | **platform-starter** | - (kütüphane) | - | Güvenlik (JWT doğrulama, step-01.14; roller, hiyerarşi, `@PreAuthorize`, `AuthenticatedUser`, step-01.15; OpenAPI belgesi ve Swagger UI, step-01.16); hata modeli (ProblemDetail, hata kataloğu) ve traceId, step-01.17; dil seçimi (TR, EN) ve kısıt mesajları, step-01.18; ECS JSON log biçimi ve log bağlamı (`trace.id`, `user.id`, `errorCode`), step-01.19. İş mantığı **içermez** | - | - |
 
 **Hedef: genel rezervasyon (ADR-0034, step-04.6).** Proje bilet sisteminden genel bir rezervasyon sistemine dönüşüyor:
@@ -96,6 +97,7 @@ flowchart LR
 | payment-service | 8083 | `com.reservation.payment` | step-01.7 | step-05 |
 | notification-service | 8084 | `com.reservation.notification` | step-01.7 | step-08.2 |
 | saga-service | 8085 | `com.reservation.saga` | step-11 | step-11 |
+| reporting-service | 8086 | `com.reservation.reporting` | step-14.4 | step-14.4 |
 
 | Altyapı | Port | Adım |
 |---|---|---|

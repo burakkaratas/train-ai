@@ -198,6 +198,12 @@ public final class ClickHouseMigrator implements InitializingBean {
         return applied != null && applied.finished();
     }
 
+    /** Veritabanlı adres: {@code reservation.clickhouse.url} + {@code /} + veritabanı. */
+    static String databaseUrl(ClickHouseProperties properties) {
+        return stripTrailingSlash(Objects.requireNonNull(properties.url(), "reservation.clickhouse.url")) + "/"
+                + properties.database();
+    }
+
     private static String stripTrailingSlash(String url) {
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
     }

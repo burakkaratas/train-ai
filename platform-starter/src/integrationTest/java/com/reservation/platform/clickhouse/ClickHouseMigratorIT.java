@@ -16,10 +16,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Okuma modelinin göçleri (ADR-0080), gerçek ClickHouse'ta ve şemanın sahibinin kimliğiyle. Her test boş bir sunucuyla
@@ -152,6 +154,32 @@ class ClickHouseMigratorIT {
                 });
     }
 
+    /** Servisin DataSource'u okuyucu (ADR-0081): göçlerden sonra açılır, okur, yazamaz. */
+    @Test
+    void theServicesDataSourceIsTheReaderAndOpensAfterTheMigrations() {
+        contextRunner()
+                .withPropertyValues(
+                        "reservation.clickhouse.migrations.location=classpath*:clickhouse-migrations/sample",
+                        "reservation.clickhouse.reader.password="
+                                + ReservationClickHouse.password(ReservationClickHouse.READER))
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(DataSource.class);
+                    JdbcClient reader = JdbcClient.create(context.getBean(DataSource.class));
+
+                    assertThat(reader.sql("SELECT count() FROM sample")
+                                    .query(Long.class)
+                                    .single())
+                            .isZero();
+                    assertThat(reader.sql("SELECT currentUser()")
+                                    .query(String.class)
+                                    .single())
+                            .isEqualTo(ReservationClickHouse.READER);
+                    assertThatThrownBy(() ->
+                                    reader.sql("INSERT INTO sample VALUES (1)").update())
+                            .hasMessageContaining("ACCESS_DENIED");
+                });
+    }
+
     @Test
     void withoutAnAddressThereIsNoMigrator() {
         new ApplicationContextRunner()
@@ -183,6 +211,10 @@ class ClickHouseMigratorIT {
                         new ClickHouseProperties.Owner(
                                 ReservationClickHouse.OWNER,
                                 ReservationClickHouse.password(ReservationClickHouse.OWNER)),
+                        new ClickHouseProperties.Reader(
+                                ReservationClickHouse.READER,
+                                ReservationClickHouse.password(ReservationClickHouse.READER),
+                                1),
                         new ClickHouseProperties.Migrations(true, "unused")),
                 List.of(migrations));
     }

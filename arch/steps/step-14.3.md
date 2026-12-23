@@ -3,7 +3,7 @@
 **Konu:** okuma modelinin şeması sürümlü SQL dosyalarında durur ve açılışta uygulanır. ClickHouse'ta DDL işlemsel
 değil: yarıda kalan göç geri alınamaz, baştan yeniden koşulabilmeli.
 **ADR:** [ADR-0080](../adr/0080-clickhouse-sema-gocleri.md). **Issue:** #26. **Önceki:** [step-14.2](step-14.2.md).
-**Sonraki:** step-14.4.
+**Sonraki:** [step-14.4](step-14.4.md).
 
 ## Bu adımda ne yaptık?
 

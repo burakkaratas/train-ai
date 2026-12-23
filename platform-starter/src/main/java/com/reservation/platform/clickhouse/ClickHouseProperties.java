@@ -10,15 +10,20 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * <pre>{@code
  * reservation:
  *   clickhouse:
- *     url: jdbc:clickhouse:http://localhost:8123   # veritabanısız: veritabanını sahibi açar
+ *     url: jdbc:clickhouse:http://clickhouse:8123   # veritabanısız: veritabanını sahibi açar
  *     database: reporting
  *     owner:
  *       password: ${REPORTING_OWNER_CLICKHOUSE_PASSWORD}
+ *     reader:
+ *       password: ${REPORTING_RO_CLICKHOUSE_PASSWORD}
  * }</pre>
+ *
+ * <p>Servis yalnızca {@code database}'i yazar; adres ve yerel parolalar {@link ClickHouseDefaultsEnvironmentPostProcessor}'dan.
  *
  * @param url JDBC v2 adresi, veritabanısız ve parametresiz; yoksa ClickHouse kullanılmaz
  * @param database okuma modelinin veritabanı
  * @param owner şemanın sahibi: göçler bu kimlikle koşar
+ * @param reader raporların okuyucusu: servisin {@code DataSource}'u
  * @param migrations göçler
  */
 @ConfigurationProperties("reservation.clickhouse")
@@ -26,6 +31,7 @@ public record ClickHouseProperties(
         @Nullable String url,
         @DefaultValue("reporting") String database,
         @DefaultValue Owner owner,
+        @DefaultValue Reader reader,
         @DefaultValue Migrations migrations) {
 
     /**
@@ -37,6 +43,18 @@ public record ClickHouseProperties(
     public record Owner(
             @DefaultValue("reporting_owner") String user,
             @Nullable String password) {}
+
+    /**
+     * Raporların okuyucusu (ADR-0079, ADR-0081): salt okur profil ve kota sunucuda.
+     *
+     * @param user kullanıcının adı
+     * @param password parolası; yerelde kullanıcının adı (compose)
+     * @param poolSize bağlantı havuzunun boyu
+     */
+    public record Reader(
+            @DefaultValue("reporting_ro") String user,
+            @Nullable String password,
+            @DefaultValue("4") int poolSize) {}
 
     /**
      * Göçler (ADR-0080).

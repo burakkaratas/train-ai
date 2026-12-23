@@ -153,8 +153,10 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         // auto-configuration'ı öbür IT'lere girmesin.
         implementation(libs.spring.data.redis)
         implementation(libs.lettuce.core)
-        // ADR-0079: ClickHouseIsolationIT okuma modelinin kullanıcılarını doğrudan JDBC ile sınar.
+        // ADR-0079: ClickHouseIsolationIT okuma modelinin kullanıcılarını doğrudan JDBC ile sınar. ADR-0081:
+        // ClickHouseMigratorIT okuyucunun DataSource'unu (HikariCP) açar.
         implementation(libs.clickhouse.jdbc)
+        implementation(libs.hikaricp)
     }
 }
 

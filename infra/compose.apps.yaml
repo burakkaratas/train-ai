@@ -143,6 +143,24 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${SAGA_CLIENT_SECRET:-saga-service}
     depends_on: *depends-on
 
+  # Raporlar (ADR-0081): PostgreSQL'i, Redis'i yok; ClickHouse'a göçler için sahibiyle, raporlar için salt okur
+  # kullanıcıyla bağlanır (parolalar compose.yaml'daki clickhouse servisiyle aynı).
+  reporting-service:
+    <<: *service
+    image: reservation/reporting-service:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      <<: *environment
+      THC_PORT: "8086"
+      RESERVATION_CLICKHOUSE_URL: jdbc:clickhouse:http://clickhouse:8123
+      RESERVATION_CLICKHOUSE_OWNER_PASSWORD: ${REPORTING_OWNER_CLICKHOUSE_PASSWORD:-reporting_owner}
+      RESERVATION_CLICKHOUSE_READER_PASSWORD: ${REPORTING_RO_CLICKHOUSE_PASSWORD:-reporting_ro}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${REPORTING_CLIENT_SECRET:-reporting-service}
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+
   api-gateway:
     <<: *service
     image: reservation/api-gateway:${RESERVATION_IMAGE_TAG:-latest}
@@ -154,6 +172,7 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${API_GATEWAY_CLIENT_SECRET:-api-gateway}
       SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
       SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
+      SERVICES_REPORTINGSERVICE_URL: http://reporting-service:8086
       # İstek sınırının sayaçları (ADR-0077): gateway'in kendi Redis kullanıcısı.
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PASSWORD: ${GATEWAY_REDIS_PASSWORD:-gateway}
