@@ -7,13 +7,12 @@
 # Servisin Secret'ı (<servis>-secrets) /run/secrets'a dosya olarak bağlanır: anahtar ayarın adı (ADR-0045).
 locals {
   db_services = ["inventory", "booking", "payment", "notification", "saga"]
-  clickhouse_passwords = [
-    "CLICKHOUSE_ADMIN_PASSWORD",
-    "REPORTING_OWNER_CLICKHOUSE_PASSWORD",
-    "REPORTING_INGEST_CLICKHOUSE_PASSWORD",
-    "REPORTING_RO_CLICKHOUSE_PASSWORD",
-    "GRAFANA_RO_CLICKHOUSE_PASSWORD",
-  ]
+  # Redis'i olup veritabanı olmayan servis (gateway'inki ayrı: istemci gizli anahtarı da onda).
+  cache_services = ["reporting"]
+  # ClickHouse'un users.xml'deki kullanıcıları (admin dışında) ve operatörün kendi kullanıcısı.
+  clickhouse_users         = ["reporting_owner", "reporting_ingest", "reporting_ro", "grafana_ro"]
+  clickhouse_operator_user = "clickhouse_operator"
+  clickhouse_passwords     = concat(["CLICKHOUSE_ADMIN_PASSWORD"], [for user in local.clickhouse_users : "${upper(user)}_CLICKHOUSE_PASSWORD"])
 
   env_path = coalesce(var.env_file, "${local.root}/infra/.env")
   # ANAHTAR=değer satırları; yorum ve boş satır eşleşmez.
@@ -30,16 +29,13 @@ locals {
       API_GATEWAY_CLIENT_SECRET = "api-gateway"
       GATEWAY_REDIS_PASSWORD    = "gateway"
       REGISTRY_DB_PASSWORD      = "registry"
-      # Okuma modeli (ADR-0079, ADR-0086): ClickHouse'un kullanıcıları, reporting'in Redis kullanıcısı (ADR-0085) ve
-      # operatörün ClickHouse kullanıcısı.
-      CLICKHOUSE_ADMIN_PASSWORD            = "admin"
-      REPORTING_OWNER_CLICKHOUSE_PASSWORD  = "reporting_owner"
-      REPORTING_INGEST_CLICKHOUSE_PASSWORD = "reporting_ingest"
-      REPORTING_RO_CLICKHOUSE_PASSWORD     = "reporting_ro"
-      GRAFANA_RO_CLICKHOUSE_PASSWORD       = "grafana_ro"
-      REPORTING_REDIS_PASSWORD             = "reporting"
-      CLICKHOUSE_OPERATOR_PASSWORD         = "clickhouse_operator"
+      CLICKHOUSE_ADMIN_PASSWORD = "admin"
     },
+    # Okuma modeli (ADR-0079, ADR-0086): ClickHouse'un kullanıcıları ve operatörünki, compose'daki gibi parola kullanıcının
+    # adı; reporting'in Redis kullanıcısı (ADR-0085), veritabanı yok, db_services'te değil.
+    { for user in local.clickhouse_users : "${upper(user)}_CLICKHOUSE_PASSWORD" => user },
+    { CLICKHOUSE_OPERATOR_PASSWORD = local.clickhouse_operator_user },
+    { for service in local.cache_services : "${upper(service)}_REDIS_PASSWORD" => service },
     merge([for service in local.db_services : {
       "${upper(service)}_DB_PASSWORD"       = service
       "${upper(service)}_OWNER_DB_PASSWORD" = "${service}_owner"
@@ -128,7 +124,7 @@ resource "kubernetes_secret_v1" "clickhouse_operator" {
   }
 
   data_wo = sensitive({
-    username = "clickhouse_operator"
+    username = local.clickhouse_operator_user
     password = local.value.CLICKHOUSE_OPERATOR_PASSWORD
   })
   data_wo_revision = var.secrets_revision
