@@ -161,6 +161,36 @@ services:
       timeout: 3s
       retries: 10
 
+  # Okuma modeli (ADR-0078, ADR-0079): ClickHouse 26.8 LTS, raporların deposu; sahibi reporting-service. Kullanıcılar
+  # ve sınırlar infra/clickhouse/users.xml'de (testler aynı dosyayı kullanır); default kullanıcısı yok. Kalıcılık
+  # yok: okuma modeli olaylardan yeniden kurulur.
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8.73.10-alpine
+    logging: *logging
+    environment:
+      # İmajın giriş betiği kullanıcı kurmasın: kullanıcılar users.xml'den.
+      CLICKHOUSE_SKIP_USER_SETUP: "1"
+      CLICKHOUSE_ADMIN_PASSWORD: ${CLICKHOUSE_ADMIN_PASSWORD:-admin}
+      REPORTING_OWNER_CLICKHOUSE_PASSWORD: ${REPORTING_OWNER_CLICKHOUSE_PASSWORD:-reporting_owner}
+      REPORTING_INGEST_CLICKHOUSE_PASSWORD: ${REPORTING_INGEST_CLICKHOUSE_PASSWORD:-reporting_ingest}
+      REPORTING_RO_CLICKHOUSE_PASSWORD: ${REPORTING_RO_CLICKHOUSE_PASSWORD:-reporting_ro}
+      GRAFANA_RO_CLICKHOUSE_PASSWORD: ${GRAFANA_RO_CLICKHOUSE_PASSWORD:-grafana_ro}
+    ports:
+      # HTTP (JDBC v2 ve clickhouse-client --port değil): servisler bootRun ile host'tan bağlanır.
+      - "8123:8123"
+    volumes:
+      - ./clickhouse/users.xml:/etc/clickhouse-server/users.d/reservation.xml:ro
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      # /ping kimlik istemez; sunucunun sorgu kabul ettiğini gösterir.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping | grep -q Ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   # Olaylar (ADR-0072): tek düğüm Apache Kafka, KRaft (ZooKeeper yok; düğüm hem broker hem controller). İki dinleyici:
   # host'taki bootRun localhost:9092'ye, compose ağındaki servisler kafka:19092'ye. Topic'leri üretici açar (NewTopic,
   # platform-starter); kendiliğinden topic açılmaz, yanlış yazılmış bir ad sessizce yeni topic olmasın. Kalıcılık yok.

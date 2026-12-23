@@ -1,0 +1,98 @@
+<!--
+  Okuma modelinin kullanıcıları (ADR-0079): tek ClickHouse, tek veritabanı (reporting), işe göre ayrı kullanıcı.
+
+  compose.yaml ve testler (platform-starter testFixtures: ReservationClickHouse) bu dosyayı aynı yere koyar
+  (/etc/clickhouse-server/users.d/): test ile yerel ortam aynı kullanıcıları, yetkileri ve sınırları kullanır.
+
+  * default: kapalı (silinir). Parolasız bağlantı yok; imajın giriş betiği de kullanıcı kurmaz
+    (CLICKHOUSE_SKIP_USER_SETUP=1).
+  * admin: yalnızca elle bakım ve testlerdeki denetimler; servisler kullanmaz.
+  * reporting_owner: şemanın sahibi; göçler (step-14.3) bununla koşar. reporting veritabanında DDL, okuma ve yazma.
+  * reporting_ingest: olayların tek yazarı (step-14.5). Yalnızca INSERT: okuyamaz, DDL yapamaz, silemez.
+  * reporting_ro: raporların okuyucusu (step-14.4). readonly=1 profili: yazamaz, ayar değiştiremez; sorgu süresi,
+    okunan satır ve dakikalık sorgu sayısı sınırlı.
+  * grafana_ro: ADMIN panoları (step-14.12); reporting_ro'nun sınırlarıyla, ayrı kota.
+
+  Parolalar ortamdan (from_env): CLICKHOUSE_ADMIN_PASSWORD, REPORTING_OWNER_CLICKHOUSE_PASSWORD,
+  REPORTING_INGEST_CLICKHOUSE_PASSWORD, REPORTING_RO_CLICKHOUSE_PASSWORD, GRAFANA_RO_CLICKHOUSE_PASSWORD.
+  compose ve testler yerel varsayılanı verir: kullanıcının adı.
+-->
+<clickhouse>
+    <profiles>
+        <writer>
+            <max_execution_time>30</max_execution_time>
+        </writer>
+        <reader>
+            <readonly>1</readonly>
+            <max_execution_time>10</max_execution_time>
+            <max_rows_to_read>100000000</max_rows_to_read>
+            <max_result_rows>100000</max_result_rows>
+            <result_overflow_mode>throw</result_overflow_mode>
+        </reader>
+    </profiles>
+
+    <quotas>
+        <reader>
+            <interval>
+                <duration>60</duration>
+                <queries>1200</queries>
+                <errors>0</errors>
+                <result_rows>0</result_rows>
+                <read_rows>0</read_rows>
+                <execution_time>0</execution_time>
+            </interval>
+        </reader>
+    </quotas>
+
+    <users>
+        <default remove="remove"/>
+
+        <admin>
+            <password from_env="CLICKHOUSE_ADMIN_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <access_management>1</access_management>
+        </admin>
+
+        <reporting_owner>
+            <password from_env="REPORTING_OWNER_CLICKHOUSE_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>writer</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT CREATE DATABASE, CREATE TABLE, CREATE VIEW, CREATE DICTIONARY, ALTER, DROP, TRUNCATE, OPTIMIZE, SELECT, INSERT ON reporting.*</query>
+            </grants>
+        </reporting_owner>
+
+        <reporting_ingest>
+            <password from_env="REPORTING_INGEST_CLICKHOUSE_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>writer</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT INSERT ON reporting.*</query>
+            </grants>
+        </reporting_ingest>
+
+        <reporting_ro>
+            <password from_env="REPORTING_RO_CLICKHOUSE_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>reader</profile>
+            <quota>reader</quota>
+            <grants>
+                <query>GRANT SELECT ON reporting.*</query>
+            </grants>
+        </reporting_ro>
+
+        <grafana_ro>
+            <password from_env="GRAFANA_RO_CLICKHOUSE_PASSWORD"/>
+            <networks><ip>::/0</ip></networks>
+            <profile>reader</profile>
+            <quota>reader</quota>
+            <grants>
+                <query>GRANT SELECT ON reporting.*</query>
+            </grants>
+        </grafana_ro>
+    </users>
+</clickhouse>

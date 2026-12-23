@@ -285,6 +285,62 @@ jobs:
           path: ${{ runner.temp }}/${{ matrix.service }}.tar.gz
           retention-days: 1
 
+  # ADR-0079: projenin kendi imajı olmayan, sürümü sabitlenmiş altyapı imajı (ClickHouse). Servis imajlarıyla aynı
+  # Trivy raporu ve kapısı; imaj compose'dan okunur, testlerin imajı (ReservationClickHouse.IMAGE) aynı olmalı.
+  infra-image:
+    name: infra-image (${{ matrix.image }})
+    needs: sonar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [clickhouse]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: İmajın adı
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          ref=$(grep -oE "image: [^ ]*/${IMAGE}-server:[^ ]+" infra/compose.yaml | cut -d' ' -f2)
+          [[ -n "$ref" ]] || { echo "infra/compose.yaml'da $IMAGE imajı yok"; exit 1; }
+          grep -q "\"$ref\"" platform-starter/src/testFixtures/java/com/reservation/platform/test/ReservationClickHouse.java \
+            || { echo "ReservationClickHouse.IMAGE compose'daki $ref değil"; exit 1; }
+          echo "IMAGE_REF=$ref" >> "$GITHUB_ENV"
+
+      - name: Trivy raporu
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
+          severity: HIGH,CRITICAL
+          exit-code: "0"
+          format: table
+          output: trivy-report.txt
+
+      - name: Trivy kapısı
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          scan-type: image
+          image-ref: ${{ env.IMAGE_REF }}
+          trivy-config: infra/trivy/image.yaml
+          skip-setup-trivy: true
+
+      - name: Özet
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### $IMAGE_REF"
+            echo '```'
+            cat trivy-report.txt 2>/dev/null || echo "rapor yok"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   config:
     name: config (Helm, Trivy)
     needs: sonar

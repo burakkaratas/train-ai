@@ -4,7 +4,7 @@
 sahibi `reporting-service`) gelir, model alan olaylarıyla beslenir; altı rapor adıyla belli, tazelik hedefi 60 saniye,
 kişisel veri modele girmez. Kod 14.2'den başlar.
 **ADR:** [ADR-0078](../adr/0078-okuma-modeli-cqrs-rapor-katalogu.md). **Issue:** #24. **Önceki:** [step-12](step-12.md).
-**Sonraki:** step-14.2. **Araştırma:**
+**Sonraki:** [step-14.2](step-14.2.md). **Araştırma:**
 [backoffice ve rapor için analitik veritabanı](../research/backoffice-ve-rapor-analitik-veritabani.md).
 
 ## Bu adımda ne yaptık?

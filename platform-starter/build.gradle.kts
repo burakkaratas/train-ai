@@ -153,6 +153,8 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         // auto-configuration'ı öbür IT'lere girmesin.
         implementation(libs.spring.data.redis)
         implementation(libs.lettuce.core)
+        // ADR-0079: ClickHouseIsolationIT okuma modelinin kullanıcılarını doğrudan JDBC ile sınar.
+        implementation(libs.clickhouse.jdbc)
     }
 }
 
@@ -201,6 +203,14 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
     from(layout.projectDirectory.dir("../infra/postgres")) {
         include("init/*.sh")
         into("postgres")
+    }
+}
+
+// Tek kaynak: ClickHouse container'ı, docker compose'un kullanıcı dosyasının aynısıyla açılır (ADR-0079).
+tasks.named<ProcessResources>("processTestFixturesResources") {
+    from(layout.projectDirectory.dir("../infra/clickhouse")) {
+        include("users.xml")
+        into("clickhouse")
     }
 }
 

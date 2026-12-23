@@ -1,4 +1,5 @@
 org.springframework.test.context.ContextCustomizerFactory=\
   com.reservation.platform.test.ReservationPostgresContextCustomizerFactory,\
   com.reservation.platform.test.ReservationRedisContextCustomizerFactory,\
-  com.reservation.platform.test.ReservationKafkaContextCustomizerFactory
+  com.reservation.platform.test.ReservationKafkaContextCustomizerFactory,\
+  com.reservation.platform.test.ReservationClickHouseContextCustomizerFactory
