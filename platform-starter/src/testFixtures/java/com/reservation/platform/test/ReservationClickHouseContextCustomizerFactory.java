@@ -44,7 +44,7 @@ public final class ReservationClickHouseContextCustomizerFactory implements Cont
                     .addFirst(new MapPropertySource(
                             PROPERTY_SOURCE_NAME,
                             Map.of(
-                                    "reservation.clickhouse.url", ReservationClickHouse.url(),
+                                    "reservation.clickhouse.url", ReservationClickHouse.serverUrl(),
                                     "reservation.clickhouse.owner.password",
                                             ReservationClickHouse.password(ReservationClickHouse.OWNER),
                                     "reservation.clickhouse.ingest.password",

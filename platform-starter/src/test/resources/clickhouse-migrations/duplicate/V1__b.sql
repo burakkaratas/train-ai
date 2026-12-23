@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS t_1b (id UInt8) ENGINE = Memory;

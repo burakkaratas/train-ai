@@ -223,13 +223,16 @@ tasks.named<ProcessResources>("processTestFixturesResources") {
 }
 
 // ADR-0028: kütüphanenin domain'i yok; mutasyon testi buradaki saf mantığa bakar: sürüm karşılaştırması (If-Match) ve
-// hata kataloğu (mesaj seçimi, önbellek), Idempotency-Key biçimi (ADR-0047). JdbcErrorMessageStore veritabanı, Redis* sınıfları Redis ister (ADR-0030);
+// hata kataloğu (mesaj seçimi, önbellek), Idempotency-Key biçimi (ADR-0047), ClickHouse göç dosyasının kuralları
+// (ADR-0080). JdbcErrorMessageStore veritabanı, Redis* sınıfları Redis, ClickHouseMigrator ClickHouse ister (ADR-0030);
 // IT'lerde sınanırlar, PIT IT koşmaz.
 pitest {
     targetClasses = setOf(
         "com.reservation.platform.concurrency.*",
         "com.reservation.platform.error.catalog.*",
         "com.reservation.platform.idempotency.IdempotencyKey",
+        "com.reservation.platform.clickhouse.ClickHouseMigration",
+        "com.reservation.platform.clickhouse.ClickHouseMigrations",
     )
     excludedClasses = setOf(
         "com.reservation.platform.concurrency.web.*",
@@ -242,5 +245,6 @@ pitest {
         "com.reservation.platform.error.catalog.*",
         "com.reservation.platform.error.admin.*",
         "com.reservation.platform.idempotency.*",
+        "com.reservation.platform.clickhouse.*",
     )
 }

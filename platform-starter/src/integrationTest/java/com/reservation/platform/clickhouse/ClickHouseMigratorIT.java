@@ -1,0 +1,222 @@
+package com.reservation.platform.clickhouse;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.reservation.platform.error.PlatformErrorCodes;
+import com.reservation.platform.error.SystemException;
+import com.reservation.platform.test.ReservationClickHouse;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+/**
+ * Okuma modelinin göçleri (ADR-0080), gerçek ClickHouse'ta ve şemanın sahibinin kimliğiyle. Her test boş bir sunucuyla
+ * başlar: {@code reporting} veritabanı yönetici kimliğiyle silinir.
+ */
+class ClickHouseMigratorIT {
+
+    static final String V1 = """
+            -- Rezervasyonların son durumu
+            CREATE TABLE IF NOT EXISTS booking_events (
+                booking_id UUID,
+                version UInt32,
+                status LowCardinality(String)
+            ) ENGINE = ReplacingMergeTree(version) ORDER BY booking_id;
+            """;
+    static final String V2 = """
+            CREATE TABLE IF NOT EXISTS daily_revenue (day Date, amount Decimal(18, 2)) ENGINE = SummingMergeTree ORDER BY day;
+            ALTER TABLE booking_events ADD COLUMN IF NOT EXISTS provider_id UUID;
+            """;
+    static final String V3 = """
+            CREATE TABLE IF NOT EXISTS payment_events (payment_id UUID) ENGINE = MergeTree ORDER BY payment_id;
+            """;
+
+    @BeforeEach
+    void startFromAnEmptyServer() throws SQLException {
+        try (Connection connection = ReservationClickHouse.connectToServer(ReservationClickHouse.ADMIN);
+                Statement statement = connection.createStatement()) {
+            statement.execute("DROP DATABASE IF EXISTS " + ReservationClickHouse.DATABASE + " SYNC");
+        }
+    }
+
+    @Test
+    void anEmptyServerGetsTheDatabaseAndEveryMigrationOnce() throws SQLException {
+        ClickHouseMigrator migrator = migrator(v(1, V1), v(2, V2));
+
+        assertThat(migrator.migrate()).isEqualTo(2);
+        assertThat(migrator.migrate()).isZero();
+
+        assertThat(columns("booking_events")).containsExactly("booking_id", "version", "status", "provider_id");
+        assertThat(columns("daily_revenue")).containsExactly("day", "amount");
+        assertThat(history()).containsExactly("1 started", "1 finished", "2 started", "2 finished");
+    }
+
+    /** DDL işlemsel değil: ilk ifade kaldı, ikincisi düştü. Düzeltilmiş göç baştan koşar, ilk ifade yeniden koşulabilir. */
+    @Test
+    void aMigrationInterruptedHalfwayRunsAgainFromTheStart() throws SQLException {
+        String broken = """
+                CREATE TABLE IF NOT EXISTS daily_revenue (day Date, amount Decimal(18, 2)) ENGINE = SummingMergeTree ORDER BY day;
+                ALTER TABLE booking_event ADD COLUMN IF NOT EXISTS provider_id UUID;
+                """;
+
+        assertThatThrownBy(() -> migrator(v(1, V1), v(2, broken)).migrate())
+                .isInstanceOfSatisfying(SystemException.class, exception -> {
+                    assertThat(exception.code()).isEqualTo(PlatformErrorCodes.CLICKHOUSE_MIGRATION_FAILED);
+                    assertThat(exception.args()).containsExactly("V2__step.sql");
+                    assertThat(exception).cause().hasMessageContaining("UNKNOWN_TABLE");
+                });
+        assertThat(columns("daily_revenue")).containsExactly("day", "amount");
+        assertThat(history()).containsExactly("1 started", "1 finished", "2 started");
+
+        assertThat(migrator(v(1, V1), v(2, V2)).migrate()).isEqualTo(1);
+
+        assertThat(columns("booking_events")).contains("provider_id");
+        assertThat(history()).endsWith("2 started", "2 started", "2 finished");
+    }
+
+    @Test
+    void anAppliedMigrationThatChangedStopsTheStart() {
+        migrator(v(1, V1), v(2, V2)).migrate();
+
+        assertInvalid(migrator(v(1, "-- yeni yorum\n" + V1), v(2, V2)), "V1__step.sql", "applied migration changed");
+    }
+
+    @Test
+    void anAppliedMigrationThatWasDeletedStopsTheStart() {
+        migrator(v(1, V1), v(2, V2)).migrate();
+
+        assertInvalid(migrator(v(1, V1)), "V2", "applied migration is missing");
+    }
+
+    @Test
+    void aNewMigrationOlderThanAnAppliedOneStopsTheStart() {
+        migrator(v(1, V1), v(3, V3)).migrate();
+
+        assertInvalid(migrator(v(1, V1), v(2, V2), v(3, V3)), "V2__step.sql", "older than applied V3");
+    }
+
+    /** Kilit yok: iki kopya aynı göçleri aynı anda koşar; ifadeler yeniden koşulabilir, ikisi de açılır. */
+    @Test
+    void twoCopiesStartingTogetherBothSucceed() throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> runs = new ArrayList<>();
+        try (ExecutorService copies = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int copy = 0; copy < 2; copy++) {
+                runs.add(copies.submit(() -> {
+                    start.await();
+                    return migrator(v(1, V1), v(2, V2), v(3, V3)).migrate();
+                }));
+            }
+            start.countDown();
+            for (Future<Integer> run : runs) {
+                assertThat(run.get()).isBetween(0, 3);
+            }
+        }
+
+        assertThat(columns("booking_events")).contains("provider_id");
+        assertThat(columns("payment_events")).containsExactly("payment_id");
+        assertThat(migrator(v(1, V1), v(2, V2), v(3, V3)).migrate()).isZero();
+    }
+
+    /** Göçler şemanın sahibinin yetkisiyle koşar (ADR-0079): başka veritabanı açamaz. */
+    @Test
+    void migrationsRunWithTheOwnersRightsOnly() {
+        assertThatThrownBy(() -> migrator(v(1, "CREATE DATABASE IF NOT EXISTS elsewhere;"))
+                        .migrate())
+                .isInstanceOfSatisfying(SystemException.class, exception -> {
+                    assertThat(exception.code()).isEqualTo(PlatformErrorCodes.CLICKHOUSE_MIGRATION_FAILED);
+                    assertThat(exception).cause().hasMessageContaining("ACCESS_DENIED");
+                });
+    }
+
+    @Test
+    void theApplicationAppliesTheMigrationsOfItsLocationOnStart() {
+        contextRunner()
+                .withPropertyValues(
+                        "reservation.clickhouse.migrations.location=classpath*:clickhouse-migrations/sample")
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(ClickHouseMigrator.class);
+                    assertThat(columns("sample")).containsExactly("id");
+                });
+    }
+
+    @Test
+    void withoutAnAddressThereIsNoMigrator() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(ReservationClickHouseAutoConfiguration.class))
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ClickHouseMigrator.class));
+    }
+
+    @Test
+    void migrationsCanBeTurnedOff() {
+        contextRunner()
+                .withPropertyValues("reservation.clickhouse.migrations.enabled=false")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ClickHouseMigrator.class));
+    }
+
+    private static ApplicationContextRunner contextRunner() {
+        return new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(ReservationClickHouseAutoConfiguration.class))
+                .withPropertyValues(
+                        "reservation.clickhouse.url=" + ReservationClickHouse.serverUrl(),
+                        "reservation.clickhouse.owner.password="
+                                + ReservationClickHouse.password(ReservationClickHouse.OWNER));
+    }
+
+    private static ClickHouseMigrator migrator(ClickHouseMigration... migrations) {
+        return new ClickHouseMigrator(
+                new ClickHouseProperties(
+                        ReservationClickHouse.serverUrl(),
+                        ReservationClickHouse.DATABASE,
+                        new ClickHouseProperties.Owner(
+                                ReservationClickHouse.OWNER,
+                                ReservationClickHouse.password(ReservationClickHouse.OWNER)),
+                        new ClickHouseProperties.Migrations(true, "unused")),
+                List.of(migrations));
+    }
+
+    private static ClickHouseMigration v(int version, String content) {
+        return ClickHouseMigration.parse("V" + version + "__step.sql", content);
+    }
+
+    private static void assertInvalid(ClickHouseMigrator migrator, String file, String reason) {
+        assertThatThrownBy(migrator::migrate).isInstanceOfSatisfying(SystemException.class, exception -> {
+            assertThat(exception.code()).isEqualTo(PlatformErrorCodes.CLICKHOUSE_MIGRATION_INVALID);
+            assertThat(exception.args()).containsExactly(file, reason);
+        });
+    }
+
+    private static List<String> columns(String table) throws SQLException {
+        return query("SELECT name FROM system.columns WHERE database = '" + ReservationClickHouse.DATABASE
+                + "' AND table = '" + table + "' ORDER BY position");
+    }
+
+    private static List<String> history() throws SQLException {
+        return query("SELECT concat(toString(version), ' ', toString(state)) FROM " + ReservationClickHouse.DATABASE
+                + "." + ClickHouseMigrator.HISTORY + " ORDER BY version, at, state");
+    }
+
+    private static List<String> query(String sql) throws SQLException {
+        List<String> rows = new ArrayList<>();
+        try (Connection connection = ReservationClickHouse.connectToServer(ReservationClickHouse.ADMIN);
+                Statement statement = connection.createStatement();
+                ResultSet result = statement.executeQuery(sql)) {
+            while (result.next()) {
+                rows.add(result.getString(1));
+            }
+        }
+        return rows;
+    }
+}

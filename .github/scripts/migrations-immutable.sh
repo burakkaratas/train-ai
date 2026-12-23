@@ -8,6 +8,8 @@
 # (src/main/resources/com/.../persistence/migration/V*.sql, ADR-0026). Fark varsa ya da dosya silinmişse çıkış kodu 1
 # olur. Başka bir klasöre bayt bayt aynı taşınmış dosya silinmiş sayılmaz: Flyway yola bakmaz (step-04.7).
 # Platformun göçü bu listede yoktu; step-04.7'de bir yorum satırı değiştirilmişti ve CI görmedi.
+# Okuma modelinin ClickHouse göçleri (<servis>/src/main/resources/db/clickhouse/migration/V*.sql, ADR-0080) aynı kalıba
+# girer: kendi çalıştırıcımız da uygulanmış göçün özetini denetler, yola bakmaz.
 #
 # Neden CI'da? Flyway değişikliği yalnızca dosyayı daha önce uygulamış bir veritabanında yakalar (checksum uyuşmaz,
 # uygulama açılmaz). Testlerin veritabanı her seferinde boş açılır: değişmiş V1 orada sorunsuz çalışır, hata ancak

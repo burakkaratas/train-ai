@@ -22,3 +22,4 @@ com.reservation.platform.logging.ReservationLoggingAutoConfiguration
 com.reservation.platform.metrics.ReservationMetricsAutoConfiguration
 com.reservation.platform.profiling.ReservationProfilingAutoConfiguration
 com.reservation.platform.aot.ReservationAotAutoConfiguration
+com.reservation.platform.clickhouse.ReservationClickHouseAutoConfiguration

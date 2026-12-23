@@ -3,7 +3,7 @@
 **Konu:** okuma modelinin deposu yerelde ve testte ayağa kalkar. Herkes yalnızca işini yapabilir: şemanın sahibi,
 yalnızca yazan tüketici, yalnızca okuyan raporlar ve paneller. Kural sunucuda, uygulamada değil.
 **ADR:** [ADR-0079](../adr/0079-clickhouse-kullanicilari-ve-test.md). **Issue:** #25. **Önceki:**
-[step-14.1](step-14.1.md). **Sonraki:** step-14.3.
+[step-14.1](step-14.1.md). **Sonraki:** [step-14.3](step-14.3.md).
 
 ## Bu adımda ne yaptık?
 

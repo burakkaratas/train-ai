@@ -84,6 +84,14 @@ public final class PlatformErrorCodes {
      * Yayınlayıcı böyle satırı kenara koyar ({@code failed_at}).
      */
     public static final String OUTBOX_EVENT_UNREADABLE = "PLT-SYS-0005";
+    /**
+     * Okuma modelinin bir göçü kurala uymuyor ya da uygulanmış göçle çelişiyor (ADR-0080): ad, yeniden koşulamayan ifade,
+     * aynı sürüm, değişmiş ya da silinmiş uygulanmış göç, uygulanmış göçten eski yeni göç. Açılış durur; düzeltme yeni
+     * bir göç dosyasıdır.
+     */
+    public static final String CLICKHOUSE_MIGRATION_INVALID = "PLT-SYS-0006";
+    /** Okuma modelinin göçü koşamadı (ADR-0080): ClickHouse ifadeyi reddetti ya da ulaşılamıyor. Açılış durur. */
+    public static final String CLICKHOUSE_MIGRATION_FAILED = "PLT-SYS-0007";
 
     private PlatformErrorCodes() {}
 }

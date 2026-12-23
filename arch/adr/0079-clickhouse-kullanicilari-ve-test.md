@@ -77,7 +77,8 @@ yeniden kurulur.
   (`reporting` veritabanıyla); `connectToServer(user)` veritabanısız: veritabanı yokken ilki `UNKNOWN_DATABASE` verir.
   JDBC v2 bağlanırken kimlik sormaz, kimlik ilk sorguda doğrulanır; kimlik testleri bu yüzden sorgu çalıştırır.
 * `ReservationClickHouseContextCustomizerFactory`: ortamda `reservation.clickhouse.database` varsa (reporting-service)
-  adresi ve parolaları (`reservation.clickhouse.url`, `...owner/ingest/reader.password`) en yüksek öncelikle verir.
+  veritabanısız adresi ve parolaları (`reservation.clickhouse.url`, `...owner/ingest/reader.password`) en yüksek
+  öncelikle verir; veritabanını göç çalıştırıcısı açar (ADR-0080).
 * `AbstractClickHouseIsolationIT`: kullanıcıların yalıtımı, doğrudan JDBC ile; platform `ClickHouseIsolationIT` ve
   reporting-service (14.4) bundan türer.
 * Sürücü: `com.clickhouse:clickhouse-jdbc` 0.11.3 (JDBC v2).
