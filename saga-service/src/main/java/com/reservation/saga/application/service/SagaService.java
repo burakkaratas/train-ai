@@ -107,7 +107,7 @@ public class SagaService implements Sagas {
         for (Saga overdue : sagas.findOverdue(now, BATCH)) {
             Optional<Transition> retry = overdue.retried(now, properties.stepTimeout());
             if (retry.isPresent() && advance(overdue, retry.get(), now)) {
-                metrics.resent(overdue.status());
+                metrics.commandResent(overdue.status());
                 LogEvents.event(LOG.atWarn(), "saga.resend", EventOutcome.SUCCESS)
                         .addKeyValue("saga.id", overdue.id())
                         .addKeyValue("booking.id", overdue.booking().bookingId())

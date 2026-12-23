@@ -46,7 +46,7 @@ class SagaMetrics {
         }
     }
 
-    void resent(SagaStatus step) {
+    void commandResent(SagaStatus step) {
         resentCounter.add(1, Attributes.of(STEP, name(step)));
     }
 
