@@ -1,0 +1,13 @@
+# reporting-service değerleri (ADR-0050, ADR-0086). Ortam farkı (profil, adresler, kopya sayısı, imaj etiketi) burada değil,
+# umbrella chart'ın values-<ortam>.yaml dosyalarında.
+image:
+  repository: reservation/reporting-service
+port: 8086
+# PostgreSQL'i yok: okuma modeli ClickHouse'ta (ADR-0079), adresi global'den (global.clickhouse.url). Parolalar Secret'tan
+# (reporting-service-secrets: sahip, salt okur, yazar).
+database: false
+clickhouse: true
+# Raporların önbelleği (ADR-0085): global.redis.host.
+redis: true
+# Olaylar (ADR-0082): global.kafka.*.
+kafka: true

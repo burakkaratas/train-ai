@@ -1,4 +1,4 @@
-# Beş servisi tek kurulumda toplayan umbrella chart (ADR-0050). Servislerin chart'ları kendi klasörlerinde
+# Yedi servisi tek kurulumda toplayan umbrella chart (ADR-0050). Servislerin chart'ları kendi klasörlerinde
 # (<servis>/helm); ortam farkı bu klasördeki values-<ortam>.yaml dosyalarında.
 #
 #   (cd infra/terraform/kind && terraform apply)   cluster, giriş, altyapı ve servisler (varsayılan ortam: test)
@@ -8,7 +8,7 @@
 # Altyapı (PostgreSQL, Redis, Keycloak) burada değil: ayrı bir release (infra/helm/reservation-infra), önce kurulur.
 apiVersion: v2
 name: reservation
-description: Rezervasyon sisteminin beş servisi
+description: Rezervasyon sisteminin yedi servisi
 type: application
 version: 0.1.0
 appVersion: "0.0.1-SNAPSHOT"
@@ -31,3 +31,6 @@ dependencies:
   - name: saga-service
     version: 0.1.0
     repository: file://../../../saga-service/helm
+  - name: reporting-service
+    version: 0.1.0
+    repository: file://../../../reporting-service/helm

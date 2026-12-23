@@ -13,6 +13,9 @@ global:
     maxConnections: "200"
   redis:
     host: redis
+  # ADR-0086: operatörün kurduğu ClickHouse'un Service'i (reservation-infra, ClickHouseInstallation).
+  clickhouse:
+    url: jdbc:clickhouse:http://clickhouse:8123
   kafka:
     bootstrapServers: kafka:9092
     registryUrl: http://registry:8080/apis/registry/v3
@@ -46,3 +49,7 @@ notification-service:
   replicaCount: 2
 saga-service:
   replicaCount: 2
+# Tek kopya (ADR-0086): sınanacak Quartz cluster'ı ya da kesinti testi yok; tüketici grubu tek üyeyle de aynı. kind'ın
+# belleği ClickHouse'a kalır.
+reporting-service:
+  replicaCount: 1

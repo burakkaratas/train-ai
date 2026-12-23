@@ -15,7 +15,7 @@ KUBERNETES_VERSION=1.36.4
 # kubeconform imajından: yerelde ve CI'da aynı sürüm. Windows'ta Go'nun DNS istemcisi bağdaştırıcıların bütün DNS
 # sunucularını dener; biri erişilemezse (burada Wi-Fi'ın ikinci sunucusu) şema indirilemiyordu. Docker'ın DNS'i host'unkini kullanır.
 KUBECONFORM_IMAGE=ghcr.io/yannh/kubeconform:v0.8.0@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e
-SERVICES=(api-gateway inventory-service booking-service payment-service notification-service saga-service)
+SERVICES=(api-gateway inventory-service booking-service payment-service notification-service saga-service reporting-service)
 OUT=build/k8s
 SCHEMA_CACHE=build/kubeconform-cache
 INFRA_FILES=(
@@ -28,6 +28,9 @@ INFRA_FILES=(
   --set-file otel.prometheusConfig=infra/lgtm/prometheus.yaml
   --set-file otel.prometheusRules=infra/lgtm/rules/reservation.yaml
   --set-file otel.grafanaDatasources=infra/lgtm/grafana-datasources.yaml
+  # ADR-0086: ClickHouse'un kullanıcıları ve sunucu ayarı (compose ve testlerle aynı dosyalar).
+  --set-file clickhouse.users=infra/clickhouse/users.xml
+  --set-file clickhouse.config=infra/clickhouse/config.xml
 )
 
 echo "==> Bağımlılıklar"

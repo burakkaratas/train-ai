@@ -9,6 +9,7 @@ redis: true
 env:
   SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
   SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
+  SERVICES_REPORTINGSERVICE_URL: http://reporting-service:8086
 # Dışarıya açılan tek servis: Gateway'in "api" dinleyicisi (8080) buraya gelir.
 route:
   enabled: true

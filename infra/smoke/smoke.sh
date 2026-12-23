@@ -5,7 +5,8 @@
 #   infra/smoke/smoke.sh
 #
 # Akış: token (Keycloak) -> kaynak ve etkinlik (sağlayıcı) -> adet tutması -> rezervasyon -> reddedilen ödeme ->
-# ödeme -> aynı anahtarla tekrar -> satış inventory'de -> e-postalar Mailpit'te -> ödemenin izi Tempo'da (ADR-0056).
+# ödeme -> aynı anahtarla tekrar -> satış inventory'de -> rapor ClickHouse'tan -> e-postalar Mailpit'te -> ödemenin izi
+# Tempo'da (ADR-0056).
 # Ödeme saga-service'in orkestrasyonuyla (ADR-0074, ADR-0076): istek 202 ve PAYING döner, sonuç rezervasyon sorgulanarak beklenir. Her adım durum kodunu ve
 # yanıttaki alanı denetler; ilk uyuşmazlıkta isteği, yanıtı yazar ve 1 ile çıkar. Gereken araçlar: bash, curl, jq.
 #
@@ -20,7 +21,7 @@
 # LOKI_URL boşsa log denetimi atlanır (kind: log toplayıcı yok).
 # Metrik: Prometheus (PROMETHEUS_URL) her servisin kaynağını görüyor mu (target_info, OTLP ile itilir; ADR-0062), ödeme
 # sayacı ve gateway'in istek histogramı var mı, etiket adlarında kimlik yok mu. PROMETHEUS_URL boşsa atlanır. Servis sayısı
-# METRIC_SERVICES (compose'da yedi: reporting-service dahil; kind'da reporting chart'ı gelene kadar altı, step-14.13).
+# METRIC_SERVICES (yedi: reporting-service dahil; compose'da ve kind'da, step-14.13).
 set -euo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8080}"
@@ -95,6 +96,9 @@ token() {
     "$TOKEN_URL" | jq -er .access_token
 }
 
+# Raporun penceresi (ADR-0081): rezervasyonun açılış anı betiğin başından sonra.
+REPORT_FROM="$(date -u -d '-5 minutes' +%Y-%m-%dT%H:%M:%SZ)"
+
 echo "Token'lar ($TOKEN_URL)"
 PROVIDER="$(token orhan)"
 CUSTOMER="$(token ayse)"
@@ -157,6 +161,21 @@ expect .paymentFailure null "önceki ret nedeni silindi"
 
 call GET "/api/v1/events/$EVENT_ID/sections/SAHA/availability" "$CUSTOMER" 200
 expect .available 8 "satış inventory'de (10 yerden 8'i boş)"
+
+# Rapor (ADR-0081, ADR-0082, ADR-0086): booking'in olayları Kafka'dan reporting-service'e, oradan ClickHouse'a; sağlayıcı
+# raporu gateway üzerinden okur. Satır onaylı haliyle gelene kadar beklenir: olay ayrı bir yoldan gelir, rapor önbellekte
+# 30 saniye kalır (ADR-0085; olaydan önce okunan boş sayfa o kadar daha döner). En çok 60 saniye.
+echo "Rapor (reporting-service, ClickHouse)"
+report_status=""
+for _ in $(seq 1 60); do
+  call GET "/api/v1/reports/bookings?from=$REPORT_FROM&to=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%M:%SZ)" "$PROVIDER" 200
+  report_status="$(jq -r --arg id "$BOOKING_ID" '[.items[] | select(.bookingId == $id) | .status] | first // ""' "$RESPONSE")"
+  [[ "$report_status" == CONFIRMED ]] && break
+  sleep 1
+done
+[[ "$report_status" == CONFIRMED ]] || fail "rezervasyon sağlayıcının raporunda onaylı değil (bulunan: '${report_status}')"
+expect "[.items[] | select(.bookingId == \"$BOOKING_ID\")] | first | .price.amount == 600 and .providerId == \"$PROVIDER_ID\"" true \
+  "rezervasyon sağlayıcının raporunda: onaylı, 600, kendi kimliğiyle"
 
 # Bildirim (ADR-0072): booking olayı Kafka'ya yazar, notification-service okuyup Mailpit'e gönderir. Konu ayse'nin
 # dilinde (belirteçteki locale, olayda taşınır). Mailpit'in arama API'si gövdede de arar: rezervasyon numarası yeter.

@@ -102,11 +102,17 @@ run "every_secret_is_write_only" {
 
   assert {
     condition = sort(keys(kubernetes_secret_v1.this)) == sort([
-      "api-gateway-secrets", "booking-service-secrets", "inventory-service-secrets", "keycloak-secrets",
+      "api-gateway-secrets", "booking-service-secrets", "clickhouse-secrets", "inventory-service-secrets", "keycloak-secrets",
       "notification-service-secrets", "payment-service-secrets", "postgres-secrets", "redis-secrets", "registry-secrets",
-      "saga-service-secrets",
+      "reporting-service-secrets", "saga-service-secrets",
     ])
-    error_message = "secrets.sh'nin yarattığı on Secret bekleniyor."
+    error_message = "secrets.sh'nin yarattığı on iki Secret bekleniyor."
+  }
+
+  assert {
+    # ADR-0086: operatörün ClickHouse parolası chart'ın değeri değil (Helm release'i state'e girer), write-only Secret.
+    condition     = kubernetes_secret_v1.clickhouse_operator.data_wo_revision == var.secrets_revision && yamldecode(helm_release.clickhouse_operator.values[0]).secret.create == false
+    error_message = "Operatörün parolası write-only Secret'tan gelmeli; chart Secret yaratmamalı."
   }
 
   assert {
@@ -114,6 +120,26 @@ run "every_secret_is_write_only" {
     # gerçek kurulumdan sonra ayrıca denetlenir (step-05.13).
     condition     = alltrue([for secret in kubernetes_secret_v1.this : secret.data_wo_revision == var.secrets_revision])
     error_message = "Sırlar data_wo ile ve secrets_revision sürümüyle yazılmalı."
+  }
+}
+
+run "clickhouse_uses_the_compose_files_and_waits_for_the_operator" {
+  command = plan
+
+  assert {
+    condition = (yamldecode(helm_release.infra.values[0]).clickhouse.users == file("${local.root}/infra/clickhouse/users.xml")
+    && yamldecode(helm_release.infra.values[0]).clickhouse.config == file("${local.root}/infra/clickhouse/config.xml"))
+    error_message = "ClickHouse'un kullanıcıları ve ayarı compose'un ve testlerin dosyalarından okunmalı."
+  }
+
+  assert {
+    condition     = contains(keys(kind_load.external), local.infra_values.clickhouse.image) && contains(keys(kind_load.external), "docker.io/altinity/clickhouse-operator:${helm_release.clickhouse_operator.version}")
+    error_message = "ClickHouse'un ve operatörün imajı kind'a yüklenmeli; operatörün imajı chart'ın sürümüyle aynı."
+  }
+
+  assert {
+    condition     = yamldecode(helm_release.clickhouse_operator.values[0]).watchNamespaces == ["reservation"]
+    error_message = "Operatör yalnızca reservation namespace'ini izlemeli."
   }
 }
 

@@ -218,7 +218,7 @@ Avro ile (step-08.2). Araştırma ve alternatifler:
 | step-14.10 | Denetim kaydı: müşteri dışı kullanıcıların değiştirici işlemleri, iş işlemiyle aynı transaction'da, yalnızca ekleme | Geri alınan işlem kayıt bırakmaz, reddedilen deneme `failure` |
 | step-14.11 | Backoffice arayüzü: `backoffice-service` (Vaadin, BFF, token relay) | Rol bazlı görünürlük |
 | step-14.12 | ADMIN panoları Grafana'da | Pano smoke testi |
-| step-14.13 | ClickHouse ve raporlama Kubernetes'te (operatör, chart, Terraform) | `helm lint`, kubeconform, Trivy, kind |
+| step-14.13 | ClickHouse ve raporlama Kubernetes'te (#36, ADR-0086): Altinity clickhouse-operator 0.28 Terraform'la (yalnızca `reservation`'ı izler, parolası write-only Secret'ta), ClickHouseInstallation altyapı chart'ında (compose'un users.xml ve config.xml'i, `default` silinir, uid 101), reporting-service chart'ı umbrella'da, Terraform ClickHouse'u bekler; smoke raporu gateway üzerinden okur; backoffice chart'ı step-14.11'de | check-charts.sh (kubeconform 131 kaynak, CHI şemasıyla), `terraform test` 8/8, yerel kind'da CHI `Completed` ve rapor 200, CI'da kind apply, smoke, kesinti, destroy; kır ve gör 8/8 |
 | step-14.14 | Uçtan uca tazelik ve rapor yük testi | E2E, Gatling eşiği |
 
 ## step-15: Üyelik

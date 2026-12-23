@@ -63,7 +63,7 @@ Test kullanıcıları compose'dakiyle aynı: `orhan` (PROVIDER) ve `ayse` (CUSTO
 
 ### Bellek
 
-Test ortamı (beş servis ikişer kopya, PostgreSQL, Redis, Keycloak, Envoy) açıkken üç düğüm birlikte yaklaşık
+Test ortamı (altı servis ikişer kopya, reporting-service, PostgreSQL, Redis, Keycloak, Kafka, ClickHouse, Envoy) açıkken üç düğüm birlikte yaklaşık
 **7 GiB** kullanır. Docker'a (Windows'ta WSL 2 sanal makinesine) en az 10 GiB verilmiş olmalı:
 
 ```bash
@@ -161,6 +161,9 @@ Portlar yalnızca `127.0.0.1`'de açılır: ağdaki başka bir makine erişemez.
 | `envoy-gateway-system` | Envoy Gateway denetleyicisi, Envoy proxy | 1 + 1 | Envoy Gateway chart'ı ve `infra/helm/reservation-kind-gateway` |
 | `reservation` | `api-gateway` (8080) | 2 | `infra/helm/reservation` |
 | `reservation` | `inventory-service` (8081), `booking-service` (8082), `payment-service` (8083), `notification-service` (8084), `saga-service` (8085) | 2'şer | `infra/helm/reservation` |
+| `reservation` | `reporting-service` (8086) | 1 | `infra/helm/reservation` |
+| `reservation` | `chi-reservation-reporting-0-0-0` (ClickHouse, Service `clickhouse:8123`; ADR-0086) | 1 | `infra/helm/reservation-infra` (ClickHouseInstallation), pod'u operatör kurar |
+| `clickhouse-operator` | Altinity clickhouse-operator 0.28 (yalnızca `reservation`'ı izler) | 1 | Altinity'nin chart'ı, `infra/terraform/kind/releases.tf` |
 | `reservation` | `postgres-0`, `keycloak-db-0` (StatefulSet), `redis`, `keycloak`, `otel-collector`, `lgtm` (izler, ADR-0056) | 1'er | `infra/helm/reservation-infra` |
 
 Aynı servisin iki kopyası iki ayrı işçi düğümüne yerleşir (`topologySpreadConstraints`):
@@ -193,6 +196,16 @@ anahtar ve token adreslerini ondan türetir.
 PostgreSQL'in ve Keycloak veritabanının diskleri (PVC) kind'ın `local-path` sağlayıcısıyla işçi düğümü container'ının
 içindeki bir klasörde. `terraform destroy` cluster'la birlikte veriyi de siler; compose'un volume'leri etkilenmez. Her yeni
 cluster boş veritabanıyla açılır, şemayı Flyway kurar, realm'i Keycloak içe aktarır.
+
+ClickHouse'un diski yok (`emptyDir`, ADR-0086): pod yenilenince okuma modeli boşalır, reporting-service göçleri yeniden
+koşar ve tablolar yeni olaylarla dolar (Kafka'nın kalıcılığı da yok). Kullanıcılar ve ayar compose'un dosyaları
+(`infra/clickhouse/users.xml`, `config.xml`):
+
+```bash
+kubectl get chi -n reservation                                   # durum: Completed
+kubectl exec -n reservation chi-reservation-reporting-0-0-0 -- \
+  clickhouse-client --user admin --password admin -q "SELECT name FROM system.users"
+```
 
 ### İmajlar
 
@@ -489,8 +502,8 @@ infra/helm/reservation-lib/        library chart: şablonlar, tek başına kurul
   templates/_configmap.tpl         profil, Keycloak adresleri, veritabanı ve Redis adresi, env
   templates/_helpers.tpl           ad, etiketler, imaj, varsayılan kaynaklar
 <servis>/helm/                     servisin chart'ı: lib'e bağımlı, yalnızca servise özgü değerler
-infra/helm/reservation/            umbrella: beş servis chart'ı, ortam başına values
-infra/helm/reservation-infra/      PostgreSQL, Redis, Keycloak, Collector, LGTM (yalnızca dev ve test)
+infra/helm/reservation/            umbrella: yedi servis chart'ı, ortam başına values
+infra/helm/reservation-infra/      PostgreSQL, Redis, Keycloak, Kafka, ClickHouse (CHI), Collector, LGTM (yalnızca dev ve test)
 infra/helm/reservation-kind-gateway/  GatewayClass, EnvoyProxy, Gateway (yalnızca kind)
 infra/terraform/kind/              cluster'ı ve bu chart'ları kuran Terraform kodu
 ```

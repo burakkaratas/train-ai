@@ -22,6 +22,9 @@ global:
     maxConnections: ""
   redis:
     host: ""
+  # Okuma modeli (ADR-0079, ADR-0086): ClickHouse'un HTTP adresi, JDBC v2 biçiminde (jdbc:clickhouse:http://...).
+  clickhouse:
+    url: ""
   # İzler (ADR-0056): Collector'ın adresi ve örnekleme oranı (0.0-1.0). Boşsa iz dışarı gitmez, oran profilden.
   tracing:
     endpoint: ""

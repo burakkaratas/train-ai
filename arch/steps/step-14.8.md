@@ -3,7 +3,7 @@
 **Konu:** raporlar Redis'te kısa süre saklanır (anahtarda kapsam); okuma modelinin sorguları süreli ve devreli,
 ClickHouse donunca istek beklemez. Salt okur profile bellek sınırı.
 **ADR:** [ADR-0085](../adr/0085-rapor-onbellegi-ve-sorgu-sinirlari.md). **Issue:** #31. **Önceki:**
-[step-14.7](step-14.7.md). **Sonraki:** step-14.9.
+[step-14.7](step-14.7.md). **Sonraki:** [step-14.13](step-14.13.md).
 
 ## Bu adımda ne yaptık?
 

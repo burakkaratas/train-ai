@@ -26,6 +26,11 @@ data:
   SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: {{ . | quote }}
   {{- end }}
   {{- end }}
+  {{- if .Values.clickhouse }}
+  # Okuma modeli (ADR-0079, ADR-0086): ClickHouse'un HTTP adresi (JDBC v2). Kullanıcı adları platformun varsayılanı,
+  # parolalar Secret'tan.
+  RESERVATION_CLICKHOUSE_URL: {{ required "global.clickhouse.url gerekli" ($global.clickhouse | default dict).url | quote }}
+  {{- end }}
   {{- if .Values.redis }}
   SPRING_DATA_REDIS_HOST: {{ required "global.redis.host gerekli" ($global.redis | default dict).host | quote }}
   {{- end }}

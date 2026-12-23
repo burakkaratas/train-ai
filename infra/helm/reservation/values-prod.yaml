@@ -13,6 +13,9 @@ global:
     maxConnections: "200"
   redis:
     host: redis.reservation.example
+  # ADR-0086: TLS'li HTTPS portu (8443); AWS'de aynı operatörle EKS'te ya da yönetilen ClickHouse.
+  clickhouse:
+    url: jdbc:clickhouse:https://clickhouse.reservation.example:8443
   # Örnek adresler (ADR-0072; AWS'de MSK ve kayıt servisi, step-05.13 Terraform). Posta gerçek SMTP sunucusundan.
   kafka:
     bootstrapServers: kafka.reservation.example:9092
@@ -42,4 +45,6 @@ payment-service:
 notification-service:
   replicaCount: 2
 saga-service:
+  replicaCount: 2
+reporting-service:
   replicaCount: 2

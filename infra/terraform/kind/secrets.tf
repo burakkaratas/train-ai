@@ -7,6 +7,13 @@
 # Servisin Secret'ı (<servis>-secrets) /run/secrets'a dosya olarak bağlanır: anahtar ayarın adı (ADR-0045).
 locals {
   db_services = ["inventory", "booking", "payment", "notification", "saga"]
+  clickhouse_passwords = [
+    "CLICKHOUSE_ADMIN_PASSWORD",
+    "REPORTING_OWNER_CLICKHOUSE_PASSWORD",
+    "REPORTING_INGEST_CLICKHOUSE_PASSWORD",
+    "REPORTING_RO_CLICKHOUSE_PASSWORD",
+    "GRAFANA_RO_CLICKHOUSE_PASSWORD",
+  ]
 
   env_path = coalesce(var.env_file, "${local.root}/infra/.env")
   # ANAHTAR=değer satırları; yorum ve boş satır eşleşmez.
@@ -23,6 +30,15 @@ locals {
       API_GATEWAY_CLIENT_SECRET = "api-gateway"
       GATEWAY_REDIS_PASSWORD    = "gateway"
       REGISTRY_DB_PASSWORD      = "registry"
+      # Okuma modeli (ADR-0079, ADR-0086): ClickHouse'un kullanıcıları, reporting'in Redis kullanıcısı (ADR-0085) ve
+      # operatörün ClickHouse kullanıcısı.
+      CLICKHOUSE_ADMIN_PASSWORD            = "admin"
+      REPORTING_OWNER_CLICKHOUSE_PASSWORD  = "reporting_owner"
+      REPORTING_INGEST_CLICKHOUSE_PASSWORD = "reporting_ingest"
+      REPORTING_RO_CLICKHOUSE_PASSWORD     = "reporting_ro"
+      GRAFANA_RO_CLICKHOUSE_PASSWORD       = "grafana_ro"
+      REPORTING_REDIS_PASSWORD             = "reporting"
+      CLICKHOUSE_OPERATOR_PASSWORD         = "clickhouse_operator"
     },
     merge([for service in local.db_services : {
       "${upper(service)}_DB_PASSWORD"       = service
@@ -45,7 +61,11 @@ locals {
       )
       # Gateway'in Redis kullanıcısı (ADR-0077): istek sınırının sayaçları; veritabanı yok, db_services'te değil.
       "redis-secrets" = merge(
-        { REDIS_ADMIN_PASSWORD = local.value.REDIS_ADMIN_PASSWORD, GATEWAY_REDIS_PASSWORD = local.value.GATEWAY_REDIS_PASSWORD },
+        {
+          REDIS_ADMIN_PASSWORD     = local.value.REDIS_ADMIN_PASSWORD
+          GATEWAY_REDIS_PASSWORD   = local.value.GATEWAY_REDIS_PASSWORD
+          REPORTING_REDIS_PASSWORD = local.value.REPORTING_REDIS_PASSWORD
+        },
         { for service in local.db_services : "${upper(service)}_REDIS_PASSWORD" => local.value["${upper(service)}_REDIS_PASSWORD"] },
       )
       "keycloak-secrets" = {
@@ -55,6 +75,16 @@ locals {
       # Şema kayıt servisi (ADR-0072): PostgreSQL'deki "registry" rolünün parolası.
       "registry-secrets" = {
         APICURIO_DATASOURCE_PASSWORD = local.value.REGISTRY_DB_PASSWORD
+      }
+      # ClickHouse (ADR-0086): users.xml parolaları ortamdan okur (from_env).
+      "clickhouse-secrets" = { for name in local.clickhouse_passwords : name => local.value[name] }
+      # reporting-service: veritabanı yok (PostgreSQL), servis istemcisi yok (yalnızca token doğrular). ClickHouse'un üç
+      # kullanıcısı ve Redis.
+      "reporting-service-secrets" = {
+        "reservation.clickhouse.owner.password"  = local.value.REPORTING_OWNER_CLICKHOUSE_PASSWORD
+        "reservation.clickhouse.reader.password" = local.value.REPORTING_RO_CLICKHOUSE_PASSWORD
+        "reservation.clickhouse.ingest.password" = local.value.REPORTING_INGEST_CLICKHOUSE_PASSWORD
+        "spring.data.redis.password"             = local.value.REPORTING_REDIS_PASSWORD
       }
       "api-gateway-secrets" = {
         "spring.security.oauth2.client.registration.reservation-service.client-secret" = local.value.API_GATEWAY_CLIENT_SECRET
@@ -78,6 +108,30 @@ resource "kubernetes_namespace_v1" "reservation" {
       "app.kubernetes.io/part-of" = "reservation"
     }
   }
+}
+
+# Operatörün namespace'i ve ClickHouse'a bağlandığı kullanıcı (ADR-0086): chart'ın değeri olsa parola Helm'in
+# release'ine (state) girerdi. Operatör kullanıcıyı her ClickHouse'a kendisi yazar (users.d, yalnızca kendi pod adresi).
+resource "kubernetes_namespace_v1" "clickhouse_operator" {
+  metadata {
+    name = "clickhouse-operator"
+    labels = {
+      "app.kubernetes.io/part-of" = "reservation"
+    }
+  }
+}
+
+resource "kubernetes_secret_v1" "clickhouse_operator" {
+  metadata {
+    name      = "clickhouse-operator"
+    namespace = kubernetes_namespace_v1.clickhouse_operator.metadata[0].name
+  }
+
+  data_wo = sensitive({
+    username = "clickhouse_operator"
+    password = local.value.CLICKHOUSE_OPERATOR_PASSWORD
+  })
+  data_wo_revision = var.secrets_revision
 }
 
 resource "kubernetes_secret_v1" "this" {

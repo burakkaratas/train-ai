@@ -1,6 +1,6 @@
 # Yerel ve CI altyapısı (ADR-0050): servislerin PostgreSQL'i, Redis'i, Keycloak ve onun veritabanı; olaylar için Kafka,
-# şema kayıt servisi ve sahte SMTP sunucusu (ADR-0072). Yalnızca dev ve
-# test içindir; prod'da bunlar harici (yönetilen) servislerdir ve bu chart kurulmaz.
+# şema kayıt servisi ve sahte SMTP sunucusu (ADR-0072); okuma modeli için ClickHouse (ADR-0086: ClickHouseInstallation,
+# Altinity operatörü ayrı kurulur, infra/terraform/kind). Yalnızca dev ve test içindir; prod'da bunlar harici (yönetilen) servislerdir ve bu chart kurulmaz.
 #
 # Hazırlık betikleri compose'unkilerin aynısı, chart'ta kopyası yok: kurulumda --set-file ile okunur.
 #
@@ -12,9 +12,11 @@
 #     --set-file otel.grafanaDatasources=infra/lgtm/grafana-datasources.yaml \
 #     --set-file postgres.initScript=infra/postgres/init/10-service-schemas.sh \
 #     --set-file redis.startScript=infra/redis/start.sh \
-#     --set-file keycloak.realm=infra/keycloak/reservation-realm.json --wait
+#     --set-file keycloak.realm=infra/keycloak/reservation-realm.json \
+#     --set-file clickhouse.users=infra/clickhouse/users.xml \
+#     --set-file clickhouse.config=infra/clickhouse/config.xml --wait
 #
-# Parolalar Secret'larda (postgres-secrets, redis-secrets, keycloak-secrets, registry-secrets); chart onları yaratmaz, yalnızca adlarını
+# Parolalar Secret'larda (postgres-secrets, redis-secrets, keycloak-secrets, registry-secrets, clickhouse-secrets); chart onları yaratmaz, yalnızca adlarını
 # bilir. Terraform compose'un yerel varsayılanlarıyla yaratır (infra/terraform/kind/secrets.tf).
 apiVersion: v2
 name: reservation-infra

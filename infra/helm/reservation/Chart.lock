@@ -17,5 +17,8 @@ dependencies:
 - name: saga-service
   repository: file://../../../saga-service/helm
   version: 0.1.0
-digest: sha256:1089ec1c2f2f2797b1a7796dd6cd263b62a863ae9520a0ac96e294dfd61f1072
-generated: "2026-12-22T21:18:31.5848508+03:00"
+- name: reporting-service
+  repository: file://../../../reporting-service/helm
+  version: 0.1.0
+digest: sha256:0b8e0568d51d2f2500d0755a1f7bcc1ad7232509871c6e41edf80bf45b11a014
+generated: "2026-12-23T21:56:39.4734674+03:00"

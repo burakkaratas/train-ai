@@ -485,7 +485,7 @@ jobs:
       - name: terraform test
         run: terraform test -no-color
 
-  # Beş imaj kind cluster'ında (ADR-0050, ADR-0054): yereldeki komutun aynısı (terraform apply), test ortamı, her
+  # Yedi servisin imajı kind cluster'ında (ADR-0050, ADR-0054): yereldeki komutun aynısı (terraform apply), test ortamı, her
   # servisten iki kopya; smoke testi Gateway API üzerinden. State ve cluster işin makinesinde kalır ve onunla silinir:
   # artifact'e ya da depoya konmaz (kubeconfig ve istemci anahtarı içerir). İş iptal edilirse makine de gider; yarım
   # kalan bir state başka bir işi etkilemez, bu yüzden PR'da iptal serbest.
@@ -553,10 +553,10 @@ jobs:
       # e-posta denetimleri için port-forward (ADR-0056, ADR-0062, ADR-0063, ADR-0072).
       - name: Smoke test
         # kind'da log toplayıcı yok (Collector DaemonSet'i step-05.10'un values'una, ADR-0059): Loki denetimi atlanır.
-        # reporting-service'in chart'ı step-14.13'te: kind'da metrik gönderen altı servis.
+        # reporting-service kind'da da (step-14.13, ADR-0086): metrik gönderen yedi servis.
         env:
           LOKI_URL: ""
-          METRIC_SERVICES: "6"
+          METRIC_SERVICES: "7"
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &

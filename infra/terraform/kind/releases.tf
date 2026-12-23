@@ -1,4 +1,5 @@
-# Helm release'leri (ADR-0050): Envoy Gateway, kind'ın Gateway'i, altyapı (PostgreSQL, Redis, Keycloak), beş servis.
+# Helm release'leri (ADR-0050): Envoy Gateway, kind'ın Gateway'i, ClickHouse'un operatörü (ADR-0086), altyapı (PostgreSQL,
+# Redis, Keycloak, Kafka, ClickHouse ve gözlem), yedi servis.
 locals {
   root = abspath("${path.module}/../../..")
   helm = "${local.root}/infra/helm"
@@ -46,6 +47,30 @@ resource "terraform_data" "gateway_programmed" {
   }
 }
 
+# ClickHouse'un operatörü (ADR-0086): Altinity clickhouse-operator. Yalnızca reservation namespace'ini izler; oradaki
+# ClickHouseInstallation'dan (reservation-infra) pod'u, StatefulSet'i ve Service'leri kurar. CRD'leri Helm ilk kurulumda
+# chart'ın crds/ klasöründen yükler; yükseltmedeki CRD işi (crdHook, kubectl imajıyla bir Job) kapalı: kind her seferinde
+# baştan kurulur. Operatörün metrik yan konteyneri kapalı: metrikler OTLP'den (ADR-0062), Prometheus scrape etmez.
+# Operatörün ClickHouse'a bağlandığı kullanıcının parolası chart'ın değeri değil, aşağıdaki Secret (secrets.tf).
+resource "helm_release" "clickhouse_operator" {
+  name       = "clickhouse-operator"
+  repository = "https://helm.altinity.com"
+  chart      = "altinity-clickhouse-operator"
+  version    = local.clickhouse_operator_version
+  namespace  = kubernetes_namespace_v1.clickhouse_operator.metadata[0].name
+  timeout    = 300
+
+  values = [yamlencode({
+    fullnameOverride = "clickhouse-operator"
+    watchNamespaces  = [kubernetes_namespace_v1.reservation.metadata[0].name]
+    crdHook          = { enabled = false }
+    metrics          = { enabled = false }
+    secret           = { create = false }
+  })]
+
+  depends_on = [kubernetes_secret_v1.clickhouse_operator, kind_load.external]
+}
+
 resource "helm_release" "infra" {
   name      = "reservation-infra"
   chart     = "${local.helm}/reservation-infra"
@@ -57,6 +82,11 @@ resource "helm_release" "infra" {
     postgres = { initScript = file("${local.root}/infra/postgres/init/10-service-schemas.sh") }
     redis    = { startScript = file("${local.root}/infra/redis/start.sh") }
     keycloak = { realm = file("${local.root}/infra/keycloak/reservation-realm.json") }
+    # ADR-0086: compose'un ve testlerin aynı dosyaları.
+    clickhouse = {
+      users  = file("${local.root}/infra/clickhouse/users.xml")
+      config = file("${local.root}/infra/clickhouse/config.xml")
+    }
     otel = {
       collectorConfig    = file("${local.root}/infra/otel/collector.yaml")
       lokiConfig         = file("${local.root}/infra/lgtm/loki-config.yaml")
@@ -69,7 +99,18 @@ resource "helm_release" "infra" {
 
   # Keycloak'ın HTTPRoute'u Gateway API'nin CRD'sine bağlı: Envoy Gateway ve Gateway önce. Terraform'da sıra
   # dosyadaki sıra değil; bağımlılık yazılmazsa iki release aynı anda başlar ("no matches for kind HTTPRoute").
-  depends_on = [kubernetes_secret_v1.this, kind_load.external, terraform_data.gateway_programmed]
+  # ClickHouseInstallation operatörün CRD'sine bağlı: operatör önce.
+  depends_on = [kubernetes_secret_v1.this, kind_load.external, terraform_data.gateway_programmed, helm_release.clickhouse_operator]
+}
+
+# Helm ClickHouseInstallation'ı yazar, sunucunun açılmasını beklemez: operatör kurulumu bitirip durumu Completed yazana
+# kadar (pod hazır, ayarlar yerinde). reporting-service açılışta göçleri koşar; ClickHouse yoksa açılamaz.
+resource "terraform_data" "clickhouse_ready" {
+  triggers_replace = helm_release.infra.metadata.revision
+
+  provisioner "local-exec" {
+    command = "kubectl --context ${kind_cluster.this.context_name} wait --for=jsonpath={.status.status}=Completed clickhouseinstallation/reservation -n reservation --timeout=300s"
+  }
 }
 
 # Chart bağımlılıkları (charts/*.tgz) Terraform'dan önce paketlenir: infra/helm/build-dependencies.sh. Helm sağlayıcısı
@@ -97,5 +138,6 @@ resource "helm_release" "services" {
     kind_load.service,
     helm_release.infra,
     terraform_data.gateway_programmed,
+    terraform_data.clickhouse_ready,
   ]
 }

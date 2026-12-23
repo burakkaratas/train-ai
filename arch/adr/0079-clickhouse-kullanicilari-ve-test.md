@@ -168,3 +168,7 @@ testler aynı dosyayı kullanır.
 **Güncelleme (step-14.8, [ADR-0085](0085-rapor-onbellegi-ve-sorgu-sinirlari.md)):** salt okur profile bellek sınırı (`max_memory_usage` 1 GB). Okuyucunun havuzu
 sorgu süresiyle (`reservation.clickhouse.reader.query-timeout`, 15 s) sınırlı; sunucunun `max_execution_time`'ı
 (10 s) yavaş sorguyu keser, havuzun süresi donmuş sunucuyu.
+
+**Güncelleme (step-14.13, [ADR-0086](0086-clickhouse-ve-raporlama-kubernetes.md)):** kind'da da aynı dosya: Altinity
+operatörünün ClickHouseInstallation'ı users.xml'i `users.d/reservation.xml` olarak bağlar. Operatör kendi
+`default` kuralını yazar; users.xml'deki silme onu da kaldırır (silme olmadan parolasız `default` açık kalıyordu).

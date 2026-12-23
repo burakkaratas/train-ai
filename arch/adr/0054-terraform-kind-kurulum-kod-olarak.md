@@ -369,3 +369,8 @@ Ayrıntılar ve süreler step-05.13'ün belgesinde (`arch/steps/step-05.13.md`).
 * İlgili: ADR-0049 (imaj, Trivy, smoke), ADR-0050 (Kubernetes, Helm, kind), ADR-0021 (Dependabot), ADR-0020 (Actions
   SHA'ları).
 * İş: #22.
+
+**Güncelleme (2026-12-23, [ADR-0086](0086-clickhouse-ve-raporlama-kubernetes.md)):** Terraform ClickHouse'un operatörünü
+kurar (`helm_release.clickhouse_operator`, kendi namespace'i) ve altyapıdan sonra ClickHouseInstallation'ı bekler
+(`kubectl wait`, `Completed`). Operatörün parolası chart'ın değeri yerine write-only Secret'ta: Helm release'inin
+değerleri state'e girer. Secret'lar on ikiye çıktı (`clickhouse-secrets`, `reporting-service-secrets`).

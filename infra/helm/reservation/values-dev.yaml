@@ -11,6 +11,9 @@ global:
     maxConnections: "200"
   redis:
     host: redis
+  # ADR-0086: operatörün kurduğu ClickHouse'un Service'i (reservation-infra, ClickHouseInstallation).
+  clickhouse:
+    url: jdbc:clickhouse:http://clickhouse:8123
   kafka:
     bootstrapServers: kafka:9092
     registryUrl: http://registry:8080/apis/registry/v3

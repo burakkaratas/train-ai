@@ -1,0 +1,73 @@
+{{- /*
+Okuma modeli (ADR-0079, ADR-0086): tek ClickHouse, Altinity clickhouse-operator'ın ClickHouseInstallation kaynağıyla.
+Operatör ayrı bir release (infra/terraform/kind, clickhouse-operator namespace'i), yalnızca bu namespace'i izler; pod'u,
+StatefulSet'i ve Service'leri o kurar. Kullanıcılar, profiller, kotalar ve sunucu ayarı compose'un ve testlerin aynı
+dosyalarından (infra/clickhouse/users.xml ve config.xml, --set-file): operatör onları users.d/ ve config.d/'ye koyar.
+users.xml default kullanıcısını siler; operatörün kendi kullanıcısı (clickhouse_operator) yalnızca operatörün pod
+adresinden bağlanır. Parolalar ortamdan (from_env), clickhouse-secrets'tan. Kalıcılık yok (emptyDir), compose ile aynı:
+okuma modeli olaylardan yeniden kurulur. Servis adı compose'daki gibi "clickhouse" (HTTP 8123).
+*/ -}}
+{{- if .Values.clickhouse.enabled }}
+apiVersion: clickhouse.altinity.com/v1
+kind: ClickHouseInstallation
+metadata:
+  name: reservation
+  labels:
+    {{- include "infra.labels" (dict "name" "clickhouse" "root" .) | nindent 4 }}
+spec:
+  defaults:
+    templates:
+      podTemplate: clickhouse
+      serviceTemplate: clickhouse
+  configuration:
+    files:
+      users.d/reservation.xml: |
+        {{- required "clickhouse.users gerekli (--set-file clickhouse.users=infra/clickhouse/users.xml)" .Values.clickhouse.users | nindent 8 }}
+      config.d/reservation.xml: |
+        {{- required "clickhouse.config gerekli (--set-file clickhouse.config=infra/clickhouse/config.xml)" .Values.clickhouse.config | nindent 8 }}
+    clusters:
+      - name: reporting
+        layout:
+          shardsCount: 1
+          replicasCount: 1
+  templates:
+    podTemplates:
+      - name: clickhouse
+        spec:
+          securityContext:
+            {{- include "infra.podSecurity" (dict "uid" 101) | nindent 12 }}
+          containers:
+            - name: clickhouse
+              image: {{ .Values.clickhouse.image }}
+              env:
+                {{- range list "CLICKHOUSE_ADMIN_PASSWORD" "REPORTING_OWNER_CLICKHOUSE_PASSWORD" "REPORTING_INGEST_CLICKHOUSE_PASSWORD" "REPORTING_RO_CLICKHOUSE_PASSWORD" "GRAFANA_RO_CLICKHOUSE_PASSWORD" }}
+                - name: {{ . }}
+                  valueFrom:
+                    secretKeyRef:
+                      name: clickhouse-secrets
+                      key: {{ . }}
+                {{- end }}
+              securityContext:
+                {{- include "infra.containerSecurity" (dict "readOnly" false) | nindent 16 }}
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: {{ .Values.clickhouse.memory }}
+                limits:
+                  memory: {{ .Values.clickhouse.memory }}
+              volumeMounts:
+                - name: data
+                  mountPath: /var/lib/clickhouse
+          volumes:
+            - name: data
+              emptyDir:
+                sizeLimit: 2Gi
+    serviceTemplates:
+      - name: clickhouse
+        generateName: clickhouse
+        spec:
+          type: ClusterIP
+          ports:
+            - name: http
+              port: 8123
+{{- end }}

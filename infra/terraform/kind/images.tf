@@ -1,9 +1,11 @@
 # İmajlar host'tan cluster'a yüklenir (kind_load): düğümler dış kayıtlara gitmez, yavaş bir ağda Helm'in beklemesi
 # indirmeye takılmaz.
 locals {
-  services = toset(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service", "saga-service"])
+  services = toset(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service", "saga-service", "reporting-service"])
 
   envoy_gateway_version = "v1.10.1"
+  # ClickHouse'un operatörü (ADR-0086): chart'ın ve imajın sürümü aynı (appVersion).
+  clickhouse_operator_version = "0.28.0"
 
   # Altyapı imajları chart'ın kendi değerlerinden: sürüm tek yerde (infra/helm/reservation-infra/values.yaml).
   infra_values = yamldecode(file("${local.helm}/reservation-infra/values.yaml"))
@@ -12,8 +14,9 @@ locals {
       "docker.io/envoyproxy/gateway:${local.envoy_gateway_version}",
       # Envoy Gateway'in yönettiği proxy imajı: docker run envoyproxy/gateway:<sürüm> version
       "docker.io/envoyproxy/envoy:distroless-v1.40.2",
+      "docker.io/altinity/clickhouse-operator:${local.clickhouse_operator_version}",
     ],
-    [for component in ["postgres", "redis", "keycloak", "keycloakDb", "kafka", "registry", "mailpit"] : local.infra_values[component].image],
+    [for component in ["postgres", "redis", "keycloak", "keycloakDb", "kafka", "registry", "mailpit", "clickhouse"] : local.infra_values[component].image],
     [local.infra_values.otel.collectorImage, local.infra_values.otel.lgtmImage],
   ))
 

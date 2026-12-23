@@ -17,6 +17,15 @@ redis:
   maxmemory: 256mb
   # --set-file ile: infra/redis/start.sh
   startScript: ""
+# Okuma modeli (ADR-0079, ADR-0086): ClickHouseInstallation; operatör ayrı release (infra/terraform/kind). Kullanıcılar ve
+# sunucu ayarı --set-file ile: infra/clickhouse/users.xml, infra/clickhouse/config.xml.
+clickhouse:
+  enabled: true
+  image: clickhouse/clickhouse-server:26.8.73.10-alpine
+  # Sunucu belleğin %90'ını kullanır (max_server_memory_usage_to_ram_ratio); salt okurun sorgusu en çok 1 GB (ADR-0085).
+  memory: 1Gi
+  users: ""
+  config: ""
 # Olaylar (ADR-0072): Kafka, şema kayıt servisi ve sahte SMTP sunucusu.
 kafka:
   image: apache/kafka:4.4.0

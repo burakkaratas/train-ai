@@ -256,3 +256,6 @@ ConfigMap yerine Secret'ta. Açık kalan: rollout'tan hemen sonra ısınmamış 
   emptyDir), Apicurio Registry ve Mailpit geldi; servislerin chart'ı `kafka: true` ve `mail: true` ile
   `SPRING_KAFKA_BOOTSTRAP_SERVERS`, `SPRING_KAFKA_PROPERTIES_APICURIO_REGISTRY_URL`, `SPRING_MAIL_HOST/PORT`'u
   `global.kafka.*` ve `global.mail.*`'dan yazar. Terraform'da `registry-secrets` (dokuz Secret) ve imaj listesinde üç imaj.
+* **Güncelleme (2026-12-23, [ADR-0086](0086-clickhouse-ve-raporlama-kubernetes.md)):** umbrella'da yedinci servis
+  (reporting-service, test'te tek kopya); library chart'a `clickhouse: true` (`RESERVATION_CLICKHOUSE_URL`,
+  `global.clickhouse.url`). `reservation-infra`'ya ClickHouseInstallation (Altinity operatörü, ayrı release).
