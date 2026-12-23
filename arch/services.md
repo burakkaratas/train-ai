@@ -10,7 +10,7 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "slot" in
 
 | Servis | Bounded context | Alt alan türü | Sorumluluk | Sahip olduğu veri | Port |
 |---|---|---|---|---|---|
-| **api-gateway** | Edge | - | Tek giriş noktası, routing, rate limit, traceId üretimi | - | 8080 |
+| **api-gateway** | Edge | - | Tek giriş noktası, routing, rate limit, servis başına devre kesici, traceId üretimi | Redis: hız sınırının sayaçları | 8080 |
 | **inventory-service** | Etkinlik kataloğu | Destekleyici | Etkinlik, salon ve slot bilgisi, slot durumu ve geçici tutma (hold) | `event_db`: etkinlik, salon, slot. Redis: hold kayıtları | 8081 |
 | **booking-service** | Rezervasyon | **Çekirdek** | Rezervasyon yaşam döngüsü | `booking_db`: rezervasyon, outbox | 8082 |
 | **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
@@ -60,6 +60,10 @@ flowchart LR
   olaylarını okumaz. Saga'nın durumu (adım, sürüm, son tarih) saga-service'in veritabanında, cevap gelmeyen komut
   süre dolunca aynı anahtarla yeniden gönderilir. step-09'un koreografisi ([ADR-0074](adr/0074-saga-koreografi.md))
   bunun yerini verdi; booking'in ödeme ve satış HTTP çağrıları kalktı.
+- **Gateway (step-12, [ADR-0077](adr/0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** her API isteği çağıran
+  başına sayılır (dakikada 600; aşan 429 + `Retry-After`, Redis yoksa geçer) ve servisin devresinden geçer (açıkken
+  503 `PLT-API-0004`). Süre önündeki Envoy'da (12 s, belge 5 s), gateway'in okuma süresi 10 s. `X-Forwarded-*` servise
+  yalnızca iç ağdan güvenilerek taşınır: `Location` istemcinin adresini gösterir.
 - **Transactional Outbox (step-10, [ADR-0075](adr/0075-transactional-outbox.md)):** kesikli ve kalın çizgilerin her biri
   yayıncının `outbox_event` tablosundan çıkar: olay ya da komut durumla aynı işlemde yazılır, platformun yayınlayıcısı
   commit'ten sonra gönderir. Broker kapalıyken servis çalışmaya devam eder, kayıtlar bekler.

@@ -301,3 +301,8 @@ token'sız 401; bozuk imza `Invalid signature`; master realm token'ı `no matchi
   * [NIST SP 800-207: Zero Trust Architecture](https://csrc.nist.gov/pubs/sp/800/207/final)
   * [Curity: The Phantom Token Approach](https://curity.io/resources/learn/phantom-token-pattern/)
   * [Istio: RequestAuthentication](https://istio.io/latest/docs/reference/config/security/request_authentication/)
+
+**Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** "Bilinen sorun: gateway arkasında `Location` başlığı" çözüldü. Gateway
+`X-Forwarded-*`'ı yalnızca iç ağdan gelen istekte taşır (`trusted-proxies`; proto, host ve port eklenmez, yazılır),
+servisler `server.request.header.forwarded.strategy=web-server` ile başlıklara yalnızca iç ağdan güvenir. `Location`
+istemcinin gördüğü adresi gösterir (`ForwardedHeadersIT`, `ProxyHeadersIT`). Hız sınırı ve devre kesici de geldi.

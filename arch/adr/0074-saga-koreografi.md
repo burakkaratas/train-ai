@@ -380,3 +380,4 @@ sırası (iade, sonra `FAILED`) geçerli kalır.
   testi), ADR-0052 (bölünmüş tablo), ADR-0069 (yeniden deneme), ADR-0072 (Kafka ve Avro). Issue #11. Yeniden
   değerlendirme: step-10 (outbox, kayıp olay penceresi), step-11 (orkestrasyonla karşılaştırma; payment'ın HTTP ucu),
   grup başına DLT ihtiyacı.
+* **Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** `Location` gateway arkasında istemcinin gördüğü adresi taşır.

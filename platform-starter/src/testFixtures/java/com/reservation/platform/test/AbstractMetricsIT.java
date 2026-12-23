@@ -112,13 +112,19 @@ public abstract class AbstractMetricsIT {
     /**
      * Veritabanı olan serviste havuz (HikariCP) ve sorgu süresi (JDBC enstrümantasyonu, kararlı sözleşme); gateway'de yok.
      * Lettuce de aynı adla ({@code db.system.name=redis}) bir histogram verir: ad birden çok metrikte olabilir, PostgreSQL'inki
-     * aranır.
+     * aranır. Gateway step-12'den beri Redis kullanır (ADR-0077): orada Redis'in süresi olabilir, havuz ve PostgreSQL yok.
      */
     @Test
     void servicesWithADatabaseExposeThePoolAndQueryDurations() throws SQLException {
         DataSource source = dataSource.getIfAvailable();
         if (source == null) {
-            assertThat(names()).noneMatch(name -> name.startsWith("db."));
+            Collection<MetricData> metrics = recorded.collect();
+            assertThat(metrics).extracting(MetricData::getName).noneMatch(name -> name.startsWith("db.client.connection."));
+            assertThat(metrics.stream()
+                            .filter(metric -> metric.getName().equals("db.client.operation.duration"))
+                            .flatMap(metric -> metric.getHistogramData().getPoints().stream())
+                            .map(point -> point.getAttributes().get(AttributeKey.stringKey("db.system.name"))))
+                    .doesNotContain("postgresql");
             return;
         }
         try (Connection connection = source.getConnection();

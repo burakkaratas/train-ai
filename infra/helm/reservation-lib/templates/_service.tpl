@@ -70,6 +70,10 @@ spec:
 Dışarıdan giriş (Gateway API). Gateway'in kendisi chart'ta değil (kind'da infra/helm/reservation-kind-gateway, prod'da ortamın);
 chart yalnızca rota üretir. Yalnızca gateway servisi açılır.
 
+Süre (ADR-0077): Envoy isteği en çok route.timeout bekler (Gateway API timeouts.request); yol öneki başına route.timeouts
+ile ayrı süre verilir (önce eşleşen kural). Süre gateway'in kendi okuma süresinden (reservation.gateway.proxy.read-timeout,
+10 s) uzun olmalı: önce gateway keserse istemci hata modelinin yanıtını (502 PLT-API-0001) alır, Envoy keserse düz metin 504.
+
 Canary (ADR-0068): rota iki uca ağırlıkla böler: <servis>-stable (100 - canary.weight) ve <servis>-canary (canary.weight).
 Canary kapalıyken tek uç, ağırlık 100. Ağırlık değiştirmek yalnızca HTTPRoute'u günceller: pod yenilenmez, geri dönüş
 "weight: 0" kadar hızlıdır. Gateway API ağırlığı istek sayısına uygular, bağlantıya değil.
@@ -95,15 +99,33 @@ spec:
     - name: {{ required "global.gateway.name gerekli" $gateway.name }}
       sectionName: {{ required "route.listener gerekli" .Values.route.listener }}
   rules:
-    - backendRefs:
-        - name: {{ include "reservation-lib.name" . }}-stable
-          port: {{ .Values.port }}
-          weight: {{ sub 100 $weight }}
-        {{- if $canary.enabled }}
-        - name: {{ include "reservation-lib.name" . }}-canary
-          port: {{ .Values.port }}
-          weight: {{ $weight }}
-        {{- end }}
+    {{- range .Values.route.timeouts }}
+    - matches:
+        - path:
+            type: PathPrefix
+            value: {{ required "route.timeouts[].pathPrefix gerekli" .pathPrefix }}
+      timeouts:
+        request: {{ required "route.timeouts[].request gerekli" .request }}
+      backendRefs:
+        {{- include "reservation-lib.httproute-backends" (dict "root" $ "weight" $weight) | nindent 8 }}
+    {{- end }}
+    - timeouts:
+        request: {{ required "route.timeout gerekli" .Values.route.timeout }}
+      backendRefs:
+        {{- include "reservation-lib.httproute-backends" (dict "root" . "weight" $weight) | nindent 8 }}
+{{- end }}
+{{- end -}}
+
+{{/* Rotanın iki ucu: stable (100 - canary ağırlığı) ve canary açıksa canary. */}}
+{{- define "reservation-lib.httproute-backends" -}}
+{{- $root := .root -}}
+- name: {{ include "reservation-lib.name" $root }}-stable
+  port: {{ $root.Values.port }}
+  weight: {{ sub 100 .weight }}
+{{- if ($root.Values.canary | default dict).enabled }}
+- name: {{ include "reservation-lib.name" $root }}-canary
+  port: {{ $root.Values.port }}
+  weight: {{ .weight }}
 {{- end }}
 {{- end -}}
 

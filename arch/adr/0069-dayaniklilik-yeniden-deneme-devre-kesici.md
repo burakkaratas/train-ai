@@ -219,3 +219,7 @@ sayaçlarını `ServiceClientResilience`'tan `platform.resilience.ReservationCir
 `CircuitBreakerSettings` oldu (HTTP ve Redis ortak). Yeniden deneme politikası ve HTTP'ye özgü yüklemler
 (`isTransient`, `isDownstreamFailure`) burada kaldı. Kind ölçümü "n. yeniden deneme" logunun bir fazla saydığını
 gösterdi (`RetryState.getRetryCount()` `beforeRetry`'da zaten artmış), düzeltildi.
+
+**Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** gateway'in proxy'si de servis başına devre kullanıyor (`CircuitBreaker=<servis>`
+rota filtresi, aynı ayarlar ve metrikler); servisin 5xx'i de hata sayılır (`recordResult`). Proxy'de yeniden deneme
+yok. Platformun yeni `ReservationCircuit` sarmalayıcısı Resilience4j türlerini servislerden gizler.

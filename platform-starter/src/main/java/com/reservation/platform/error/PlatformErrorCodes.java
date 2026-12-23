@@ -39,6 +39,11 @@ public final class PlatformErrorCodes {
     public static final String IDEMPOTENCY_KEY_REUSED = "PLT-BUS-0004";
     /** Aynı {@code Idempotency-Key} ile ilk istek hâlâ sürüyor (409, ADR-0047). */
     public static final String IDEMPOTENT_REQUEST_IN_PROGRESS = "PLT-BUS-0005";
+    /**
+     * İstemci izin verilen istek sayısını aştı (429, ADR-0077): gateway'in istek sınırı. Yanıtın {@code Retry-After}
+     * başlığı pencerenin bitişine kalan süredir.
+     */
+    public static final String TOO_MANY_REQUESTS = "PLT-BUS-0006";
 
     /** Token yok, geçersiz ya da süresi dolmuş (401). */
     public static final String AUTHENTICATION_REQUIRED = "PLT-SEC-0001";

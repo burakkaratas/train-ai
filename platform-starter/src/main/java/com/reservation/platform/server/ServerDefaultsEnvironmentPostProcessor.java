@@ -24,6 +24,14 @@ import org.springframework.core.env.MapPropertySource;
  * verileri yollar. Kubernetes SIGTERM'i preStop bittikten sonra yollar; faz süresi grace period'dan küçük olmalı, yoksa
  * SIGKILL (exit 137) kapanışı yarıda keser.
  *
+ * <p><b>Proxy başlıkları (ADR-0077): {@code server.request.header.forwarded.strategy=web-server}.</b> Tomcat'in
+ * {@code RemoteIpValve}'ı güvenilir bir proxy'den (Tomcat'in iç ağları: 10/8, 172.16/12, 192.168/16, 127/8, ...) gelen
+ * {@code X-Forwarded-For}, {@code -Proto}, {@code -Host} ve {@code -Port}'u isteğin adresine ve şemasına uygular;
+ * {@code Location} gibi mutlak adresler istemcinin gördüğü adresle kurulur ({@code ServletUriComponentsBuilder}), istek
+ * yapanın adresi istemcininkidir. Spring Boot bu stratejiyi Kubernetes'te kendisi seçer, başka yerde seçmez; burada
+ * açıkça yazılır ki testler ve yerel çalıştırma cluster'daki gibi davransın. Spring Boot 4.2'den beri eski
+ * {@code server.forward-headers-strategy} kullanımdan kalktı (4.4'te gider), ikisi birlikte verilemez.
+ *
  * <p>Bu kaynak <b>en düşük önceliğe</b> eklenir: servisin {@code application.yaml}'ı, ortam değişkeni
  * ({@code SERVER_TOMCAT_ACCEPT_COUNT}) ya da komut satırı her zaman üstün gelir.
  */
@@ -34,6 +42,7 @@ public final class ServerDefaultsEnvironmentPostProcessor implements Environment
     static final int ACCEPT_COUNT = 1000;
     static final String SHUTDOWN_PROPERTY = "server.shutdown";
     static final String SHUTDOWN_PHASE_TIMEOUT_PROPERTY = "spring.lifecycle.timeout-per-shutdown-phase";
+    static final String FORWARDED_STRATEGY_PROPERTY = "server.request.header.forwarded.strategy";
 
     /** Bir kapanış fazının (Tomcat'in eldeki istekleri bitirmesi, Quartz'ın işi bitirmesi) üst sınırı. */
     static final String SHUTDOWN_PHASE_TIMEOUT = "30s";
@@ -45,8 +54,13 @@ public final class ServerDefaultsEnvironmentPostProcessor implements Environment
                 .addLast(new MapPropertySource(
                         PROPERTY_SOURCE_NAME,
                         Map.of(
-                                ACCEPT_COUNT_PROPERTY, ACCEPT_COUNT,
-                                SHUTDOWN_PROPERTY, "graceful",
-                                SHUTDOWN_PHASE_TIMEOUT_PROPERTY, SHUTDOWN_PHASE_TIMEOUT)));
+                                ACCEPT_COUNT_PROPERTY,
+                                ACCEPT_COUNT,
+                                SHUTDOWN_PROPERTY,
+                                "graceful",
+                                SHUTDOWN_PHASE_TIMEOUT_PROPERTY,
+                                SHUTDOWN_PHASE_TIMEOUT,
+                                FORWARDED_STRATEGY_PROPERTY,
+                                "web-server")));
     }
 }

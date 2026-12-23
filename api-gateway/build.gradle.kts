@@ -1,6 +1,8 @@
 // Ortak ayarların tamamı convention plugin'den gelir (ADR-0007). Burada sadece gateway'e özel olanlar durur.
 plugins {
     id("reservation.spring-boot-service")
+    // ADR-0029, ADR-0077: istek sınırının sayaçları Redis'te, kendi kullanıcısı ve öneki (reservation.redis.namespace).
+    id("reservation.redis")
 }
 
 dependencies {

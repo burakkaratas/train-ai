@@ -10,10 +10,10 @@
 #   spring-boot-starter-webmvc  ->  libs.spring.boot.starter.webmvc
 
 [versions]
-spring-boot = "4.2.0"
+spring-boot = "4.2.1"
 # Spring Cloud release train: Boot 4.2.x ile 2026.0.x (Paddington) eşleşir. Birlikte yükseltilmeli;
 # uyumsuz sürüm, derlemede değil çalışma anında (compatibility verifier) hata verir.
-spring-cloud = "2026.0.0"
+spring-cloud = "2026.0.1"
 # Kod stili araçları (ADR-0008). Kütüphane olarak da tanımlılar ki Dependabot sürümleri güncelleyebilsin.
 spotless = "8.12.0"
 palantir-java-format = "2.103.0"
@@ -166,6 +166,10 @@ caffeine = { module = "com.github.ben-manes.caffeine:caffeine" }
 # Redis (ADR-0029): Spring Data Redis ve Lettuce istemcisi. Veritabanı olan dört serviste build-logic reservation.redis
 # getirir; platform-starter yalnızca derler. Gateway step-12'de (rate limit).
 spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boot-starter-data-redis" }
+# İstek sınırının IT'si (platform-starter RateLimiterIT, ADR-0077): starter'sız Spring Data Redis ve Lettuce; Boot'un Redis
+# auto-configuration'ı platformun öbür IT'lerine girmez. Sürümler Boot BOM'undan.
+spring-data-redis = { module = "org.springframework.data:spring-data-redis" }
+lettuce-core = { module = "io.lettuce:lettuce-core" }
 # Zamanlanmış işler (ADR-0044): Quartz, JDBC JobStore ile cluster. Veritabanı olan dört serviste build-logic
 # reservation.persistence getirir; platform-starter yalnızca derler (iş tanımı yardımcıları, varsayılanlar).
 spring-boot-starter-quartz = { module = "org.springframework.boot:spring-boot-starter-quartz" }
@@ -200,7 +204,7 @@ resilience4j-circuitbreaker = { module = "io.github.resilience4j:resilience4j-ci
 wiremock-jetty12 = { module = "org.wiremock:wiremock-jetty12", version.ref = "wiremock" }
 
 # --- Spring Cloud (sürüm spring-cloud BOM'undan gelir) ---
-# Gateway'in Servlet/WebMVC varyantı. WebMVC ile WebFlux karşılaştırması step-12'de ADR ile yapılacak.
+# Gateway'in Servlet/WebMVC varyantı; WebFlux'a karşı seçimi ADR-0077'de.
 spring-cloud-starter-gateway-server-webmvc = { module = "org.springframework.cloud:spring-cloud-starter-gateway-server-webmvc" }
 
 # --- Test ---

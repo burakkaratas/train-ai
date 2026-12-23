@@ -32,6 +32,10 @@ global:
       memory: 768Mi
 api-gateway:
   replicaCount: 2
+  env:
+    # İstek sınırı (ADR-0077): yük testi iki kullanıcıyla gelir (BookingFlowSimulation, 15/s'te kullanıcı başına dakikada
+    # ~1800 istek); varsayılan 600 testi keserdi. Sınırın kendisini RateLimitIT ve smoke sınar.
+    RESERVATION_RATELIMIT_POLICIES_API_LIMIT: "6000"
 inventory-service:
   replicaCount: 2
 booking-service:

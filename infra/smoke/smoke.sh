@@ -140,6 +140,8 @@ call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 202 '{"paymentMetho
   "traceparent: 00-$TRACE_ID-$(od -An -N8 -tx1 /dev/urandom | tr -d " \n")-01"
 expect .status PAYING "ödeme istendi (202)"
 grep -qi "^location: .*/api/v1/bookings/$BOOKING_ID" "$HEADERS" || fail "202'de rezervasyonun Location'ı yok"
+# ADR-0077: Location istemcinin gördüğü adres (gateway'in ya da Envoy'un), servisin iç adresi değil (X-Forwarded-*).
+grep -qi "^location: $GATEWAY_URL/api/v1/bookings/$BOOKING_ID" "$HEADERS" || fail "Location gateway'in adresi değil ($GATEWAY_URL)"
 
 call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 202 '{"paymentMethod":"card"}' "Idempotency-Key: $KEY"
 grep -qi '^idempotent-replayed: true' "$HEADERS" || fail "aynı anahtarla tekrar: Idempotent-Replayed başlığı yok"
@@ -286,6 +288,12 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   [[ -n "$(promq "$declined")" ]] || fail "reservation_sagas_total{saga_outcome=\"payment_failed\"} Prometheus'ta yok ya da sıfır"
   [[ -z "$(promq 'sum(reservation_sagas_total{saga_outcome="failed"}) > 0')" ]] || fail "iadeyle biten saga var (saga_outcome=failed)"
   echo "  saga'lar: reddedilen ödeme payment_failed, ikincisi confirmed; iade yok"
+  # İstek sınırı (ADR-0077): gateway'in istekleri Redis'te sayıldı; Redis'e ulaşılamadığı için geçen istek yok.
+  counted='sum(reservation_rate_limit_decisions_total{service_name="api-gateway", rate_limit_outcome="allowed"}) > 0'
+  [[ -n "$(promq "$counted")" ]] || fail "reservation_rate_limit_decisions_total{rate_limit_outcome=\"allowed\"} Prometheus'ta yok"
+  [[ -z "$(promq 'sum(reservation_rate_limit_decisions_total{rate_limit_outcome="unavailable"}) > 0')" ]] \
+    || fail "istek sınırının sayacı okunamadı (rate_limit_outcome=unavailable): gateway Redis'e ulaşamıyor"
+  echo "  gateway'in istek sınırı Redis'te sayıyor"
   # Öznitelik disiplini (ADR-0062): kullanıcı ya da kayıt kimliği etiket olamaz. service_instance_id kaynak özniteliğidir
   # (target_info; örnek başına bir değer, pod sayısıyla sınırlı), kimlik değil.
   bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(. != "service_instance_id") | select(test("(^|[._])(id|uuid)$"; "i") or test("(user|customer|booking|payment|hold)_?id$"; "i"))] | join(", ")')"

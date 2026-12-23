@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.reservation.platform.error.ApiCallException;
+import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.catalog.ClasspathErrorCatalog;
 import com.reservation.platform.error.web.ReservationExceptionHandler.FieldProblem;
@@ -250,6 +251,40 @@ class ReservationExceptionHandlerTest {
         assertThat(ReservationExceptionHandler.statusOf(
                         new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null)))
                 .isEqualTo(HttpStatus.BAD_GATEWAY);
+    }
+
+    /** İstek sınırı (ADR-0077): 429 ve {@code Retry-After}; geçici olmayan iş hatası başlık taşımaz. */
+    @Test
+    void aFullRateLimitIs429WithRetryAfter() {
+        BusinessException limited =
+                BusinessException.tooManyRequests(PlatformErrorCodes.TOO_MANY_REQUESTS, Duration.ofSeconds(30));
+
+        ResponseEntity<ProblemDetail> response = handler.handleReservation(limited, new MockHttpServletRequest());
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("30");
+        assertThat(limited.reason()).isEqualTo(BusinessException.Reason.TOO_MANY_REQUESTS);
+        assertThat(handler.handleReservation(
+                                new BusinessException(
+                                        BusinessException.Reason.CONFLICT, PlatformErrorCodes.CONCURRENT_MODIFICATION),
+                                new MockHttpServletRequest())
+                        .getHeaders()
+                        .containsHeader(HttpHeaders.RETRY_AFTER))
+                .isFalse();
+    }
+
+    /** {@code Retry-After} tam saniye: kesir yukarı yuvarlanır, en az 1 (erken gelen istek yine reddedilirdi). */
+    @Test
+    void retryAfterIsRoundedUpToWholeSeconds() {
+        assertThat(ReservationExceptionHandler.retryAfterSeconds(Duration.ofMillis(4_200)))
+                .isEqualTo(5);
+        assertThat(ReservationExceptionHandler.retryAfterSeconds(Duration.ofSeconds(10)))
+                .isEqualTo(10);
+        assertThat(ReservationExceptionHandler.retryAfterSeconds(Duration.ofMillis(1)))
+                .isEqualTo(1);
+        assertThat(ReservationExceptionHandler.retryAfterSeconds(Duration.ZERO)).isEqualTo(1);
+        assertThat(ReservationExceptionHandler.retryAfterSeconds(Duration.ofMillis(10_001)))
+                .isEqualTo(11);
     }
 
     /** Sınıf düzeyinde kısıtı olan istek: başlangıç bitişten sonra olamaz. */

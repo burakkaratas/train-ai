@@ -18,7 +18,10 @@ public enum SecurityEvent {
     AUTHN_LOGIN_FAIL("authn_login_fail"),
 
     /** Kimlik doğrulandı ama yetki yetmedi: rol ({@code @PreAuthorize}) ya da filtre zincirinin reddi. */
-    AUTHZ_FAIL("authz_fail");
+    AUTHZ_FAIL("authz_fail"),
+
+    /** İstek sınırı aşıldı (ADR-0077): çağıran başına pencerede bir satır, reddedilen her istek değil. */
+    EXCESS_RATE_LIMIT_EXCEEDED("excess_rate_limit_exceeded");
 
     private final String action;
 

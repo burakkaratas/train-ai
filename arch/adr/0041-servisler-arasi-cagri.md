@@ -201,3 +201,6 @@ Kır ve gör (booking-service `ServiceCallIT`):
   artık bir denemenin süresidir: platform ulaşılamamayı ve 503'ü iki kez yeniden dener (bütçe ≈ 9,3 s) ve grup başına bir devre
   kesici tutar; ikisi aynı adaptör zincirinde, `reservation.client.*` ile ayarlanır. Servisler arası her uç noktanın idempotent
   olması kuraldır.
+* **Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** gateway'de grup düzeyindeki `read-timeout` artık geçiyor: platformun
+  `GroupRequestFactoryConfigurer`'ı grubun fabrikasını Spring Cloud Gateway'in customizer'ından sonra yeniden kurar.
+  `AbstractServiceCallIT` genel değeri değil, grup değerini (1 s) sınar.

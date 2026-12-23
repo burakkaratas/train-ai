@@ -49,6 +49,7 @@ class ProblemDetailIT {
         "ACCESS_DENIED,  403, Erişim reddedildi",
         "CONFLICT,       409, Çakışma",
         "PRECONDITION_FAILED, 412, Ön koşul sağlanmadı",
+        "TOO_MANY_REQUESTS, 429, Çok fazla istek",
     })
     void businessReasonDecidesTheStatus(String reason, int status, String title) {
         Map<String, Object> body = problem(HttpMethod.GET, "/api/v1/errors/business/" + reason, "orhan", status);
@@ -113,6 +114,27 @@ class ProblemDetailIT {
                 .expectBody()
                 .jsonPath("$.errorCode")
                 .isEqualTo("PLT-API-0004");
+    }
+
+    /**
+     * İstek sınırı doldu (ADR-0077): 429 ve {@code Retry-After}; kesirli saniye yukarı yuvarlanır (4,2 s → 5), erken
+     * gelen istek yine reddedilir.
+     */
+    @Test
+    void aFullRateLimitIsTooManyRequestsWithRetryAfter() {
+        client.get()
+                .uri("/api/v1/errors/rate-limited")
+                .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("orhan")))
+                .exchange()
+                .expectStatus()
+                .isEqualTo(429)
+                .expectHeader()
+                .valueEquals(HttpHeaders.RETRY_AFTER, "5")
+                .expectBody()
+                .jsonPath("$.errorCode")
+                .isEqualTo("PLT-BUS-0006")
+                .jsonPath("$.title")
+                .isEqualTo("Çok fazla istek");
     }
 
     /**

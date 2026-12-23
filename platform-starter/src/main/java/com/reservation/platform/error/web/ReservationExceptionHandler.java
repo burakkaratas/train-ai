@@ -9,6 +9,7 @@ import com.reservation.platform.error.ValidationException;
 import com.reservation.platform.logging.ReservationRequestAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -101,6 +102,7 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
                     case ACCESS_DENIED -> HttpStatus.FORBIDDEN;
                     case CONFLICT -> HttpStatus.CONFLICT;
                     case PRECONDITION_FAILED -> HttpStatus.PRECONDITION_FAILED;
+                    case TOO_MANY_REQUESTS -> HttpStatus.TOO_MANY_REQUESTS;
                 };
             case ApiCallException api -> api.isUnavailable() ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
             case SystemException _ -> HttpStatus.INTERNAL_SERVER_ERROR;
@@ -113,16 +115,23 @@ public class ReservationExceptionHandler extends ResponseEntityExceptionHandler 
         logByStatus(ex, status, ex.code());
         request.setAttribute(ReservationRequestAttributes.ERROR_CODE, ex.code());
         ResponseEntity<ProblemDetail> response = respond(status, ex.code(), ex.args(), request);
-        if (ex instanceof ApiCallException api && api.retryAfter() != null) {
-            // ADR-0069: devre açık; istemci bu kadar beklesin (RFC 9110 10.2.3, saniye).
+        Duration retryAfter = ex.retryAfter();
+        if (retryAfter != null) {
+            // Geçici hata (açık devre ADR-0069, dolan istek sınırı ADR-0077): istemci bu kadar beklesin (RFC 9110
+            // 10.2.3,
+            // tam saniye, yukarı yuvarlanır: erken gelen istek yine reddedilir).
             return ResponseEntity.status(status)
                     .headers(response.getHeaders())
-                    .header(
-                            HttpHeaders.RETRY_AFTER,
-                            String.valueOf(Math.max(1, api.retryAfter().toSeconds())))
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds(retryAfter)))
                     .body(response.getBody());
         }
         return response;
+    }
+
+    /** {@code Retry-After} saniyesi: en az 1, kesirli saniye yukarı yuvarlanır. */
+    static long retryAfterSeconds(Duration retryAfter) {
+        long seconds = retryAfter.toSeconds();
+        return Math.max(1, retryAfter.toNanosPart() > 0 ? seconds + 1 : seconds);
     }
 
     /**

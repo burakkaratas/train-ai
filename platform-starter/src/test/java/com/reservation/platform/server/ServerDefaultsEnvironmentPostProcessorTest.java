@@ -35,6 +35,17 @@ class ServerDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("30s");
     }
 
+    /** Proxy başlıkları her ortamda Tomcat'te işlenir (ADR-0077); Spring Boot bunu yalnızca Kubernetes'te seçerdi. */
+    @Test
+    void forwardedHeadersAreHandledByTheWebServerEverywhere() {
+        var environment = new StandardEnvironment();
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("server.request.header.forwarded.strategy"))
+                .isEqualTo("web-server");
+    }
+
     @Test
     void anyOtherSourceWins() {
         var environment = new StandardEnvironment();

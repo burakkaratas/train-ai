@@ -308,3 +308,6 @@ ayrı bir ADR.
   * [PCI DSS 10.5.1 (ikincil kaynak)](https://withpci.pages.dev/requirements/10/10.5/10.5.1),
     [KVKK Kurul kararları özeti (2024/2196)](https://www.erdem-erdem.av.tr/uploads/file/kisisel-verileri-koruma-kurulu-kararlarinda-one-cikanlar.pdf),
     [GDPR m.4/5, m.5/1-c](https://eur-lex.europa.eu/eli/reg/2016/679/oj)
+
+**Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** `excess_rate_limit_exceeded` geldi (`SecurityEvent`): WARN, `tags:
+["security"]`, çağıran başına pencerede bir satır; alanlar `rate_limit.policy`, `rate_limit.limit` ve MDC'den `user.id`.

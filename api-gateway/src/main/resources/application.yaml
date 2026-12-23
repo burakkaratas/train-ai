@@ -8,20 +8,45 @@ spring:
     gateway:
       server:
         webmvc:
+          # Proxy başlıkları (ADR-0077). Envoy -> gateway: Tomcat'in RemoteIpValve'ı (platform, strategy web-server) Envoy'un
+          # X-Forwarded-For'unu ve -Proto'sunu isteğe uygular; istek yapanın adresi istemcininki, isteğin adresi istemcinin
+          # gördüğü adres olur. Gateway -> servis: Spring Cloud Gateway X-Forwarded-* başlıklarını bu isteğin adresinden
+          # yeniden yazar; servisin RemoteIpValve'ı onları okur, Location doğru kurulur. trusted-proxies olmasa Spring Cloud
+          # Gateway (CVE-2025-41235'ten beri) bu başlıkların hepsini siler. Desen Tomcat'in iç ağları (internal-proxies):
+          # güvenilmeyen istemcinin X-Forwarded-*'ı atılır, yeniden yazılır.
+          trusted-proxies: 10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1
+          x-forwarded-request-headers-filter:
+            # Şema, host ve port eklenmez, üzerine yazılır: değer zaten bu isteğin (RemoteIpValve'ın düzelttiği) adresinden.
+            # İstemci dış ağdaysa RemoteIpValve'dan sonra isteği yapan adres güvenilmez, gelen başlıklar zaten silinir.
+            # İstemci iç ağdaysa (kind'da Docker köprüsü, cluster içinden çağıran) başlıklar kalır; eklenseydi
+            # "https,https" gibi iki değer olurdu (ProxyHeadersIT).
+            proto-append: false
+            host-append: false
+            port-append: false
+          # RFC 7239 Forwarded başlığı servislere gitmez (silinir): servisler X-Forwarded-* okur.
+          forwarded-request-headers-filter:
+            enabled: false
           routes:
-            # İlk route (ADR-0013): token relay'i göstermek için. Routing, rate limit ve circuit breaker step-12'de.
-            # Gateway token'ı kendisi doğrular (platform-starter), sonra Authorization başlığını servise aynen iletir;
-            # servis de token'ı yeniden doğrular (zero trust).
+            # Token relay (ADR-0013): gateway token'ı kendisi doğrular (platform-starter), sonra Authorization başlığını
+            # servise aynen iletir; servis de token'ı yeniden doğrular (zero trust).
+            # API rotalarının filtreleri (ADR-0077, GatewayFilterFunctions): önce çağıran başına istek sınırı (429), sonra
+            # servisin devre kesicisi (503). Rota başına süre Envoy'un HTTPRoute'unda (Helm), gateway'in kendi süresi genel.
             - id: inventory-service
               uri: ${services.inventory-service.url}
               predicates:
                 # Kaynaklar ve aralık tutmaları (ADR-0037) da inventory-service'de.
                 - Path=/api/v1/events,/api/v1/events/**,/api/v1/resources,/api/v1/resources/**
+              filters:
+                - RateLimit=api
+                - CircuitBreaker=inventory-service
             # Rezervasyon (ADR-0046): müşteri inventory'de tutar, sonra buradan rezervasyonu açar.
             - id: booking-service
               uri: ${services.booking-service.url}
               predicates:
                 - Path=/api/v1/bookings,/api/v1/bookings/**
+              filters:
+                - RateLimit=api
+                - CircuitBreaker=booking-service
             # ADR-0015: inventory-service'in API belgesi, gateway'deki Swagger UI için. Belge token istemez (iki tarafta
             # da platform-starter'ın belge zinciri). İstek servise /v3/api-docs olarak gider.
             - id: inventory-service-api-docs
@@ -55,12 +80,24 @@ services:
   booking-service:
     url: http://localhost:8082
 
-# ADR-0049: gateway'in servise ilettiği isteği ne kadar beklediği (ProxyTimeoutConfiguration). Arkasındaki zincirden
-# (booking -> payment -> inventory, her biri 2 saniyeye kadar) uzun; servis istemcileri platformun 2 saniyesinde kalır.
+# ADR-0049: gateway'in servise ilettiği isteği ne kadar beklediği (ProxyTimeoutConfiguration); servis istemcileri
+# platformun 2 saniyesinde kalır. ADR-0077: önündeki Envoy'un rota süresi (helm route.timeout) bundan uzun olmalı,
+# yoksa istemci gateway'in problem+json 504'ü yerine Envoy'un düz metnini görür (infra/k8s/check-charts.sh denetler).
 reservation:
   gateway:
     proxy:
       read-timeout: 10s
+  # ADR-0029, ADR-0077: gateway'in Redis kullanıcısı ve öneki; yalnızca istek sınırının sayaçları (gateway:rate:...).
+  redis:
+    namespace: gateway
+  # ADR-0077: çağıran (token'ın sub'ı, yoksa azp'si, token yoksa adres) başına, saate hizalı pencerede en çok bu kadar
+  # istek. Aşan 429 PLT-BUS-0006 ve Retry-After alır; Redis yoksa istek sayılmadan geçer. Ortam başına Helm'den
+  # (RESERVATION_RATELIMIT_POLICIES_API_LIMIT).
+  rate-limit:
+    policies:
+      api:
+        limit: 600
+        window: 1m
   logging:
     # ADR-0060: erişim logu yalnızca sınırda. İstek başına tek satır: yöntem, rota, durum, süre, errorCode, user.id;
     # Loki'de log_type="access". Servislerde kapalı, aynı istek iki kez yazılmaz.

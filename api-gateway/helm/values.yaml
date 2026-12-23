@@ -3,7 +3,9 @@
 image:
   repository: reservation/api-gateway
 port: 8080
-# Veritabanı ve Redis yok. Yönlendirilen servisler cluster içi adresleriyle.
+# Veritabanı yok. Redis istek sınırının sayaçları için (ADR-0077), adresi global'den (global.redis.host).
+redis: true
+# Yönlendirilen servisler cluster içi adresleriyle.
 env:
   SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
   SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
@@ -11,3 +13,10 @@ env:
 route:
   enabled: true
   listener: api
+  # Envoy'un istek başına süresi (ADR-0077, Gateway API timeouts.request). Gateway'in okuma süresinden (10 s) uzun: önce
+  # gateway keser, istemci 502 PLT-API-0001 alır. Yol öneki başına ayrı süre: timeouts (önce eşleşen kural).
+  timeout: 12s
+  timeouts:
+    # Belgeler servisten tek okuma; Swagger UI'ı açan tarayıcı uzun beklemesin.
+    - pathPrefix: /v3/api-docs
+      request: 5s

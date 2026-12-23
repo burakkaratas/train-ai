@@ -359,3 +359,6 @@ servisin kendi `BUS` kodudur (`INV-BUS-0004`). İki 403'ü `errorCode` ayırır.
 * **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** ertelenen "503 ve circuit breaker"
   geldi: `ApiCallException` devre açıkken (`isUnavailable()`) 503 ve `Retry-After` başlığı, kod `PLT-API-0004`; öbür API hataları
   502 kalır.
+* **Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** yeni `Reason` `TOO_MANY_REQUESTS` (429, `PLT-BUS-0006`,
+  `BusinessException.tooManyRequests`). `Retry-After` `ReservationException`'ın alanı oldu: 503 ve 429 aynı yoldan,
+  saniyeye yukarı yuvarlanarak yazılır.

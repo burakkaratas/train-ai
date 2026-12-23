@@ -99,6 +99,23 @@ for environment in dev test prod; do
   fi
 done
 
+echo "==> Gateway süreleri (ADR-0077)"
+# Envoy'un gateway rotasındaki varsayılan süresi (eşleşmesiz son kural) gateway'in arka servis read-timeout'undan uzun
+# olmalı: yoksa yavaş serviste istemci gateway'in problem+json 504'ü yerine Envoy'un düz metin 504'ünü görür. Yol başına
+# kısa kurallar (/v3/api-docs) bilerek daha kısadır ve denetlenmez.
+to_ms() { case "$1" in *ms) echo "${1%ms}" ;; *s) echo $(( ${1%s} * 1000 )) ;; *) echo "süre okunamadı: $1" >&2; exit 1 ;; esac; }
+gateway_read=$(awk '/read-timeout:/ {print $2; exit}' api-gateway/src/main/resources/application.yaml)
+[[ -n "$gateway_read" ]] || { echo "api-gateway application.yaml: read-timeout yok"; exit 1; }
+for environment in dev test prod; do
+  route=$(awk '/^kind: HTTPRoute/ {r = 1} r && /^    - timeouts:/ {getline; print $2; exit}' \
+    "$OUT/env-$environment/reservation/charts/api-gateway/templates/service.yaml")
+  [[ -n "$route" ]] || { echo "  $environment: api-gateway HTTPRoute'unda varsayılan süre yok"; exit 1; }
+  echo "  $environment: Envoy $route > gateway read-timeout $gateway_read"
+  if (( $(to_ms "$route") <= $(to_ms "$gateway_read") )); then
+    echo "  $environment: route.timeout ($route) gateway'in read-timeout'undan ($gateway_read) uzun olmalı"; exit 1
+  fi
+done
+
 echo "==> kubeconform (Kubernetes $KUBERNETES_VERSION)"
 # Gateway API ve Envoy Gateway kaynaklarının şemaları CRD kataloğundan. İndirilen şemalar önbellekte kalır.
 mkdir -p "$SCHEMA_CACHE"

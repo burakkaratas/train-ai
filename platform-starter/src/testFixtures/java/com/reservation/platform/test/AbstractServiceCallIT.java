@@ -45,14 +45,24 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @Import(ServiceCallTestConfiguration.class)
 public abstract class AbstractServiceCallIT {
 
-    /** Yavaş uç noktanın süresi; platformun okuma zaman aşımından (2 saniye) uzun. */
+    /** Yavaş uç noktanın süresi; platformun okuma zaman aşımından (2 saniye) ve grubunkinden (1 saniye) uzun. */
     static final long SLOW_MILLIS = 3_000;
+
+    /**
+     * Test grubunun kendi okuma süresi ({@code spring.http.serviceclient.<grup>.read-timeout}); platformun genel 2
+     * saniyesinden kısa. Bütçe bununla hesaplanır: genel ayar geçseydi üç deneme bütçeyi aşardı (ADR-0041, ADR-0077).
+     */
+    static final Duration GROUP_READ_TIMEOUT = Duration.ofSeconds(1);
 
     /** İlk deneme + iki yeniden deneme (ADR-0069, platform varsayılanı). */
     static final int ATTEMPTS = 3;
 
-    /** Yeniden deneme bütçesi: her deneme okuma süresinde (2 s) kesilir, aralarda 0,1 ve 0,2 s; pay 1 s. */
-    static final Duration RETRY_BUDGET = Duration.ofMillis(ATTEMPTS * 2_000 + 1_000);
+    /**
+     * Yeniden deneme bütçesi: her deneme grubun okuma süresinde (1 s) kesilir, aralarda 0,1 ve 0,2 s; pay 0,7 s. Genel
+     * ayarın 2 saniyesiyle üç deneme en az 6 s sürerdi.
+     */
+    static final Duration RETRY_BUDGET =
+            GROUP_READ_TIMEOUT.multipliedBy(ATTEMPTS).plusMillis(300 + 700);
 
     private static final int PORT = freePort();
 
@@ -63,6 +73,9 @@ public abstract class AbstractServiceCallIT {
         registry.add(
                 "spring.http.serviceclient." + ServiceCallTestConfiguration.GROUP + ".base-url",
                 () -> "http://localhost:" + PORT);
+        registry.add(
+                "spring.http.serviceclient." + ServiceCallTestConfiguration.GROUP + ".read-timeout",
+                GROUP_READ_TIMEOUT::toString);
     }
 
     @Autowired
@@ -163,9 +176,9 @@ public abstract class AbstractServiceCallIT {
     }
 
     /**
-     * Yavaş servis beklenmez: her deneme platformun okuma zaman aşımında (2 saniye) kesilir. Grubun kendi ayarı değil,
-     * genel ayar: gateway'de Spring Cloud Gateway bütün {@code RestClient}'lara genel ayardan kurulan istek fabrikasını
-     * koyar, grup ayarı orada geçmez (ADR-0041). Spring'in {@code ResourceAccessException}'ı çağırana ulaşmaz: istemci
+     * Yavaş servis beklenmez: her deneme grubun kendi okuma süresinde (1 saniye) kesilir, platformun genel 2 saniyesinde
+     * değil. Gateway'de de: Spring Cloud Gateway bütün {@code RestClient}'lara genel ayardan kurulan istek fabrikasını
+     * koyar, platform grubun fabrikasını ondan sonra yeniden kurar (ADR-0041, ADR-0077). Spring'in {@code ResourceAccessException}'ı çağırana ulaşmaz: istemci
      * onu kaynağında platformun tipine çevirir (ADR-0053). Ulaşılamama yeniden denenir (ADR-0069): servis üç kez
      * çağrılır, çağıran bütçenin içinde tek bir hata görür.
      */

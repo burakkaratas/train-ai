@@ -64,7 +64,23 @@ public final class ReservationCircuitBreakers {
      * @param isFailure düşüş sayılan hata; başka hata başarı sayılır
      */
     public CircuitBreaker circuitBreaker(String name, CircuitBreakerSettings settings, Predicate<Throwable> isFailure) {
-        return registry.circuitBreaker(name, config(settings, isFailure));
+        return registry.circuitBreaker(name, config(settings, isFailure, _ -> false));
+    }
+
+    /**
+     * Servislere açık devre ({@link ReservationCircuit}, ADR-0077): Resilience4j tipi görünmez, sonucu da düşüş
+     * sayılabilir; ör. gateway'in proxy'sinde servisin 5xx yanıtı exception'sız döner ama düşüştür. Kurulmuşsa onu
+     * döner (ayar ve yüklemler yok sayılır).
+     *
+     * @param isFailure düşüş sayılan hata; başka hata başarı sayılır
+     * @param isFailedResult düşüş sayılan sonuç; başka sonuç başarı sayılır
+     */
+    public ReservationCircuit circuit(
+            String name,
+            CircuitBreakerSettings settings,
+            Predicate<Throwable> isFailure,
+            Predicate<Object> isFailedResult) {
+        return new ReservationCircuit(registry.circuitBreaker(name, config(settings, isFailure, isFailedResult)));
     }
 
     /** Kayıt; testler devrelerin durumunu buradan okur ve sıfırlar. */
@@ -72,7 +88,8 @@ public final class ReservationCircuitBreakers {
         return registry;
     }
 
-    private static CircuitBreakerConfig config(CircuitBreakerSettings settings, Predicate<Throwable> isFailure) {
+    private static CircuitBreakerConfig config(
+            CircuitBreakerSettings settings, Predicate<Throwable> isFailure, Predicate<Object> isFailedResult) {
         return CircuitBreakerConfig.custom()
                 .slidingWindowType(CircuitBreakerConfig.SlidingWindowType.COUNT_BASED)
                 .slidingWindowSize(settings.slidingWindowSize())
@@ -81,6 +98,7 @@ public final class ReservationCircuitBreakers {
                 .waitDurationInOpenState(settings.waitDurationInOpenState())
                 .permittedNumberOfCallsInHalfOpenState(settings.permittedNumberOfCallsInHalfOpenState())
                 .recordException(isFailure)
+                .recordResult(isFailedResult)
                 .build();
     }
 

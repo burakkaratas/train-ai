@@ -255,3 +255,6 @@ Kır ve gör:
 * **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** smoke bulgusundaki "yeniden
   deneme step-07'de" geldi: 2 saniyelik süreyi aşan çağrı iki kez daha denenir (bütçe ≈ 9,3 s); gateway'in 10 saniyelik
   proxy süresi bu bütçeyi kapsar.
+* **Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** `Location`'ın iç adres sorunu `X-Forwarded-*` ile çözüldü. Zincir step-09'dan
+  beri saga'da; proxy'nin 10 saniyesi kaldı, önündeki Envoy'un rota süresi 12 s (belge rotası 5 s) ve
+  `check-charts.sh` Envoy'un süresinin uzun olduğunu denetler.

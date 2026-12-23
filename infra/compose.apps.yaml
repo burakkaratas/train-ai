@@ -154,6 +154,11 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${API_GATEWAY_CLIENT_SECRET:-api-gateway}
       SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
       SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
+      # İstek sınırının sayaçları (ADR-0077): gateway'in kendi Redis kullanıcısı.
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${GATEWAY_REDIS_PASSWORD:-gateway}
+      # Dakikadaki istek sınırı; elle denemek için düşürülür (step-12.md "Kendin dene").
+      RESERVATION_RATELIMIT_POLICIES_API_LIMIT: ${RESERVATION_RATELIMIT_POLICIES_API_LIMIT:-600}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       # Gateway'in environment bloğu x-service'inkini bütünüyle ezer (YAML merge derin birleştirmez): profil adresi burada yinelenir.
       PYROSCOPE_SERVER_ADDRESS: http://lgtm:4040

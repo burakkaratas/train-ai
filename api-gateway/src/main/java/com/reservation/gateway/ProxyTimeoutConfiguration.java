@@ -17,13 +17,15 @@ import org.springframework.web.client.RestClient;
  *
  * <p>Platformun varsayılanı (bağlantı 1, okuma 2 saniye, ADR-0041) servisten servise tek bir çağrı içindir ve
  * {@code spring.http.clients.*} ile bütün HTTP istemcilerine uygulanır; gateway'in proxy'si de bu ayarı alır. Ama
- * gateway'in arkasında bir zincir var: rezervasyonun ödemesi booking'den payment'a, sonra inventory'ye gider (her biri 2
- * saniyeye kadar, reddedilen satışta iade de). Gateway zincirden önce keserse istemci 502 alır, işlem ise arkada
- * tamamlanır. Smoke testi bunu ilk açılışta gösterdi.
+ * gateway'in arkasında bir zincir vardı: rezervasyonun ödemesi booking'den payment'a, sonra inventory'ye giderdi (her biri
+ * 2 saniyeye kadar, reddedilen satışta iade de). Gateway zincirden önce keserse istemci 502 alıyor, işlem ise arkada
+ * tamamlanıyordu; smoke testi bunu ilk açılışta gösterdi. Zincir step-09'dan beri saga'da (202 + sorgu), süre yine de
+ * yavaş sorgulara pay bırakır.
  *
  * <p>Süre yalnızca proxy'nin istemcisinde değişir: Spring Cloud Gateway'in kendi {@link ProxyExchange}'i yalnızca başka
  * bir tane yoksa kurulur. Gateway'in servis istemcileri (HTTP Interface) platformun 2 saniyesinde kalır
- * ({@code ServiceCallIT}). Rota başına süre ve circuit breaker step-12'de.
+ * ({@code ServiceCallIT}). Rota başına süre gateway'de değil, önündeki Envoy'un HTTPRoute'unda; her rotanın circuit
+ * breaker'ı {@link ProxyCircuitBreakers}'ta (ADR-0077).
  */
 @Configuration(proxyBeanMethods = false)
 class ProxyTimeoutConfiguration {

@@ -65,3 +65,24 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+---
+# ADR-0077: Envoy X-Forwarded-Proto'yu yazar, X-Forwarded-Port'u yazmaz. Proto varken port yoksa Tomcat (RemoteIpValve)
+# ve Spring şemanın varsayılan portunu (http 80) sayar: kind'da istemcinin adresi localhost:8080, Location
+# http://localhost/... olurdu. Envoy dinleyicinin portunu yazar; istemcinin gönderdiği değer ezilir. Port eşlemesi
+# (30080 -> localhost:8080) dinleyicinin portuyla aynı. Standart portta (https 443) bu ayar gerekmez.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: api-forwarded-port
+  namespace: reservation
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: reservation
+      sectionName: api
+  headers:
+    earlyRequestHeaders:
+      set:
+        - name: X-Forwarded-Port
+          value: "8080"

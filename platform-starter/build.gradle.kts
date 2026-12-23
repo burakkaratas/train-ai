@@ -41,7 +41,7 @@ dependencies {
     // ADR-0027: kataloğun önbelleği. Caffeine'i veritabanı olan servis getirir (reservation.persistence); platform derler.
     compileOnly(libs.caffeine)
     // ADR-0029: Redis bağlantısının varsayılanları ve anahtar adları. Spring Data Redis'i Redis kullanan servis getirir
-    // (build-logic reservation.redis); gateway'e girmez.
+    // (build-logic reservation.redis; gateway de, ADR-0077: hız sınırı).
     compileOnly(libs.spring.boot.starter.data.redis)
     // ADR-0044: Quartz'ın varsayılanları, iş tanımı yardımcıları ve platformun kendi işi (idempotent_request temizliği).
     // Quartz'ı veritabanı olan servis getirir (build-logic reservation.persistence); gateway'e girmez.
@@ -101,7 +101,7 @@ dependencies {
     // önbelleği veritabanı olan servis getirir (build-logic reservation.persistence).
     testFixturesCompileOnly(libs.caffeine)
     // ADR-0029: servislerin testlerindeki Redis (ReservationRedis, AbstractRedisIsolationIT). Yalnızca derleme için: Spring Data
-    // Redis'i servis kendi getirir (build-logic reservation.redis), gateway'in testlerine girmez.
+    // Redis'i servis kendi getirir (build-logic reservation.redis).
     testFixturesCompileOnly(libs.spring.boot.starter.data.redis)
     // Redis sağlık denetimi (DataRedisHealthIndicator) Actuator'ın sağlık API'sine dayanır; servislerde Actuator var.
     testFixturesCompileOnly(libs.spring.boot.starter.actuator)
@@ -149,6 +149,10 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         implementation(libs.spring.kafka)
         implementation(libs.avro)
         implementation(libs.quartz)
+        // ADR-0077: RateLimiterIT: sayaç gerçek Redis'te, gateway'in ACL kullanıcısıyla. Starter değil: Boot'un Redis
+        // auto-configuration'ı öbür IT'lere girmesin.
+        implementation(libs.spring.data.redis)
+        implementation(libs.lettuce.core)
     }
 }
 

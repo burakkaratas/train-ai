@@ -85,6 +85,12 @@ class ErrorScenarioController {
         throw new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNAVAILABLE, null, Duration.ofSeconds(7));
     }
 
+    /** İstek sınırı doldu (ADR-0077): 429 ve {@code Retry-After}, 4,2 saniye yukarı yuvarlanır. */
+    @GetMapping("/rate-limited")
+    String rateLimited() {
+        throw BusinessException.tooManyRequests(PlatformErrorCodes.TOO_MANY_REQUESTS, Duration.ofMillis(4_200));
+    }
+
     /** Çevrilmemiş bir Spring istemci hatası handler'a düşerse: çeviri eksiği, 500. */
     @GetMapping("/untranslated")
     String untranslated() {

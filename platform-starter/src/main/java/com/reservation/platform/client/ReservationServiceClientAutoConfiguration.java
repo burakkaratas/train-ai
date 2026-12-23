@@ -10,11 +10,17 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.http.client.JdkClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.autoconfigure.ClientHttpRequestFactoryBuilderCustomizer;
+import org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientProperties;
+import org.springframework.boot.http.client.autoconfigure.service.HttpServiceClientPropertiesAutoConfiguration;
 import org.springframework.boot.opentelemetry.autoconfigure.OpenTelemetrySdkAutoConfiguration;
 import org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
@@ -45,6 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfiguration(
         after = {
             OAuth2ClientAutoConfiguration.class,
+            HttpServiceClientPropertiesAutoConfiguration.class,
             OpenTelemetrySdkAutoConfiguration.class,
             ReservationResilienceAutoConfiguration.class
         })
@@ -100,6 +107,26 @@ public final class ReservationServiceClientAutoConfiguration {
     @Bean
     ClientHttpRequestFactoryBuilderCustomizer<JdkClientHttpRequestFactoryBuilder> reservationHttp11Customizer() {
         return builder -> builder.withHttpClientCustomizer(client -> client.version(HttpClient.Version.HTTP_1_1));
+    }
+
+    /**
+     * Grubun kendi bağlantı ayarı customizer'lardan sonra yeniden uygulanır ({@link GroupRequestFactoryConfigurer}):
+     * gateway'de Spring Cloud Gateway'in customizer'ı onu genel ayarla eziyordu (ADR-0041, ADR-0077).
+     */
+    @Bean
+    @ConditionalOnBean(HttpServiceClientProperties.class)
+    RestClientHttpServiceGroupConfigurer reservationGroupRequestFactoryConfigurer(
+            HttpServiceClientProperties properties,
+            ObjectProvider<SslBundles> sslBundles,
+            ObjectProvider<HttpClientSettings> settings,
+            ObjectProvider<ClientHttpRequestFactoryBuilder<?>> factoryBuilder,
+            ResourceLoader resourceLoader) {
+        return new GroupRequestFactoryConfigurer(
+                properties,
+                sslBundles.getIfAvailable(),
+                settings.getIfAvailable(),
+                factoryBuilder.getIfAvailable(
+                        () -> ClientHttpRequestFactoryBuilder.detect(resourceLoader.getClassLoader())));
     }
 
     /**

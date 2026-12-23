@@ -21,6 +21,7 @@ locals {
       KEYCLOAK_DB_PASSWORD      = "keycloak"
       KEYCLOAK_ADMIN_PASSWORD   = "admin"
       API_GATEWAY_CLIENT_SECRET = "api-gateway"
+      GATEWAY_REDIS_PASSWORD    = "gateway"
       REGISTRY_DB_PASSWORD      = "registry"
     },
     merge([for service in local.db_services : {
@@ -42,8 +43,9 @@ locals {
           "${upper(service)}_OWNER_DB_PASSWORD" = local.value["${upper(service)}_OWNER_DB_PASSWORD"]
         }]...),
       )
+      # Gateway'in Redis kullanıcısı (ADR-0077): istek sınırının sayaçları; veritabanı yok, db_services'te değil.
       "redis-secrets" = merge(
-        { REDIS_ADMIN_PASSWORD = local.value.REDIS_ADMIN_PASSWORD },
+        { REDIS_ADMIN_PASSWORD = local.value.REDIS_ADMIN_PASSWORD, GATEWAY_REDIS_PASSWORD = local.value.GATEWAY_REDIS_PASSWORD },
         { for service in local.db_services : "${upper(service)}_REDIS_PASSWORD" => local.value["${upper(service)}_REDIS_PASSWORD"] },
       )
       "keycloak-secrets" = {
@@ -56,6 +58,7 @@ locals {
       }
       "api-gateway-secrets" = {
         "spring.security.oauth2.client.registration.reservation-service.client-secret" = local.value.API_GATEWAY_CLIENT_SECRET
+        "spring.data.redis.password"                                                   = local.value.GATEWAY_REDIS_PASSWORD
       }
     },
     # Servisler: veritabanı (uygulama ve Flyway), Redis ve servis istemcisinin gizli anahtarı.

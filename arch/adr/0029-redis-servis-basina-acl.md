@@ -277,3 +277,7 @@ ADR-0022'deki PostgreSQL gibi).
 **Güncelleme (2026-12-21, [ADR-0070](0070-redis-devre-kesici.md)):** `stringRedisTemplate` bean'ini artık platform verir
 (`ResilientStringRedisTemplate`): bağlantı ayarları yine buradan, komutlar step-07.1'in devre kesicisinden geçer. Komut
 süresi (1 s) devrenin "düşüş" ölçüsü oldu: `QueryTimeoutException` Redis'in yokluğu sayılır.
+
+**Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** gateway de bir Redis kullanıcısı oldu (`~gateway:*`,
+`GATEWAY_REDIS_PASSWORD`): yalnızca hız sınırının sayaçları. `infra/redis/start.sh`, compose ve kind'ın sırları
+güncellendi.

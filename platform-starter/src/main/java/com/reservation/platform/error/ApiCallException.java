@@ -19,19 +19,15 @@ public final class ApiCallException extends ReservationException {
 
     private final @Nullable RemoteError remote;
 
-    private final @Nullable Duration retryAfter;
-
     public ApiCallException(String code, @Nullable Throwable cause, @Nullable Object... args) {
         super(code, cause, args);
         this.remote = null;
-        this.retryAfter = null;
     }
 
     /** Karşı servis bir hata yanıtı döndü. */
     public ApiCallException(String code, RemoteError remote) {
         super(code, null);
         this.remote = remote;
-        this.retryAfter = null;
     }
 
     /**
@@ -39,9 +35,8 @@ public final class ApiCallException extends ReservationException {
      * başlığı {@code retryAfter}.
      */
     public ApiCallException(String code, @Nullable Throwable cause, Duration retryAfter) {
-        super(code, cause);
+        super(code, cause, retryAfter, new Object[0]);
         this.remote = null;
-        this.retryAfter = retryAfter;
     }
 
     /** Karşı servisin hata yanıtı; servise ulaşılamadıysa ya da çağrı servisler arası değilse yok. */
@@ -49,14 +44,9 @@ public final class ApiCallException extends ReservationException {
         return remote;
     }
 
-    /** Devre açıkken ne kadar sonra yeniden denenebileceği; devre açık değilse yok. */
-    public @Nullable Duration retryAfter() {
-        return retryAfter;
-    }
-
-    /** Geçici olarak kullanılamıyor (503); değilse 502. */
+    /** Geçici olarak kullanılamıyor (503, devre açık: {@link #retryAfter()} dolu); değilse 502. */
     public boolean isUnavailable() {
-        return retryAfter != null;
+        return retryAfter() != null;
     }
 
     @Override

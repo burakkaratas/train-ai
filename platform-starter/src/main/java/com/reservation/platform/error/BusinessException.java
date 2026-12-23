@@ -1,5 +1,6 @@
 package com.reservation.platform.error;
 
+import java.time.Duration;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -23,6 +24,20 @@ public final class BusinessException extends ReservationException {
         this.reason = reason;
     }
 
+    private BusinessException(String code, Duration retryAfter, @Nullable Object[] args) {
+        super(code, null, retryAfter, args);
+        this.reason = Reason.TOO_MANY_REQUESTS;
+    }
+
+    /**
+     * İstemci izin verilen istek sayısını aştı (ADR-0077): {@link Reason#TOO_MANY_REQUESTS}, yanıtın {@code Retry-After}
+     * başlığı {@code retryAfter}. Ayrı bir fabrika: kuruculardaki {@code Object...} parametresi bir {@link Duration}'ı
+     * mesaj parametresi sanmasın.
+     */
+    public static BusinessException tooManyRequests(String code, Duration retryAfter, @Nullable Object... args) {
+        return new BusinessException(code, retryAfter, args);
+    }
+
     public Reason reason() {
         return reason;
     }
@@ -40,6 +55,11 @@ public final class BusinessException extends ReservationException {
         /**
          * İstemcinin koşulu tutmadı: okuduğu sürüm artık güncel değil ({@code If-Match}, ADR-0028). HTTP 412.
          */
-        PRECONDITION_FAILED
+        PRECONDITION_FAILED,
+        /**
+         * İstemci izin verilen istek sayısını aştı (ADR-0077); {@link #tooManyRequests} ile kurulur, yanıt
+         * {@code Retry-After} taşır. HTTP 429.
+         */
+        TOO_MANY_REQUESTS
     }
 }

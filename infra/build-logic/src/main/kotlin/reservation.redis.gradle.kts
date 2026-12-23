@@ -1,6 +1,6 @@
 // Convention plugin: Redis kullanan servis (ADR-0029). Servis build.gradle.kts'ine id("reservation.redis") ekler ve
-// application.yaml'ında önekini verir (reservation.redis.namespace). Bugün veritabanı olan dört serviste; gateway
-// step-12'de (rate limit).
+// application.yaml'ında önekini verir (reservation.redis.namespace). Veritabanı olan servislerde ve gateway'de (istek
+// sınırının sayaçları, ADR-0077).
 //
 //   bağlantı ayarları                -> platform-starter (RedisDefaultsEnvironmentPostProcessor)
 //   kullanıcılar, yetkiler, bellek   -> infra/redis/start.sh (docker compose ve testler aynı betik)
