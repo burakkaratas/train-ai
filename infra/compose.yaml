@@ -150,6 +150,7 @@ services:
       NOTIFICATION_REDIS_PASSWORD: ${NOTIFICATION_REDIS_PASSWORD:-notification}
       SAGA_REDIS_PASSWORD: ${SAGA_REDIS_PASSWORD:-saga}
       GATEWAY_REDIS_PASSWORD: ${GATEWAY_REDIS_PASSWORD:-gateway}
+      REPORTING_REDIS_PASSWORD: ${REPORTING_REDIS_PASSWORD:-reporting}
     ports:
       # Servisler bootRun ile host'ta çalışır ve localhost:6379'a bağlanır (platform-starter varsayılanı).
       - "6379:6379"

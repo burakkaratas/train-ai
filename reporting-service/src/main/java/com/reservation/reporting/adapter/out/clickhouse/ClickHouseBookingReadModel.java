@@ -1,5 +1,6 @@
 package com.reservation.reporting.adapter.out.clickhouse;
 
+import com.reservation.platform.clickhouse.ClickHouseReads;
 import com.reservation.reporting.application.port.out.BookingReadModel;
 import com.reservation.reporting.domain.AllocationKind;
 import com.reservation.reporting.domain.BookingCursor;
@@ -44,13 +45,19 @@ class ClickHouseBookingReadModel implements BookingReadModel {
             """;
 
     private final JdbcClient jdbc;
+    private final ClickHouseReads reads;
 
-    ClickHouseBookingReadModel(JdbcClient jdbc) {
+    ClickHouseBookingReadModel(JdbcClient jdbc, ClickHouseReads reads) {
         this.jdbc = jdbc;
+        this.reads = reads;
     }
 
     @Override
     public Slice bookings(ReportScope scope, BookingQuery query, @Nullable BookingCursor after, int limit) {
+        return reads.read(() -> bookingsQuery(scope, query, after, limit));
+    }
+
+    private Slice bookingsQuery(ReportScope scope, BookingQuery query, @Nullable BookingCursor after, int limit) {
         StringBuilder sql = new StringBuilder(COLUMNS);
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("from", query.period().from().toEpochMilli());

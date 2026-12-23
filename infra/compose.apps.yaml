@@ -143,8 +143,8 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${SAGA_CLIENT_SECRET:-saga-service}
     depends_on: *depends-on
 
-  # Raporlar (ADR-0081): PostgreSQL'i, Redis'i yok; ClickHouse'a göçler için sahibiyle, raporlar için salt okur
-  # kullanıcıyla bağlanır (parolalar compose.yaml'daki clickhouse servisiyle aynı).
+  # Raporlar (ADR-0081): PostgreSQL'i yok; ClickHouse'a göçler için sahibiyle, raporlar için salt okur kullanıcıyla
+  # bağlanır (parolalar compose.yaml'daki clickhouse servisiyle aynı). Redis'te raporların önbelleği (ADR-0085).
   reporting-service:
     <<: *service
     image: reservation/reporting-service:${RESERVATION_IMAGE_TAG:-latest}
@@ -156,9 +156,12 @@ services:
       RESERVATION_CLICKHOUSE_READER_PASSWORD: ${REPORTING_RO_CLICKHOUSE_PASSWORD:-reporting_ro}
       # Olayların yazarı (ADR-0082): yalnızca INSERT.
       RESERVATION_CLICKHOUSE_INGEST_PASSWORD: ${REPORTING_INGEST_CLICKHOUSE_PASSWORD:-reporting_ingest}
+      SPRING_DATA_REDIS_PASSWORD: ${REPORTING_REDIS_PASSWORD:-reporting}
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${REPORTING_CLIENT_SECRET:-reporting-service}
     depends_on:
       keycloak:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       clickhouse:
         condition: service_healthy

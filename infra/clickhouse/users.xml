@@ -10,7 +10,7 @@
   * reporting_owner: şemanın sahibi; göçler (step-14.3) bununla koşar. reporting veritabanında DDL, okuma ve yazma.
   * reporting_ingest: olayların tek yazarı (step-14.5). Yalnızca INSERT: okuyamaz, DDL yapamaz, silemez.
   * reporting_ro: raporların okuyucusu (step-14.4). readonly=1 profili: yazamaz, ayar değiştiremez; sorgu süresi,
-    okunan satır ve dakikalık sorgu sayısı sınırlı.
+    okunan satır, bellek (step-14.8) ve dakikalık sorgu sayısı sınırlı.
   * grafana_ro: ADMIN panoları (step-14.12); reporting_ro'nun sınırlarıyla, ayrı kota.
 
   Parolalar ortamdan (from_env): CLICKHOUSE_ADMIN_PASSWORD, REPORTING_OWNER_CLICKHOUSE_PASSWORD,
@@ -28,6 +28,8 @@
             <max_rows_to_read>100000000</max_rows_to_read>
             <max_result_rows>100000</max_result_rows>
             <result_overflow_mode>throw</result_overflow_mode>
+            <!-- ADR-0085: tek bir rapor sorgusu sunucunun belleğini tüketmesin (MEMORY_LIMIT_EXCEEDED, 241). -->
+            <max_memory_usage>1000000000</max_memory_usage>
             <!--
               ADR-0084: sorgunun kapsamı satır politikasına bu ayarla gelir (SETTINGS SQL_provider = '<uuid>' ya da 'all').
               readonly=1 kalır: salt okur kullanıcı yalnızca bu ayarı değiştirebilir, sınırları değil. Varsayılan yok:

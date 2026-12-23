@@ -187,16 +187,19 @@ if [[ -n "$TEMPO_URL" ]]; then
   # publish" (PRODUCER) span'i ile notification'ın "booking.events process" (CONSUMER) span'i aynı izin altında.
   EXPECTED_SERVICES="api-gateway booking-service inventory-service notification-service payment-service saga-service"
   EXPECTED_DATABASES="postgresql redis"
+  EXPECTED_CONSUMERS="booking.events process,payment.commands process,payment.events process,inventory.commands process,inventory.events process,booking.commands process"
   for _ in $(seq 1 30); do
     if curl -sSf -o "$RESPONSE" -H 'Accept: application/json' "$TEMPO_URL/api/traces/$TRACE_ID" 2>/dev/null; then
       services="$(jq -r '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
       databases="$(jq -r '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
       servers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length' "$RESPONSE")"
       consumers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER")] | length' "$RESPONSE")"
-      # Zincirin son adımı da beklenir: booking.events'in tüketici span'leri (saga ve notification, birden çok olay)
-      # yediyi onay span'i gelmeden geçebiliyor; döngü erken çıkıp son denetim düşüyordu (step-14.6'da bulundu).
-      confirmed="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "booking.commands process")] | length' "$RESPONSE")"
-      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 2 && "$consumers" -ge 7 && "$confirmed" -ge 1 ]] && break
+      # Zincirin her adımı ayrı beklenir: booking.events'in tüketici span'leri (saga ve notification, birden çok olay)
+      # yediyi onay span'i gelmeden geçebiliyor (step-14.6'da bulundu); son adımı beklemek de yetmedi, saga'nın
+      # payment.events span'i onaydan sonraki pakette geldi (step-14.7'nin CI'ında). Beklenen her ad izde olmalı.
+      steps="$(jq -r --arg names "$EXPECTED_CONSUMERS" '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER") | .name]
+        | unique | . as $seen | [$names | split(",")[] | select(. as $n | $seen | any(. == $n) | not)] | length' "$RESPONSE")"
+      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 2 && "$consumers" -ge 7 && "$steps" == 0 ]] && break
     fi
     sleep 2
   done

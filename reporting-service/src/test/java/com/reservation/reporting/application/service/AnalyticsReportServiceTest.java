@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** Toplu raporlar (ADR-0083): kapsam ve aralık okuma modeline olduğu gibi; olmayan etkinlik 404. */
@@ -65,7 +66,8 @@ class AnalyticsReportServiceTest {
         }
     };
 
-    final AnalyticsReportService service = new AnalyticsReportService(readModel);
+    final RecordingReportCache cache = new RecordingReportCache();
+    final AnalyticsReportService service = new AnalyticsReportService(readModel, cache);
 
     @Test
     void reportsComeFromTheReadModelWithTheScope() {
@@ -83,6 +85,29 @@ class AnalyticsReportServiceTest {
                         "event " + SCOPE + " " + EVENT,
                         "resource " + SCOPE + " " + resource,
                         "funnel " + SCOPE + " " + DAYS);
+    }
+
+    /** Her rapor önbellekten (ADR-0085): anahtar raporun adı, kapsam ve raporu belirleyen bütün parametreler. */
+    @Test
+    void everyReportIsCachedUnderItsScopeAndParameters() {
+        UUID resource = UUID.randomUUID();
+        ReportPeriod period = new ReportPeriod(AS_OF, AS_OF.plusSeconds(3600));
+
+        service.revenue(SCOPE, DAYS);
+        service.eventOccupancy(SCOPE, EVENT);
+        service.resourceOccupancy(SCOPE, resource, period);
+        service.funnel(SCOPE, DAYS);
+
+        Map<String, @Nullable Object> days = Map.of("from", DAYS.from(), "to", DAYS.to());
+        assertThat(cache.requests)
+                .containsExactly(
+                        new RecordingReportCache.Request(SCOPE, "revenue", days),
+                        new RecordingReportCache.Request(SCOPE, "occupancy-event", Map.of("event", EVENT)),
+                        new RecordingReportCache.Request(
+                                SCOPE,
+                                "occupancy-resource",
+                                Map.of("resource", resource, "from", period.from(), "to", period.to())),
+                        new RecordingReportCache.Request(SCOPE, "funnel", days));
     }
 
     /** Kapsamda yok, yayınlanmamış ya da görünüm henüz yenilenmedi: ayırt edilmez, hepsi 404. */

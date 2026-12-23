@@ -223,3 +223,8 @@ gösterdi (`RetryState.getRetryCount()` `beforeRetry`'da zaten artmış), düzel
 **Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** gateway'in proxy'si de servis başına devre kullanıyor (`CircuitBreaker=<servis>`
 rota filtresi, aynı ayarlar ve metrikler); servisin 5xx'i de hata sayılır (`recordResult`). Proxy'de yeniden deneme
 yok. Platformun yeni `ReservationCircuit` sarmalayıcısı Resilience4j türlerini servislerden gizler.
+
+**Güncelleme (2026-12-23, [ADR-0085](0085-rapor-onbellegi-ve-sorgu-sinirlari.md)):** okuma modelinin sorguları da ortak kayıtta bir devreden geçer (`clickhouse`,
+`ClickHouseReads`): ulaşılamama ve süre düşüş, sorgunun kendi hatası değil; kapalıyken ulaşılamama `PLT-API-0001`,
+açıkken `PLT-API-0004` ve `Retry-After`. Not: testlerin `RestTestClient`'ı da platformun yeniden denemesini taşır,
+503'ü `Retry-After` kadar bekleyip yeniden dener; servisin ilk yanıtını ölçen test ham istemci kullanır.

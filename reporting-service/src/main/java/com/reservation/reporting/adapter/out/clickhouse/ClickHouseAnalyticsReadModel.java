@@ -1,5 +1,6 @@
 package com.reservation.reporting.adapter.out.clickhouse;
 
+import com.reservation.platform.clickhouse.ClickHouseReads;
 import com.reservation.reporting.application.port.out.AnalyticsReadModel;
 import com.reservation.reporting.domain.BookingStatus;
 import com.reservation.reporting.domain.ChangeSource;
@@ -34,9 +35,11 @@ import org.springframework.stereotype.Repository;
 class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
 
     private final JdbcClient jdbc;
+    private final ClickHouseReads reads;
 
-    ClickHouseAnalyticsReadModel(JdbcClient jdbc) {
+    ClickHouseAnalyticsReadModel(JdbcClient jdbc, ClickHouseReads reads) {
         this.jdbc = jdbc;
+        this.reads = reads;
     }
 
     /**
@@ -46,6 +49,10 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
      */
     @Override
     public RevenueReport revenue(ReportScope scope, DayRange days) {
+        return reads.read(() -> revenueQuery(scope, days));
+    }
+
+    private RevenueReport revenueQuery(ReportScope scope, DayRange days) {
         StringBuilder sql = new StringBuilder("""
                 SELECT toString(day) AS day_text, currency, sum(net) AS net_total, sum(captured) AS captured_total,
                        sum(refunded) AS refunded_total
@@ -69,6 +76,10 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
 
     @Override
     public Optional<EventOccupancy> eventOccupancy(ReportScope scope, UUID eventId) {
+        return reads.read(() -> eventOccupancyQuery(scope, eventId));
+    }
+
+    private Optional<EventOccupancy> eventOccupancyQuery(ReportScope scope, UUID eventId) {
         StringBuilder sql = new StringBuilder("""
                 SELECT toString(resource_id) AS resource, toUnixTimestamp64Milli(starts_at) AS starts_ms, section,
                        numbered, capacity, sold, toUnixTimestamp64Milli(as_of) AS as_of_ms
@@ -102,6 +113,10 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
      */
     @Override
     public ResourceOccupancy resourceOccupancy(ReportScope scope, UUID resourceId, ReportPeriod period) {
+        return reads.read(() -> resourceOccupancyQuery(scope, resourceId, period));
+    }
+
+    private ResourceOccupancy resourceOccupancyQuery(ReportScope scope, UUID resourceId, ReportPeriod period) {
         StringBuilder sql = new StringBuilder("""
                 SELECT sum(dateDiff('minute',
                                greatest(assumeNotNull(range_start), fromUnixTimestamp64Milli(:from, 'UTC')),
@@ -132,6 +147,10 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
      */
     @Override
     public Funnel funnel(ReportScope scope, DayRange days) {
+        return reads.read(() -> funnelQuery(scope, days));
+    }
+
+    private Funnel funnelQuery(ReportScope scope, DayRange days) {
         StringBuilder sql = new StringBuilder("""
                 SELECT status, uniqExactMerge(bookings) AS booking_count
                 FROM funnel_daily

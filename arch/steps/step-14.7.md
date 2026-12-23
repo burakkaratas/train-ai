@@ -4,7 +4,7 @@
 süzgecini ekliyor (step-14.4); bu adımda sunucu da kapsamı biliyor: süzgeç unutulsa da salt okur kullanıcı başka
 sağlayıcının satırını görmüyor.
 **ADR:** [ADR-0084](../adr/0084-clickhouse-satir-politikasi.md). **Issue:** #30. **Önceki:**
-[step-14.6](step-14.6.md). **Sonraki:** step-14.8.
+[step-14.6](step-14.6.md). **Sonraki:** [step-14.8](step-14.8.md).
 
 ## Bu adımda ne yaptık?
 

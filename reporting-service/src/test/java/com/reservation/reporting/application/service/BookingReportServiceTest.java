@@ -14,7 +14,10 @@ import com.reservation.reporting.domain.ReportScope;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
@@ -29,6 +32,7 @@ class BookingReportServiceTest {
             new BookingQuery(new ReportPeriod(START, START.plusSeconds(86_400)), BookingStatus.CONFIRMED);
 
     private final List<Call> calls = new ArrayList<>();
+    private final RecordingReportCache cache = new RecordingReportCache();
 
     record Call(
             ReportScope scope, BookingQuery query, @Nullable BookingCursor after, int limit) {}
@@ -42,7 +46,7 @@ class BookingReportServiceTest {
                             .toList(),
                     AS_OF);
         };
-        return new BookingReportService(readModel);
+        return new BookingReportService(readModel, cache);
     }
 
     @Test
@@ -52,6 +56,30 @@ class BookingReportServiceTest {
         serviceReturning(0).bookings(SCOPE, QUERY, after, 20);
 
         assertThat(calls).containsExactly(new Call(SCOPE, QUERY, after, 21));
+    }
+
+    /** Sayfa önbellekten (ADR-0085): süzgeç, imleç ve boy anahtarda; imleç istemcinin gördüğü biçimde. */
+    @Test
+    void thePageIsCachedUnderItsScopeFilterCursorAndSize() {
+        BookingCursor after = new BookingCursor(START, UUID.randomUUID());
+
+        serviceReturning(0).bookings(SCOPE, QUERY, after, 20);
+        serviceReturning(0).bookings(SCOPE, new BookingQuery(QUERY.period(), null), null, 50);
+
+        Map<String, @Nullable Object> first = new HashMap<>();
+        first.put("from", QUERY.period().from());
+        first.put("to", QUERY.period().to());
+        first.put("status", BookingStatus.CONFIRMED);
+        first.put("after", after.encode());
+        first.put("size", 20);
+        Map<String, @Nullable Object> second = new HashMap<>(first);
+        second.put("status", null);
+        second.put("after", null);
+        second.put("size", 50);
+        assertThat(cache.requests)
+                .containsExactly(
+                        new RecordingReportCache.Request(SCOPE, "bookings", new TreeMap<>(first)),
+                        new RecordingReportCache.Request(SCOPE, "bookings", new TreeMap<>(second)));
     }
 
     @Test

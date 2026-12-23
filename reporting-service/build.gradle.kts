@@ -4,8 +4,10 @@
 plugins {
     id("reservation.spring-boot-service")
     // ADR-0079, ADR-0080, ADR-0081: okuma modeli ClickHouse'ta; göçler açılışta, raporlar salt okur kullanıcıyla
-    // (application.yaml: reservation.clickhouse). PostgreSQL'i ve Redis'i yok.
+    // (application.yaml: reservation.clickhouse). PostgreSQL'i yok.
     id("reservation.clickhouse")
+    // ADR-0085: raporların önbelleği Redis'te, kendi kullanıcısı ve öneki (application.yaml: reservation.redis.namespace).
+    id("reservation.redis")
     // ADR-0082, ADR-0083: okuma modelini booking, payment ve inventory olayları besler (toplu dinleyici, Avro).
     id("reservation.kafka")
 }

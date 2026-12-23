@@ -34,7 +34,10 @@ import org.springframework.web.util.UriBuilder;
  * yetkisinde yok). Veri testleri yönetici olarak rastgele bir sağlayıcıyı seçer: tablolar boşaltılmaz, başka testin
  * satırı sayılmaz. Dinleyiciler kapalı (besleme {@code ReadModelIngestIT}'te).
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "spring.kafka.listener.auto-startup=false")
+// Önbellek kapalı (ADR-0085): testler aynı raporu veri değiştikten sonra yeniden okur; önbellek ReportCacheIT'te.
+@SpringBootTest(
+        webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = {"spring.kafka.listener.auto-startup=false", "reporting.cache.ttl=1ms"})
 @AutoConfigureRestTestClient
 class AnalyticsReportIT {
 

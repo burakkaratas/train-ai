@@ -3,8 +3,11 @@ package com.reservation.platform.clickhouse;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
+import com.reservation.platform.resilience.CircuitBreakerSettings;
+import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
 import com.reservation.platform.test.ReservationClickHouse;
 import java.sql.Connection;
 import java.sql.ResultSet;
@@ -208,6 +211,76 @@ class ClickHouseMigratorIT {
                 });
     }
 
+    /** Yanıt gelmeyen okuma da sınırsız beklemez (ADR-0085): okuyucunun havuzu her bağlantıya {@code query-timeout}. */
+    @Test
+    void theReaderPoolGivesUpOnAnAnswerThatDoesNotCome() {
+        contextRunner()
+                .withPropertyValues(
+                        "reservation.clickhouse.migrations.location=classpath*:clickhouse-migrations/sample",
+                        "reservation.clickhouse.reader.query-timeout=1s",
+                        "reservation.clickhouse.reader.password="
+                                + ReservationClickHouse.password(ReservationClickHouse.READER))
+                .run(context -> {
+                    JdbcClient reader = JdbcClient.create(context.getBean(DataSource.class));
+                    Instant started = Instant.now();
+
+                    assertThatThrownBy(() -> reader.sql("SELECT sleep(2)")
+                                    .query(Long.class)
+                                    .single())
+                            .hasStackTraceContaining("timed out");
+                    assertThat(Duration.between(started, Instant.now())).isLessThan(Duration.ofSeconds(2));
+                });
+    }
+
+    /**
+     * Ulaşılamayan ClickHouse (ADR-0085): ilk okumalar {@code PLT-API-0001}, beşinci düşüşte devre açılır, sonraki okuma
+     * denenmeden {@code PLT-API-0004} ve {@code Retry-After}. Sorgunun kendi hatası devreyi açmaz.
+     */
+    @Test
+    void theReadsCircuitOpensWhenClickHouseCannotBeReached() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(
+                        ReservationResilienceAutoConfiguration.class, ReservationClickHouseAutoConfiguration.class))
+                .withPropertyValues(
+                        "reservation.clickhouse.url=jdbc:clickhouse:http://localhost:1",
+                        "reservation.clickhouse.migrations.enabled=false",
+                        "reservation.clickhouse.reader.query-timeout=1s")
+                .run(context -> {
+                    ClickHouseReads reads = context.getBean(ClickHouseReads.class);
+                    JdbcClient reader = JdbcClient.create(context.getBean(DataSource.class));
+                    for (int call = 0; call < 5; call++) {
+                        assertThatThrownBy(() -> reads.read(() ->
+                                        reader.sql("SELECT 1").query(Long.class).single()))
+                                .isInstanceOfSatisfying(
+                                        ApiCallException.class,
+                                        failure -> assertThat(failure.code())
+                                                .isEqualTo(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE));
+                    }
+                    assertThat(reads.circuit().state()).isEqualTo("open");
+                    assertThatThrownBy(() -> reads.read(() -> 1))
+                            .isInstanceOfSatisfying(ApiCallException.class, open -> {
+                                assertThat(open.code()).isEqualTo(PlatformErrorCodes.DOWNSTREAM_UNAVAILABLE);
+                                assertThat(open.retryAfter()).isEqualTo(Duration.ofSeconds(10));
+                            });
+                });
+        contextRunner()
+                .withPropertyValues(
+                        "reservation.clickhouse.migrations.location=classpath*:clickhouse-migrations/sample",
+                        "reservation.clickhouse.reader.password="
+                                + ReservationClickHouse.password(ReservationClickHouse.READER))
+                .run(context -> {
+                    ClickHouseReads reads = context.getBean(ClickHouseReads.class);
+                    JdbcClient reader = JdbcClient.create(context.getBean(DataSource.class));
+                    for (int call = 0; call < 10; call++) {
+                        assertThatThrownBy(() -> reads.read(() -> reader.sql("SELECT nonsense FROM sample")
+                                        .query(Long.class)
+                                        .single()))
+                                .isNotInstanceOf(ApiCallException.class);
+                    }
+                    assertThat(reads.circuit().state()).isEqualTo("closed");
+                });
+    }
+
     /**
      * Yazar (ADR-0082) yalnızca açan serviste; göçlerden sonra açılır, yazar, okuyamaz. Servisin DataSource'u yine
      * okuyucu.
@@ -265,7 +338,8 @@ class ClickHouseMigratorIT {
 
     private static ApplicationContextRunner contextRunner() {
         return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(ReservationClickHouseAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(
+                        ReservationResilienceAutoConfiguration.class, ReservationClickHouseAutoConfiguration.class))
                 .withPropertyValues(
                         "reservation.clickhouse.url=" + ReservationClickHouse.serverUrl(),
                         "reservation.clickhouse.owner.password="
@@ -283,7 +357,9 @@ class ClickHouseMigratorIT {
                         new ClickHouseProperties.Reader(
                                 ReservationClickHouse.READER,
                                 ReservationClickHouse.password(ReservationClickHouse.READER),
-                                1),
+                                1,
+                                Duration.ofSeconds(15),
+                                CircuitBreakerSettings.defaults()),
                         new ClickHouseProperties.Ingest(
                                 false, ReservationClickHouse.INGEST, null, 1, Duration.ofSeconds(30)),
                         new ClickHouseProperties.Migrations(true, "unused")),

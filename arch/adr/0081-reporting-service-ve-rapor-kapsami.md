@@ -179,3 +179,7 @@ Yeni hexagonal servis `reporting-service` (port 8086), saga'nın iskeletinden: `
 `SETTINGS SQL_provider = :scope` ile biter (sağlayıcının kimliği ya da `all`), salt okur kullanıcı politikalı
 tablolarda yalnızca o sağlayıcının satırlarını görür. Uygulamanın süzgeci (`ScopeFilter.where`) asıl kontrol olarak
 kalır; ArchUnit kuralı ve mühürlü `ReportScope` değişmedi.
+
+**Güncelleme (step-14.8, [ADR-0085](0085-rapor-onbellegi-ve-sorgu-sinirlari.md)):** raporlar Redis'te 30 s saklanır; önbelleğin portu (`ReportCache`) da kapsamı ilk
+argüman alır, ArchUnit kuralı onu da kapsar; anahtarda kapsam (`provider=<uuid>` ya da `all`). Okuma modelinin
+sorguları süreli ve devreli.

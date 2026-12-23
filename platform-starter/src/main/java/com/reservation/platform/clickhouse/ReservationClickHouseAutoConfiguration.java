@@ -1,5 +1,7 @@
 package com.reservation.platform.clickhouse;
 
+import com.reservation.platform.resilience.ReservationCircuitBreakers;
+import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
 import com.zaxxer.hikari.HikariDataSource;
 import java.util.Objects;
 import javax.sql.DataSource;
@@ -22,11 +24,15 @@ import org.springframework.core.io.support.ResourcePatternResolver;
  *   <li>servisin {@code DataSource}'u raporların okuyucusudur ({@code reporting_ro}, HikariCP). Göçlerden sonra açılır:
  *       şema hazır olmadan sorgu yok. Spring Boot'un kendi {@code DataSource}'u geri çekilir, {@code JdbcClient} bunun
  *       üstüne kurulur.
+ *   <li>okuyucunun sorguları {@link ClickHouseReads}'ten, {@value ClickHouseReads#NAME} devresiyle (ADR-0085); bağlantı
+ *       ve sorgu {@code reservation.clickhouse.reader.query-timeout} ile sınırlı;
  *   <li>olayları yazan serviste ({@code reservation.clickhouse.ingest.enabled}) yazarın havuzu
  *       ({@link ClickHouseIngest}, {@code reporting_ingest}); o da göçlerden sonra.
  * </ul>
  */
-@AutoConfiguration(beforeName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
+@AutoConfiguration(
+        beforeName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+        after = ReservationResilienceAutoConfiguration.class)
 @ConditionalOnClass(name = "com.clickhouse.jdbc.Driver")
 @ConditionalOnProperty("reservation.clickhouse.url")
 @EnableConfigurationProperties(ClickHouseProperties.class)
@@ -53,13 +59,26 @@ public class ReservationClickHouseAutoConfiguration {
             ClickHouseProperties properties, ObjectProvider<ClickHouseMigrator> migrations) {
         migrations.ifAvailable(migrator -> {});
         ClickHouseProperties.Reader reader = properties.reader();
-        HikariDataSource source = new HikariDataSource();
+        HikariDataSource source = new ClickHouseReaderPool(reader.queryTimeout());
         source.setPoolName("clickhouse-reader");
         source.setJdbcUrl(ClickHouseMigrator.databaseUrl(properties));
         source.setUsername(reader.user());
         source.setPassword(Objects.requireNonNullElse(reader.password(), ""));
         source.setMaximumPoolSize(reader.poolSize());
+        // Donmuş sunucuda istek sınırsız beklemesin (ADR-0085): bağlantının kurulması, alınması ve doğrulanması da
+        // sorgu süresiyle sınırlı; sorgunun kendisini ClickHouseReaderPool sınırlar.
+        long millis = reader.queryTimeout().toMillis();
+        source.addDataSourceProperty("socket_timeout", Long.toString(millis));
+        source.setConnectionTimeout(millis);
+        source.setValidationTimeout(millis);
         return source;
+    }
+
+    /** Okuyucunun devresi (ADR-0085): okuma modelinin adaptörü her sorguyu bundan geçirir. */
+    @Bean
+    @ConditionalOnMissingBean
+    ClickHouseReads reservationClickHouseReads(ClickHouseProperties properties, ReservationCircuitBreakers breakers) {
+        return new ClickHouseReads(breakers, properties.reader().circuitBreaker());
     }
 
     /** Havuz ilk bağlantıda açılır; yetki sunucuda: yalnızca {@code INSERT} (ADR-0079). */

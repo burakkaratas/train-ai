@@ -80,10 +80,15 @@ public abstract class AbstractClickHouseIsolationIT {
         assertDenied(reader, "SELECT count() FROM system.users");
     }
 
-    /** Salt okur profil (readonly=1): okuyucu sınırları sorguda gevşetemez. */
+    /** Salt okur profil (readonly=1): okuyucu sınırları sorguda gevşetemez; sorgunun belleği de sınırlı (ADR-0085). */
     @Test
-    void aReaderCannotLiftItsLimits() {
+    void aReaderCannotLiftItsLimits() throws SQLException {
         assertThatThrownBy(() -> count(ReservationClickHouse.READER, "SELECT 1 SETTINGS max_execution_time = 1000"))
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("readonly");
+        assertThat(text(ReservationClickHouse.READER, "SELECT getSetting('max_memory_usage')"))
+                .isEqualTo("1000000000");
+        assertThatThrownBy(() -> count(ReservationClickHouse.READER, "SELECT 1 SETTINGS max_memory_usage = 0"))
                 .isInstanceOf(SQLException.class)
                 .hasMessageContaining("readonly");
     }

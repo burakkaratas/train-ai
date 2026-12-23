@@ -1,5 +1,6 @@
 package com.reservation.platform.clickhouse;
 
+import com.reservation.platform.resilience.CircuitBreakerSettings;
 import java.time.Duration;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -51,16 +52,22 @@ public record ClickHouseProperties(
             @Nullable String password) {}
 
     /**
-     * Raporların okuyucusu (ADR-0079, ADR-0081): salt okur profil ve kota sunucuda.
+     * Raporların okuyucusu (ADR-0079, ADR-0081, ADR-0085): salt okur profil ve kota sunucuda.
      *
      * @param user kullanıcının adı
      * @param password parolası; yerelde kullanıcının adı (compose)
      * @param poolSize bağlantı havuzunun boyu
+     * @param queryTimeout yanıt gelmeyen sorgu bu kadar sonra düşer (bağlantının ağ süresi; sürücünün varsayılanı
+     *     sınırsız). Sunucunun kendi sınırından ({@code max_execution_time}, 10 s) uzun: yavaş sorguyu sunucu keser, bu
+     *     süre donmuş ya da ulaşılamayan sunucu için. Havuzdan bağlantı almak ve doğrulamak da en çok bu kadar
+     * @param circuitBreaker okuyucunun devresi ({@link ClickHouseReads}): ulaşılamama ve süre düşüş sayılır
      */
     public record Reader(
             @DefaultValue("reporting_ro") String user,
             @Nullable String password,
-            @DefaultValue("4") int poolSize) {}
+            @DefaultValue("4") int poolSize,
+            @DefaultValue("15s") Duration queryTimeout,
+            @DefaultValue CircuitBreakerSettings circuitBreaker) {}
 
     /**
      * Olayların yazarı (ADR-0079, ADR-0082): yalnızca {@code INSERT}; okuyamaz, DDL yapamaz.

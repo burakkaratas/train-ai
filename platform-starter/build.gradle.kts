@@ -235,6 +235,7 @@ pitest {
         "com.reservation.platform.idempotency.IdempotencyKey",
         "com.reservation.platform.clickhouse.ClickHouseMigration",
         "com.reservation.platform.clickhouse.ClickHouseMigrations",
+        "com.reservation.platform.clickhouse.ClickHouseReads",
     )
     excludedClasses = setOf(
         "com.reservation.platform.concurrency.web.*",

@@ -281,3 +281,7 @@ süresi (1 s) devrenin "düşüş" ölçüsü oldu: `QueryTimeoutException` Redi
 **Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** gateway de bir Redis kullanıcısı oldu (`~gateway:*`,
 `GATEWAY_REDIS_PASSWORD`): yalnızca hız sınırının sayaçları. `infra/redis/start.sh`, compose ve kind'ın sırları
 güncellendi.
+
+**Güncelleme (2026-12-23, [ADR-0085](0085-rapor-onbellegi-ve-sorgu-sinirlari.md)):** reporting-service de bir Redis kullanıcısı oldu (`~reporting:*`,
+`REPORTING_REDIS_PASSWORD`): raporların önbelleği, her anahtar 30 s süreli. `infra/redis/start.sh` ve compose
+güncellendi; kind'ın sırrı reporting kind'a gelince (14.13).
