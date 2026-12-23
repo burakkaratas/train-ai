@@ -68,7 +68,7 @@ public final class RateLimiter {
     private final RedisNamespace namespace;
     private final Map<String, RateLimitPolicy> policies;
     private final Clock clock;
-    private final LongCounter decisions;
+    private final LongCounter decisionCounter;
 
     public RateLimiter(
             StringRedisTemplate redis,
@@ -80,7 +80,7 @@ public final class RateLimiter {
         this.namespace = namespace;
         this.policies = Map.copyOf(properties.policies());
         this.clock = clock;
-        this.decisions = openTelemetry
+        this.decisionCounter = openTelemetry
                 .getMeter(RateLimiter.class.getPackageName())
                 .counterBuilder(DECISIONS)
                 .setDescription("İstek sınırının kararları; outcome allowed, limited ya da unavailable")
@@ -89,11 +89,11 @@ public final class RateLimiter {
     }
 
     /**
-     * Adı verilen sınırın ayarı; yoksa açılışta hata (rota yanlış yapılandırılmış).
+     * Adı verilen sınırın ayarı; yoksa rotanın ilk isteğinde hata (rota yanlış yapılandırılmış).
      *
      * @throws SystemException {@code PLT-SYS-0003}: böyle bir sınır yok
      */
-    public RateLimitPolicy policy(String name) {
+    private RateLimitPolicy policyNamed(String name) {
         RateLimitPolicy policy = policies.get(name);
         if (policy == null) {
             throw new SystemException(
@@ -109,14 +109,14 @@ public final class RateLimiter {
      * @param caller çağıranın kimliği, ör. {@code user:<sub>}; anahtarın parçası
      */
     public RateLimitDecision acquire(String name, String caller) {
-        RateLimitPolicy policy = policy(name);
+        RateLimitPolicy policy = policyNamed(name);
         long now = clock.millis();
         long window = policy.window().toMillis();
         long number = now / window;
         long end = (number + 1) * window;
         String key = namespace.key("rate", name, caller, Long.toString(number));
         RateLimitDecision decision = count(name, key, policy.limit(), end, now);
-        decisions.add(1, Attributes.of(POLICY, name, OUTCOME, outcome(decision)));
+        decisionCounter.add(1, Attributes.of(POLICY, name, OUTCOME, outcome(decision)));
         return decision;
     }
 

@@ -119,7 +119,9 @@ public abstract class AbstractMetricsIT {
         DataSource source = dataSource.getIfAvailable();
         if (source == null) {
             Collection<MetricData> metrics = recorded.collect();
-            assertThat(metrics).extracting(MetricData::getName).noneMatch(name -> name.startsWith("db.client.connection."));
+            assertThat(metrics)
+                    .extracting(MetricData::getName)
+                    .noneMatch(name -> name.startsWith("db.client.connection."));
             assertThat(metrics.stream()
                             .filter(metric -> metric.getName().equals("db.client.operation.duration"))
                             .flatMap(metric -> metric.getHistogramData().getPoints().stream())
