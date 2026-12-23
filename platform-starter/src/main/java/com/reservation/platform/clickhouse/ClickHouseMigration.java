@@ -5,6 +5,7 @@ import com.reservation.platform.error.SystemException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -37,9 +38,10 @@ public record ClickHouseMigration(
     static final Pattern NAME = Pattern.compile("V([1-9]\\d*)__(\\w+)\\.sql");
 
     private static final Pattern END_OF_STATEMENT = Pattern.compile(";[ \\t]*(?:\\n|$)");
-    private static final Pattern CREATE =
-            Pattern.compile("CREATE (OR REPLACE |(TEMPORARY )?[A-Z ]+? IF NOT EXISTS ).*");
-    private static final Pattern DROP = Pattern.compile("DROP [A-Z ]+? IF EXISTS .*");
+    private static final Pattern SPACE = Pattern.compile(" ");
+    private static final Pattern WORD = Pattern.compile("[A-Z]++");
+    private static final List<String> IF_NOT_EXISTS = List.of("IF", "NOT", "EXISTS");
+    private static final List<String> IF_EXISTS = List.of("IF", "EXISTS");
     private static final Pattern ALTER_WITHOUT_CONDITION =
             Pattern.compile("\\b(ADD|DROP) (COLUMN|INDEX|PROJECTION|CONSTRAINT|STATISTICS) (?!IF )");
     private static final List<String> NOT_RERUNNABLE = List.of("RENAME ", "EXCHANGE ", "INSERT ");
@@ -81,14 +83,27 @@ public record ClickHouseMigration(
     private static void requireRerunnable(String file, String statement) {
         String normalized = statement.replaceAll("\\s+", " ").toUpperCase(Locale.ROOT);
         boolean rerunnable = switch (normalized.substring(0, normalized.indexOf(' ') + 1)) {
-            case "CREATE " -> CREATE.matcher(normalized).matches();
-            case "DROP " -> DROP.matcher(normalized).matches();
+            case "CREATE " -> normalized.startsWith("CREATE OR REPLACE ") || guarded(normalized, IF_NOT_EXISTS);
+            case "DROP " -> guarded(normalized, IF_EXISTS);
             case "ALTER " -> !ALTER_WITHOUT_CONDITION.matcher(normalized).find();
             default -> NOT_RERUNNABLE.stream().noneMatch(normalized::startsWith);
         };
         if (!rerunnable) {
             throw invalid(file, "statement cannot run again: " + firstLine(statement));
         }
+    }
+
+    /**
+     * {@code CREATE <tür> IF NOT EXISTS ...}, {@code DROP <tür> IF EXISTS ...}: ilk sözcükle koşul arasında yalnızca
+     * nesnenin türü, bir ya da birkaç sözcük ({@code TABLE}, {@code MATERIALIZED VIEW}). Düzenli ifade yerine sözcükler:
+     * {@code [A-Z ]+? IF} geri izlerdi (Sonar S8786).
+     */
+    private static boolean guarded(String statement, List<String> guard) {
+        List<String> words = SPACE.splitAsStream(statement).toList();
+        int at = Collections.indexOfSubList(words, guard);
+        return at > 1
+                && words.subList(1, at).stream()
+                        .allMatch(word -> WORD.matcher(word).matches());
     }
 
     private static String firstLine(String statement) {

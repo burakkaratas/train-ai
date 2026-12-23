@@ -81,7 +81,9 @@ git worktree add /tmp/base origin/main && .github/scripts/migrations-immutable.s
    Başka bir dalda yazılmış göç, sonra gelenin üstüne uygulanırdı; ortamlar farklı sırayla aynı sürüme varırdı.
 4. **`IF NOT EXISTS` istenmezse.** `CREATE` kalıbı `CREATE .*` oldu. `ClickHouseMigrationTest`'te iki test düştü:
    `CREATE TABLE a ...` ve `create materialized view v ...` kabul edildi. Böyle bir göç yarıda kalırsa ikinci koşusu
-   `TABLE_ALREADY_EXISTS` ile düşer, elle temizlik ister.
+   `TABLE_ALREADY_EXISTS` ile düşer, elle temizlik ister. Sonar düzeltmesinden sonra (kalıp yerine sözcükler, S8786)
+   aynı deney: her `CREATE` kabul edilince dört test düştü, ikisi yeni (`CREATE IF NOT EXISTS a`, yorumdaki
+   `'IF NOT EXISTS'`).
 5. **Satır ortasındaki `;` da bölünürse.** İfade sonu `;` oldu. Bölme testi düştü: `DEFAULT 'a;b'` iki parçaya
    ayrıldı. Kural bu yüzden satır sonundaki `;`.
 6. **Satır sonları özete girerse.** CRLF'den LF'ye çevirme kalktı. `theChecksumDoesNotDependOnLineEndings` düştü: iki

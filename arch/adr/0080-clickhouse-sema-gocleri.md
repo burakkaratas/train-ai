@@ -80,8 +80,11 @@ Platformda `com.reservation.platform.clickhouse`:
 
 ### Doğrulama
 
-* Birim: `ClickHouseMigrationTest` 29 (ad, ifadelere bölme, LF'li özet, dokuz reddedilen ve dokuz kabul edilen
-  ifade), `ClickHouseMigrationsTest` 3 (sürüm sırası, aynı sürüm, boş klasör).
+* Birim: `ClickHouseMigrationTest` 34 (ad, ifadelere bölme, LF'li özet, on üç reddedilen ve dokuz kabul edilen
+  ifade, reddin ilk satırı), `ClickHouseMigrationsTest` 3 (sürüm sırası, aynı sürüm, boş klasör). `CREATE` ve `DROP`
+  denetimi düzenli ifadeyle değil sözcüklerle: `[A-Z ]+? IF NOT EXISTS` geri izliyordu (Sonar S8786, CI'da kalite
+  kapısı düştü); tür sözcükleri ile koşul arasında başka bir şey olamaz (`DROP TABLE a_1 IF EXISTS b`,
+  `COMMENT 'IF NOT EXISTS'` reddedilir).
 * Entegrasyon: `ClickHouseMigratorIT` 10, gerçek ClickHouse 26.8 ve şemanın sahibi: boş sunucuda veritabanı ve
   göçler bir kez; yarıda kalan göç (ikinci ifade `UNKNOWN_TABLE`) düzeltilince baştan koşar, ilk ifadenin tablosu
   sorun olmaz; değişmiş, silinmiş ve eskiye düşen göç açılışı durdurur; iki kopya aynı anda açılır; sahibin yetkisi
