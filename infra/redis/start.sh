@@ -23,7 +23,7 @@
 #     okunur; her anahtarın bir süresi (TTL) olmalı.
 set -eu
 
-services="inventory booking payment notification"
+services="inventory booking payment notification saga"
 acl=/tmp/users.acl
 
 {

@@ -8,8 +8,6 @@ import com.reservation.inventory.domain.QuantityHold;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
-import com.zaxxer.hikari.HikariDataSource;
-import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -17,8 +15,6 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
-import javax.sql.DataSource;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -26,8 +22,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * Tutma depoları (Redis) çağrılırken veritabanı bağlantısı tutuluyor mu (ADR-0033)? Her {@link SlotHoldStore} ve
- * {@link QuantityHoldStore} bean'ini (ADR-0040) sarar; her çağrıda açık bir işlem olup olmadığını ve havuzdaki kullanımda
- * bağlantı sayısını kaydeder.
+ * {@link QuantityHoldStore} bean'ini (ADR-0040) sarar; her çağrıda açık bir işlem ve çağıran
+ * thread'e bağlı bir kaynak (bağlantı, EntityManager) olup olmadığını kaydeder.
  *
  * <p>Redis kapalıyken her komut 1 saniye bekler. O sırada bağlantı tutulursa havuzun hepsi park eder, servisin veritabanına
  * giden her isteği takılır: yük testinde Redis'e giden istek sayısı havuz boyutuna eşitti.
@@ -36,12 +32,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class SlotHoldStoreWatch {
 
     private static final AtomicInteger CALLS = new AtomicInteger();
-    private static final AtomicInteger MAX_ACTIVE_CONNECTIONS = new AtomicInteger();
+    private static final AtomicBoolean RESOURCE_SEEN = new AtomicBoolean();
     private static final AtomicBoolean TRANSACTION_SEEN = new AtomicBoolean();
 
     static void reset() {
         CALLS.set(0);
-        MAX_ACTIVE_CONNECTIONS.set(0);
+        RESOURCE_SEEN.set(false);
         TRANSACTION_SEEN.set(false);
     }
 
@@ -49,8 +45,8 @@ class SlotHoldStoreWatch {
         return CALLS.get();
     }
 
-    static int maxActiveConnections() {
-        return MAX_ACTIVE_CONNECTIONS.get();
+    static boolean resourceSeen() {
+        return RESOURCE_SEEN.get();
     }
 
     static boolean transactionSeen() {
@@ -58,15 +54,15 @@ class SlotHoldStoreWatch {
     }
 
     @Bean
-    static BeanPostProcessor slotHoldStoreWatcher(ObjectProvider<DataSource> dataSource) {
+    static BeanPostProcessor slotHoldStoreWatcher() {
         return new BeanPostProcessor() {
             @Override
             public Object postProcessAfterInitialization(Object bean, String beanName) {
                 if (bean instanceof SlotHoldStore store) {
-                    return new WatchedSlots(store, new Observer(dataSource));
+                    return new WatchedSlots(store, new Observer());
                 }
                 if (bean instanceof QuantityHoldStore store) {
-                    return new WatchedQuantities(store, new Observer(dataSource));
+                    return new WatchedQuantities(store, new Observer());
                 }
                 return bean;
             }
@@ -141,27 +137,22 @@ class SlotHoldStoreWatch {
         }
     }
 
-    private record Observer(ObjectProvider<DataSource> dataSource) {
+    /**
+     * Çağıran thread'e bağlı kaynak var mı: işlem, JDBC bağlantısı ({@code ConnectionHolder}) ya da açık bir
+     * {@code EntityManager} (open-in-view). Havuzun tamamına bakılmaz: Quartz'ın küme yoklaması ve outbox'ın taraması
+     * (ADR-0044, ADR-0075) aynı havuzdan aynı anda bağlantı alabilir, istekle ilgisiz.
+     */
+    private record Observer() {
 
         <T> T observe(Supplier<T> call) {
             CALLS.incrementAndGet();
             if (TransactionSynchronizationManager.isActualTransactionActive()) {
                 TRANSACTION_SEEN.set(true);
             }
-            MAX_ACTIVE_CONNECTIONS.accumulateAndGet(activeConnections(), Math::max);
-            return call.get();
-        }
-
-        private int activeConnections() {
-            try {
-                return dataSource
-                        .getObject()
-                        .unwrap(HikariDataSource.class)
-                        .getHikariPoolMXBean()
-                        .getActiveConnections();
-            } catch (SQLException notHikari) {
-                throw new IllegalStateException(notHikari);
+            if (!TransactionSynchronizationManager.getResourceMap().isEmpty()) {
+                RESOURCE_SEEN.set(true);
             }
+            return call.get();
         }
     }
 }

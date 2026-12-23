@@ -32,7 +32,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
         webEnvironment = WebEnvironment.DEFINED_PORT,
         properties = {"booking.expiry.grace=0s", "booking.expiry.retry=500ms"})
 @AutoConfigureRestTestClient
-@Import({FakeInventory.class, FakePayment.class, SagaEvents.class})
+@Import({FakeInventory.class, SagaCommands.class})
 class BookingExpiryIT {
 
     private static final int PORT = freePort();
@@ -45,7 +45,6 @@ class BookingExpiryIT {
         ReservationKeycloak.registerIssuer(registry);
         registry.add("server.port", () -> PORT);
         registry.add("spring.http.serviceclient.inventory.base-url", () -> "http://localhost:" + PORT);
-        registry.add("spring.http.serviceclient.payment.base-url", () -> "http://localhost:" + PORT);
     }
 
     @Autowired
@@ -55,10 +54,7 @@ class BookingExpiryIT {
     FakeInventory.Holds inventory;
 
     @Autowired
-    FakePayment.Ledger payments;
-
-    @Autowired
-    SagaEvents.Publisher saga;
+    SagaCommands.Sender saga;
 
     @Autowired
     JdbcClient jdbc;
@@ -149,7 +145,7 @@ class BookingExpiryIT {
         assertThat(trigger(booking)).isEmpty();
     }
 
-    /** Satış olayı rezervasyonu kapatınca tetik kalkar. */
+    /** Saga'nın CONFIRM'ü rezervasyonu kapatınca tetik kalkar. */
     @Test
     void aPaidBookingsTriggerIsRemoved() throws InterruptedException {
         UUID hold = hold(Duration.ofMinutes(10));
@@ -157,83 +153,30 @@ class BookingExpiryIT {
         pay(booking);
         UUID payment = UUID.randomUUID();
 
-        saga.sold(booking.toString(), payment, hold);
+        saga.confirm(booking.toString(), payment);
 
         assertThat(awaitClosed(booking)).isEqualTo("CONFIRMED " + payment);
         assertThat(trigger(booking)).isEmpty();
     }
 
     /**
-     * Emniyet ağı (ADR-0074): ödeme istendi ama sonucu hiç gelmedi, payment'ta da ödeme yok (istek olayı kayboldu). Süre
-     * aşımı işi PAYING'i de kapatır: EXPIRED.
+     * Sonucu saga yazar (ADR-0076): tutma bitti ama ödemenin sonucu gelmedi, iş PAYING'e dokunmaz, kendini sonraya kurar.
+     * Saga parayı alamadığını söyleyince (REOPEN) rezervasyon yeniden ödeme bekler; tutması bittiği için sonraki tetik
+     * onu kapatır.
      */
     @Test
-    void aPayingBookingWithoutAnOutcomeExpires() throws InterruptedException {
-        UUID booking = placed(hold(Duration.ofSeconds(2)));
+    void aPayingBookingWaitsForTheSagaAndExpiresWhenReopened() throws InterruptedException {
+        UUID booking = placed(hold(Duration.ofSeconds(1)));
         pay(booking);
 
-        assertThat(awaitClosed(booking)).isEqualTo("EXPIRED -");
-        assertThat(trigger(booking)).isEmpty();
-    }
+        Thread.sleep(2_500);
 
-    /** Emniyet ağı: para alındı ama satış olayı gelmedi; iş satışı HTTP ile tamamlar. */
-    @Test
-    void aPayingBookingWhoseOutcomeWasLostIsCompleted() throws InterruptedException {
-        UUID hold = hold(Duration.ofSeconds(2));
-        UUID booking = placed(hold);
-        pay(booking);
-        FakePayment.Payment lost = payments.capturedWithoutReply(booking);
-
-        assertThat(awaitClosed(booking)).isEqualTo("CONFIRMED " + lost.id());
-        assertThat(inventory.sales(hold)).isEqualTo(1);
-    }
-
-    /**
-     * Para alındı ama booking'e yanıt dönmedi (istek satıştan önce yarıda kaldı): süre aşımı işi ödemeyi payment'ta
-     * bulur, satışı tamamlar. Rezervasyon EXPIRED değil CONFIRMED; para tutulmaz.
-     */
-    @Test
-    void aCapturedButUnrecordedPaymentIsCompleted() throws InterruptedException {
-        UUID hold = hold(Duration.ofSeconds(2));
-        UUID booking = placed(hold);
-        FakePayment.Payment lost = payments.capturedWithoutReply(booking);
-
-        assertThat(awaitClosed(booking)).isEqualTo("CONFIRMED " + lost.id());
-        assertThat(inventory.sales(hold)).isEqualTo(1);
-        assertThat(payments.refunds(booking)).isEmpty();
-    }
-
-    /** Aynısı, ama tutma satılamıyor (yer kalmadı): para iade edilir, rezervasyon FAILED. */
-    @Test
-    void aCapturedPaymentThatCannotBeSoldIsRefunded() throws InterruptedException {
-        UUID hold = hold(Duration.ofSeconds(2));
-        inventory.rejectSale(hold, 409, "INV-BUS-0011");
-        UUID booking = placed(hold);
-        FakePayment.Payment lost = payments.capturedWithoutReply(booking);
-
-        assertThat(awaitClosed(booking)).isEqualTo("FAILED " + lost.id());
-        assertThat(payments.refunds(booking)).containsExactly(lost.id());
-    }
-
-    /**
-     * Süre aşımı sırasında inventory yanıt vermiyor (satış okuma süresini aşıyor): iş vazgeçmez, kendini yeniden
-     * planlar (ADR-0053). Ulaşılamama kaynağında {@code ApiCallException}'a çevrilir; iş onu yakalar. Çevrilmeseydi
-     * Spring'in {@code ResourceAccessException}'ı işi düşürür, tek seferlik tetik silinir, rezervasyon açık kalırdı.
-     */
-    @Test
-    void anUnreachableInventoryDuringExpiryIsRetried() throws InterruptedException {
-        UUID hold = hold(Duration.ofSeconds(1));
-        inventory.slowSale(hold, true);
-        UUID booking = placed(hold);
-        FakePayment.Payment lost = payments.capturedWithoutReply(booking);
-
-        Thread.sleep(FakeInventory.SLOW_MILLIS + 1_000);
-
-        assertThat(stored(booking)).startsWith("PENDING_PAYMENT");
+        assertThat(stored(booking)).isEqualTo("PAYING -");
         assertThat(trigger(booking)).as("iş kendini yeniden planladı").isPresent();
 
-        inventory.slowSale(hold, false);
-        assertThat(awaitClosed(booking)).isEqualTo("CONFIRMED " + lost.id());
+        saga.reopen(booking.toString(), "CARD_DECLINED");
+        assertThat(awaitClosed(booking)).isEqualTo("EXPIRED -");
+        assertThat(trigger(booking)).isEmpty();
     }
 
     private static int freePort() {

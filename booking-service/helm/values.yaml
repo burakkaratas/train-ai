@@ -11,4 +11,3 @@ kafka: true
 # Karşı servisler cluster içi adresleriyle (Service adı ve portu).
 env:
   SPRING_HTTP_SERVICECLIENT_INVENTORY_BASE_URL: http://inventory-service:8081
-  SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL: http://payment-service:8083

@@ -39,11 +39,11 @@ tasks.register("dependencyCheckAll") {
 }
 
 // Bütün build'lerin kilit dosyalarını yeniler (ADR-0058): ./gradlew lockAll
-// Katalog ortak; bir sürüm değişikliği dokuz kilidi birden değiştirir. Her build kendi dizininde, kendi wrapper'ıyla
+// Katalog ortak; bir sürüm değişikliği on kilidi birden değiştirir. Her build kendi dizininde, kendi wrapper'ıyla
 // çalışır, Dependabot'un yaptığı gibi. Included build üzerinden (it.task(":dependencies")) kilit aynı yazılır ama başlık
-// satırı değişir (":dependencies" yerine ":booking-service:dependencies"): dokuz dosyada gereksiz diff.
+// satırı değişir (":dependencies" yerine ":booking-service:dependencies"): on dosyada gereksiz diff.
 val lockedBuilds = listOf(
-    "api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service",
+    "api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service", "saga-service",
     "platform-starter", "infra/architecture-rules", "infra/load-tests",
 )
 // Wrapper kabuk betiği yerine doğrudan wrapper'ın jar'ı (gradlew betiğinin yaptığı): kabuğa bağımlılık yok, Windows'ta da aynı.
@@ -62,6 +62,6 @@ val writeBuildLogicLocks = tasks.register<Exec>("writeLocks-build-logic") {
 }
 tasks.register("lockAll") {
     group = "reservation"
-    description = "Tüm bağımsız build'lerde dependencies --write-locks çalıştırır; dokuz kilit dosyası yenilenir."
+    description = "Tüm bağımsız build'lerde dependencies --write-locks çalıştırır; on kilit dosyası yenilenir."
     dependsOn(writeLocks, writeBuildLogicLocks)
 }

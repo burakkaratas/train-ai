@@ -1,0 +1,52 @@
+{
+  "type": "record",
+  "name": "InventoryCommand",
+  "namespace": "com.reservation.events.saga",
+  "doc": "Saga'nın inventory'ye komutu (ADR-0076). Topic inventory.commands, anahtar bookingId. Yanıt inventory.events'te. Evrim kuralı FULL_TRANSITIVE.",
+  "fields": [
+    {"name": "eventId", "type": "string", "doc": "Mesajın kimliği (UUID); outbox ve tüketicinin günlüğü bununla. Yeniden gönderilen komut yeni kimlik taşır: tekrarın tekilliği komutun içeriğinde (anahtar, durum)."},
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "InventoryCommandType",
+        "doc": "Parası alınmış tutmayı müşteri adına sat (CONFIRM_SALE). Yeni değer eklenebilir: eski tüketici UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CONFIRM_SALE"],
+        "default": "UNKNOWN"
+      }
+    },
+    {"name": "issuedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Komutun yazıldığı an (UTC)."},
+    {"name": "sagaId", "type": "string", "doc": "Komutu veren saga'nın kimliği (UUID v7)."},
+    {"name": "bookingId", "type": "string", "doc": "Rezervasyonun kimliği; mesajın anahtarı da bu."},
+    {"name": "customerId", "type": "string", "doc": "Tutmanın sahibi, satışın alıcısı (JWT sub)."},
+    {"name": "paymentId", "type": "string", "doc": "Alınan paranın ödemesi; yanıtta geri gelir."},
+    {
+      "name": "allocation",
+      "doc": "Ne satılıyor: ayırma türüne göre biri (ADR-0039).",
+      "type": [
+        {
+          "type": "record",
+          "name": "SlotAllocation",
+          "doc": "Etkinlikte adlı slotlar.",
+          "fields": [{"name": "eventId", "type": "string"}, {"name": "holdId", "type": "string"}]
+        },
+        {
+          "type": "record",
+          "name": "QuantityAllocation",
+          "doc": "Etkinliğin bir bölümünde adet.",
+          "fields": [
+            {"name": "eventId", "type": "string"},
+            {"name": "section", "type": "string"},
+            {"name": "holdId", "type": "string"}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "RangeAllocation",
+          "doc": "Bir kaynağın zaman aralığı.",
+          "fields": [{"name": "resourceId", "type": "string"}, {"name": "holdId", "type": "string"}]
+        }
+      ]
+    }
+  ]
+}

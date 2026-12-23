@@ -6,7 +6,7 @@
 #
 # Servisin Secret'ı (<servis>-secrets) /run/secrets'a dosya olarak bağlanır: anahtar ayarın adı (ADR-0045).
 locals {
-  db_services = ["inventory", "booking", "payment", "notification"]
+  db_services = ["inventory", "booking", "payment", "notification", "saga"]
 
   env_path = coalesce(var.env_file, "${local.root}/infra/.env")
   # ANAHTAR=değer satırları; yorum ve boş satır eşleşmez.

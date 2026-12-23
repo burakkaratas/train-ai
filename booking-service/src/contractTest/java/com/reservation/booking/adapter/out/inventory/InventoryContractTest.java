@@ -1,7 +1,6 @@
 package com.reservation.booking.adapter.out.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.booking.domain.HoldQuote;
@@ -66,22 +65,6 @@ class InventoryContractTest {
     @Test
     void aHoldOfACancelledEventCannotBeBooked() {
         assertBookingCode(() -> inventory.quote(new HoldRef.Slot(CANCELLED_EVENT, id("28")), HOLDER), "BKG-BUS-0002");
-    }
-
-    @Test
-    void eachKindIsSold() {
-        assertThatCode(() -> inventory.confirm(new HoldRef.Slot(EVENT, id("20")), HOLDER))
-                .doesNotThrowAnyException();
-        assertThatCode(() -> inventory.confirm(new HoldRef.Quantity(EVENT, "A", id("40")), HOLDER))
-                .doesNotThrowAnyException();
-        assertThatCode(() -> inventory.confirm(new HoldRef.Range(RESOURCE, id("50")), HOLDER))
-                .doesNotThrowAnyException();
-    }
-
-    @Test
-    void aSaleThatLostItsPlacesIsSoldOut() {
-        assertBookingCode(() -> inventory.confirm(new HoldRef.Slot(EVENT, id("21")), HOLDER), "BKG-BUS-0006");
-        assertBookingCode(() -> inventory.confirm(new HoldRef.Quantity(EVENT, "A", id("41")), HOLDER), "BKG-BUS-0006");
     }
 
     private void assertQuote(HoldRef hold, String amount) {

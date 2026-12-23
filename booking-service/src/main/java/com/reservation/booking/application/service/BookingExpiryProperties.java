@@ -7,9 +7,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * Süre aşımı işinin ayarı ({@code booking.expiry.*}, ADR-0044).
  *
- * @param grace iş, tutmanın bitişinden bu kadar sonra çalışır. Son anda gelen ödeme isteği bu arada biter (payment ve
- *     inventory çağrılarının zaman aşımı birkaç saniye); iş yarıda kalmış ödemeyi sürmekte olandan ayırt edebilir.
- * @param retry ödeme hâlâ sürüyorsa, payment ya da inventory'ye ulaşılamıyorsa iş bu kadar sonra yeniden çalışır
+ * @param grace iş, tutmanın bitişinden bu kadar sonra çalışır
+ * @param retry rezervasyon ödemenin sonucunu bekliyorsa ({@code PAYING}, saga'nın; ADR-0076) iş bu kadar sonra yeniden
+ *     çalışır: saga sonucu yazınca rezervasyon kapanır ya da yeniden ödeme bekler, o zaman iş onu kapatır
  */
 @ConfigurationProperties("booking.expiry")
 public record BookingExpiryProperties(

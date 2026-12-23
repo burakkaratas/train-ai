@@ -39,7 +39,7 @@ variable "canary" {
   default = {}
 
   validation {
-    condition     = alltrue([for name, c in var.canary : contains(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service"], name) && c.weight >= 0 && c.weight <= 100])
+    condition     = alltrue([for name, c in var.canary : contains(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service", "saga-service"], name) && c.weight >= 0 && c.weight <= 100])
     error_message = "canary anahtarı bir servis adı, weight 0-100 olmalı."
   }
 }

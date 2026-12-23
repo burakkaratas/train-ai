@@ -38,7 +38,7 @@ public record Booking(
         Contact contact,
         @Nullable String paymentFailure) {
 
-    /** Ödeme sağlayıcısına ulaşılamadı, para alınmadı (payment'ın {@code FAILED} olayı); yeniden ödenebilir. */
+    /** Ödeme sağlayıcısına ulaşılamadı, para alınmadı (saga'nın nedensiz REOPEN komutu); yeniden ödenebilir. */
     public static final String PROVIDER_UNREACHABLE = "provider-unreachable";
 
     public Booking {
@@ -118,11 +118,11 @@ public record Booking(
     }
 
     /**
-     * Ödeme gelmeden süresi doldu (ADR-0044): süre aşımı işi yazar. Ödeme bekleyen ya da sonucu gelmemiş ({@code PAYING})
-     * rezervasyon düşer; işi çağıran use case bunu, para alınmadığını payment'a sorarak bilir.
+     * Ödeme gelmeden süresi doldu (ADR-0044): süre aşımı işi yazar. Yalnızca ödeme bekleyen rezervasyon düşer;
+     * {@code PAYING} rezervasyonun sonucunu saga yazar (ADR-0076).
      */
     public Booking expired() {
-        requireOpen();
+        requireStatus(BookingStatus.PENDING_PAYMENT);
         return with(BookingStatus.EXPIRED, null, null);
     }
 
@@ -138,20 +138,13 @@ public record Booking(
 
     private Booking paid(BookingStatus next, UUID payment) {
         Objects.requireNonNull(payment, "payment");
-        requireOpen();
+        requireStatus(BookingStatus.PAYING);
         return with(next, payment, null);
     }
 
     /** Henüz kapanmamış: ödeme bekliyor ya da sonucu bekleniyor. */
     public boolean isOpen() {
         return status == BookingStatus.PENDING_PAYMENT || status == BookingStatus.PAYING;
-    }
-
-    private void requireOpen() {
-        if (!isOpen()) {
-            // Use case yalnızca açık rezervasyonla çağırır: buraya gelmek bir programlama hatası.
-            throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
-        }
     }
 
     private void requireStatus(BookingStatus expected) {

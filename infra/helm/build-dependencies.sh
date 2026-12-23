@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
-SERVICES=(api-gateway inventory-service booking-service payment-service notification-service)
+SERVICES=(api-gateway inventory-service booking-service payment-service notification-service saga-service)
 
 for service in "${SERVICES[@]}"; do
   helm dependency build "$service/helm" >/dev/null

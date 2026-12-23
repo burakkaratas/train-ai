@@ -12,9 +12,10 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "slot" in
 |---|---|---|---|---|---|
 | **api-gateway** | Edge | - | Tek giriş noktası, routing, rate limit, traceId üretimi | - | 8080 |
 | **inventory-service** | Etkinlik kataloğu | Destekleyici | Etkinlik, salon ve slot bilgisi, slot durumu ve geçici tutma (hold) | `event_db`: etkinlik, salon, slot. Redis: hold kayıtları | 8081 |
-| **booking-service** | Rezervasyon | **Çekirdek** | Rezervasyon yaşam döngüsü, saga koordinasyonu | `booking_db`: rezervasyon, saga durumu, outbox | 8082 |
+| **booking-service** | Rezervasyon | **Çekirdek** | Rezervasyon yaşam döngüsü | `booking_db`: rezervasyon, outbox | 8082 |
 | **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
+| **saga-service** | Ödeme orkestrasyonu | Destekleyici | Ödeme saga'sını yürütür: katılımcıların olaylarını okur, sıradaki komutu verir, cevapsız komutu yeniden gönderir, ret ve hatada telafi (iade, yeniden açma) | `saga_db`: saga ve adımları, outbox | 8085 |
 | **platform-starter** | - (kütüphane) | - | Güvenlik (JWT doğrulama, step-01.14; roller, hiyerarşi, `@PreAuthorize`, `AuthenticatedUser`, step-01.15; OpenAPI belgesi ve Swagger UI, step-01.16); hata modeli (ProblemDetail, hata kataloğu) ve traceId, step-01.17; dil seçimi (TR, EN) ve kısıt mesajları, step-01.18; ECS JSON log biçimi ve log bağlamı (`trace.id`, `user.id`, `errorCode`), step-01.19. İş mantığı **içermez** | - | - |
 
 **Hedef: genel rezervasyon (ADR-0034, step-04.6).** Proje bilet sisteminden genel bir rezervasyon sistemine dönüşüyor:
@@ -41,25 +42,27 @@ flowchart LR
     gw --> ev[inventory-service<br/>Etkinlik kataloğu]
     gw --> bk[booking-service<br/>Rezervasyon]
 
-    bk -- "HTTP: teklif; emniyet ağında sat<br/>(customer-supplier)" --> ev
-    bk -- "HTTP: emniyet ağında etkin ödeme, iade<br/>(anti-corruption layer)" --> pay[payment-service<br/>Ödeme]
+    bk -- "HTTP: teklif<br/>(customer-supplier)" --> ev
 
-    bk -. "booking.events: CREATED, PAYMENT_REQUESTED,<br/>CONFIRMED, FAILED, EXPIRED" .-> pay
-    bk -. "booking.events" .-> ev
+    bk -. "booking.events: CREATED, PAYMENT_REQUESTED,<br/>CONFIRMED, FAILED, EXPIRED" .-> sg[saga-service<br/>Ödeme orkestrasyonu]
     bk -. "booking.events<br/>(published language)" .-> nt[notification-service<br/>Bildirim]
-    pay -. "payment.events: CAPTURED, DECLINED,<br/>FAILED, REFUNDED" .-> ev
-    pay -. "payment.events" .-> bk
-    ev -. "inventory.events: SOLD, REJECTED" .-> bk
-    ev -. "inventory.events" .-> pay
+    pay[payment-service<br/>Ödeme] -. "payment.events: CAPTURED, DECLINED,<br/>FAILED, REFUNDED" .-> sg
+    ev -. "inventory.events: SOLD, REJECTED" .-> sg
+    sg == "payment.commands: CHARGE, REFUND" ==> pay
+    sg == "inventory.commands: CONFIRM_SALE" ==> ev
+    sg == "booking.commands: CONFIRM, REOPEN, FAIL" ==> bk
 ```
 
-- Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08.2).
-- **Koreografi (step-09, [ADR-0074](adr/0074-saga-koreografi.md)):** ödeme olaylarla ilerler; servisler birbirine komut
-  vermez, kendi olayını yayınlar. booking'in HTTP çağrıları rezervasyonu açarken teklif almak ve süre aşımı işinin
-  emniyet ağı (sonucu gelmeyen ödeme) için kalır.
-- **Transactional Outbox (step-10, [ADR-0075](adr/0075-transactional-outbox.md)):** kesikli çizgilerin her biri
-  yayıncının `outbox_event` tablosundan çıkar: olay durumla aynı işlemde yazılır, platformun yayınlayıcısı commit'ten
-  sonra gönderir. Broker kapalıyken servis çalışmaya devam eder, olaylar bekler.
+- Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08.2). Kalın çizgi: Kafka
+  komutu (step-11).
+- **Orkestrasyon (step-11, [ADR-0076](adr/0076-saga-orkestrasyon.md)):** ödemeyi saga-service yürütür. Katılımcılar
+  (booking, payment, inventory) kendi olayını yayınlar ve yalnızca saga-service'in komutunu dinler; birbirlerinin
+  olaylarını okumaz. Saga'nın durumu (adım, sürüm, son tarih) saga-service'in veritabanında, cevap gelmeyen komut
+  süre dolunca aynı anahtarla yeniden gönderilir. step-09'un koreografisi ([ADR-0074](adr/0074-saga-koreografi.md))
+  bunun yerini verdi; booking'in ödeme ve satış HTTP çağrıları kalktı.
+- **Transactional Outbox (step-10, [ADR-0075](adr/0075-transactional-outbox.md)):** kesikli ve kalın çizgilerin her biri
+  yayıncının `outbox_event` tablosundan çıkar: olay ya da komut durumla aynı işlemde yazılır, platformun yayınlayıcısı
+  commit'ten sonra gönderir. Broker kapalıyken servis çalışmaya devam eder, kayıtlar bekler.
 - **Customer-supplier:** booking-service (müşteri) inventory-service'in (tedarikçi) API'sine bağımlıdır.
   Tedarikçi, müşteriyi kırmadan API'sini geliştirmekle yükümlüdür (contract test, step-05).
 - **Anti-corruption layer:** booking-service, ödeme sağlayıcısının modelini kendi modeline çeviren bir katmanla konuşur.
@@ -88,6 +91,7 @@ flowchart LR
 | booking-service | 8082 | `com.reservation.booking` | step-01.7 | step-05 |
 | payment-service | 8083 | `com.reservation.payment` | step-01.7 | step-05 |
 | notification-service | 8084 | `com.reservation.notification` | step-01.7 | step-08.2 |
+| saga-service | 8085 | `com.reservation.saga` | step-11 | step-11 |
 
 | Altyapı | Port | Adım |
 |---|---|---|

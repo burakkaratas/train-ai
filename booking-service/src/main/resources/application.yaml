@@ -16,10 +16,6 @@ spring:
       # SPRING_HTTP_SERVICECLIENT_INVENTORY_BASE_URL ortamdan.
       inventory:
         base-url: http://localhost:8081
-      # payment-service (ADR-0047): rezervasyonun parası oradan alınır. Üretimde
-      # SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL ortamdan.
-      payment:
-        base-url: http://localhost:8083
 
 server:
   port: 8082
@@ -45,7 +41,7 @@ reservation:
     client-id: booking
 
 # Süre aşımı (ADR-0044): ödeme gelmeyen rezervasyon tutmanın bitişinden grace sonra kapanır (Quartz işi, cluster'da tek
-# kopyada). Ödeme sürüyorsa ya da payment/inventory'ye ulaşılamazsa iş retry sonra yeniden çalışır.
+# kopyada). Ödemenin sonucu bekleniyorsa (PAYING, saga'nın; ADR-0076) iş retry sonra yeniden çalışır.
 booking:
   expiry:
     grace: 1m

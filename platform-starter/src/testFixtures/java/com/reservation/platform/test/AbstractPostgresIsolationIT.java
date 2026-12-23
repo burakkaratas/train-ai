@@ -35,7 +35,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public abstract class AbstractPostgresIsolationIT {
 
     /** Hazırlık betiğindeki servisler: infra/postgres/init/10-service-schemas.sh. */
-    private static final List<String> SCHEMAS = List.of("inventory", "booking", "payment", "notification");
+    private static final List<String> SCHEMAS = List.of("inventory", "booking", "payment", "notification", "saga");
 
     /** Flyway'in geçmiş tabloları: servisin (varsayılan ad) ve platformun kendi migration'larınınki (ADR-0026). */
     private static final List<String> HISTORIES = List.of("flyway_schema_history", "platform_schema_history");

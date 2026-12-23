@@ -1,7 +1,7 @@
 # Sürekli entegrasyon (ADR-0020): her push'ta ve her PR'da tek iş akışı. step-05.14'ten beri imaj, Trivy, smoke,
 # kurulum kodu, kind ve PR denetimleri (göçler, bağımlılık incelemesi) de burada; bir push'un sonucu tek koşuda.
 #
-#   sonar ──┬── rules ── platform ── build (beş servis) ──┬── image (beş servis) ──┬── smoke
+#   sonar ──┬── rules ── platform ── build (altı servis) ─┬── image (altı servis) ─┬── smoke
 #           │                                             └── load-tests           │
 #           ├── config ──────────────────────────────────────────────────────────────┤
 #           └── terraform ───────────────────────────────────────────────────────────┴── kubernetes (kind)
@@ -131,7 +131,7 @@ jobs:
         run: infra/sonar/quality-gate.sh
 
   # Build'ler bağımlılık sırasıyla (adımları gradle-build.yml'de): önce ortak kurallar, sonra ortak auto-configuration,
-  # sonra onları kaynaktan derleyen beş servis, en son yük testi simülasyonları. Bir halka düşerse sonrakiler başlamaz;
+  # sonra onları kaynaktan derleyen altı servis, en son yük testi simülasyonları. Bir halka düşerse sonrakiler başlamaz;
   # ortak koddaki hata kendi testlerinde görünür.
   rules:
     name: build (architecture-rules)
@@ -160,7 +160,7 @@ jobs:
       # Bir servis kırılınca diğerleri durdurulmaz: hepsinin durumu tek koşuda görülür.
       fail-fast: false
       matrix:
-        project: [api-gateway, inventory-service, booking-service, payment-service, notification-service]
+        project: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service]
     uses: ./.github/workflows/gradle-build.yml
     with:
       project: ${{ matrix.project }}
@@ -191,7 +191,7 @@ jobs:
   #                   smoke testi Gateway API üzerinden, ardından kesinti testi (infra/k8s/disruption.sh), destroy
   #
   # step-05.14'e kadar ayrı bir iş akışıydı (image.yml) ve ne kalite kapısını ne testleri bekliyordu. Artık image
-  # beş servisin build'ini bekler, o da rules ve platform'u (imaj yalnızca testleri geçmiş koddan); Java'ya bağlı olmayan
+  # altı servisin build'ini bekler, o da rules ve platform'u (imaj yalnızca testleri geçmiş koddan); Java'ya bağlı olmayan
   # config ve terraform sonar'dan sonra build'lerle paralel çalışır.
   #
   # Trivy, trivy-action'ın tam commit SHA'sıyla çalışır. Mart 2026'da trivy-action'ın 77 etiketinden 76'sı zararlı
@@ -206,7 +206,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service]
+        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

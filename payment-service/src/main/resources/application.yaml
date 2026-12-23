@@ -23,8 +23,8 @@ reservation:
   # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:
     namespace: payment
-  # Olaylar (ADR-0072, ADR-0074): tüketici grubu ve istemci adı "payment" (booking.events'i ve inventory.events'i okur,
-  # payment.events'e yazar); bağlantı, serializer'lar, hata işleyici ve DLT platform-starter'dan.
+  # Olaylar (ADR-0072, ADR-0076): tüketici grubu ve istemci adı "payment" (payment.commands'ı okur, payment.events'e
+  # yazar); bağlantı, serializer'lar, hata işleyici ve DLT platform-starter'dan.
   kafka:
     client-id: payment
 

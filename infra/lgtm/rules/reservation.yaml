@@ -18,7 +18,7 @@ groups:
         expr: |
           absent(target_info{service_name="api-gateway"}) or absent(target_info{service_name="inventory-service"})
             or absent(target_info{service_name="booking-service"}) or absent(target_info{service_name="payment-service"})
-            or absent(target_info{service_name="notification-service"})
+            or absent(target_info{service_name="notification-service"}) or absent(target_info{service_name="saga-service"})
         for: 5m
         labels:
           severity: critical

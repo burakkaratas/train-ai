@@ -114,11 +114,13 @@ services:
       BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:-booking}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-payment}
       NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-notification}
+      SAGA_DB_PASSWORD: ${SAGA_DB_PASSWORD:-saga}
       # Şemanın sahibi (Flyway, ADR-0023): inventory_owner, booking_owner, ...
       INVENTORY_OWNER_DB_PASSWORD: ${INVENTORY_OWNER_DB_PASSWORD:-inventory_owner}
       BOOKING_OWNER_DB_PASSWORD: ${BOOKING_OWNER_DB_PASSWORD:-booking_owner}
       PAYMENT_OWNER_DB_PASSWORD: ${PAYMENT_OWNER_DB_PASSWORD:-payment_owner}
       NOTIFICATION_OWNER_DB_PASSWORD: ${NOTIFICATION_OWNER_DB_PASSWORD:-notification_owner}
+      SAGA_OWNER_DB_PASSWORD: ${SAGA_OWNER_DB_PASSWORD:-saga_owner}
       # Şema kayıt servisi (ADR-0072): tek rol, şemanın sahibi.
       REGISTRY_DB_PASSWORD: ${REGISTRY_DB_PASSWORD:-registry}
     ports:
@@ -146,6 +148,7 @@ services:
       BOOKING_REDIS_PASSWORD: ${BOOKING_REDIS_PASSWORD:-booking}
       PAYMENT_REDIS_PASSWORD: ${PAYMENT_REDIS_PASSWORD:-payment}
       NOTIFICATION_REDIS_PASSWORD: ${NOTIFICATION_REDIS_PASSWORD:-notification}
+      SAGA_REDIS_PASSWORD: ${SAGA_REDIS_PASSWORD:-saga}
     ports:
       # Servisler bootRun ile host'ta çalışır ve localhost:6379'a bağlanır (platform-starter varsayılanı).
       - "6379:6379"

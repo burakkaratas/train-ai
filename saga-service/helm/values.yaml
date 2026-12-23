@@ -1,0 +1,10 @@
+# saga-service değerleri (ADR-0050). Ortam farkı (profil, adresler, kopya sayısı, imaj etiketi) burada değil, umbrella
+# chart'ın values-<ortam>.yaml dosyalarında.
+image:
+  repository: reservation/saga-service
+port: 8085
+# Veritabanı ve Redis adresi global'den (global.datasource.url, global.redis.host).
+database: true
+redis: true
+# Olaylar ve komutlar (ADR-0072, ADR-0076): global.kafka.*.
+kafka: true

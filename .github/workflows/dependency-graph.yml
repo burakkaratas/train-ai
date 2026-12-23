@@ -40,6 +40,7 @@ jobs:
           - { project: booking-service, dir: booking-service }
           - { project: payment-service, dir: payment-service }
           - { project: notification-service, dir: notification-service }
+          - { project: saga-service, dir: saga-service }
           - { project: load-tests, dir: infra/load-tests }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

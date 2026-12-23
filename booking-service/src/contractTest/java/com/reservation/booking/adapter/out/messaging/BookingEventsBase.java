@@ -17,8 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * booking'in olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0072, ADR-0074): notification, payment ve
- * inventory için ({@code contracts/<tüketici>}). Tetik yayıncıyı ({@link OutboxBookingEvents}) gerçek eşlemesiyle
+ * booking'in olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0072, ADR-0076): notification ve saga için
+ * ({@code contracts/<tüketici>}). Tetik yayıncıyı ({@link OutboxBookingEvents}) gerçek eşlemesiyle
  * çağırır, broker yerine platformun outbox'ı yakalar ({@link SentMessages}); üretilen test yakalanan olayı sözleşmenin
  * gövdesine karşı sınar. Docker ve broker yok. Gövde olay kaydının alanları (Avro'nun iç alanları hariç).
  */
@@ -59,7 +59,7 @@ public abstract class BookingEventsBase {
         events.publish(open.expired(), NOW.plusSeconds(600));
     }
 
-    /** Ödeme isteği (ADR-0074): adet tutmasının rezervasyonu, kartla; anahtar booking'in türettiği biçimde (UUID). */
+    /** Ödeme isteği (ADR-0076): adet tutmasının rezervasyonu, kartla; anahtar booking'in türettiği biçimde (UUID). */
     public void paymentRequested() {
         var hold = new HoldRef.Quantity(
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000c3"),

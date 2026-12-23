@@ -24,7 +24,7 @@ Depo kökünde, Git Bash'te (Windows) ya da bir kabukta (Linux, macOS):
 
 ```bash
 # 1. Servislerin imajları (bir kez; servis kodu değişince yeniden)
-for s in api-gateway inventory-service booking-service payment-service notification-service; do
+for s in api-gateway inventory-service booking-service payment-service notification-service saga-service; do
   (cd $s && ./gradlew bootBuildImage)
 done
 
@@ -160,7 +160,7 @@ Portlar yalnızca `127.0.0.1`'de açılır: ağdaki başka bir makine erişemez.
 |---|---|---|---|
 | `envoy-gateway-system` | Envoy Gateway denetleyicisi, Envoy proxy | 1 + 1 | Envoy Gateway chart'ı ve `infra/helm/reservation-kind-gateway` |
 | `reservation` | `api-gateway` (8080) | 2 | `infra/helm/reservation` |
-| `reservation` | `inventory-service` (8081), `booking-service` (8082), `payment-service` (8083), `notification-service` (8084) | 2'şer | `infra/helm/reservation` |
+| `reservation` | `inventory-service` (8081), `booking-service` (8082), `payment-service` (8083), `notification-service` (8084), `saga-service` (8085) | 2'şer | `infra/helm/reservation` |
 | `reservation` | `postgres-0`, `keycloak-db-0` (StatefulSet), `redis`, `keycloak`, `otel-collector`, `lgtm` (izler, ADR-0056) | 1'er | `infra/helm/reservation-infra` |
 
 Aynı servisin iki kopyası iki ayrı işçi düğümüne yerleşir (`topologySpreadConstraints`):

@@ -6,19 +6,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * inventory'nin tükettiği topic'lerin DLT'leri (ADR-0072, ADR-0074): tüketici tanımlar. {@code booking.events}'i ve
- * {@code payment.events}'i üreticileri tanımlar; topic yoksa dinleyici bekler, açılınca okumaya başlar.
+ * inventory'nin tükettiği topic'in DLT'si (ADR-0072, ADR-0076): tüketici tanımlar. {@code inventory.commands}'ı üreticisi
+ * (saga) tanımlar; topic yoksa dinleyici bekler, açılınca okumaya başlar.
  */
 @Configuration(proxyBeanMethods = false)
 class DeadLetterConfiguration {
 
     @Bean
-    NewTopic bookingEventsDeadLetterTopic() {
-        return ReservationTopics.deadLetter(BookingEventListener.TOPIC);
-    }
-
-    @Bean
-    NewTopic paymentEventsDeadLetterTopic() {
-        return ReservationTopics.deadLetter(PaymentEventListener.TOPIC);
+    NewTopic inventoryCommandsDeadLetterTopic() {
+        return ReservationTopics.deadLetter(InventoryCommandListener.TOPIC);
     }
 }

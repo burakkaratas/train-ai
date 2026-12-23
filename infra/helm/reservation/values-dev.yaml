@@ -6,7 +6,7 @@ global:
     internalUri: http://keycloak:8080/realms/reservation
   datasource:
     url: jdbc:postgresql://postgres:5432/reservation
-    # ADR-0073: tek kopya; bütçe 4 × (1 + 1) × 10 + 10 + 3 + 10 = 103 ≤ 200.
+    # ADR-0073: tek kopya; bütçe 5 × (1 + 1) × 10 + 10 + 3 + 10 = 123 ≤ 200.
     poolSize: "10"
     maxConnections: "200"
   redis:

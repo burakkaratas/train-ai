@@ -75,8 +75,8 @@ class BookingEventMapperTest {
         UUID payment = UUID.randomUUID();
 
         assertThat(typeOf(pending)).isEqualTo(BookingEventType.CREATED);
-        assertThat(typeOf(pending.confirmed(payment))).isEqualTo(BookingEventType.CONFIRMED);
-        assertThat(typeOf(pending.failed(payment))).isEqualTo(BookingEventType.FAILED);
+        assertThat(typeOf(pending.paying().confirmed(payment))).isEqualTo(BookingEventType.CONFIRMED);
+        assertThat(typeOf(pending.paying().failed(payment))).isEqualTo(BookingEventType.FAILED);
         assertThat(typeOf(pending.expired())).isEqualTo(BookingEventType.EXPIRED);
         assertThat(typeOf(pending.paying())).isEqualTo(BookingEventType.PAYMENT_REQUESTED);
         assertThat(BookingStatus.values()).hasSize(5);

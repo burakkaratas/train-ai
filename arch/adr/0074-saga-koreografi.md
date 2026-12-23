@@ -358,6 +358,15 @@ Kafka'nın yeniden teslimi kapatır), platformun yayınlayıcısı commit'ten so
 tekrar tablosu (durum makinesi) değişmeden geçerli. Süre aşımı işinin emniyet ağı kalır: DLT'ye düşen ya da tüketicinin
 işleyemediği olay için.
 
+**Güncelleme (2026-12-22, [ADR-0076](0076-saga-orkestrasyon.md)):** koreografinin yerini orkestrasyon aldı (step-11). Ödemeyi
+ayrı bir servis, `saga-service`, yürütür: `PAYMENT_REQUESTED`'ı okuyup saga'yı açar, katılımcılara Kafka komutu verir
+(`payment.commands`, `inventory.commands`, `booking.commands`, outbox'tan), sonuçları onların olaylarından okur. payment
+artık `booking.events`'i, inventory `booking.events` ve `payment.events`'i, booking `payment.events` ve `inventory.events`'i
+okumaz; inventory'nin `booking_allocation` tablosu kullanılmıyor (ayırma komutta gelir), booking'in emniyet ağındaki
+ödeme ve satış HTTP çağrıları kalktı (`BKG-BUS-0006`, `INV-SYS-0002` emekli), süre aşımı işi `PAYING` rezervasyonu
+saga'ya bırakır. Buradaki 202 ve sorgulama, servis başına olay topic'i, durum geçişiyle tekrar koruması ve telafi
+sırası (iade, sonra `FAILED`) geçerli kalır.
+
 * Saga kalıbı, koreografi ve orkestrasyon: <https://microservices.io/patterns/data/saga.html>; Garcia-Molina ve Salem,
   "Sagas" (1987): <https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf>
 * Telafi işlemi: <https://learn.microsoft.com/en-us/azure/architecture/patterns/compensating-transaction>;

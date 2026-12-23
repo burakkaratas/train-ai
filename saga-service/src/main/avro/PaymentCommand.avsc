@@ -1,0 +1,57 @@
+{
+  "type": "record",
+  "name": "PaymentCommand",
+  "namespace": "com.reservation.events.saga",
+  "doc": "Saga'nın payment'a komutu (ADR-0076). Topic payment.commands, anahtar bookingId. Yanıt payment.events'te. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
+  "fields": [
+    {"name": "eventId", "type": "string", "doc": "Mesajın kimliği (UUID); outbox ve tüketicinin günlüğü bununla. Yeniden gönderilen komut yeni kimlik taşır: tekrarın tekilliği komutun içeriğinde (anahtar, durum)."},
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "PaymentCommandType",
+        "doc": "Parayı al (CHARGE) ya da alınmış parayı geri ver (REFUND). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CHARGE", "REFUND"],
+        "default": "UNKNOWN"
+      }
+    },
+    {"name": "issuedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Komutun yazıldığı an (UTC)."},
+    {"name": "sagaId", "type": "string", "doc": "Komutu veren saga'nın kimliği (UUID v7)."},
+    {"name": "bookingId", "type": "string", "doc": "Rezervasyonun kimliği; mesajın anahtarı da bu."},
+    {
+      "name": "charge",
+      "default": null,
+      "doc": "CHARGE'ın ayrıntısı; REFUND'da yok.",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "Charge",
+          "fields": [
+            {"name": "customerId", "type": "string", "doc": "Müşterinin kimliği (JWT sub)."},
+            {"name": "providerId", "type": "string", "doc": "Sağlayıcının kimliği (ADR-0057)."},
+            {
+              "name": "amount",
+              "type": {
+                "type": "record",
+                "name": "Money",
+                "fields": [
+                  {"name": "amount", "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}},
+                  {"name": "currency", "type": "string", "doc": "ISO 4217 (TRY, EUR)."}
+                ]
+              }
+            },
+            {"name": "method", "type": "string", "doc": "Ödeme yöntemi (sağlayıcının belirteci)."},
+            {"name": "requestKey", "type": "string", "doc": "Ödeme isteğinin anahtarı (UUID v3): payment aynı anahtarla ikinci ödemeyi açmaz."}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "paymentId",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "REFUND'da iade edilecek ödeme; CHARGE'da yok."
+    }
+  ]
+}

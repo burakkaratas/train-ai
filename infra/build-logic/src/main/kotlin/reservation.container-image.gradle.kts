@@ -1,5 +1,5 @@
 // Convention plugin: servisin konteyner imajı (ADR-0049), Spring Boot'un bootBuildImage görevi ve Paketo buildpacks ile.
-// reservation.spring-boot-service uygular; beş servis aynı yoldan, Dockerfile'sız.
+// reservation.spring-boot-service uygular; bütün servisler aynı yoldan, Dockerfile'sız.
 //
 //   ./gradlew bootBuildImage   -> reservation/<servis>:<sürüm> ve reservation/<servis>:latest (yerel Docker'a)
 //

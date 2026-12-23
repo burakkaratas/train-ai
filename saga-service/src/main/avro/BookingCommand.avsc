@@ -1,0 +1,29 @@
+{
+  "type": "record",
+  "name": "BookingCommand",
+  "namespace": "com.reservation.events.saga",
+  "doc": "Saga'nın booking'e komutu (ADR-0076): ödemenin sonucu. Topic booking.commands, anahtar bookingId. Evrim kuralı FULL_TRANSITIVE.",
+  "fields": [
+    {"name": "eventId", "type": "string", "doc": "Mesajın kimliği (UUID); outbox ve tüketicinin günlüğü bununla. Yeniden gönderilen komut yeni kimlik taşır: tekrarın tekilliği komutun içeriğinde (anahtar, durum)."},
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "BookingCommandType",
+        "doc": "Satıldı (CONFIRM), para alınamadı ve rezervasyon yeniden ödemeye açılır (REOPEN), para alındı ama satılamadı ve iade edildi (FAIL). Yeni değer eklenebilir: eski tüketici UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CONFIRM", "REOPEN", "FAIL"],
+        "default": "UNKNOWN"
+      }
+    },
+    {"name": "issuedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Komutun yazıldığı an (UTC)."},
+    {"name": "sagaId", "type": "string", "doc": "Komutu veren saga'nın kimliği (UUID v7)."},
+    {"name": "bookingId", "type": "string", "doc": "Rezervasyonun kimliği; mesajın anahtarı da bu."},
+    {"name": "paymentId", "type": ["null", "string"], "default": null, "doc": "CONFIRM ve FAIL'de ödemenin kimliği."},
+    {
+      "name": "reason",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "REOPEN'da paranın alınamama nedeni: sağlayıcının ret nedeni (ör. INSUFFICIENT_FUNDS) ya da provider-unreachable."
+    }
+  ]
+}

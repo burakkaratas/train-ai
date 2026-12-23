@@ -27,7 +27,7 @@ spotless {
 checkstyle {
     toolVersion = versionOf("checkstyle")
     // Kurallar build-logic'in içinde (src/main/resources/checkstyle/checkstyle.xml) eklentiyle birlikte gelir:
-    // servislerde config dosyası yok, göreli yol (../config/...) yok. Değişiklik tek yerde, beş servise birden.
+    // servislerde config dosyası yok, göreli yol (../config/...) yok. Değişiklik tek yerde, bütün servislere birden.
     config = resources.text.fromString(
         // object {} build-logic içinde derlenir, kaynağı build-logic jar'ından okur (javaClass ise Project'in sınıfıdır).
         requireNotNull(object {}.javaClass.getResource("/checkstyle/checkstyle.xml")) {

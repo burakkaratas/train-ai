@@ -15,8 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * inventory'nin satış olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0074): booking ve payment için
- * ({@code contracts/<tüketici>/events}). Tetik yayıncıyı ({@link OutboxSaleEvents}) gerçek eşlemesiyle çağırır, broker
+ * inventory'nin satış olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076): saga için
+ * ({@code contracts/saga/events}). Tetik yayıncıyı ({@link OutboxSaleEvents}) gerçek eşlemesiyle çağırır, broker
  * yerine platformun outbox'ı yakalar (ADR-0075). HTTP sözleşmelerinin tabanı ayrı ({@code adapter.in.web.BookingBase}).
  */
 @SpringJUnitConfig(ProducerMessagingContract.class)
@@ -37,12 +37,12 @@ public abstract class SaleEventsBase {
         events = new OutboxSaleEvents(sent.outbox());
     }
 
-    /** Parası alınan rezervasyonun tutması satıldı: booking CONFIRMED yazar. */
+    /** Parası alınan rezervasyonun tutması satıldı: saga rezervasyonu onaylatır. */
     public void holdSold() {
         events.sold(allocation("b3", "d3"), uuid("93"), AT);
     }
 
-    /** Satılamadı (tutmanın süresi doldu): payment parayı iade eder. */
+    /** Satılamadı (tutmanın süresi doldu): saga iadeyi komut eder. */
     public void saleRejected() {
         events.rejected(allocation("b5", "d5"), uuid("95"), "INV-BUS-0012", AT);
     }

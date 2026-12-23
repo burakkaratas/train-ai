@@ -104,8 +104,9 @@ run "every_secret_is_write_only" {
     condition = sort(keys(kubernetes_secret_v1.this)) == sort([
       "api-gateway-secrets", "booking-service-secrets", "inventory-service-secrets", "keycloak-secrets",
       "notification-service-secrets", "payment-service-secrets", "postgres-secrets", "redis-secrets", "registry-secrets",
+      "saga-service-secrets",
     ])
-    error_message = "secrets.sh'nin yarattığı dokuz Secret bekleniyor."
+    error_message = "secrets.sh'nin yarattığı on Secret bekleniyor."
   }
 
   assert {

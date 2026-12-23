@@ -16,9 +16,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * payment'ın olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0074): booking ve inventory için
- * ({@code contracts/<tüketici>/events}). Tetik yayıncıyı ({@link OutboxPaymentEvents}) gerçek eşlemesiyle çağırır, broker
- * yerine platformun outbox'ı yakalar (ADR-0075). HTTP sözleşmelerinin tabanı ayrı ({@code adapter.in.web.BookingBase}).
+ * payment'ın olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076): saga için ({@code contracts/saga/events}).
+ * Tetik yayıncıyı ({@link OutboxPaymentEvents}) gerçek eşlemesiyle çağırır, broker yerine platformun outbox'ı yakalar
+ * (ADR-0075).
  */
 @SpringJUnitConfig(ProducerMessagingContract.class)
 public abstract class PaymentEventsBase {
@@ -39,17 +39,22 @@ public abstract class PaymentEventsBase {
         events = new OutboxPaymentEvents(sent.outbox());
     }
 
-    /** Para alındı: inventory satar. */
+    /** Para alındı: saga satışı komut eder. */
     public void paymentCaptured() {
         events.publish(payment("b3", "93", PaymentStatus.CAPTURED, null), AT);
     }
 
-    /** Sağlayıcı reddetti: booking yeniden ödeme açar, nedeni gösterir. */
+    /** Sağlayıcı reddetti: saga rezervasyonu nedeniyle yeniden açtırır. */
     public void paymentDeclined() {
         events.publish(payment("b4", "94", PaymentStatus.DECLINED, "INSUFFICIENT_FUNDS"), AT);
     }
 
-    /** Satılamayan rezervasyonun parası iade edildi: booking FAILED yazar. */
+    /** Sağlayıcıya ulaşılamadı: saga rezervasyonu yeniden açtırır. */
+    public void paymentFailed() {
+        events.publish(payment("b6", "96", PaymentStatus.FAILED, null), AT);
+    }
+
+    /** Satılamayan rezervasyonun parası iade edildi: saga booking'e FAILED yazdırır. */
     public void paymentRefunded() {
         events.publish(payment("b5", "95", PaymentStatus.REFUNDED, null), AT.plusSeconds(1));
     }
@@ -64,7 +69,7 @@ public abstract class PaymentEventsBase {
                 "card",
                 status,
                 reason,
-                status == PaymentStatus.DECLINED ? null : "sim-" + id,
+                status == PaymentStatus.CAPTURED || status == PaymentStatus.REFUNDED ? "sim-" + id : null,
                 AT,
                 AT);
     }

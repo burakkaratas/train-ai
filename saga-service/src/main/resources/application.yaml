@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: saga-service
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8085
+
+# Veritabanı (ADR-0022): rol ve şema "saga". Bağlantı ayarları platform-starter'dan; üretimde SPRING_DATASOURCE_URL,
+# SPRING_DATASOURCE_PASSWORD ortamdan.
+reservation:
+  persistence:
+    schema: saga
+  # Redis (ADR-0029): kullanıcı ve anahtar öneki "saga". Bağlantı ayarları platform-starter'dan; üretimde
+  # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
+  redis:
+    namespace: saga
+  # Olaylar ve komutlar (ADR-0072, ADR-0076): tüketici grubu "saga" (booking, payment ve inventory'nin olaylarını okur);
+  # komutlar outbox'tan (ADR-0075). Bağlantı, deserializer, hata işleyici ve DLT platform-starter'dan.
+  kafka:
+    client-id: saga

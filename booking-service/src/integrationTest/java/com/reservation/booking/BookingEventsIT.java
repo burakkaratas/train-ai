@@ -39,14 +39,14 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
  * Rezervasyon olayları, uçtan uca (ADR-0072): gerçek Kafka ve Apicurio Registry ({@link ReservationKafka}), Keycloak,
- * PostgreSQL; inventory ve payment sahte. Olay topic'ten platformun tüketici ayarlarıyla (Avro, kayıt servisinden şema)
+ * PostgreSQL; inventory sahte, saga'nın komutunu test gönderir. Olay topic'ten platformun tüketici ayarlarıyla (Avro, kayıt servisinden şema)
  * okunur: notification-service'in göreceği biçimde.
  *
  * <p>Topic uygulamanın bağlamı boyunca paylaşılır: her test yalnızca kendi rezervasyonunun anahtarına bakar.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.DEFINED_PORT)
 @AutoConfigureRestTestClient
-@Import({FakeInventory.class, FakePayment.class, SagaEvents.class})
+@Import({FakeInventory.class, SagaCommands.class})
 class BookingEventsIT {
 
     private static final int PORT = freePort();
@@ -60,7 +60,6 @@ class BookingEventsIT {
         ReservationKeycloak.registerIssuer(registry);
         registry.add("server.port", () -> PORT);
         registry.add("spring.http.serviceclient.inventory.base-url", () -> "http://localhost:" + PORT);
-        registry.add("spring.http.serviceclient.payment.base-url", () -> "http://localhost:" + PORT);
     }
 
     @Autowired
@@ -73,7 +72,7 @@ class BookingEventsIT {
     ConsumerFactory<?, ?> consumers;
 
     @Autowired
-    SagaEvents.Publisher saga;
+    SagaCommands.Sender saga;
 
     final String ayse = ReservationKeycloak.accessToken("ayse");
     final UUID ayseId = ReservationKeycloak.subject(ayse);
@@ -92,7 +91,7 @@ class BookingEventsIT {
         String id = place(hold);
         assertThat(pay(id).status()).isEqualTo("PAYING");
         UUID payment = UUID.randomUUID();
-        saga.sold(id, payment, hold);
+        saga.confirm(id, payment);
 
         List<BookingEvent> events = eventsOf(id, 3);
 

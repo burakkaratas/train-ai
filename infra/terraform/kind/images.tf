@@ -1,7 +1,7 @@
 # İmajlar host'tan cluster'a yüklenir (kind_load): düğümler dış kayıtlara gitmez, yavaş bir ağda Helm'in beklemesi
 # indirmeye takılmaz.
 locals {
-  services = toset(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service"])
+  services = toset(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service", "saga-service"])
 
   envoy_gateway_version = "v1.10.1"
 

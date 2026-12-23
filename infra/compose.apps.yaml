@@ -96,12 +96,9 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${BOOKING_REDIS_PASSWORD:-booking}
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${BOOKING_CLIENT_SECRET:-booking-service}
       SPRING_HTTP_SERVICECLIENT_INVENTORY_BASE_URL: http://inventory-service:8081
-      SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL: http://payment-service:8083
     depends_on:
       <<: *depends-on
       inventory-service:
-        condition: service_healthy
-      payment-service:
         condition: service_healthy
 
   payment-service:
@@ -132,6 +129,19 @@ services:
       <<: *depends-on
       mailpit:
         condition: service_healthy
+
+  # Ödemenin saga orkestratörü (ADR-0076): yalnızca Kafka'dan konuşur, HTTP'si yönetim API'si.
+  saga-service:
+    <<: *service
+    image: reservation/saga-service:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      <<: *environment
+      THC_PORT: "8085"
+      SPRING_DATASOURCE_PASSWORD: ${SAGA_DB_PASSWORD:-saga}
+      SPRING_FLYWAY_PASSWORD: ${SAGA_OWNER_DB_PASSWORD:-saga_owner}
+      SPRING_DATA_REDIS_PASSWORD: ${SAGA_REDIS_PASSWORD:-saga}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${SAGA_CLIENT_SECRET:-saga-service}
+    depends_on: *depends-on
 
   api-gateway:
     <<: *service

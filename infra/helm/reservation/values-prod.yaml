@@ -7,7 +7,7 @@ global:
     internalUri: https://auth.reservation.example/realms/reservation
   datasource:
     url: jdbc:postgresql://db.reservation.example:5432/reservation?sslmode=verify-full
-    # ADR-0073: bütçe (3 + 1) × 10 × 2 + (2 + 1) × 10 × 2 + 10 + 3 + 10 = 163 ≤ 200; maxConnections yönetilen veritabanının
+    # ADR-0073: bütçe (3 + 1) × 10 × 2 + (2 + 1) × 10 × 3 + 10 + 3 + 10 = 193 ≤ 200; maxConnections yönetilen veritabanının
     # parametre grubundan (RDS'te örnek bellek formülü: db.t4g.medium ~400). Örnek değer; Terraform (step-05.13) ile birlikte.
     poolSize: "10"
     maxConnections: "200"
@@ -40,4 +40,6 @@ booking-service:
 payment-service:
   replicaCount: 2
 notification-service:
+  replicaCount: 2
+saga-service:
   replicaCount: 2

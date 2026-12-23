@@ -1,0 +1,41 @@
+# booking'in saga için yayınladığı olay (ADR-0076): müşteri ödemeyi istedi, saga ödemenin sagasını başlatır. Tutar, para
+# birimi, müşteri, sağlayıcı, ayırma (satışın komutu için) ve isteğin anahtarı (aynı istek iki kez gelirse tek saga, para
+# bir kez alınır). Kimlikler BookingEventsBase'de.
+description: Ödeme istenince PAYMENT_REQUESTED olayı, yöntem ve anahtarla
+label: payment_requested
+input:
+  triggeredBy: paymentRequested()
+outputMessage:
+  sentTo: booking.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b3
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e4
+    type: PAYMENT_REQUESTED
+    occurredAt: "2026-12-21T10:01:00Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b3
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    allocation:
+      eventId: 0193f0a0-0000-7000-8000-0000000000c3
+      section: FLOOR
+      holdId: 0193f0a0-0000-7000-8000-0000000000d3
+    price:
+      amount: 480.00
+      currency: TRY
+    expiresAt: "2026-12-21T10:10:00Z"
+    recipient:
+      email: john@reservation.test
+      locale: en
+    payment:
+      method: card
+      requestKey: 0193f0a0-0000-3000-8000-0000000000e3
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/booking/BookingEvent.avsc

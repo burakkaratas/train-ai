@@ -21,6 +21,7 @@ updates:
       - "/booking-service"
       - "/payment-service"
       - "/notification-service"
+      - "/saga-service"
       - "/infra/load-tests"
       # build-logic'in kendi kilidi (eklentiler ve geçişlileri, ADR-0058). Dependabot lock dosyasını dizin dizin
       # günceller; katalog ortak olduğu için bir sürüm değişikliği buradaki her dizinin kilidini değiştirir. Grup PR'ı

@@ -19,18 +19,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Sahte inventory-service: teklif (ADR-0046) ve satış (ADR-0047) uç noktaları, booking'in kendi içinde. booking kendini çağırır
+ * Sahte inventory-service: teklif uç noktaları (ADR-0046), booking'in kendi içinde. booking kendini çağırır
  * ({@code spring.http.serviceclient.inventory.base-url} kendi adresi), {@link AbstractServiceCallIT}'teki gibi: istemci
  * platformun token'ını alır, istek ağdan geçer, güvenlik zinciri servis rolünü ister, hata ProblemDetail ve
  * {@code errorCode} ile döner. booking'in istemcisini gerçek inventory'nin sözleşmesi sınar (ADR-0048,
- * {@code InventoryContractTest}); bu sınıf davranışı sınar: yavaşlık, çağrı sayısı, reddedilen satış.
+ * {@code InventoryContractTest}); bu sınıf davranışı sınar: yavaşlık, çağrı sayısı.
  */
 @TestConfiguration(proxyBeanMethods = false)
 @Import(FakeInventory.Endpoints.class)
@@ -60,9 +58,6 @@ class FakeInventory {
         private final Map<UUID, AtomicInteger> calls = new ConcurrentHashMap<>();
         private final Map<UUID, String> paths = new ConcurrentHashMap<>();
         private final Map<UUID, String> callers = new ConcurrentHashMap<>();
-        private final Map<UUID, AtomicInteger> sales = new ConcurrentHashMap<>();
-        private final Map<UUID, Answer> saleRejections = new ConcurrentHashMap<>();
-        private final Map<UUID, Boolean> slowSales = new ConcurrentHashMap<>();
 
         UUID held(UUID holder, String amount, Instant expiresAt) {
             UUID hold = UUID.randomUUID();
@@ -86,40 +81,6 @@ class FakeInventory {
             UUID hold = held(holder, "100.00", Instant.now().plusSeconds(600));
             answers.computeIfPresent(hold, (id, answer) -> new Answer(answer.quote(), 200, null, true));
             return hold;
-        }
-
-        /** Satış bu hatayla reddedilir (ADR-0047: para alındıktan sonra). */
-        void rejectSale(UUID hold, int status, String errorCode) {
-            saleRejections.put(hold, new Answer(null, status, errorCode, false));
-        }
-
-        /** Satış zaman aşımına uğrar; {@code false} ile düzelir. */
-        void slowSale(UUID hold, boolean slow) {
-            slowSales.put(hold, slow);
-        }
-
-        /** Satışın kaç kez onaylandığı (tekrarlanan onay da sayılır). */
-        int sales(UUID hold) {
-            AtomicInteger count = sales.get(hold);
-            return count == null ? 0 : count.get();
-        }
-
-        ResponseEntity<?> sell(String path, UUID hold, UUID holder) throws InterruptedException {
-            paths.put(hold, "confirm " + path);
-            if (Boolean.TRUE.equals(slowSales.get(hold))) {
-                Thread.sleep(SLOW_MILLIS);
-            }
-            Answer rejection = saleRejections.get(hold);
-            if (rejection != null) {
-                return problem(rejection.status(), String.valueOf(rejection.errorCode()));
-            }
-            Answer answer = answers.get(hold);
-            Quote quote = answer == null ? null : answer.quote();
-            if (quote == null || !quote.holderId().equals(holder)) {
-                return problem(404, "INV-BUS-0012");
-            }
-            sales.computeIfAbsent(hold, id -> new AtomicInteger()).incrementAndGet();
-            return ResponseEntity.ok(Map.of("holdId", hold, "price", quote.price(), "soldAt", Instant.now()));
         }
 
         int calls(UUID hold) {
@@ -211,35 +172,6 @@ class FakeInventory {
                 AuthenticatedService caller)
                 throws InterruptedException {
             return holds.answer("resources/" + resourceId, holdId, holderId, caller.clientId());
-        }
-
-        record Confirmation(UUID holderId) {}
-
-        @PostMapping("/events/{eventId}/holds/{holdId}/confirm")
-        @PreAuthorize("hasRole('SERVICE')")
-        ResponseEntity<?> confirmSlotHold(
-                @PathVariable UUID eventId, @PathVariable UUID holdId, @RequestBody Confirmation body)
-                throws InterruptedException {
-            return holds.sell("events/" + eventId, holdId, body.holderId());
-        }
-
-        @PostMapping("/events/{eventId}/sections/{section}/holds/{holdId}/confirm")
-        @PreAuthorize("hasRole('SERVICE')")
-        ResponseEntity<?> confirmQuantityHold(
-                @PathVariable UUID eventId,
-                @PathVariable String section,
-                @PathVariable UUID holdId,
-                @RequestBody Confirmation body)
-                throws InterruptedException {
-            return holds.sell("events/" + eventId + "/sections/" + section, holdId, body.holderId());
-        }
-
-        @PostMapping("/resources/{resourceId}/holds/{holdId}/confirm")
-        @PreAuthorize("hasRole('SERVICE')")
-        ResponseEntity<?> confirmRangeHold(
-                @PathVariable UUID resourceId, @PathVariable UUID holdId, @RequestBody Confirmation body)
-                throws InterruptedException {
-            return holds.sell("resources/" + resourceId, holdId, body.holderId());
         }
     }
 }

@@ -4,12 +4,10 @@ import com.reservation.inventory.application.port.in.BookingSales;
 import com.reservation.inventory.application.port.in.QuantityHoldCommands;
 import com.reservation.inventory.application.port.in.RangeHoldCommands;
 import com.reservation.inventory.application.port.in.SlotHoldCommands;
-import com.reservation.inventory.application.port.out.BookingAllocations;
 import com.reservation.inventory.application.port.out.SaleEvents;
 import com.reservation.inventory.domain.BookingAllocation;
 import com.reservation.inventory.domain.BookingAllocation.Target;
 import com.reservation.platform.error.BusinessException;
-import com.reservation.platform.error.SystemException;
 import java.time.Clock;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -18,30 +16,26 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
 /**
- * Parası alınan rezervasyonun satışı (ADR-0074, koreografi). Satış onayı HTTP yolundakinin aynısı (ADR-0042): tutanın
- * adına, tekrarlanabilir. Tek fark tetik: booking'in isteği değil, payment'ın "para alındı" olayı.
+ * Parası alınan rezervasyonun satışı (ADR-0076, orkestrasyon). Satış onayı HTTP yolundakinin aynısı (ADR-0042): tutanın
+ * adına, tekrarlanabilir. Tetik saga'nın CONFIRM_SALE komutu; ayırma komutta gelir.
  *
  * <p><b>Ret ile arıza ayrı.</b> İş kuralı satışı reddederse (tutma düştü, etkinlik iptal edildi, yer kalmadı) sonuç
- * {@code REJECTED} yayınlanır, para iade edilir. Arıza (Redis, veritabanı, ayırma henüz bilinmiyor) fırlar: olay
- * yeniden denenir; denemeler biterse DLT'ye düşer, booking'in süre aşımı işi satışı HTTP ile yapar.
+ * {@code REJECTED} yayınlanır, saga parayı iade ettirir. Arıza (Redis, veritabanı) fırlar: komut yeniden denenir;
+ * denemeler biterse DLT'ye düşer, saga süresi geçen komutu yeniden gönderir.
  *
  * <p><b>Olay satışla aynı işlemde değil</b> (ADR-0075). Satış onayı tutma türüne göre Redis'e de dokunur ve kendi
  * işlemini kendisi kurar (ADR-0033: Redis beklenirken bağlantı tutulmaz); sonucun olayı ayrı bir işlemde outbox'a
- * yazılır. Aradaki pencerede süreç ölürse satış yapılmış, olay yazılmamış olur: tetik olayı commit edilmediği için
- * Kafka onu yeniden getirir, satış onayı tekrarlanabilir (aynı tutana aynı satış), sonuç bu kez yazılır.
+ * yazılır. Aradaki pencerede süreç ölürse satış yapılmış, olay yazılmamış olur: komut commit edilmediği için Kafka onu
+ * yeniden getirir (saga da yeniden gönderir), satış onayı tekrarlanabilir (aynı tutana aynı satış), sonuç bu kez yazılır.
  */
 @Service
 class BookingSaleService implements BookingSales {
 
-    /**
-     * Satış onayını yapan: satış booking'in rezervasyonu için, HTTP yolundaki {@code azp} ile aynı değer. Satış tablosu
-     * iki yolu ayırmaz; tetiği ({@code payment.events}) log ve iz söyler.
-     */
-    static final String SOLD_BY = "booking-service";
+    /** Satış onayını yapan: komutu veren saga, HTTP yolundaki {@code azp} gibi. */
+    static final String SOLD_BY = "saga-service";
 
     private static final Logger LOG = LoggerFactory.getLogger(BookingSaleService.class);
 
-    private final BookingAllocations allocations;
     private final SlotHoldCommands slots;
     private final QuantityHoldCommands quantities;
     private final RangeHoldCommands ranges;
@@ -50,14 +44,12 @@ class BookingSaleService implements BookingSales {
     private final TransactionOperations transactions;
 
     BookingSaleService(
-            BookingAllocations allocations,
             SlotHoldCommands slots,
             QuantityHoldCommands quantities,
             RangeHoldCommands ranges,
             SaleEvents events,
             Clock clock,
             TransactionOperations transactions) {
-        this.allocations = allocations;
         this.slots = slots;
         this.quantities = quantities;
         this.ranges = ranges;
@@ -67,19 +59,8 @@ class BookingSaleService implements BookingSales {
     }
 
     @Override
-    public void allocated(BookingAllocation allocation) {
-        allocations.save(allocation);
-    }
-
-    @Override
-    public void paid(UUID bookingId, UUID paymentId) {
-        BookingAllocation allocation = allocations.find(bookingId).orElseThrow(() -> {
-            LOG.atWarn()
-                    .addKeyValue("event.action", "inventory.sale")
-                    .addKeyValue("booking.id", bookingId)
-                    .log("Paid booking has no known allocation, retried");
-            return new SystemException("INV-SYS-0002", null, bookingId);
-        });
+    public void sell(BookingAllocation allocation, UUID paymentId) {
+        UUID bookingId = allocation.bookingId();
         try {
             confirm(allocation);
         } catch (BusinessException rejected) {

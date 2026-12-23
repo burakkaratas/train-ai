@@ -168,7 +168,7 @@ abstract class AbstractQuantityHoldApiIT {
 
         assertThat(SlotHoldStoreWatch.calls()).isGreaterThanOrEqualTo(3);
         assertThat(SlotHoldStoreWatch.transactionSeen()).isFalse();
-        assertThat(SlotHoldStoreWatch.maxActiveConnections()).isZero();
+        assertThat(SlotHoldStoreWatch.resourceSeen()).isFalse();
     }
 
     /** Kaynağın planı ayakta bölümü gösterir: sırası yok, kapasitesi var. */

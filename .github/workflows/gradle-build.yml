@@ -1,5 +1,5 @@
 # Bir Gradle build'inin CI adımları (ADR-0020, ADR-0055); ci.yml dört işten çağırır, bağımlılık sırasıyla: rules
-# (architecture-rules), platform (platform-starter), build (beş servis, paralel), load-tests. Servisler önceki ikisini
+# (architecture-rules), platform (platform-starter), build (altı servis, paralel), load-tests. Servisler önceki ikisini
 # kaynaktan derler; ortak koddaki bir hata önce onların kendi testlerinde ve PIT'inde görünür, sonrakiler boşuna başlamaz.
 # Adımlar tek yerde durur, dört iş de aynı sırayı çalıştırır. Yerelde de aynı sıra.
 #

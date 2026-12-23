@@ -8,8 +8,6 @@ import com.reservation.booking.application.port.out.BookingEvents;
 import com.reservation.booking.application.port.out.BookingExpiries;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
-import com.reservation.booking.application.port.out.Payments;
-import com.reservation.booking.application.port.out.Payments.ActivePayment;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
@@ -18,9 +16,7 @@ import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
-import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
-import com.reservation.platform.error.PlatformErrorCodes;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.metrics.SdkMeterProvider;
@@ -39,7 +35,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -64,7 +59,6 @@ class BookingServiceTest {
     static final BookingExpiryProperties EXPIRY =
             new BookingExpiryProperties(Duration.ofMinutes(1), Duration.ofMinutes(2));
 
-    final FakePayments payments = new FakePayments();
     final Transactions transactions = new Transactions();
     final Events events = new Events(transactions);
     final Expiries expiries = new Expiries();
@@ -75,15 +69,7 @@ class BookingServiceTest {
                     SdkMeterProvider.builder().registerMetricReader(reader).build())
             .build();
     final BookingService service = new BookingService(
-            bookings,
-            inventory,
-            payments,
-            expiries,
-            EXPIRY,
-            clock,
-            new BookingMetrics(openTelemetry),
-            events,
-            transactions);
+            bookings, inventory, expiries, EXPIRY, clock, new BookingMetrics(openTelemetry), events, transactions);
 
     @Test
     void aHoldIsBookedAtItsQuote() {
@@ -220,8 +206,6 @@ class BookingServiceTest {
                     .containsExactly(new Requested(paying, "card", BookingService.paymentKey(booking.id(), "k1"), NOW));
             // Rezervasyonun kendi durum olayı yok: istek olayı onun yerine.
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
-            assertThat(inventory.sold).isEmpty();
-            assertThat(payments.refunded).isEmpty();
             assertThat(expiries.cancelled).isEmpty();
         }
 
@@ -301,7 +285,7 @@ class BookingServiceTest {
         }
     }
 
-    /** Ödemenin sonucu, payment'ın ve inventory'nin olaylarından (ADR-0074). */
+    /** Ödemenin sonucu, saga'nın komutlarından (ADR-0076). */
     @Nested
     class Outcome {
 
@@ -376,14 +360,14 @@ class BookingServiceTest {
             assertThat(expiries.cancelled).isEmpty();
         }
 
-        /** Okuma ile yazma arasında başkası (süre aşımı işi) kapattı: yazılan kalır, yayın onundur. */
+        /** Okuma ile yazma arasında başkası (aynı sagadan tekrar gelen komut) yazdı: yazılan kalır, yayın onundur. */
         @Test
         void theConcurrentWriterWins() {
-            bookings.beforeUpdate = () -> bookings.rows.put(booking.id(), paying.expired());
+            bookings.beforeUpdate = () -> bookings.rows.put(booking.id(), paying.failed(payment));
 
             service.sold(booking.id(), payment);
 
-            assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
+            assertThat(stored().status()).isEqualTo(BookingStatus.FAILED);
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
             assertThat(expiries.cancelled).isEmpty();
         }
@@ -428,8 +412,6 @@ class BookingServiceTest {
 
             assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
             assertThat(stored().paymentId()).isNull();
-            assertThat(inventory.sold).isEmpty();
-            assertThat(payments.refunded).isEmpty();
             assertThat(events.published.getLast()).isEqualTo(Map.entry(stored(), due));
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED);
         }
@@ -456,7 +438,6 @@ class BookingServiceTest {
 
             assertThat(stored()).isEqualTo(booking);
             assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due));
-            assertThat(payments.activeAsked).isEmpty();
         }
 
         /** Kapanmış rezervasyona dokunulmaz; tetik ikinci kez çalışsa da (Quartz "en az bir kez") aynı. */
@@ -471,7 +452,6 @@ class BookingServiceTest {
             service.expire(booking.id());
 
             assertThat(stored()).isEqualTo(paid);
-            assertThat(payments.activeAsked).isEmpty();
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
         }
 
@@ -480,105 +460,36 @@ class BookingServiceTest {
             clock.now = due;
 
             service.expire(BookingId.newId(NOW.toEpochMilli()));
-
-            assertThat(payments.activeAsked).isEmpty();
         }
 
-        /** Emniyet ağı (ADR-0074): istek yazıldı ama sonuç gelmedi, para alınmamış: EXPIRED. */
+        /** Sonucu saga yazar (ADR-0076): PAYING rezervasyona dokunulmaz, tetik sonraya kurulur. */
         @Test
-        void aPayingBookingWithoutAPaymentExpires() {
+        void aPayingBookingIsLeftToTheSaga() {
             service.pay(booking.id(), AYSE, "card", "k1");
+            Booking paying = stored();
             clock.now = due;
 
             service.expire(booking.id());
 
-            assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
-            assertThat(payments.activeAsked).containsExactly(booking.id());
-            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED);
-        }
-
-        /** Emniyet ağı: para alınmış ama satış olayı kayboldu; satış HTTP ile tamamlanır. */
-        @Test
-        void aPayingBookingWithACapturedPaymentIsSold() {
-            service.pay(booking.id(), AYSE, "card", "k1");
-            UUID payment = UUID.randomUUID();
-            payments.active.put(booking.id(), new ActivePayment(payment, true));
-            clock.now = due;
-
-            service.expire(booking.id());
-
-            assertThat(stored().status()).isEqualTo(BookingStatus.CONFIRMED);
-            assertThat(stored().paymentId()).isEqualTo(payment);
-            assertThat(inventory.sold).containsExactly(booking.hold().holdId());
-            assertThat(counted(kindOf(booking), "confirmed")).isEqualTo(1);
-        }
-
-        /** Para alınmış ama rezervasyona yazılamamış (istek satıştan önce yarıda kaldı): satış tamamlanır. */
-        @Test
-        void aCapturedButUnrecordedPaymentIsCompleted() {
-            UUID payment = UUID.randomUUID();
-            payments.active.put(booking.id(), new ActivePayment(payment, true));
-            clock.now = due;
-
-            service.expire(booking.id());
-
-            assertThat(stored().status()).isEqualTo(BookingStatus.CONFIRMED);
-            assertThat(stored().paymentId()).isEqualTo(payment);
-            assertThat(inventory.sold).containsExactly(booking.hold().holdId());
-            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
-        }
-
-        /** Tutma bu arada düştü: inventory satamaz, para iade edilir, FAILED. */
-        @Test
-        void aCapturedPaymentForALostHoldIsRefunded() {
-            UUID payment = UUID.randomUUID();
-            payments.active.put(booking.id(), new ActivePayment(payment, true));
-            inventory.rejectSale = () -> Booking.holdNotFound(booking.hold());
-            clock.now = due;
-
-            service.expire(booking.id());
-
-            assertThat(stored().status()).isEqualTo(BookingStatus.FAILED);
-            assertThat(stored().paymentId()).isEqualTo(payment);
-            assertThat(payments.refunded).containsExactly(payment);
-            assertThat(counted(kindOf(booking), "failed")).isEqualTo(1);
-        }
-
-        /** Ödeme sürüyor (sonucu payment'ın takılı ödeme işi yazacak): rezervasyon bekler, tetik sonraya. */
-        @Test
-        void aPaymentInProgressIsWaitedFor() {
-            payments.active.put(booking.id(), new ActivePayment(UUID.randomUUID(), false));
-            clock.now = due;
-
-            service.expire(booking.id());
-
-            assertThat(stored()).isEqualTo(booking);
+            assertThat(stored()).isEqualTo(paying);
             assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due.plus(EXPIRY.retry())));
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
         }
 
+        /** Saga parayı alamadı, rezervasyon tutmanın bitişinden sonra yeniden açıldı: sonraki tetik kapatır. */
         @Test
-        void anUnreachablePaymentIsRetriedLater() {
-            payments.unreachable = new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
+        void aBookingReopenedAfterItsHoldEndedExpiresOnTheNextTrigger() {
+            service.pay(booking.id(), AYSE, "card", "k1");
             clock.now = due;
+            service.expire(booking.id());
+            service.paymentFailed(booking.id(), "INSUFFICIENT_FUNDS");
+            clock.now = due.plus(EXPIRY.retry());
 
             service.expire(booking.id());
 
-            assertThat(stored()).isEqualTo(booking);
-            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due.plus(EXPIRY.retry())));
-        }
-
-        @Test
-        void anUnreachableInventoryIsRetriedLater() {
-            payments.active.put(booking.id(), new ActivePayment(UUID.randomUUID(), true));
-            inventory.unreachable = new ApiCallException(PlatformErrorCodes.DOWNSTREAM_UNREACHABLE, (Throwable) null);
-            clock.now = due;
-
-            service.expire(booking.id());
-
-            assertThat(stored()).isEqualTo(booking);
-            assertThat(payments.refunded).isEmpty();
-            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due.plus(EXPIRY.retry())));
+            assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
+            assertThat(counted(kindOf(booking), "expired")).isEqualTo(1);
+            assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED);
         }
     }
 
@@ -658,13 +569,6 @@ class BookingServiceTest {
 
         final Map<UUID, UUID> holders = new LinkedHashMap<>();
         final List<UUID> asked = new ArrayList<>();
-        final List<UUID> sold = new ArrayList<>();
-
-        @Nullable
-        Supplier<BusinessException> rejectSale;
-
-        @Nullable
-        ApiCallException unreachable;
 
         HoldRef held(UUID holder) {
             HoldRef hold = new HoldRef.Slot(UUID.randomUUID(), UUID.randomUUID());
@@ -679,49 +583,6 @@ class BookingServiceTest {
                 throw Booking.holdNotFound(hold);
             }
             return new HoldQuote(hold.holdId(), holderId, ORHAN, PRICE, NOW.plus(Duration.ofMinutes(10)));
-        }
-
-        @Override
-        public void confirm(HoldRef hold, UUID holderId) {
-            ApiCallException down = unreachable;
-            if (down != null) {
-                throw down;
-            }
-            Supplier<BusinessException> rejection = rejectSale;
-            if (rejection != null) {
-                throw rejection.get();
-            }
-            sold.add(hold.holdId());
-        }
-    }
-
-    /** Sahte payment: iadeleri ve etkin ödeme sorularını yazar. */
-    static class FakePayments implements Payments {
-
-        final List<UUID> refunded = new ArrayList<>();
-        final Map<BookingId, ActivePayment> active = new LinkedHashMap<>();
-        final List<BookingId> activeAsked = new ArrayList<>();
-
-        @Nullable
-        ApiCallException unreachable;
-
-        @Override
-        public void refund(UUID paymentId) {
-            ApiCallException down = unreachable;
-            if (down != null) {
-                throw down;
-            }
-            refunded.add(paymentId);
-        }
-
-        @Override
-        public Optional<ActivePayment> active(BookingId booking) {
-            activeAsked.add(booking);
-            ApiCallException down = unreachable;
-            if (down != null) {
-                throw down;
-            }
-            return Optional.ofNullable(active.get(booking));
         }
     }
 

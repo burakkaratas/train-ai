@@ -7,7 +7,7 @@ plugins {
     id("reservation.persistence")
     // ADR-0029: Redis, kendi kullanıcısı ve öneki (application.yaml: reservation.redis.namespace).
     id("reservation.redis")
-    // ADR-0072, ADR-0074: ödeme isteğini booking'den, satılamayanı inventory'den dinler; sonucu payment.events'e yazar.
+    // ADR-0072, ADR-0076: saga'nın komutlarını (CHARGE, REFUND) dinler; sonucu payment.events'e yazar.
     id("reservation.kafka")
 }
 
@@ -16,12 +16,12 @@ dependencies {
 }
 
 reservationEvents {
-    // Ödeme koreografisi (ADR-0074): şemalar booking-service/ ve inventory-service/src/main/avro'dan.
-    consumes("booking-service", "inventory-service")
+    // Ödeme orkestrasyonu (ADR-0076): saga'nın komutları, şemalar saga-service/src/main/avro'dan.
+    consumes("saga-service")
 }
 
-// Olay sözleşmelerinin taban sınıfı yayıncının paketinde (ADR-0072, ADR-0074): contracts/<tüketici>/events ->
-// adapter.out.messaging. HTTP sözleşmelerininki web adaptöründe kalır (contracts/booking -> BookingBase).
+// Olay sözleşmelerinin taban sınıfı yayıncının paketinde (ADR-0072, ADR-0076): contracts/saga/events ->
+// adapter.out.messaging. payment HTTP sözleşmesi yazmaz: tek tüketicisi saga, o da Kafka'dan konuşur.
 contracts {
     setBaseClassMappings(
         mapOf(".*events.*" to "com.reservation.payment.adapter.out.messaging.PaymentEventsBase"),

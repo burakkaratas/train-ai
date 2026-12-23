@@ -28,3 +28,6 @@ dependencies:
   - name: notification-service
     version: 0.1.0
     repository: file://../../../notification-service/helm
+  - name: saga-service
+    version: 0.1.0
+    repository: file://../../../saga-service/helm

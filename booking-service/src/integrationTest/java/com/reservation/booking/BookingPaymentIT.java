@@ -2,7 +2,6 @@ package com.reservation.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.reservation.events.payment.PaymentEventType;
 import com.reservation.platform.test.ReservationKeycloak;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -32,12 +31,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Rezervasyonun ödemesi, uçtan uca (ADR-0047, ADR-0074): gerçek sunucu, Keycloak, PostgreSQL, Kafka. İstek 202 ve
- * {@code PAYING} döner; sonucu payment'ın ve inventory'nin olayları getirir, test onları yayınlar ({@link SagaEvents}).
+ * Rezervasyonun ödemesi, uçtan uca (ADR-0047, ADR-0076): gerçek sunucu, Keycloak, PostgreSQL, Kafka. İstek 202 ve
+ * {@code PAYING} döner; sonucu saga'nın komutları getirir, test onları gönderir ({@link SagaCommands}).
  */
 @SpringBootTest(webEnvironment = WebEnvironment.DEFINED_PORT)
 @AutoConfigureRestTestClient
-@Import({FakeInventory.class, FakePayment.class, SagaEvents.class})
+@Import({FakeInventory.class, SagaCommands.class})
 class BookingPaymentIT {
 
     private static final int PORT = freePort();
@@ -54,7 +53,6 @@ class BookingPaymentIT {
         ReservationKeycloak.registerIssuer(registry);
         registry.add("server.port", () -> PORT);
         registry.add("spring.http.serviceclient.inventory.base-url", () -> "http://localhost:" + PORT);
-        registry.add("spring.http.serviceclient.payment.base-url", () -> "http://localhost:" + PORT);
     }
 
     @Autowired
@@ -64,7 +62,7 @@ class BookingPaymentIT {
     FakeInventory.Holds inventory;
 
     @Autowired
-    SagaEvents.Publisher saga;
+    SagaCommands.Sender saga;
 
     @Autowired
     JdbcClient jdbc;
@@ -149,7 +147,7 @@ class BookingPaymentIT {
         return polled(id);
     }
 
-    /** İstek beklemeden döner: 202, rezervasyonun adresi, PAYING. Para henüz alınmadı, satış yok. */
+    /** İstek beklemeden döner: 202, rezervasyonun adresi, PAYING. Para henüz alınmadı. */
     @Test
     void aPaymentRequestIsAccepted() {
         Placed placed = placed();
@@ -169,19 +167,16 @@ class BookingPaymentIT {
         assertThat(booking.paymentId()).isNull();
         assertThat(stored(placed.id())).isEqualTo("PAYING -");
         assertThat(polled(placed.id()).status()).isEqualTo("PAYING");
-        assertThat(inventory.sales(placed.hold())).isZero();
     }
 
-    /** Para alındı, inventory sattı: satış olayı rezervasyonu ödemesiyle CONFIRMED yapar. */
+    /** Para alındı, inventory sattı: saga'nın CONFIRM'ü rezervasyonu ödemesiyle CONFIRMED yapar. */
     @Test
     void aSoldHoldConfirmsTheBooking() throws InterruptedException {
         Placed placed = placed();
         paying(placed.id(), "k1");
         UUID payment = UUID.randomUUID();
 
-        // Paranın alındığı olay booking'in değil (satışı inventory yapar): atlanır.
-        saga.payment(PaymentEventType.CAPTURED, placed.id(), payment, null);
-        saga.sold(placed.id(), payment, placed.hold());
+        saga.confirm(placed.id(), payment);
 
         Booking confirmed = settled(placed.id());
         assertThat(confirmed.status()).isEqualTo("CONFIRMED");
@@ -195,7 +190,7 @@ class BookingPaymentIT {
         Placed placed = placed();
         paying(placed.id(), "k1");
 
-        saga.payment(PaymentEventType.DECLINED, placed.id(), UUID.randomUUID(), "CARD_DECLINED");
+        saga.reopen(placed.id(), "CARD_DECLINED");
 
         Booking declined = settled(placed.id());
         assertThat(declined.status()).isEqualTo("PENDING_PAYMENT");
@@ -213,7 +208,7 @@ class BookingPaymentIT {
         Placed placed = placed();
         paying(placed.id(), "k1");
 
-        saga.payment(PaymentEventType.FAILED, placed.id(), UUID.randomUUID(), null);
+        saga.reopen(placed.id(), null);
 
         Booking failed = settled(placed.id());
         assertThat(failed.status()).isEqualTo("PENDING_PAYMENT");
@@ -227,7 +222,7 @@ class BookingPaymentIT {
         paying(placed.id(), "k1");
         UUID payment = UUID.randomUUID();
 
-        saga.payment(PaymentEventType.REFUNDED, placed.id(), payment, null);
+        saga.fail(placed.id(), payment);
 
         Booking failed = settled(placed.id());
         assertThat(failed.status()).isEqualTo("FAILED");
@@ -259,7 +254,7 @@ class BookingPaymentIT {
         Placed placed = placed();
         paying(placed.id(), "k1");
         UUID payment = UUID.randomUUID();
-        saga.sold(placed.id(), payment, placed.hold());
+        saga.confirm(placed.id(), payment);
         settled(placed.id());
 
         Booking replayed = pay(ayse, placed.id(), "k1", "card")

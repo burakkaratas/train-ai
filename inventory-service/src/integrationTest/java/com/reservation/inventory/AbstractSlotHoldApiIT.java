@@ -174,7 +174,7 @@ abstract class AbstractSlotHoldApiIT {
         // Listeleme (heldAmong), tutma (hold) ve bırakma (find, release; tabloda tutulduysa yalnızca find).
         assertThat(SlotHoldStoreWatch.calls()).isGreaterThanOrEqualTo(3);
         assertThat(SlotHoldStoreWatch.transactionSeen()).isFalse();
-        assertThat(SlotHoldStoreWatch.maxActiveConnections()).isZero();
+        assertThat(SlotHoldStoreWatch.resourceSeen()).isFalse();
     }
 
     /**

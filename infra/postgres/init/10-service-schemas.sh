@@ -16,7 +16,7 @@
 #   * public şeması ve veritabanının kendisi kimseye varsayılan olarak açık değildir.
 set -euo pipefail
 
-services=(inventory booking payment notification)
+services=(inventory booking payment notification saga)
 
 psql_admin() {
   psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" "$@"

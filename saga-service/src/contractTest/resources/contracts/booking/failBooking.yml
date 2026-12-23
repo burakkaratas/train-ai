@@ -1,0 +1,26 @@
+# saga'nın booking'e komutu (ADR-0076): satılamadı, para iade edildi; rezervasyon ödemesiyle FAILED. Kimlikler
+# SagaCommandsBase'de.
+description: İade edilince FAIL komutu, ödemesiyle
+label: booking_fail
+input:
+  triggeredBy: bookingFail()
+outputMessage:
+  sentTo: booking.commands
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b5
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e9
+    type: FAIL
+    issuedAt: "2026-12-22T10:01:00Z"
+    sagaId: 0193f0a0-0000-7000-8000-0000000000a5
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b5
+    paymentId: 0193f0a0-0000-7000-8000-000000000095
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/saga/BookingCommand.avsc

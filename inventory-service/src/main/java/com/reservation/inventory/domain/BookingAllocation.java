@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * booking'deki bir rezervasyonun ayırması (ADR-0074): hangi tutma, kimin adına. booking'in olaylarından öğrenilir
- * ({@code booking.events}); para alınınca ({@code payment.events}) satış bununla yapılır.
+ * booking'deki bir rezervasyonun ayırması: hangi tutma, kimin adına. Saga'nın satış komutunda gelir (ADR-0076); satış
+ * bununla yapılır.
  *
  * @param holderId tutan müşteri (JWT {@code sub}); satış onun adına
  */

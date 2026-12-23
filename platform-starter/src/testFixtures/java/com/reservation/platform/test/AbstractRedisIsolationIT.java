@@ -44,7 +44,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 public abstract class AbstractRedisIsolationIT {
 
     /** Başlatma betiğindeki servisler: infra/redis/start.sh. */
-    private static final List<String> SERVICES = List.of("inventory", "booking", "payment", "notification");
+    private static final List<String> SERVICES = List.of("inventory", "booking", "payment", "notification", "saga");
 
     @Autowired
     protected StringRedisTemplate redis;

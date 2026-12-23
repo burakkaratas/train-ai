@@ -14,5 +14,8 @@ dependencies:
 - name: notification-service
   repository: file://../../../notification-service/helm
   version: 0.1.0
-digest: sha256:c0e14402ceb9c6d3393e5efe260223c8786dd9920a167a1bf5369e8363a2dccb
-generated: "2026-12-19T08:59:15.7593884+03:00"
+- name: saga-service
+  repository: file://../../../saga-service/helm
+  version: 0.1.0
+digest: sha256:1089ec1c2f2f2797b1a7796dd6cd263b62a863ae9520a0ac96e294dfd61f1072
+generated: "2026-12-22T21:18:31.5848508+03:00"

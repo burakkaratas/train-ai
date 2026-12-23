@@ -6,19 +6,19 @@
 #
 # Akış: token (Keycloak) -> kaynak ve etkinlik (sağlayıcı) -> adet tutması -> rezervasyon -> reddedilen ödeme ->
 # ödeme -> aynı anahtarla tekrar -> satış inventory'de -> e-postalar Mailpit'te -> ödemenin izi Tempo'da (ADR-0056).
-# Ödeme koreografiyle (ADR-0074): istek 202 ve PAYING döner, sonuç rezervasyon sorgulanarak beklenir. Her adım durum kodunu ve
+# Ödeme saga-service'in orkestrasyonuyla (ADR-0074, ADR-0076): istek 202 ve PAYING döner, sonuç rezervasyon sorgulanarak beklenir. Her adım durum kodunu ve
 # yanıttaki alanı denetler; ilk uyuşmazlıkta isteği, yanıtı yazar ve 1 ile çıkar. Gereken araçlar: bash, curl, jq.
 #
 # İz: ödeme isteği bilinen bir traceparent'la gider (örneklenmiş). Gateway izi sürdürür; booking'in ödeme isteği olayı,
-# payment'ın sonucu, inventory'nin satışı ve onay olayıyla notification aynı izin altında span yazar (Kafka başlığı,
-# ADR-0072, ADR-0074). Betik izi Tempo'nun API'sinden
+# saga-service'in komutları, payment'ın sonucu, inventory'nin satışı ve onay olayıyla notification aynı izin altında span
+# yazar (Kafka başlığı, outbox'ta saklanır; ADR-0072, ADR-0075, ADR-0076). Betik izi Tempo'nun API'sinden
 # (TEMPO_URL) okur ve beklenen servisleri ve span'leri arar.
 # TEMPO_URL boşsa iz denetimi atlanır.
 #
 # Log: payment'ın sahte sağlayıcı satırı (INFO, event.action=payment.charge) ödeme isteğinin içinde yazılır ve izle aynı trace.id'yi taşır (ADR-0018).
 # Betik satırı Loki'nin API'sinden (LOKI_URL) structured metadata süzgeciyle arar ve etiket sayısını denetler (ADR-0059).
 # LOKI_URL boşsa log denetimi atlanır (kind: log toplayıcı yok).
-# Metrik: Prometheus (PROMETHEUS_URL) beş servisin de kaynağını görüyor mu (target_info, OTLP ile itilir; ADR-0062), ödeme
+# Metrik: Prometheus (PROMETHEUS_URL) altı servisin de kaynağını görüyor mu (target_info, OTLP ile itilir; ADR-0062), ödeme
 # sayacı ve gateway'in istek histogramı var mı, etiket adlarında kimlik yok mu. PROMETHEUS_URL boşsa atlanır.
 set -euo pipefail
 
@@ -125,7 +125,7 @@ expect .status PENDING_PAYMENT "rezervasyon $BOOKING_ID ödeme bekliyor"
 expect ".price.amount == 600" true "fiyat inventory'den (2 x 300; sayı olarak: yanıt 600.00)"
 expect .providerId "$PROVIDER_ID" "sağlayıcı tekliften (etkinliğin sağlayıcısı, ADR-0057)"
 
-echo "Ödeme (booking.events -> payment -> payment.events -> inventory -> inventory.events -> booking)"
+echo "Ödeme (booking.events -> saga -> payment.commands -> payment.events -> saga -> inventory.commands -> inventory.events -> saga -> booking.commands)"
 call POST "/api/v1/bookings/$BOOKING_ID/payment" "$CUSTOMER" 202 '{"paymentMethod":"card-insufficient"}' \
   "Idempotency-Key: $(new_key)"
 expect .status PAYING "ödeme istendi (202)"
@@ -181,7 +181,7 @@ if [[ -n "$TEMPO_URL" ]]; then
   # Tempo'nun yanıtı OTLP JSON'u: servis adı kaynak özniteliğinde, veritabanı span'in özniteliğinde.
   # notification-service de izde (ADR-0072): onay olayı Kafka başlığında traceparent taşır, booking'in "booking.events
   # publish" (PRODUCER) span'i ile notification'ın "booking.events process" (CONSUMER) span'i aynı izin altında.
-  EXPECTED_SERVICES="api-gateway booking-service inventory-service notification-service payment-service"
+  EXPECTED_SERVICES="api-gateway booking-service inventory-service notification-service payment-service saga-service"
   EXPECTED_DATABASES="postgresql redis"
   for _ in $(seq 1 30); do
     if curl -sSf -o "$RESPONSE" -H 'Accept: application/json' "$TEMPO_URL/api/traces/$TRACE_ID" 2>/dev/null; then
@@ -189,26 +189,33 @@ if [[ -n "$TEMPO_URL" ]]; then
       databases="$(jq -r '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
       servers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length' "$RESPONSE")"
       consumers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER")] | length' "$RESPONSE")"
-      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 2 && "$consumers" -ge 4 ]] && break
+      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 2 && "$consumers" -ge 7 ]] && break
     fi
     sleep 2
   done
   expect '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique | join(" ")' \
-    "$EXPECTED_SERVICES" "tek iz beş serviste"
+    "$EXPECTED_SERVICES" "tek iz altı serviste"
   expect '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | index("postgresql") != null' \
     true "PostgreSQL sorguları izde"
   expect '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | index("redis") != null' \
     true "Redis komutları izde"
-  # Koreografide (ADR-0074) HTTP yalnızca istemciden: gateway ve booking. Servisler arası adımlar Kafka'dan.
+  # HTTP yalnızca istemciden: gateway ve booking. Servisler arası adımlar Kafka'dan: katılımcılar olay yazar, saga-service
+  # olayları okuyup bir sonraki komutu yazar (ADR-0076).
   expect '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length >= 2' true "sunucu span'leri (gateway, booking)"
   expect '[.. | objects | select(.kind? == "SPAN_KIND_PRODUCER" and .name == "booking.events publish")] | length >= 1' \
     true "ödeme isteği Kafka'ya izle yazıldı (booking)"
   expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "booking.events process")] | length >= 2' \
-    true "istek ve onay aynı izde işlendi (payment, inventory, notification)"
+    true "istek ve onay aynı izde işlendi (saga, notification)"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "payment.commands process")] | length >= 1' \
+    true "tahsil komutu aynı izde işlendi (payment)"
   expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "payment.events process")] | length >= 1' \
-    true "ödemenin sonucu aynı izde işlendi (inventory)"
+    true "ödemenin sonucu aynı izde işlendi (saga)"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "inventory.commands process")] | length >= 1' \
+    true "satış komutu aynı izde işlendi (inventory)"
   expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "inventory.events process")] | length >= 1' \
-    true "satış aynı izde işlendi (booking)"
+    true "satış aynı izde işlendi (saga)"
+  expect '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "booking.commands process")] | length >= 1' \
+    true "onay komutu aynı izde işlendi (booking)"
   # Ölçüm, denetim değil: servis başına span sayısı.
   spans="$(jq -r '[.. | objects | select(has("resource") and has("scopeSpans"))
     | {service: ([.resource.attributes[]? | select(.key == "service.name") | .value.stringValue] | first),
@@ -248,11 +255,11 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   # Gateway'in vekil ettiği isteğin rotası RouterFunction kalıbıdır (platformun RouterFunctionRouteFilter'ı); yoksa seri {} kalır.
   gateway='sum(http_server_request_duration_seconds_count{service_name="api-gateway", http_route=~"/api/v.*"}) > 0'
   for _ in $(seq 1 30); do
-    [[ "$(promq "$services")" == 5 ]] && [[ -n "$(promq "$captured")" ]] && [[ -n "$(promq "$gateway")" ]] && break
+    [[ "$(promq "$services")" == 6 ]] && [[ -n "$(promq "$captured")" ]] && [[ -n "$(promq "$gateway")" ]] && break
     sleep 2
   done
-  [[ "$(promq "$services")" == 5 ]] || fail "Prometheus beş servisin kaynağını görmüyor: $(promq "$services") servis (target_info)"
-  echo "  beş servis de metrik gönderiyor (target_info)"
+  [[ "$(promq "$services")" == 6 ]] || fail "Prometheus altı servisin kaynağını görmüyor: $(promq "$services") servis (target_info)"
+  echo "  altı servis de metrik gönderiyor (target_info)"
   [[ -n "$(promq "$captured")" ]] || fail "reservation_payments_total{payment_result=\"captured\"} Prometheus'ta yok ya da sıfır"
   echo "  ödeme sayacı Prometheus'ta"
   [[ -n "$(promq "$gateway")" ]] || fail "gateway'in http_server_request_duration_seconds_count serisi rotayla (http_route=/api/v...) yok"
@@ -263,13 +270,22 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   for _ in $(seq 1 30); do [[ -n "$(promq "$pool")" ]] && break; sleep 2; done
   [[ -n "$(promq "$pool")" ]] || fail "db_client_connection_wait_time_seconds_bucket'ta le=\"0.0005\" kovası yok: havuz histogramı milisaniye kovalarında"
   echo "  havuzun bekleme histogramı saniye kovalarında"
-  # Outbox (ADR-0075): üç yayıncının (booking, payment, inventory) olayları outbox'tan gönderildi, hiçbiri kenara
-  # konmadı (okunamayan yük, reddedilen şema).
+  # Outbox (ADR-0075): dört yayıncının (booking, payment, inventory olayları; saga-service komutları, ADR-0076)
+  # kayıtları outbox'tan gönderildi, hiçbiri kenara konmadı (okunamayan yük, reddedilen şema).
   outbox='count(sum by (service_name) (reservation_outbox_events_total{outbox_outcome="sent"}) > 0)'
-  for _ in $(seq 1 30); do [[ "$(promq "$outbox")" == 3 ]] && break; sleep 2; done
-  [[ "$(promq "$outbox")" == 3 ]] || fail "reservation_outbox_events_total{outbox_outcome=\"sent\"} üç serviste yok: $(promq "$outbox") servis"
+  for _ in $(seq 1 30); do [[ "$(promq "$outbox")" == 4 ]] && break; sleep 2; done
+  [[ "$(promq "$outbox")" == 4 ]] || fail "reservation_outbox_events_total{outbox_outcome=\"sent\"} dört serviste yok: $(promq "$outbox") servis"
   [[ -z "$(promq 'sum(reservation_outbox_events_total{outbox_outcome="failed"}) > 0')" ]] || fail "outbox'ta kenara konan olay var (outbox_outcome=failed)"
-  echo "  olaylar outbox'tan gönderildi (üç servis), kenara konan yok"
+  echo "  olaylar ve komutlar outbox'tan gönderildi (dört servis), kenara konan yok"
+  # Saga (ADR-0076): reddedilen ödeme saga'yı PAYMENT_FAILED'da, ikinci ödeme CONFIRMED'da bitirdi. Hiçbiri iade
+  # (failed) ile bitmedi.
+  confirmed='sum(reservation_sagas_total{service_name="saga-service", saga_outcome="confirmed"}) > 0'
+  declined='sum(reservation_sagas_total{service_name="saga-service", saga_outcome="payment_failed"}) > 0'
+  for _ in $(seq 1 30); do [[ -n "$(promq "$confirmed")" && -n "$(promq "$declined")" ]] && break; sleep 2; done
+  [[ -n "$(promq "$confirmed")" ]] || fail "reservation_sagas_total{saga_outcome=\"confirmed\"} Prometheus'ta yok ya da sıfır"
+  [[ -n "$(promq "$declined")" ]] || fail "reservation_sagas_total{saga_outcome=\"payment_failed\"} Prometheus'ta yok ya da sıfır"
+  [[ -z "$(promq 'sum(reservation_sagas_total{saga_outcome="failed"}) > 0')" ]] || fail "iadeyle biten saga var (saga_outcome=failed)"
+  echo "  saga'lar: reddedilen ödeme payment_failed, ikincisi confirmed; iade yok"
   # Öznitelik disiplini (ADR-0062): kullanıcı ya da kayıt kimliği etiket olamaz. service_instance_id kaynak özniteliğidir
   # (target_info; örnek başına bir değer, pod sayısıyla sınırlı), kimlik değil.
   bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(. != "service_instance_id") | select(test("(^|[._])(id|uuid)$"; "i") or test("(user|customer|booking|payment|hold)_?id$"; "i"))] | join(", ")')"
