@@ -106,6 +106,10 @@ bağlantıda açılır, ona dokunulmadı. Yerelde aynı koşu (`java -Dspring.pr
 -Dspring.context.exit=onRefresh -jar ...`, ClickHouse'suz adres): düzeltmeden önce `PLT-SYS-0007` ve çıkış kodu 1,
 sonra 0.
 
+İmaj kurulunca CI'ın compose smoke'u da düştü: Prometheus'ta `target_info` yedi servis gösterdi, betik altı bekliyordu
+(reporting-service de metrik itiyor). Sayı artık `METRIC_SERVICES` (compose'da 7); kind'da reporting'in chart'ı 14.13'te
+geldiği için orada 6.
+
 ## Kendin dene
 
 ```bash
