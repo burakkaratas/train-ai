@@ -1,0 +1,31 @@
+# inventory'nin reporting için yayınladığı olay (ADR-0083): kaynakta aralık satıldı. RANGE doluluğu (dolu dakika /
+# dönemin dakikası) bundan. Kimlikler SaleEventsBase'de.
+description: Kaynakta iki saatlik aralık satılınca SOLD olayı
+label: reporting_range_sold
+input:
+  triggeredBy: rangeSold()
+outputMessage:
+  sentTo: inventory.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b7
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e9
+    type: SOLD
+    occurredAt: "2026-12-21T10:01:02Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b7
+    paymentId: 0193f0a0-0000-7000-8000-000000000097
+    holdId: 0193f0a0-0000-7000-8000-0000000000d7
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    sold:
+      resourceId: 0193f0a0-0000-7000-8000-0000000000f7
+      start: "2026-12-24T18:00:00Z"
+      end: "2026-12-24T20:00:00Z"
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/inventory/SaleEvent.avsc

@@ -3,6 +3,8 @@ package com.reservation.reporting.adapter.in.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.events.booking.BookingEvent;
+import com.reservation.events.inventory.CatalogEvent;
+import com.reservation.events.inventory.SaleEvent;
 import com.reservation.events.payment.PaymentEvent;
 import com.reservation.platform.contract.ConsumerMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
@@ -10,8 +12,11 @@ import com.reservation.reporting.application.port.in.ChangeIngest;
 import com.reservation.reporting.domain.AllocationKind;
 import com.reservation.reporting.domain.BookingChange;
 import com.reservation.reporting.domain.BookingStatus;
+import com.reservation.reporting.domain.CatalogChange;
+import com.reservation.reporting.domain.CatalogStatus;
 import com.reservation.reporting.domain.PaymentChange;
 import com.reservation.reporting.domain.PaymentOutcome;
+import com.reservation.reporting.domain.SaleChange;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +36,8 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
 
 /**
- * reporting'in toplu dinleyicileri, booking'in ve payment'ın reporting için yazdığı mesaj sözleşmelerine karşı
- * (ADR-0048, ADR-0082; {@code booking-service/.../contracts/reporting}, {@code payment-service/.../contracts/reporting}).
+ * reporting'in toplu dinleyicileri, booking'in, payment'ın ve inventory'nin reporting için yazdığı mesaj sözleşmelerine
+ * karşı (ADR-0048, ADR-0082, ADR-0083; {@code <üretici>/src/contractTest/resources/contracts/reporting}).
  * Stub runner gövdeyi şemayla Avro'ya çevirir, kayıt üretilen sınıfa okunur ve tek kayıtlık bir parti olarak dinleyiciye
  * verilir. Broker, kayıt servisi ve ClickHouse yok; besleme portu kaydedici, DLT'ye giden olmamalı.
  */
@@ -42,7 +47,8 @@ import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
         properties = "spring.autoconfigure.exclude="
                 + "sh.stubborn.contract.verifier.messaging.avro.KafkaAvroContractVerifierConfiguration")
 @AutoConfigureStubRunner(
-        ids = {"com.reservation:booking-service", "com.reservation:payment-service"},
+        ids = {"com.reservation:booking-service", "com.reservation:payment-service", "com.reservation:inventory-service"
+        },
         generateStubs = true)
 class ReadModelEventsContractTest {
 
@@ -58,6 +64,8 @@ class ReadModelEventsContractTest {
     void clear() {
         ingest.bookings.clear();
         ingest.payments.clear();
+        ingest.catalog.clear();
+        ingest.sales.clear();
         ingest.deadLetters.clear();
     }
 
@@ -118,11 +126,72 @@ class ReadModelEventsContractTest {
         assertThat(ingest.deadLetters).isEmpty();
     }
 
+    @Test
+    void slotsAreSoldPerSection() {
+        assertThat(trigger.trigger("reporting_slots_sold")).isTrue();
+
+        assertThat(ingest.sales).singleElement().satisfies(sale -> {
+            assertThat(sale.providerId()).isEqualTo(PROVIDER);
+            assertThat(sale.bookingId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000b6"));
+            assertThat(sale.allocation()).isEqualTo(AllocationKind.SLOT);
+            assertThat(sale.eventId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000c6"));
+            assertThat(sale.sections())
+                    .containsExactly(new SaleChange.SoldSection("A", 2), new SaleChange.SoldSection("B", 1));
+        });
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
+    @Test
+    void aRangeIsSoldWithItsTimes() {
+        assertThat(trigger.trigger("reporting_range_sold")).isTrue();
+
+        assertThat(ingest.sales).singleElement().satisfies(sale -> {
+            assertThat(sale.allocation()).isEqualTo(AllocationKind.RANGE);
+            assertThat(sale.resourceId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000f7"));
+            assertThat(sale.rangeStart()).isEqualTo(Instant.parse("2026-12-24T18:00:00Z"));
+            assertThat(sale.rangeEnd()).isEqualTo(Instant.parse("2026-12-24T20:00:00Z"));
+            assertThat(sale.sections()).isEmpty();
+        });
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
+    @Test
+    void aResourceBringsItsCapacities() {
+        assertThat(trigger.trigger("reporting_resource_defined")).isTrue();
+
+        assertThat(ingest.catalog).singleElement().isInstanceOfSatisfying(CatalogChange.ResourceDefined.class, r -> {
+            assertThat(r.providerId()).isEqualTo(PROVIDER);
+            assertThat(r.resourceId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000f6"));
+            assertThat(r.sections())
+                    .containsExactly(
+                            new CatalogChange.SectionCapacity("A", 3, true),
+                            new CatalogChange.SectionCapacity("FLOOR", 500, false));
+        });
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
+    @Test
+    void aPublishedEventIsItsFirstPublishedVersion() {
+        assertThat(trigger.trigger("reporting_event_published")).isTrue();
+
+        assertThat(ingest.catalog).singleElement().isInstanceOfSatisfying(CatalogChange.EventChanged.class, e -> {
+            assertThat(e.eventId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000c6"));
+            assertThat(e.resourceId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000f6"));
+            assertThat(e.status()).isEqualTo(CatalogStatus.PUBLISHED);
+            assertThat(e.version()).isEqualTo(1);
+            assertThat(e.startsAt()).isEqualTo(Instant.parse("2026-12-24T19:00:00Z"));
+            assertThat(e.endsAt()).isEqualTo(Instant.parse("2026-12-24T22:00:00Z"));
+        });
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
     /** Besleme portunun ve DLT kurtarıcısının kaydedicisi. */
     static final class RecordingIngest implements ChangeIngest {
 
         final List<BookingChange> bookings = new CopyOnWriteArrayList<>();
         final List<PaymentChange> payments = new CopyOnWriteArrayList<>();
+        final List<CatalogChange> catalog = new CopyOnWriteArrayList<>();
+        final List<SaleChange> sales = new CopyOnWriteArrayList<>();
         final List<String> deadLetters = new CopyOnWriteArrayList<>();
 
         @Override
@@ -134,11 +203,22 @@ class ReadModelEventsContractTest {
         public void payments(List<PaymentChange> changes) {
             payments.addAll(changes);
         }
+
+        @Override
+        public void catalog(List<CatalogChange> changes) {
+            catalog.addAll(changes);
+        }
+
+        @Override
+        public void sales(List<SaleChange> changes) {
+            sales.addAll(changes);
+        }
     }
 
     /** Dinleyiciler, kaydedici ve sözleşmenin mesajını tek kayıtlık parti olarak dinleyiciye ileten gönderici. */
     @SpringBootConfiguration(proxyBeanMethods = false)
-    @Import({BookingEventListener.class, PaymentEventListener.class})
+    @Import({BookingEventListener.class, PaymentEventListener.class, SaleEventListener.class, CatalogEventListener.class
+    })
     static class Slice {
 
         @Bean
@@ -153,7 +233,10 @@ class ReadModelEventsContractTest {
 
         @Bean
         MessageVerifierSender<Object> readModelEventSender(
-                BookingEventListener bookings, PaymentEventListener payments) {
+                BookingEventListener bookings,
+                PaymentEventListener payments,
+                SaleEventListener sales,
+                CatalogEventListener catalog) {
             AvroEventTrust.install();
             return ConsumerMessages.sender(Map.of(
                     BookingEventListener.TOPIC,
@@ -169,7 +252,17 @@ class ReadModelEventsContractTest {
                             0,
                             0,
                             "key",
-                            ConsumerMessages.read(payload, PaymentEvent.class))))));
+                            ConsumerMessages.read(payload, PaymentEvent.class)))),
+                    SaleEventListener.TOPIC,
+                    payload -> sales.on(List.of(new ConsumerRecord<>(
+                            SaleEventListener.TOPIC, 0, 0, "key", ConsumerMessages.read(payload, SaleEvent.class)))),
+                    CatalogEventListener.TOPIC,
+                    payload -> catalog.on(List.of(new ConsumerRecord<>(
+                            CatalogEventListener.TOPIC,
+                            0,
+                            0,
+                            "key",
+                            ConsumerMessages.read(payload, CatalogEvent.class))))));
         }
     }
 }

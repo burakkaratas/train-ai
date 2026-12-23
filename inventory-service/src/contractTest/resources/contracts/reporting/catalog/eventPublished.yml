@@ -1,0 +1,32 @@
+# inventory'nin reporting için yayınladığı katalog olayı (ADR-0083): etkinlik yayınlandı; kaynağı, saati, durumu ve
+# sürümü. Okuma modeli son hali sürümle seçer. Kimlikler CatalogEventsBase'de.
+description: Etkinlik yayınlanınca EVENT_PUBLISHED olayı, sürümüyle
+label: reporting_event_published
+input:
+  triggeredBy: eventPublished()
+outputMessage:
+  sentTo: inventory.catalog
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000c6
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e2
+    type: EVENT_PUBLISHED
+    occurredAt: "2026-12-20T09:05:00Z"
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    resourceId: 0193f0a0-0000-7000-8000-0000000000f6
+    event:
+      eventId: 0193f0a0-0000-7000-8000-0000000000c6
+      name: Konser
+      startsAt: "2026-12-24T19:00:00Z"
+      endsAt: "2026-12-24T22:00:00Z"
+      status: PUBLISHED
+      version: 1
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/inventory/CatalogEvent.avsc

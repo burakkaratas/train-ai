@@ -1,6 +1,8 @@
 package com.reservation.inventory.application.port.out;
 
 import com.reservation.inventory.domain.BookingAllocation;
+import com.reservation.inventory.domain.ProviderId;
+import com.reservation.inventory.domain.SoldUnits;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -13,7 +15,13 @@ import java.util.UUID;
  */
 public interface SaleEvents {
 
-    void sold(BookingAllocation allocation, UUID paymentId, Instant occurredAt);
+    /**
+     * Satıldı: booking onaylar; okuma modeli satılanı doluluğa yazar (ADR-0083).
+     *
+     * @param provider etkinliğin ya da kaynağın sahibi
+     * @param units satılan: bölüm başına slot, adet ya da aralık
+     */
+    void sold(BookingAllocation allocation, ProviderId provider, SoldUnits units, UUID paymentId, Instant occurredAt);
 
     /**
      * Satılamadı; para iade edilmeli.

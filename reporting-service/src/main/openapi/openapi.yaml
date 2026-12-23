@@ -114,6 +114,270 @@ paths:
       x-required-roles:
       - PROVIDER
       - ADMIN
+  /api/v1/reports/funnel:
+    get:
+      description: |-
+        Geçişin günü (UTC) [from, to) aralığında; bir rezervasyon her duruma bir kez sayılır. Açılan (PENDING_PAYMENT) ile onaylanan (CONFIRMED) arasındaki oran dönüşüm.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: reportFunnel
+      parameters:
+      - description: "İlk gün, dahil"
+        in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - description: "Son gün, hariç"
+        in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      - description: Yönetici için sağlayıcı seçimi; yoksa hepsi
+        in: query
+        name: providerId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FunnelResponse"
+          description: Durumlar ve sayıları
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: from ya da to yok ya da okunamadı (`PLT-VAL-0002`); from to'dan
+            önce değil (`RPT-VAL-0001`); aralık 366 günden uzun (`RPT-VAL-0002`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir\
+            \ sağlayıcının raporunu istedi (`RPT-BUS-0001`)"
+      summary: Durum başına o duruma geçen rezervasyonlar
+      tags:
+      - reports
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
+  /api/v1/reports/occupancy/events/{eventId}:
+    get:
+      description: |-
+        Satılan birim / bölümün kapasitesi. İptal edilen ve taslak etkinlik raporda yok. Görünüm dakikada bir yenilenir.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: reportEventOccupancy
+      parameters:
+      - in: path
+        name: eventId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: Yönetici için sağlayıcı seçimi; yoksa hepsi
+        in: query
+        name: providerId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EventOccupancyResponse"
+          description: "Bölümler, adına göre"
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Etkinlik ya da sağlayıcı okunamadı (`PLT-VAL-0002`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir\
+            \ sağlayıcının raporunu istedi (`RPT-BUS-0001`)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Kapsamda yayınlanmış böyle bir etkinlik yok ya da görünüm henüz
+            yenilenmedi (`RPT-BUS-0002`)
+      summary: Yayınlanmış bir etkinliğin bölüm başına doluluğu
+      tags:
+      - reports
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
+  /api/v1/reports/occupancy/resources/{resourceId}:
+    get:
+      description: |-
+        Satılan aralıkların [from, to) dönemine düşen dakikaları / dönemin bütün dakikaları. Kaynağın açılış saatleri yok: payda gece dahil bütün dönem.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: reportResourceOccupancy
+      parameters:
+      - in: path
+        name: resourceId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Dönemin başı, dahil (ISO 8601)"
+        in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - description: "Dönemin sonu, hariç"
+        in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date-time
+      - description: Yönetici için sağlayıcı seçimi; yoksa hepsi
+        in: query
+        name: providerId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceOccupancyResponse"
+          description: Dakikalar ve oran
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "from ya da to yok, tarih ya da kaynak okunamadı (`PLT-VAL-0002`);\
+            \ from to'dan önce değil (`RPT-VAL-0001`); aralık 366 günden uzun (`RPT-VAL-0002`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir\
+            \ sağlayıcının raporunu istedi (`RPT-BUS-0001`)"
+      summary: Kiralanan bir kaynağın dönemdeki doluluğu
+      tags:
+      - reports
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
+  /api/v1/reports/revenue:
+    get:
+      description: |-
+        Alınan eksi iade edilen, ödemenin günü (UTC) [from, to) aralığında. Görünüm dakikada bir yenilenir: son ödemeler henüz yansımamış olabilir.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: reportRevenue
+      parameters:
+      - description: "İlk gün, dahil (ör. 2026-12-01)"
+        in: query
+        name: from
+        required: true
+        schema:
+          type: string
+          format: date
+      - description: "Son gün, hariç"
+        in: query
+        name: to
+        required: true
+        schema:
+          type: string
+          format: date
+      - description: Yönetici için sağlayıcı seçimi; yoksa hepsi
+        in: query
+        name: providerId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevenueResponse"
+          description: "Günler, eskiden yeniye"
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: from ya da to yok ya da okunamadı (`PLT-VAL-0002`); from to'dan
+            önce değil (`RPT-VAL-0001`); aralık 366 günden uzun (`RPT-VAL-0002`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir\
+            \ sağlayıcının raporunu istedi (`RPT-BUS-0001`)"
+      summary: Gün ve para birimi başına net gelir
+      tags:
+      - reports
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
 components:
   schemas:
     BookingReportItem:
@@ -210,6 +474,90 @@ components:
           description: Sonraki sayfa için cursor; son sayfada null
       required:
       - items
+    EventOccupancyResponse:
+      type: object
+      properties:
+        asOf:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Görünümün son yenilemesinin gördüğü en yeni satış ve katalog
+            olayının eskisi
+        eventId:
+          type: string
+          format: uuid
+        resourceId:
+          type: string
+          format: uuid
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/OccupancySection"
+        startsAt:
+          type: string
+          format: date-time
+      required:
+      - eventId
+      - resourceId
+      - sections
+      - startsAt
+    FunnelResponse:
+      type: object
+      properties:
+        asOf:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Okuma modeline yazılmış en yeni rezervasyon olayı; yoksa null
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/FunnelStep"
+      required:
+      - steps
+    FunnelStep:
+      type: object
+      properties:
+        bookings:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - PAYING
+          - CONFIRMED
+          - FAILED
+          - EXPIRED
+      required:
+      - bookings
+      - status
+    OccupancySection:
+      type: object
+      properties:
+        capacity:
+          type: integer
+          format: int64
+        numbered:
+          type: boolean
+          description: "Numaralı (slot) bölüm mü, adetli mi"
+        ratio:
+          type: number
+          format: double
+          description: "sold / capacity, 0 ile 1 arası"
+        section:
+          type: string
+        sold:
+          type: integer
+          format: int64
+      required:
+      - capacity
+      - numbered
+      - ratio
+      - section
+      - sold
     ProblemDetail:
       type: object
       description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\
@@ -268,6 +616,84 @@ components:
       - errorCode
       - status
       - title
+    ResourceOccupancyResponse:
+      type: object
+      properties:
+        asOf:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Okuma modeline yazılmış en yeni satış; yoksa null
+        bookedMinutes:
+          type: integer
+          format: int64
+          description: Satılan aralıkların döneme düşen dakikaları
+        from:
+          type: string
+          format: date-time
+        ratio:
+          type: number
+          format: double
+          description: bookedMinutes / totalMinutes
+        resourceId:
+          type: string
+          format: uuid
+        to:
+          type: string
+          format: date-time
+        totalMinutes:
+          type: integer
+          format: int64
+          description: Dönemin bütün dakikaları
+      required:
+      - bookedMinutes
+      - from
+      - ratio
+      - resourceId
+      - to
+      - totalMinutes
+    RevenueDay:
+      type: object
+      properties:
+        captured:
+          type: integer
+          format: int64
+          description: Alınan ödeme sayısı
+        currency:
+          type: string
+        day:
+          type: string
+          format: date
+        net:
+          type: number
+          description: Alınan eksi iade edilen
+        refunded:
+          type: integer
+          format: int64
+          description: İade sayısı
+      required:
+      - captured
+      - currency
+      - day
+      - net
+      - refunded
+    RevenueResponse:
+      type: object
+      properties:
+        asOf:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Görünümün son yenilemesinin gördüğü en yeni ödeme; henüz yenilenmediyse
+            null
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/RevenueDay"
+      required:
+      - days
   securitySchemes:
     bearer:
       bearerFormat: JWT

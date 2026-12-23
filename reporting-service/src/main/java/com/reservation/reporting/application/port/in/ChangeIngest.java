@@ -1,7 +1,9 @@
 package com.reservation.reporting.application.port.in;
 
 import com.reservation.reporting.domain.BookingChange;
+import com.reservation.reporting.domain.CatalogChange;
 import com.reservation.reporting.domain.PaymentChange;
+import com.reservation.reporting.domain.SaleChange;
 import java.util.List;
 
 /**
@@ -14,4 +16,10 @@ public interface ChangeIngest {
     void bookings(List<BookingChange> changes);
 
     void payments(List<PaymentChange> changes);
+
+    /** Kataloğun değişiklikleri (ADR-0083). */
+    void catalog(List<CatalogChange> changes);
+
+    /** Satışlar (ADR-0083). */
+    void sales(List<SaleChange> changes);
 }

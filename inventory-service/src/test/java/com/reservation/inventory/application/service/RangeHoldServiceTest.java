@@ -59,7 +59,8 @@ class RangeHoldServiceTest {
                     SdkMeterProvider.builder().registerMetricReader(reader).build())
             .build();
     final HoldMetrics metrics = new HoldMetrics(openTelemetry);
-    final ResourceService resourceService = new ResourceService(resources, occupancy, clock);
+    final ResourceService resourceService =
+            new ResourceService(resources, occupancy, new RecordingCatalogEvents(), clock);
     final RangeHoldService service =
             new RangeHoldService(resources, occupancy, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
     final ExpiredHoldService purger =
@@ -183,6 +184,7 @@ class RangeHoldServiceTest {
                 occupancy,
                 new InMemorySlotHoldStore(clock),
                 event -> {},
+                new RecordingCatalogEvents(),
                 clock);
         Resource studio = resourceService.define(
                 new DefineResourceCommand(

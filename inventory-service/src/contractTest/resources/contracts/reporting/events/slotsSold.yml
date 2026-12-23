@@ -1,0 +1,34 @@
+# inventory'nin reporting için yayınladığı olay (ADR-0083): satış, sağlayıcı ve bölüm başına satılan slot. Okuma
+# modelinin doluluğu bundan; booking'in olayı birim taşımaz. Kimlikler SaleEventsBase'de.
+description: İki bölüme yayılan slotlar satılınca SOLD olayı, bölüm başına sayıyla
+label: reporting_slots_sold
+input:
+  triggeredBy: slotsSoldInTwoSections()
+outputMessage:
+  sentTo: inventory.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b6
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e8
+    type: SOLD
+    occurredAt: "2026-12-21T10:01:02Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b6
+    paymentId: 0193f0a0-0000-7000-8000-000000000096
+    holdId: 0193f0a0-0000-7000-8000-0000000000d6
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    sold:
+      eventId: 0193f0a0-0000-7000-8000-0000000000c6
+      sections:
+        - section: A
+          units: 2
+        - section: B
+          units: 1
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/inventory/SaleEvent.avsc

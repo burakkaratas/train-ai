@@ -3,8 +3,10 @@ package com.reservation.reporting.application.service;
 import com.reservation.reporting.application.port.in.ChangeIngest;
 import com.reservation.reporting.application.port.out.ReadModelWriter;
 import com.reservation.reporting.domain.BookingChange;
+import com.reservation.reporting.domain.CatalogChange;
 import com.reservation.reporting.domain.ChangeSource;
 import com.reservation.reporting.domain.PaymentChange;
+import com.reservation.reporting.domain.SaleChange;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -44,6 +46,28 @@ class ChangeIngestService implements ChangeIngest {
         writer.advance(
                 ChangeSource.PAYMENT,
                 latest(changes.stream().map(PaymentChange::occurredAt).toList()));
+    }
+
+    @Override
+    public void catalog(List<CatalogChange> changes) {
+        if (changes.isEmpty()) {
+            return;
+        }
+        writer.catalog(changes);
+        writer.advance(
+                ChangeSource.CATALOG,
+                latest(changes.stream().map(CatalogChange::occurredAt).toList()));
+    }
+
+    @Override
+    public void sales(List<SaleChange> changes) {
+        if (changes.isEmpty()) {
+            return;
+        }
+        writer.sales(changes);
+        writer.advance(
+                ChangeSource.SALE,
+                latest(changes.stream().map(SaleChange::soldAt).toList()));
     }
 
     private static Instant latest(List<Instant> moments) {

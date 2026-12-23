@@ -1,6 +1,5 @@
 package com.reservation.inventory.adapter.out.messaging;
 
-import com.reservation.events.inventory.SaleEvent;
 import com.reservation.events.inventory.SaleEventType;
 import com.reservation.inventory.domain.BookingAllocation;
 import com.reservation.inventory.domain.BookingAllocation.Target;
@@ -28,7 +27,8 @@ class OutboxIT extends AbstractOutboxIT {
                 UUID.randomUUID(),
                 new HoldId(UUID.randomUUID()),
                 new Target.Slot(new EventId(UUID.randomUUID())));
-        SaleEvent sold = OutboxSaleEvents.event(SaleEventType.SOLD, allocation, UUID.randomUUID(), null, NOW);
-        return SaleEvent.newBuilder(sold).setEventId(eventId.toString()).build();
+        return OutboxSaleEvents.event(SaleEventType.SOLD, allocation, UUID.randomUUID(), null, NOW)
+                .setEventId(eventId.toString())
+                .build();
     }
 }

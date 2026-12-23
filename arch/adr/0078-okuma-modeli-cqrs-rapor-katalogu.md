@@ -260,3 +260,9 @@ Olayların taşıması gerekenler (14.5'te şema evrimiyle, varsayılanlı alanl
 14.5'te tüketicisiz bir olay olurdu. `inventory.events` okunmuyor: satış booking'in `CONFIRMED`'ında görünüyor. Olay
 tablolarının anahtarı olay kimliği değil aggregate ve sürüm (`(provider_id, occurred_at, booking_id | payment_id,
 version)`): payment yeniden yayında yeni kimlik veriyordu; `message_id` yalnızca iz için sütunda.
+
+**Güncelleme (step-14.6, [ADR-0083](0083-onceden-hesaplama-materialized-view.md)):** `inventory.events` artık
+okunuyor: doluluğun payı (satılan birim, bölüm ya da aralık) yalnızca inventory'nin satış olayında; booking'in olayı birim
+taşımaz. `SaleEvent`'e sağlayıcı ve satılan eklendi, katalog yeni `inventory.catalog` topic'inden. Önceden hesaplama
+rapora göre: huni artımlı MV, gelir ve etkinlik doluluğu refreshable MV (dakikada bir), kaynak doluluğu ham sorgu.
+RANGE doluluğunun paydası açık dakika değil dönemin bütün dakikaları: kaynağın açılış saatleri yok.

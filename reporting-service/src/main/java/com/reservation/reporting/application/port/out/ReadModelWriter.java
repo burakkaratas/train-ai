@@ -1,8 +1,10 @@
 package com.reservation.reporting.application.port.out;
 
 import com.reservation.reporting.domain.BookingChange;
+import com.reservation.reporting.domain.CatalogChange;
 import com.reservation.reporting.domain.ChangeSource;
 import com.reservation.reporting.domain.PaymentChange;
+import com.reservation.reporting.domain.SaleChange;
 import java.time.Instant;
 import java.util.List;
 
@@ -17,6 +19,12 @@ public interface ReadModelWriter {
 
     /** Ödemelerin sonuçları. */
     void payments(List<PaymentChange> changes);
+
+    /** Kaynakların bölümleri ve etkinliklerin son halleri (ADR-0083). */
+    void catalog(List<CatalogChange> changes);
+
+    /** Satılanlar: slot ve adette bölüm başına, aralıkta bir satır (ADR-0083). */
+    void sales(List<SaleChange> changes);
 
     /** Kaynağın su seviyesi: okuma modeline yazılmış en yeni olayın anı. */
     void advance(ChangeSource source, Instant latest);

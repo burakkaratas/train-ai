@@ -153,3 +153,8 @@ yeniden kurulur.
 * İmaj: <https://hub.docker.com/r/clickhouse/clickhouse-server>; JDBC v2: <https://github.com/ClickHouse/clickhouse-java>.
 * İlgili: ADR-0022, ADR-0023 (PostgreSQL'de sahip ve uygulama rolü), ADR-0029 (Redis ACL), ADR-0045 (profiller ve sırlar), ADR-0049
   (Trivy), ADR-0078 (okuma modeli). Issue #25.
+
+**Güncelleme (step-14.6, [ADR-0083](0083-onceden-hesaplama-materialized-view.md)):** materialized view'lar şemanın
+sahibinin yetkisiyle çalışır (`DEFINER = CURRENT_USER SQL SECURITY DEFINER`). Yan tümce yazılmayınca artımlı MV
+ekleyenin yetkisini istedi: `reporting_ingest`'in INSERT'i kaynak tabloya SELECT yetkisi olmadığı için düştü. Yazar
+yalnızca INSERT'le kalır; MV'ye yetki sahipten gelir.

@@ -72,7 +72,15 @@ class QuantityHoldServiceTest {
             .build();
     final HoldMetrics metrics = new HoldMetrics(openTelemetry);
     final EventService eventService = new EventService(
-            events, resources, eventSlots, pools, occupancy, new InMemorySlotHoldStore(clock), event -> {}, clock);
+            events,
+            resources,
+            eventSlots,
+            pools,
+            occupancy,
+            new InMemorySlotHoldStore(clock),
+            event -> {},
+            new RecordingCatalogEvents(),
+            clock);
     final QuantityHoldService service = new QuantityHoldService(
             events, pools, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
 
@@ -86,7 +94,7 @@ class QuantityHoldServiceTest {
     }
 
     Event create(Requester provider) {
-        var resource = new ResourceService(resources, occupancy, clock)
+        var resource = new ResourceService(resources, occupancy, new RecordingCatalogEvents(), clock)
                 .define(
                         new DefineResourceCommand(
                                 "Ankara Arena",

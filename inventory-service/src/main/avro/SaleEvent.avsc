@@ -32,6 +32,62 @@
       "type": ["null", "string"],
       "default": null,
       "doc": "Satılamadıysa inventory'nin hata kodu (INV-BUS-0012: tutma yok ya da süresi doldu); yalnızca REJECTED'da dolu."
+    },
+    {
+      "name": "providerId",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Satılanın sağlayıcısı (Keycloak sub): etkinliğin ya da kaynağın sahibi. Yalnızca SOLD'da dolu; okuma modelinin güvenlik anahtarı (ADR-0083). Alan eklenmeden önceki olayda yok."
+    },
+    {
+      "name": "sold",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "SlotsSold",
+          "doc": "Etkinlikte adlı slotlar; bir tutma birden çok bölüme yayılabilir.",
+          "fields": [
+            {"name": "eventId", "type": "string", "doc": "Etkinlik (UUID)."},
+            {
+              "name": "sections",
+              "type": {
+                "type": "array",
+                "items": {
+                  "type": "record",
+                  "name": "SectionUnits",
+                  "fields": [
+                    {"name": "section", "type": "string"},
+                    {"name": "units", "type": "int", "doc": "Bölümde satılan slot sayısı."}
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "record",
+          "name": "QuantitySold",
+          "doc": "Ayakta bölümden adet.",
+          "fields": [
+            {"name": "eventId", "type": "string"},
+            {"name": "section", "type": "string"},
+            {"name": "quantity", "type": "int"}
+          ]
+        },
+        {
+          "type": "record",
+          "name": "RangeSold",
+          "doc": "Kaynakta zaman aralığı, [start, end).",
+          "fields": [
+            {"name": "resourceId", "type": "string"},
+            {"name": "start", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+            {"name": "end", "type": {"type": "long", "logicalType": "timestamp-millis"}}
+          ]
+        }
+      ],
+      "default": null,
+      "doc": "Satılan: ayırma türüne göre (ADR-0039). Yalnızca SOLD'da dolu; doluluk raporu bundan (ADR-0083)."
     }
   ]
 }

@@ -64,7 +64,8 @@ class EventServiceTest {
     final InMemoryResourceRepository resources = new InMemoryResourceRepository();
     final InMemoryEventRepository events = new InMemoryEventRepository();
     final InMemoryResourceOccupancy occupancy = new InMemoryResourceOccupancy(events);
-    final ResourceService resourceService = new ResourceService(resources, occupancy, clock);
+    final RecordingCatalogEvents catalog = new RecordingCatalogEvents();
+    final ResourceService resourceService = new ResourceService(resources, occupancy, catalog, clock);
     final InMemoryEventSlotRepository eventSlots = new InMemoryEventSlotRepository(resources);
     final InMemorySlotHoldStore holds = new InMemorySlotHoldStore(clock);
     /** Yayınlanan uygulama olayları (ADR-0043): {@code ApplicationEventPublisher} tek metotlu, sahte sınıf gerekmez. */
@@ -78,6 +79,7 @@ class EventServiceTest {
             occupancy,
             holds,
             applicationEvents::add,
+            catalog,
             clock);
 
     /** Kaynak: A bölümü 2 sıra (3 + 2 slot), B bölümü 1 sıra (4). */
@@ -134,6 +136,31 @@ class EventServiceTest {
         assertThat(published.version()).isEqualTo(1);
         assertThat(rescheduled.version()).isEqualTo(2);
         assertThat(service.get(created.id(), ORHAN).version()).isEqualTo(2);
+    }
+
+    /**
+     * Katalog olayı (ADR-0083) yayın, erteleme ve iptalde, değişiklikten sonraki sürümle. Taslak olay yazmaz: taslağın
+     * ertelenmesi ve oluşturulması sessiz; reddedilen komut da (çakışma) olay yazmaz.
+     */
+    @Test
+    void catalogChangesArePublishedWithTheNewVersion() {
+        ResourceId hall = resource(ORHAN).id();
+        Instant start = NOW.plus(Duration.ofDays(10));
+        EventId concert = createAt(hall, start, 2).id();
+        EventId clash = createAt(hall, start, 2).id();
+        service.reschedule(concert, start.plus(Duration.ofHours(1)), ANY, ORHAN);
+
+        service.publish(concert, ANY, ORHAN);
+        service.reschedule(concert, start.plus(Duration.ofHours(2)), ANY, ORHAN);
+        assertRejected(() -> service.publish(clash, ANY, ORHAN), Reason.CONFLICT, "INV-BUS-0013");
+        service.cancel(concert, ANY, ORHAN);
+
+        assertThat(catalog.calls)
+                .containsExactly(
+                        "DEFINED " + hall.value(),
+                        "PUBLISHED " + concert.value() + " 2 PUBLISHED",
+                        "RESCHEDULED " + concert.value() + " 3 PUBLISHED",
+                        "CANCELLED " + concert.value() + " 4 CANCELLED");
     }
 
     /** İstemci eski bir sürüme bakıyor: komut uygulanmaz, etkinlik değişmez. */

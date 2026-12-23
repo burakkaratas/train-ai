@@ -1,0 +1,34 @@
+# inventory'nin reporting için yayınladığı katalog olayı (ADR-0083): kaynak tanımlandı; bölümler ve kapasiteleri.
+# Doluluğun paydası bundan. Kimlikler CatalogEventsBase'de.
+description: Kaynak tanımlanınca RESOURCE_DEFINED olayı, bölümleriyle
+label: reporting_resource_defined
+input:
+  triggeredBy: resourceDefined()
+outputMessage:
+  sentTo: inventory.catalog
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000f6
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e1
+    type: RESOURCE_DEFINED
+    occurredAt: "2026-12-20T09:00:00Z"
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    resourceId: 0193f0a0-0000-7000-8000-0000000000f6
+    resource:
+      name: Ankara Arena
+      sections:
+        - section: A
+          capacity: 3
+          numbered: true
+        - section: FLOOR
+          capacity: 500
+          numbered: false
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/inventory/CatalogEvent.avsc

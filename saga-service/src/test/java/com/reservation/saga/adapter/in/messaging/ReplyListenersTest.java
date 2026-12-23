@@ -65,7 +65,8 @@ class ReplyListenersTest {
 
         payments.on(payment(PaymentEventType.DECLINED));
         payments.on(payment(PaymentEventType.UNKNOWN));
-        sales.on(new SaleEvent(UUID.randomUUID().toString(), SaleEventType.UNKNOWN, NOW, BOOKING, PAYMENT, "h", null));
+        sales.on(new SaleEvent(
+                UUID.randomUUID().toString(), SaleEventType.UNKNOWN, NOW, BOOKING, PAYMENT, "h", null, null, null));
 
         assertThat(sagas.replies).containsExactly(new Reply.Declined(PaymentEventListener.DECLINED));
     }

@@ -6,7 +6,7 @@ plugins {
     // ADR-0079, ADR-0080, ADR-0081: okuma modeli ClickHouse'ta; göçler açılışta, raporlar salt okur kullanıcıyla
     // (application.yaml: reservation.clickhouse). PostgreSQL'i ve Redis'i yok.
     id("reservation.clickhouse")
-    // ADR-0082: okuma modelini booking ve payment olayları besler (toplu dinleyici, Avro).
+    // ADR-0082, ADR-0083: okuma modelini booking, payment ve inventory olayları besler (toplu dinleyici, Avro).
     id("reservation.kafka")
 }
 
@@ -15,6 +15,6 @@ dependencies {
 }
 
 reservationEvents {
-    // Okuma modelinin kaynakları (ADR-0082): şemalar üreticilerin src/main/avro'sundan.
-    consumes("booking-service", "payment-service")
+    // Okuma modelinin kaynakları (ADR-0082, ADR-0083): şemalar üreticilerin src/main/avro'sundan.
+    consumes("booking-service", "payment-service", "inventory-service")
 }

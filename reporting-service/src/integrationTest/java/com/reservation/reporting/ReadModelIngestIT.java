@@ -7,6 +7,18 @@ import com.reservation.events.booking.BookingEventType;
 import com.reservation.events.booking.Money;
 import com.reservation.events.booking.QuantityAllocation;
 import com.reservation.events.booking.Recipient;
+import com.reservation.events.inventory.CatalogEntry;
+import com.reservation.events.inventory.CatalogEntryStatus;
+import com.reservation.events.inventory.CatalogEvent;
+import com.reservation.events.inventory.CatalogEventType;
+import com.reservation.events.inventory.QuantitySold;
+import com.reservation.events.inventory.RangeSold;
+import com.reservation.events.inventory.ResourceDefinition;
+import com.reservation.events.inventory.SaleEvent;
+import com.reservation.events.inventory.SaleEventType;
+import com.reservation.events.inventory.SectionCapacity;
+import com.reservation.events.inventory.SectionUnits;
+import com.reservation.events.inventory.SlotsSold;
 import com.reservation.events.payment.PaymentEvent;
 import com.reservation.events.payment.PaymentEventType;
 import com.reservation.platform.test.ReservationClickHouse;
@@ -56,8 +68,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Okuma modelinin beslenmesi, uçtan uca (ADR-0082): gerçek Kafka, Apicurio Registry ve ClickHouse. booking'in ve
- * payment'ın yayınladığı olayları burada test yayınlar (aynı şema, aynı serializer); reporting toplu dinler ve
+ * Okuma modelinin beslenmesi, uçtan uca (ADR-0082, ADR-0083): gerçek Kafka, Apicurio Registry ve ClickHouse.
+ * booking'in, payment'ın ve inventory'nin yayınladığı olayları burada test yayınlar (aynı şema, aynı serializer); reporting toplu dinler ve
  * ClickHouse'a yazar. Her test kendi sağlayıcısıyla çalışır: tablolar boşaltılmaz, sayımlar sağlayıcıya göre.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -66,9 +78,11 @@ class ReadModelIngestIT {
 
     static final String BOOKINGS = "booking.events";
     static final String PAYMENTS = "payment.events";
+    static final String SALES = "inventory.events";
+    static final String CATALOG = "inventory.catalog";
     static final Duration PATIENCE = Duration.ofSeconds(60);
 
-    /** Topic'leri üreticileri (booking, payment) açar; burada test açar. */
+    /** Topic'leri üreticileri (booking, payment, inventory) açar; burada test açar. */
     @TestConfiguration(proxyBeanMethods = false)
     static class Topics {
         @Bean
@@ -79,6 +93,16 @@ class ReadModelIngestIT {
         @Bean
         NewTopic paymentEventsForTest() {
             return TopicBuilder.name(PAYMENTS).partitions(3).build();
+        }
+
+        @Bean
+        NewTopic inventoryEventsForTest() {
+            return TopicBuilder.name(SALES).partitions(3).build();
+        }
+
+        @Bean
+        NewTopic inventoryCatalogForTest() {
+            return TopicBuilder.name(CATALOG).partitions(3).build();
         }
     }
 
@@ -133,6 +157,9 @@ class ReadModelIngestIT {
                 .isEqualTo(3);
         assertThat(count("SELECT count() FROM fact_booking_status_change FINAL" + mine() + " AND status = 'PAYING'"))
                 .isEqualTo(3);
+        assertThat(count("SELECT uniqExactMerge(bookings) FROM funnel_daily" + mine() + " AND status = 'PAYING'"))
+                .as("huninin artımlı MV'si ingest kullanıcısının INSERT'inde de çalışır (DEFINER, ADR-0083)")
+                .isEqualTo(2);
 
         Map<?, ?> page = report();
         assertThat((List<?>) page.get("items")).hasSize(3);
@@ -182,6 +209,85 @@ class ReadModelIngestIT {
                 .containsExactly("CAPTURED 480", "REFUNDED -480");
         assertThat(rows("SELECT toString(sum(signed_amount)) FROM fact_payment FINAL" + mine()))
                 .containsExactly("0");
+    }
+
+    /**
+     * Katalog ve satış (ADR-0083): kaynağın bölümleri, etkinliğin son sürümü, satılanlar bölüm başına; aralık bölümsüz
+     * tek satır. Satılamayan satış yazılmaz. İptal yeni sürümdür, durum son sürümden okunur.
+     */
+    @Test
+    void theCatalogAndTheSalesReachTheirTables() throws Exception {
+        UUID resource = UUID.randomUUID();
+        UUID event = UUID.randomUUID();
+        UUID slots = UUID.randomUUID();
+        UUID quantity = UUID.randomUUID();
+        UUID rental = UUID.randomUUID();
+        UUID rejected = UUID.randomUUID();
+        catalog(
+                resource.toString(),
+                catalogEvent(CatalogEventType.RESOURCE_DEFINED, resource, 0)
+                        .setResource(new ResourceDefinition(
+                                "Ankara Arena",
+                                List.of(new SectionCapacity("A", 3, true), new SectionCapacity("FLOOR", 500, false)),
+                                null))
+                        .build());
+        catalog(
+                event.toString(),
+                entry(CatalogEventType.EVENT_PUBLISHED, resource, event, CatalogEntryStatus.PUBLISHED, 1, 1));
+        sell(
+                slots,
+                sold(
+                        slots,
+                        new SlotsSold(event.toString(), List.of(new SectionUnits("A", 2), new SectionUnits("B", 1))),
+                        10));
+        sell(quantity, sold(quantity, new QuantitySold(event.toString(), "FLOOR", 4), 11));
+        sell(rental, sold(rental, new RangeSold(resource.toString(), start, start.plusSeconds(7200)), 12));
+        sell(
+                rejected,
+                saleEvent(rejected, SaleEventType.REJECTED, 13)
+                        .setRejection("INV-BUS-0012")
+                        .build());
+        catalog(
+                event.toString(),
+                entry(CatalogEventType.EVENT_CANCELLED, resource, event, CatalogEntryStatus.CANCELLED, 2, 20));
+
+        waitFor(
+                () -> rows("SELECT status, version FROM dim_event FINAL" + mine()),
+                r -> r.equals(List.of("CANCELLED 2")));
+        // Aynı bölümde sıra korunur, bölümler arası korunmaz: her satışı ayrı bekle.
+        waitFor(() -> count("SELECT count() FROM fact_sale FINAL" + mine()), n -> n == 4);
+
+        assertThat(rows("SELECT section, toString(capacity), toString(numbered) FROM dim_resource_section FINAL"
+                        + mine() + " ORDER BY section"))
+                .containsExactly("A 3 true", "FLOOR 500 false");
+        assertThat(rows("SELECT toString(booking_id), allocation, section, toString(units) FROM fact_sale FINAL"
+                        + mine() + " ORDER BY allocation, section"))
+                .containsExactlyInAnyOrder(
+                        quantity + " QUANTITY FLOOR 4", rental + " RANGE  0", slots + " SLOT A 2", slots + " SLOT B 1");
+        assertThat(rows("SELECT dateDiff('minute', range_start, range_end) FROM fact_sale FINAL" + mine()
+                        + " AND allocation = 'RANGE'"))
+                .containsExactly("120");
+        waitFor(
+                () -> count("SELECT toUnixTimestamp64Milli(max(occurred_at)) FROM ingest_watermark FINAL"
+                        + " WHERE source = 'SALE'"),
+                n -> n >= start.plusSeconds(12).toEpochMilli());
+        waitFor(
+                () -> count("SELECT toUnixTimestamp64Milli(max(occurred_at)) FROM ingest_watermark FINAL"
+                        + " WHERE source = 'CATALOG'"),
+                n -> n >= start.plusSeconds(20).toEpochMilli());
+    }
+
+    /** step-14.6'dan önceki satış sağlayıcısız: kapsamlanamaz, DLT'ye; arkasındaki satış yazılır. */
+    @Test
+    void aSaleWithoutAProviderGoesToTheDeadLetterTopic() throws Exception {
+        UUID old = UUID.randomUUID();
+        UUID next = UUID.randomUUID();
+        sell(old, saleEvent(old, SaleEventType.SOLD, 1).build());
+        sell(next, sold(next, new QuantitySold(UUID.randomUUID().toString(), "FLOOR", 1), 2));
+
+        waitFor(() -> count("SELECT count() FROM fact_sale FINAL" + mine()), n -> n == 1);
+        assertThat(deadLetterKeys(SALES + ".DLT", Set.of(old.toString()), Duration.ofSeconds(30)))
+                .containsExactly(old.toString());
     }
 
     /**
@@ -318,6 +424,58 @@ class ReadModelIngestIT {
                 .setAmount(new com.reservation.events.payment.Money(new BigDecimal("480.00"), "TRY"))
                 .setVersion(version)
                 .build();
+    }
+
+    private void sell(UUID booking, SaleEvent event) throws Exception {
+        kafka.send(SALES, booking.toString(), event).get();
+    }
+
+    private void catalog(String key, CatalogEvent event) throws Exception {
+        kafka.send(CATALOG, key, event).get();
+    }
+
+    private SaleEvent sold(UUID booking, Object sold, long secondsAfterStart) {
+        return saleEvent(booking, SaleEventType.SOLD, secondsAfterStart)
+                .setProviderId(provider.toString())
+                .setSold(sold)
+                .build();
+    }
+
+    private SaleEvent.Builder saleEvent(UUID booking, SaleEventType type, long secondsAfterStart) {
+        return SaleEvent.newBuilder()
+                .setEventId(UUID.randomUUID().toString())
+                .setType(type)
+                .setOccurredAt(start.plusSeconds(secondsAfterStart))
+                .setBookingId(booking.toString())
+                .setPaymentId(UUID.randomUUID().toString())
+                .setHoldId(UUID.randomUUID().toString());
+    }
+
+    private CatalogEvent entry(
+            CatalogEventType type,
+            UUID resource,
+            UUID event,
+            CatalogEntryStatus status,
+            long version,
+            long secondsAfterStart) {
+        return catalogEvent(type, resource, secondsAfterStart)
+                .setEvent(new CatalogEntry(
+                        event.toString(),
+                        "Konser",
+                        start.plusSeconds(86_400),
+                        start.plusSeconds(86_400 + 10_800),
+                        status,
+                        version))
+                .build();
+    }
+
+    private CatalogEvent.Builder catalogEvent(CatalogEventType type, UUID resource, long secondsAfterStart) {
+        return CatalogEvent.newBuilder()
+                .setEventId(UUID.randomUUID().toString())
+                .setType(type)
+                .setOccurredAt(start.plusSeconds(secondsAfterStart))
+                .setProviderId(provider.toString())
+                .setResourceId(resource.toString());
     }
 
     private Map<?, ?> report() {

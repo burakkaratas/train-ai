@@ -13,4 +13,10 @@ class MessagingConfiguration {
     NewTopic inventoryEventsTopic() {
         return ReservationTopics.topic(OutboxSaleEvents.TOPIC);
     }
+
+    /** Katalog (ADR-0083): tüketicisi reporting. */
+    @Bean
+    NewTopic inventoryCatalogTopic() {
+        return ReservationTopics.topic(OutboxCatalogEvents.TOPIC);
+    }
 }

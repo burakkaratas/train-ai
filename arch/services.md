@@ -16,7 +16,7 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "slot" in
 | **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
 | **saga-service** | Ödeme orkestrasyonu | Destekleyici | Ödeme saga'sını yürütür: katılımcıların olaylarını okur, sıradaki komutu verir, cevapsız komutu yeniden gönderir, ret ve hatada telafi (iade, yeniden açma) | `saga_db`: saga ve adımları, outbox | 8085 |
-| **reporting-service** | Raporlama (okuma modeli) | Genel | Liste, KPI ve raporlar: adı belli, salt okur `GET`'ler; sağlayıcı yalnızca kendi satırlarını görür (`ReportScope`, step-14.4) | ClickHouse `reporting`: okuma modeli (`booking.events` ve `payment.events`'ten, toplu dinleyici, step-14.5), göç geçmişi | 8086 |
+| **reporting-service** | Raporlama (okuma modeli) | Genel | Liste, KPI ve raporlar: adı belli, salt okur `GET`'ler; sağlayıcı yalnızca kendi satırlarını görür (`ReportScope`, step-14.4) | ClickHouse `reporting`: okuma modeli (`booking.events`, `payment.events`, `inventory.events` ve `inventory.catalog`'dan, toplu dinleyici, step-14.5, step-14.6), önceden hesaplanmış raporlar (MV, step-14.6), göç geçmişi | 8086 |
 | **platform-starter** | - (kütüphane) | - | Güvenlik (JWT doğrulama, step-01.14; roller, hiyerarşi, `@PreAuthorize`, `AuthenticatedUser`, step-01.15; OpenAPI belgesi ve Swagger UI, step-01.16); hata modeli (ProblemDetail, hata kataloğu) ve traceId, step-01.17; dil seçimi (TR, EN) ve kısıt mesajları, step-01.18; ECS JSON log biçimi ve log bağlamı (`trace.id`, `user.id`, `errorCode`), step-01.19. İş mantığı **içermez** | - | - |
 
 **Hedef: genel rezervasyon (ADR-0034, step-04.6).** Proje bilet sisteminden genel bir rezervasyon sistemine dönüşüyor:
@@ -55,6 +55,7 @@ flowchart LR
     gw --> rp[reporting-service<br/>Okuma modeli]
     bk -. "booking.events" .-> rp
     pay -. "payment.events" .-> rp
+    ev -. "inventory.events: SOLD<br/>inventory.catalog" .-> rp
 ```
 
 - Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08.2). Kalın çizgi: Kafka
@@ -75,6 +76,10 @@ flowchart LR
   payment olaylarını toplu dinler, ClickHouse'a tablo başına tek INSERT'le yazar. Tekilleştirme aggregate sürümüyle
   (olaydaki `version`): aynı durum değişikliği kaç kez gelirse gelsin raporda bir kez. Bozuk kayıt DLT'ye, ClickHouse
   kapalıyken parti bekler.
+- **Önceden hesaplama (step-14.6, [ADR-0083](adr/0083-onceden-hesaplama-materialized-view.md)):** inventory satılanı
+  (`SaleEvent`, bölüm ya da aralık) ve kataloğu (`inventory.catalog`: kaynağın bölümleri ve kapasitesi, etkinliğin son
+  sürümü) yayınlar. Huni artımlı MV'den, gelir ve etkinlik doluluğu dakikada bir yenilenen MV'den, kaynak doluluğu ham
+  sorguyla.
 - **Customer-supplier:** booking-service (müşteri) inventory-service'in (tedarikçi) API'sine bağımlıdır.
   Tedarikçi, müşteriyi kırmadan API'sini geliştirmekle yükümlüdür (contract test, step-05).
 - **Anti-corruption layer:** booking-service, ödeme sağlayıcısının modelini kendi modeline çeviren bir katmanla konuşur.

@@ -1,0 +1,92 @@
+{
+  "type": "record",
+  "name": "CatalogEvent",
+  "namespace": "com.reservation.events.inventory",
+  "doc": "Kataloğun değişikliği (ADR-0083): kaynak tanımlandı, etkinlik yayınlandı, saati değişti, iptal edildi. Topic inventory.catalog; anahtar kaynağın ya da etkinliğin kimliği. Okuma modelinin boyut tabloları (kapasite, etkinliğin kaynağı ve durumu) bundan. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
+  "fields": [
+    {"name": "eventId", "type": "string", "doc": "Olayın kimliği (UUID)."},
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "CatalogEventType",
+        "doc": "Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "RESOURCE_DEFINED", "EVENT_PUBLISHED", "EVENT_RESCHEDULED", "EVENT_CANCELLED"],
+        "default": "UNKNOWN"
+      }
+    },
+    {
+      "name": "occurredAt",
+      "type": {"type": "long", "logicalType": "timestamp-millis"},
+      "doc": "Değişikliğin anı (UTC)."
+    },
+    {"name": "providerId", "type": "string", "doc": "Kaynağın ya da etkinliğin sahibi (Keycloak sub)."},
+    {"name": "resourceId", "type": "string", "doc": "Kaynak (UUID); etkinlik olaylarında etkinliğin kaynağı."},
+    {
+      "name": "resource",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "ResourceDefinition",
+          "doc": "Kaynak tanımlanınca; kaynak sonra değişmez.",
+          "fields": [
+            {"name": "name", "type": "string"},
+            {
+              "name": "sections",
+              "type": {
+                "type": "array",
+                "items": {
+                  "type": "record",
+                  "name": "SectionCapacity",
+                  "fields": [
+                    {"name": "section", "type": "string"},
+                    {"name": "capacity", "type": "int", "doc": "Numaralı bölümde slot sayısı, ayakta bölümde kapasite."},
+                    {"name": "numbered", "type": "boolean", "doc": "Numaralı (slot) mı, ayakta (adet) mı."}
+                  ]
+                }
+              }
+            },
+            {
+              "name": "rentalIncrementMinutes",
+              "type": ["null", "int"],
+              "default": null,
+              "doc": "Kiralanabilirse aralığın adımı (dakika); değilse yok."
+            }
+          ]
+        }
+      ],
+      "default": null,
+      "doc": "Yalnızca RESOURCE_DEFINED'da dolu."
+    },
+    {
+      "name": "event",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "CatalogEntry",
+          "doc": "Etkinliğin değişiklikten sonraki hali.",
+          "fields": [
+            {"name": "eventId", "type": "string", "doc": "Etkinlik (UUID)."},
+            {"name": "name", "type": "string"},
+            {"name": "startsAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+            {"name": "endsAt", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+            {
+              "name": "status",
+              "type": {
+                "type": "enum",
+                "name": "CatalogEntryStatus",
+                "symbols": ["UNKNOWN", "DRAFT", "PUBLISHED", "CANCELLED"],
+                "default": "UNKNOWN"
+              }
+            },
+            {"name": "version", "type": "long", "doc": "Etkinliğin sürümü (ETag): okuma modeli son hali bununla seçer."}
+          ]
+        }
+      ],
+      "default": null,
+      "doc": "Etkinlik olaylarında dolu."
+    }
+  ]
+}

@@ -193,7 +193,10 @@ if [[ -n "$TEMPO_URL" ]]; then
       databases="$(jq -r '[.. | objects | select((.key? // "") | startswith("db.system")) | .value.stringValue] | unique | join(" ")' "$RESPONSE")"
       servers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_SERVER")] | length' "$RESPONSE")"
       consumers="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER")] | length' "$RESPONSE")"
-      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 2 && "$consumers" -ge 7 ]] && break
+      # Zincirin son adımı da beklenir: booking.events'in tüketici span'leri (saga ve notification, birden çok olay)
+      # yediyi onay span'i gelmeden geçebiliyor; döngü erken çıkıp son denetim düşüyordu (step-14.6'da bulundu).
+      confirmed="$(jq -r '[.. | objects | select(.kind? == "SPAN_KIND_CONSUMER" and .name == "booking.commands process")] | length' "$RESPONSE")"
+      [[ "$services" == "$EXPECTED_SERVICES" && "$databases" == "$EXPECTED_DATABASES" && "$servers" -ge 2 && "$consumers" -ge 7 && "$confirmed" -ge 1 ]] && break
     fi
     sleep 2
   done

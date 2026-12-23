@@ -22,9 +22,11 @@ import org.junit.jupiter.api.Test;
 /** Kaynak use case'leri: tanımla ve oku (ADR-0031). */
 class ResourceServiceTest {
 
+    private final RecordingCatalogEvents catalog = new RecordingCatalogEvents();
     private final ResourceService service = new ResourceService(
             new InMemoryResourceRepository(),
             new InMemoryResourceOccupancy(new InMemoryEventRepository()),
+            catalog,
             Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
@@ -41,6 +43,7 @@ class ResourceServiceTest {
         assertThat(defined.ownerId()).isEqualTo(ORHAN.asProvider());
         assertThat(defined.id().value().version()).isEqualTo(7);
         assertThat(defined.turnover()).isEqualTo(Duration.ofMinutes(45));
+        assertThat(catalog.calls).containsExactly("DEFINED " + defined.id().value());
     }
 
     @Test

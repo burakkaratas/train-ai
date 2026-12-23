@@ -2,6 +2,7 @@ package com.reservation.inventory.application.service;
 
 import com.reservation.inventory.application.port.in.ResourceCommands;
 import com.reservation.inventory.application.port.in.ResourceQueries;
+import com.reservation.inventory.application.port.out.CatalogEvents;
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
 import com.reservation.inventory.application.port.out.ResourceRepository;
 import com.reservation.inventory.domain.Occupation;
@@ -28,11 +29,13 @@ class ResourceService implements ResourceCommands, ResourceQueries {
 
     private final ResourceRepository resources;
     private final ResourceOccupancy occupancy;
+    private final CatalogEvents catalog;
     private final Clock clock;
 
-    ResourceService(ResourceRepository resources, ResourceOccupancy occupancy, Clock clock) {
+    ResourceService(ResourceRepository resources, ResourceOccupancy occupancy, CatalogEvents catalog, Clock clock) {
         this.resources = resources;
         this.occupancy = occupancy;
+        this.catalog = catalog;
         this.clock = clock;
     }
 
@@ -46,6 +49,7 @@ class ResourceService implements ResourceCommands, ResourceQueries {
                 command.turnover(),
                 command.rental());
         resources.add(resource);
+        catalog.resourceDefined(resource, clock.instant());
         return resource;
     }
 

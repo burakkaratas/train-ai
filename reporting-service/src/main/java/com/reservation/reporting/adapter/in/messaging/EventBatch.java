@@ -24,8 +24,8 @@ import org.springframework.kafka.support.serializer.SerializationUtils;
  *   <li>okunamayan (şemaya uymayan, bozuk; {@code ErrorHandlingDeserializer} hatayı başlığa koydu) ya da okuma modeline
  *       yazılamayan (alan eksik, {@code RPT-SYS-0001}) kayıt hemen DLT'ye yazılır, platformun kurtarıcısıyla
  *       (okunamayan ham baytlarıyla);
- *   <li>tanınmayan tür ({@code UNKNOWN}: üretici yeni bir tür ekledi, bu sürüm bilmiyor) atlanır: hata değil, şema
- *       evriminin beklenen hali.
+ *   <li>okuma modeline yazılmayan tür (satılamayan satış, {@code REJECTED}) ve tanınmayan tür ({@code UNKNOWN}: üretici
+ *       yeni bir tür ekledi, bu sürüm bilmiyor) atlanır: hata değil, şema evriminin beklenen hali.
  * </ul>
  *
  * <p>Kayıt başına yeniden deneme yok: çeviri saf bir fonksiyon, ikinci denemede de aynı sonucu verir. Yazma hatası
@@ -60,7 +60,7 @@ final class EventBatch {
                 if (read == null) {
                     LogEvents.event(LOG.atInfo(), "reporting.ingest.skip", EventOutcome.SUCCESS)
                             .addKeyValue("messaging.destination.name", record.topic())
-                            .log("Event type unknown to this version, skipped");
+                            .log("Event type not written to the read model, skipped");
                 } else {
                     changes.add(read);
                 }
@@ -73,7 +73,12 @@ final class EventBatch {
 
     /** Olayın zorunlu bir alanı yok ({@code RPT-SYS-0001}). */
     static SystemException missing(String field) {
-        return new SystemException("RPT-SYS-0001", null, field, "null");
+        return unreadable(field, "null");
+    }
+
+    /** Olayın bir alanı bu sürümün tanımadığı değerde ({@code RPT-SYS-0001}): yükseltmeden sonra DLT'den yeniden okunur. */
+    static SystemException unreadable(String field, Object value) {
+        return new SystemException("RPT-SYS-0001", null, field, value);
     }
 
     private static void deadLetter(ConsumerRecord<String, ?> record, Exception cause, ConsumerRecordRecoverer letters) {

@@ -120,7 +120,9 @@ class SagaTopics {
                             booking,
                             payment,
                             UUID.randomUUID().toString(),
-                            type == SaleEventType.REJECTED ? "INV-BUS-0012" : null));
+                            type == SaleEventType.REJECTED ? "INV-BUS-0012" : null,
+                            null,
+                            null));
         }
 
         /** Topic'te rezervasyonun komutları, yayın sırasıyla; yeni bir tüketici grubuyla başından. */

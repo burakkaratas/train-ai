@@ -76,6 +76,7 @@ class SlotHoldServiceTest {
             occupancy,
             store,
             event -> {},
+            new RecordingCatalogEvents(),
             clock);
     final SlotHoldService service = new SlotHoldService(
             events, eventSlots, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
@@ -90,7 +91,7 @@ class SlotHoldServiceTest {
     }
 
     Event create(Requester provider) {
-        var resource = new ResourceService(resources, occupancy, clock)
+        var resource = new ResourceService(resources, occupancy, new RecordingCatalogEvents(), clock)
                 .define(
                         new DefineResourceCommand(
                                 "Ankara Arena",

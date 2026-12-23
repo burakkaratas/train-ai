@@ -1,10 +1,14 @@
 package com.reservation.reporting.domain;
 
 /**
- * Okuma modelini besleyen kaynak (ADR-0082): her kaynağın kendi su seviyesi var, raporun {@code asOf}'u kaynağınınki.
+ * Okuma modelini besleyen kaynak (ADR-0082, ADR-0083): her kaynağın kendi su seviyesi var, raporun {@code asOf}'u kaynağınınki.
  * Ad tablodaki değer ({@code ingest_watermark.source}).
  */
 public enum ChangeSource {
     BOOKING,
-    PAYMENT
+    PAYMENT,
+    /** inventory'nin katalogu (ADR-0083). */
+    CATALOG,
+    /** inventory'nin satışları (ADR-0083). */
+    SALE
 }

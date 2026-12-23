@@ -22,9 +22,13 @@ reservationEvents {
 }
 
 // Olay sözleşmelerinin taban sınıfı yayıncının paketinde (ADR-0072, ADR-0076): contracts/saga/events ->
-// adapter.out.messaging. HTTP sözleşmelerininki web adaptöründe kalır (contracts/booking -> BookingBase).
+// adapter.out.messaging; katalogunki de (contracts/reporting/catalog -> CatalogEventsBase, ADR-0083). HTTP
+// sözleşmelerininki web adaptöründe kalır (contracts/booking -> BookingBase).
 contracts {
     setBaseClassMappings(
-        mapOf(".*events.*" to "com.reservation.inventory.adapter.out.messaging.SaleEventsBase"),
+        mapOf(
+            ".*events.*" to "com.reservation.inventory.adapter.out.messaging.SaleEventsBase",
+            ".*catalog.*" to "com.reservation.inventory.adapter.out.messaging.CatalogEventsBase",
+        ),
     )
 }

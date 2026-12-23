@@ -2,6 +2,8 @@ package com.reservation.inventory.application.service;
 
 import com.reservation.inventory.application.port.in.EventCommands;
 import com.reservation.inventory.application.port.in.EventQueries;
+import com.reservation.inventory.application.port.out.CatalogEvents;
+import com.reservation.inventory.application.port.out.CatalogEvents.EventChange;
 import com.reservation.inventory.application.port.out.EventPoolRepository;
 import com.reservation.inventory.application.port.out.EventRepository;
 import com.reservation.inventory.application.port.out.EventSlotRepository;
@@ -59,6 +61,7 @@ class EventService implements EventCommands, EventQueries {
     private final ResourceOccupancy occupancy;
     private final SlotHoldStore holds;
     private final ApplicationEventPublisher publisher;
+    private final CatalogEvents catalog;
     private final Clock clock;
 
     EventService(
@@ -69,6 +72,7 @@ class EventService implements EventCommands, EventQueries {
             ResourceOccupancy occupancy,
             SlotHoldStore holds,
             ApplicationEventPublisher publisher,
+            CatalogEvents catalog,
             Clock clock) {
         this.events = events;
         this.resources = resources;
@@ -77,6 +81,7 @@ class EventService implements EventCommands, EventQueries {
         this.occupancy = occupancy;
         this.holds = holds;
         this.publisher = publisher;
+        this.catalog = catalog;
         this.clock = clock;
     }
 
@@ -106,6 +111,7 @@ class EventService implements EventCommands, EventQueries {
         occupy(published);
         eventSlots.createFor(published);
         pools.createFor(published);
+        catalog.eventChanged(published, EventChange.PUBLISHED, clock.instant());
         return published;
     }
 
@@ -121,6 +127,7 @@ class EventService implements EventCommands, EventQueries {
         if (rescheduled.status() == EventStatus.PUBLISHED) {
             occupancy.release(id);
             occupy(rescheduled);
+            catalog.eventChanged(rescheduled, EventChange.RESCHEDULED, clock.instant());
         }
         return rescheduled;
     }
@@ -135,6 +142,7 @@ class EventService implements EventCommands, EventQueries {
         Event cancelled = update(id, expected, requester, event -> event.cancel(requester));
         occupancy.release(id);
         publisher.publishEvent(new EventCancelled(id));
+        catalog.eventChanged(cancelled, EventChange.CANCELLED, clock.instant());
         return cancelled;
     }
 

@@ -48,8 +48,16 @@ class CancelledEventHoldServiceTest {
     final InMemorySlotHoldStore slotStore = new InMemorySlotHoldStore(clock);
     final InMemoryQuantityHoldStore quantityStore = new InMemoryQuantityHoldStore(clock);
     final List<Object> applicationEvents = new ArrayList<>();
-    final EventService eventService =
-            new EventService(events, resources, eventSlots, pools, occupancy, slotStore, applicationEvents::add, clock);
+    final EventService eventService = new EventService(
+            events,
+            resources,
+            eventSlots,
+            pools,
+            occupancy,
+            slotStore,
+            applicationEvents::add,
+            new RecordingCatalogEvents(),
+            clock);
     final HoldProperties properties = new HoldProperties(TTL, Duration.ofMinutes(5));
     final HoldMetrics metrics = new HoldMetrics(OpenTelemetry.noop());
     final SlotHoldService slotHolds = new SlotHoldService(events, eventSlots, slotStore, clock, properties, metrics);
@@ -109,7 +117,7 @@ class CancelledEventHoldServiceTest {
     }
 
     private Event publishedWithHolds(Instant startsAt) {
-        var resource = new ResourceService(resources, occupancy, clock)
+        var resource = new ResourceService(resources, occupancy, new RecordingCatalogEvents(), clock)
                 .define(
                         new DefineResourceCommand(
                                 "Arena",
