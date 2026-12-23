@@ -206,7 +206,7 @@ Avro ile (step-08.2). Araştırma ve alternatifler:
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-14.1 | Okuma modeli tasarımı (yalnızca ADR): CQRS, rapor kataloğu, tazelik hedefi, kişisel veri kuralı | ADR |
+| step-14.1 | Okuma modeli tasarımı (#24, ADR-0078, yalnızca ADR): CQRS (işlemsel ekran sahibinden, liste ve rapor okuma modelinden), ClickHouse 26.8 LTS, tek sahibi `reporting-service`, besleme alan olaylarıyla; altı rapor (net gelir, doluluk, huni rezervasyondan, süre aşımı, ödeme reddi, liste), 60 s tazelik ve `asOf`; `customer_id` ve iletişim bilgisi girmez; olaylara sürüm, `PaymentEvent`'e sağlayıcı ve tutar, `inventory.catalog` (kapasite) | ADR; ClickHouse 26.8'de deney: `FINAL`'sız sayım 210 / 100, ReplacingMergeTree'deki artımlı MV geliri 200 / 100, birleştirmeli artımlı MV eski kapasite (100 / 200), refreshable MV doğru |
 | step-14.2 | ClickHouse (compose): yalnızca yazan `reporting_ingest`, salt okur `reporting_ro` ve `grafana_ro` | Yalıtım IT'si |
 | step-14.3 | ClickHouse şema göçleri | Göç IT'si, değişmezlik |
 | step-14.4 | `reporting-service`: zorunlu `ReportScope` (PROVIDER yalnızca kendi verisi), sınırlar, `asOf` | Erişim IT'leri, ArchUnit |
