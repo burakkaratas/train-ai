@@ -98,6 +98,18 @@ class BookingExpiryIT {
         return stored(booking);
     }
 
+    /**
+     * İş rezervasyonu kapatınca Quartz biten tetiği işten döndükten sonra siler: rezervasyonun durumu tetikten önce
+     * görünür (CI'da arada {@code next_fire_time = -1} görüldü).
+     */
+    private Optional<Long> awaitNoTrigger(UUID booking) throws InterruptedException {
+        Instant deadline = Instant.now().plus(WAIT);
+        while (Instant.now().isBefore(deadline) && trigger(booking).isPresent()) {
+            Thread.sleep(100);
+        }
+        return trigger(booking);
+    }
+
     private static boolean isOpen(String stored) {
         return stored.startsWith("PENDING_PAYMENT") || stored.startsWith("PAYING");
     }
@@ -142,7 +154,7 @@ class BookingExpiryIT {
         UUID booking = placed(hold(Duration.ofSeconds(2)));
 
         assertThat(awaitClosed(booking)).isEqualTo("EXPIRED -");
-        assertThat(trigger(booking)).isEmpty();
+        assertThat(awaitNoTrigger(booking)).isEmpty();
     }
 
     /** Saga'nın CONFIRM'ü rezervasyonu kapatınca tetik kalkar. */
@@ -176,7 +188,7 @@ class BookingExpiryIT {
 
         saga.reopen(booking.toString(), "CARD_DECLINED");
         assertThat(awaitClosed(booking)).isEqualTo("EXPIRED -");
-        assertThat(trigger(booking)).isEmpty();
+        assertThat(awaitNoTrigger(booking)).isEmpty();
     }
 
     private static int freePort() {
