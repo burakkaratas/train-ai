@@ -22,6 +22,8 @@ import org.jspecify.annotations.Nullable;
  * @param method ödeme yöntemi; sahte sağlayıcıda sonucu seçer ({@code card-declined} gibi)
  * @param declineReason {@link PaymentStatus#DECLINED} ise sağlayıcının nedeni
  * @param providerReference {@link PaymentStatus#CAPTURED} olduysa sağlayıcıdaki işlemin kimliği; iade onunla yapılır
+ * @param version ödemenin sürümü (ADR-0082): açılınca 1, her durum değişikliğinde bir artar. Güncelleme bir önceki
+ *     sürümle koşullu; olay sürümü taşır, okuma modeli aynı durum değişikliğini bununla bir kez sayar
  */
 public record Payment(
         PaymentId id,
@@ -34,7 +36,11 @@ public record Payment(
         @Nullable String declineReason,
         @Nullable String providerReference,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        long version) {
+
+    /** Açılan ödemenin sürümü. */
+    public static final long FIRST_VERSION = 1;
 
     public Payment {
         Objects.requireNonNull(id, "id");
@@ -46,6 +52,9 @@ public record Payment(
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(createdAt, "createdAt");
         Objects.requireNonNull(updatedAt, "updatedAt");
+        if (version < FIRST_VERSION) {
+            throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
+        }
     }
 
     /** Sağlayıcıya gitmeden önce yazılan ödeme: sağlayıcının yanıtı ne olursa olsun bir kaydı vardır. */
@@ -53,7 +62,18 @@ public record Payment(
             PaymentId id, UUID bookingId, UUID customerId, UUID providerId, Money amount, String method, Instant now) {
         Instant at = now.truncatedTo(ChronoUnit.MICROS);
         return new Payment(
-                id, bookingId, customerId, providerId, amount, method, PaymentStatus.PENDING, null, null, at, at);
+                id,
+                bookingId,
+                customerId,
+                providerId,
+                amount,
+                method,
+                PaymentStatus.PENDING,
+                null,
+                null,
+                at,
+                at,
+                FIRST_VERSION);
     }
 
     public Payment captured(String reference, Instant now) {
@@ -71,6 +91,14 @@ public record Payment(
     /** Yalnızca alınmış para geri verilir: 409 ({@code PAY-BUS-0003}). */
     public Payment refunded(Instant now) {
         return next(PaymentStatus.CAPTURED, PaymentStatus.REFUNDED, null, providerReference, now);
+    }
+
+    /**
+     * İade sağlayıcıya ulaşamadı: durum önce yazılmıştı, geri alınır; para hâlâ alınmış ({@code CAPTURED}). Geri alma da
+     * bir durum değişikliği, yeni sürüm (ADR-0082): eski satırı geri yazmak sürümü geriye götürürdü.
+     */
+    public Payment refundUndone(Instant now) {
+        return next(PaymentStatus.REFUNDED, PaymentStatus.CAPTURED, null, providerReference, now);
     }
 
     private Payment next(
@@ -93,6 +121,7 @@ public record Payment(
                 reason,
                 reference,
                 createdAt,
-                now.truncatedTo(ChronoUnit.MICROS));
+                now.truncatedTo(ChronoUnit.MICROS),
+                version + 1);
     }
 }

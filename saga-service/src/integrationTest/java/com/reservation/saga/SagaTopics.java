@@ -89,14 +89,24 @@ class SagaTopics {
                             new Money(new BigDecimal("480.00"), "TRY"),
                             Instant.now().plusSeconds(600),
                             new Recipient(null, "tr"),
-                            new PaymentRequest("card", requestKey)));
+                            new PaymentRequest("card", requestKey),
+                            2L));
         }
 
         void payment(String booking, PaymentEventType type, String payment, @Nullable String reason) {
             send(
                     "payment.events",
                     booking,
-                    new PaymentEvent(UUID.randomUUID().toString(), type, Instant.now(), booking, payment, reason));
+                    new PaymentEvent(
+                            UUID.randomUUID().toString(),
+                            type,
+                            Instant.now(),
+                            booking,
+                            payment,
+                            reason,
+                            null,
+                            null,
+                            2L));
         }
 
         void sale(String booking, SaleEventType type, String payment) {

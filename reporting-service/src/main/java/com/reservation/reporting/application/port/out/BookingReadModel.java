@@ -13,14 +13,14 @@ public interface BookingReadModel {
 
     /**
      * Kapsamdaki, süzgece uyan satırlar, {@code (createdAt, bookingId)} sırasıyla, {@code after}'dan sonra, en çok
-     * {@code limit} tane. {@code asOf} kapsamdan bağımsız: tablonun en yeni olayı (ADR-0081).
+     * {@code limit} tane. {@code asOf} kapsamdan bağımsız: tüketicinin su seviyesi (ADR-0082).
      */
     Slice bookings(ReportScope scope, BookingQuery query, @Nullable BookingCursor after, int limit);
 
     /**
      * Okunan satırlar ve verinin hangi ana kadar olduğu.
      *
-     * @param asOf tablonun en yeni olayının anı; tablo boşsa {@code null}
+     * @param asOf okuma modeline yazılmış en yeni booking olayının anı; henüz yoksa {@code null}
      */
     record Slice(List<BookingRow> rows, @Nullable Instant asOf) {
 

@@ -22,7 +22,7 @@
     {
       "name": "occurredAt",
       "type": {"type": "long", "logicalType": "timestamp-millis"},
-      "doc": "Ödemenin durumunun değiştiği an (UTC)."
+      "doc": "Ödemenin durumunun değiştiği an (UTC); yeniden yayında da aynı an (step-14.5)."
     },
     {"name": "bookingId", "type": "string", "doc": "Ödenen rezervasyon (UUID v7); mesajın anahtarı da bu."},
     {"name": "paymentId", "type": "string", "doc": "Ödemenin kimliği (UUID v7)."},
@@ -31,6 +31,37 @@
       "type": ["null", "string"],
       "default": null,
       "doc": "Sağlayıcının ret nedeni (card-declined, insufficient-funds); yalnızca DECLINED'da dolu."
+    },
+    {
+      "name": "providerId",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Rezervasyonun sağlayıcısı (ADR-0057, ADR-0082): okuma modelinin güvenlik anahtarı; sağlayıcıyı booking'in olayından birleştirmek topic'ler arası sırayı beklemek demekti. step-14.5'te varsayılanla eklendi: null, alan eklenmeden önce yayınlanmış olay."
+    },
+    {
+      "name": "amount",
+      "doc": "Ödemenin tutarı (ADR-0082): gelir raporu bunu toplar, iade eksi sayılır. step-14.5'te varsayılanla eklendi: null, alan eklenmeden önce yayınlanmış olay.",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "Money",
+          "fields": [
+            {
+              "name": "amount",
+              "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}
+            },
+            {"name": "currency", "type": "string", "doc": "ISO 4217 (TRY, EUR)."}
+          ]
+        }
+      ],
+      "default": null
+    },
+    {
+      "name": "version",
+      "type": "long",
+      "default": 0,
+      "doc": "Ödemenin sürümü (ADR-0082): açılınca 1, her durum değişikliğinde bir artar. Aynı durum değişikliği yeniden yayınlanırsa (tekrar gelen ödeme isteği) aynı sürüm ve aynı occurredAt ile gider; okuma modeli onu bir kez sayar. step-14.5'te varsayılanla eklendi: 0, alan eklenmeden önce yayınlanmış olay."
     }
   ]
 }

@@ -26,8 +26,8 @@ class ArchitectureTest {
     static final ArchTests RESERVATION = ArchTests.in(ReservationArchitectureRules.class);
 
     /**
-     * Her rapor portunun metodu kapsamla başlar: kapsamı unutan bir rapor yazılamaz, sağlayıcı başkasının satırını
-     * göremez. Kural yalnızca bu serviste: {@code ReportScope} raporların kavramı.
+     * Bir şey döndüren her port metodu (rapor, okuma modeli) kapsamla başlar: kapsamı unutan bir rapor yazılamaz,
+     * sağlayıcı başkasının satırını göremez. Kural yalnızca bu serviste: {@code ReportScope} raporların kavramı.
      */
     @ArchTest
     static final ArchRule REPORT_PORTS_TAKE_THE_SCOPE_FIRST = methods()
@@ -37,9 +37,12 @@ class ArchitectureTest {
             .and()
             .areDeclaredInClassesThat()
             .areInterfaces()
+            .and()
+            .doNotHaveRawReturnType(void.class)
             .should(takeTheScopeFirst())
             .because(
-                    "rapor kimin satırlarını okuduğunu kapsamdan bilir; kapsamsız sorgu her sağlayıcıyı okur (ADR-0081)");
+                    "rapor kimin satırlarını okuduğunu kapsamdan bilir; kapsamsız sorgu her sağlayıcıyı okur (ADR-0081)."
+                            + " Yazan portlar (okuma modelinin beslenmesi, ADR-0082) bir şey döndürmez, kapsamları yok");
 
     private static ArchCondition<JavaMethod> takeTheScopeFirst() {
         return new ArchCondition<>("take ReportScope as the first parameter") {

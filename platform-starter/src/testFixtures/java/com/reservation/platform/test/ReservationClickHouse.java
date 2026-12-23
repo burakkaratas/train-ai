@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.Properties;
+import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.MountableFile;
@@ -73,6 +74,25 @@ public final class ReservationClickHouse {
      */
     public static String serverUrl() {
         return "jdbc:clickhouse:http://" + Holder.CONTAINER.getHost() + ":" + Holder.CONTAINER.getMappedPort(HTTP_PORT);
+    }
+
+    /**
+     * Sunucuyu dondurur (ADR-0082): bağlantılar açık kalır ama yanıt gelmez, istemci zaman aşımına düşer. Okuma modelinin
+     * tüketicisi yazamazken olayları kaybetmemeli, DLT'ye de boşaltmamalı.
+     */
+    public static void pause() {
+        DockerClientFactory.instance()
+                .client()
+                .pauseContainerCmd(Holder.CONTAINER.getContainerId())
+                .exec();
+    }
+
+    /** Dondurulan sunucuyu sürdürür. */
+    public static void unpause() {
+        DockerClientFactory.instance()
+                .client()
+                .unpauseContainerCmd(Holder.CONTAINER.getContainerId())
+                .exec();
     }
 
     /** Kullanıcının parolası: compose'un yerel varsayılanı, kullanıcının adı. */

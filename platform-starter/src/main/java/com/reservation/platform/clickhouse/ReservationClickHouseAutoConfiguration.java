@@ -22,6 +22,8 @@ import org.springframework.core.io.support.ResourcePatternResolver;
  *   <li>servisin {@code DataSource}'u raporların okuyucusudur ({@code reporting_ro}, HikariCP). Göçlerden sonra açılır:
  *       şema hazır olmadan sorgu yok. Spring Boot'un kendi {@code DataSource}'u geri çekilir, {@code JdbcClient} bunun
  *       üstüne kurulur.
+ *   <li>olayları yazan serviste ({@code reservation.clickhouse.ingest.enabled}) yazarın havuzu
+ *       ({@link ClickHouseIngest}, {@code reporting_ingest}); o da göçlerden sonra.
  * </ul>
  */
 @AutoConfiguration(beforeName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration")
@@ -58,5 +60,30 @@ public class ReservationClickHouseAutoConfiguration {
         source.setPassword(Objects.requireNonNullElse(reader.password(), ""));
         source.setMaximumPoolSize(reader.poolSize());
         return source;
+    }
+
+    /** Havuz ilk bağlantıda açılır; yetki sunucuda: yalnızca {@code INSERT} (ADR-0079). */
+    @Bean
+    @ConditionalOnClass(name = "com.zaxxer.hikari.HikariDataSource")
+    @ConditionalOnMissingBean
+    @ConditionalOnBooleanProperty("reservation.clickhouse.ingest.enabled")
+    ClickHouseIngest reservationClickHouseIngest(
+            ClickHouseProperties properties, ObjectProvider<ClickHouseMigrator> migrations) {
+        migrations.ifAvailable(migrator -> {});
+        ClickHouseProperties.Ingest ingest = properties.ingest();
+        HikariDataSource source = new HikariDataSource();
+        source.setPoolName("clickhouse-ingest");
+        source.setJdbcUrl(ClickHouseMigrator.databaseUrl(properties));
+        source.setUsername(ingest.user());
+        source.setPassword(Objects.requireNonNullElse(ingest.password(), ""));
+        source.setMaximumPoolSize(ingest.poolSize());
+        // Donmuş sunucuda hiçbir adım sınırsız beklemesin. Sürücünün socket_timeout'u bağlantının kurulmasını (sürücü
+        // sunucuya ilk sorguyu atar; havuz tembel açılır, ilk bağlantı ilk olayla) sınırlar; havuz sonra bağlantının
+        // ağ süresini 0'a döndürür, yazmayı ClickHouseIngest sınırlar. Bağlantı almak ve doğrulamak da writeTimeout.
+        long millis = ingest.writeTimeout().toMillis();
+        source.addDataSourceProperty("socket_timeout", Long.toString(millis));
+        source.setConnectionTimeout(millis);
+        source.setValidationTimeout(millis);
+        return new ClickHouseIngest(source, ingest.writeTimeout());
     }
 }

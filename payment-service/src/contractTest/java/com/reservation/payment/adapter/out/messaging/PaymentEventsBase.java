@@ -16,7 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * payment'ın olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076): saga için ({@code contracts/saga/events}).
+ * payment'ın olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076, ADR-0082): saga ve reporting için
+ * ({@code contracts/saga/events}, {@code contracts/reporting/events}).
  * Tetik yayıncıyı ({@link OutboxPaymentEvents}) gerçek eşlemesiyle çağırır, broker yerine platformun outbox'ı yakalar
  * (ADR-0075).
  */
@@ -71,7 +72,9 @@ public abstract class PaymentEventsBase {
                 reason,
                 status == PaymentStatus.CAPTURED || status == PaymentStatus.REFUNDED ? "sim-" + id : null,
                 AT,
-                AT);
+                AT,
+                // Sürüm (ADR-0082): açıldı 1, sonuç 2, iade 3.
+                status == PaymentStatus.REFUNDED ? 3 : 2);
     }
 
     private static UUID uuid(String suffix) {

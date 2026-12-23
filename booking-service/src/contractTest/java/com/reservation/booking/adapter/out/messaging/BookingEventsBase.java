@@ -17,7 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * booking'in olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0072, ADR-0076): notification ve saga için
+ * booking'in olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0072, ADR-0076, ADR-0082): notification, saga ve
+ * reporting için
  * ({@code contracts/<tüketici>}). Tetik yayıncıyı ({@link OutboxBookingEvents}) gerçek eşlemesiyle
  * çağırır, broker yerine platformun outbox'ı yakalar ({@link SentMessages}); üretilen test yakalanan olayı sözleşmenin
  * gövdesine karşı sınar. Docker ve broker yok. Gövde olay kaydının alanları (Avro'nun iç alanları hariç).
@@ -68,6 +69,24 @@ public abstract class BookingEventsBase {
         Booking open =
                 open("0193f0a0-0000-7000-8000-0000000000b3", hold, "480", new Contact("john@reservation.test", "en"));
         events.paymentRequested(open.paying(), "card", "0193f0a0-0000-3000-8000-0000000000e3", NOW.plusSeconds(60));
+    }
+
+    /** Okuma modeli için (ADR-0082): adet tutmasının rezervasyonu açıldı, sürüm 1. */
+    public void bookingCreatedInASection() {
+        var hold = new HoldRef.Quantity(
+                UUID.fromString("0193f0a0-0000-7000-8000-0000000000c7"),
+                "FLOOR",
+                UUID.fromString("0193f0a0-0000-7000-8000-0000000000d7"));
+        events.publish(open("0193f0a0-0000-7000-8000-0000000000b7", hold, "480", Contact.NONE), NOW);
+    }
+
+    /** Okuma modeli için (ADR-0082): aralık tutmasının rezervasyonu ödendi ve satıldı, sürüm 3. */
+    public void bookingConfirmed() {
+        var hold = new HoldRef.Range(
+                UUID.fromString("0193f0a0-0000-7000-8000-0000000000f8"),
+                UUID.fromString("0193f0a0-0000-7000-8000-0000000000d8"));
+        Booking open = open("0193f0a0-0000-7000-8000-0000000000b8", hold, "1200", Contact.NONE);
+        events.publish(open.paying().confirmed(UUID.randomUUID()), NOW.plusSeconds(120));
     }
 
     private static Booking open(String id, HoldRef hold, String amount, Contact contact) {

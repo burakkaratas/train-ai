@@ -28,9 +28,10 @@ import org.springframework.web.util.UriBuilder;
 
 /**
  * Rezervasyon listesi, uçtan uca (ADR-0081): gerçek sunucu, Keycloak, ClickHouse. Satırları test şemanın sahibiyle
- * doğrudan yazar (besleme step-14.5'te); her test boş tabloyla başlar.
+ * doğrudan yazar; her test boş tabloyla başlar. Dinleyiciler kapalı: başka bir testin yayınladığı olay tabloya
+ * düşmesin (besleme {@code ReadModelIngestIT}'te).
  */
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "spring.kafka.listener.auto-startup=false")
 @AutoConfigureRestTestClient
 class BookingReportIT {
 
@@ -75,6 +76,7 @@ class BookingReportIT {
     @BeforeEach
     void emptyReadModel() throws SQLException {
         owner("TRUNCATE TABLE booking_current");
+        owner("TRUNCATE TABLE ingest_watermark");
     }
 
     @Test
@@ -172,15 +174,19 @@ class BookingReportIT {
         assertThat(page(orhan, uri -> uri).items()).extracting(Item::bookingId).containsExactly(atStart.toString());
     }
 
-    /** {@code asOf} tablonun en yeni olayı, kapsamdan bağımsız: Orhan'ın sayfası Zeynep'in son olayının anını taşır. */
+    /**
+     * {@code asOf} tüketicinin su seviyesi (ADR-0082): booking kaynağının en yeni yazılmış olayı, kapsamdan bağımsız.
+     * Ödemenin su seviyesi rezervasyon listesine girmez; birleşmemiş iki satırda {@code max} en yenisini verir.
+     */
     @Test
-    void asOfIsTheLatestEventOfTheWholeTable() throws SQLException {
+    void asOfIsTheBookingWatermark() throws SQLException {
         assertThat(page(orhan, uri -> uri).asOf()).isNull();
 
-        insert(orhanId, "CONFIRMED", FROM.plusSeconds(10), 1);
-        insert(zeynepId, "CONFIRMED", FROM.plusSeconds(500), 1);
+        watermark("BOOKING", FROM.plusSeconds(10));
+        watermark("BOOKING", FROM.plusSeconds(500));
+        watermark("PAYMENT", FROM.plusSeconds(900));
 
-        assertThat(page(orhan, uri -> uri).asOf()).isEqualTo(updatedAt(FROM.plusSeconds(500)));
+        assertThat(page(orhan, uri -> uri).asOf()).isEqualTo(FROM.plusSeconds(500));
     }
 
     @Test
@@ -253,6 +259,10 @@ class BookingReportIT {
                 + millis(createdAt) + ", " + millis(createdAt.plus(Duration.ofMinutes(10))) + ", "
                 + millis(updatedAt(createdAt)) + ", " + version + ")");
         return booking;
+    }
+
+    private static void watermark(String source, Instant latest) throws SQLException {
+        owner("INSERT INTO ingest_watermark (source, occurred_at) VALUES ('" + source + "', " + millis(latest) + ")");
     }
 
     private static String millis(Instant instant) {

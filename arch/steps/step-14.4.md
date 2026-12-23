@@ -3,7 +3,7 @@
 **Konu:** okuma modelinin sahibi ve tek okuyucusu olan yeni servis. Sağlayıcı yalnızca kendi satırlarını görür; bu
 kural kod incelemesine kalmaz, port imzasında ve ArchUnit'te durur. İlk rapor: keyset sayfalı rezervasyon listesi.
 **ADR:** [ADR-0081](../adr/0081-reporting-service-ve-rapor-kapsami.md). **Issue:** #27. **Önceki:**
-[step-14.3](step-14.3.md). **Sonraki:** step-14.5.
+[step-14.3](step-14.3.md). **Sonraki:** [step-14.5](step-14.5.md).
 
 ## Bu adımda ne yaptık?
 

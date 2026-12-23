@@ -157,6 +157,28 @@ class PaymentServiceTest {
         assertThat(events.published).hasSize(2).allMatch(payment -> payment.status() == PaymentStatus.CAPTURED);
     }
 
+    /**
+     * Yeniden yayın aynı durum değişikliği (ADR-0082): aynı sürüm ve durumun değiştiği an, yayın anı değil. Okuma modeli
+     * onu bir kez sayar; tekrar istek bir dakika sonra gelse de.
+     */
+    @Test
+    void aRepublishedResultKeepsItsVersionAndItsMoment() {
+        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        PaymentService later = new PaymentService(
+                payments,
+                provider,
+                Clock.fixed(NOW.plusSeconds(60), ZoneOffset.UTC),
+                STALE_AFTER,
+                new PaymentMetrics(openTelemetry),
+                events,
+                transactions);
+
+        later.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+
+        assertThat(events.published).extracting(Payment::version).containsExactly(2L, 2L);
+        assertThat(events.at).containsExactly(NOW, NOW);
+    }
+
     /** Sürmekte olan ödemenin tekrarı beklenir: sonucunu isteğin kendisi ya da takılı ödeme işi yayınlar. */
     @Test
     void aRepeatedPendingRequestWaits() {
@@ -251,8 +273,15 @@ class PaymentServiceTest {
         assertThatThrownBy(() -> service.refund(payment.id())).isInstanceOf(ApiCallException.class);
         assertThat(service.get(payment.id()).status()).isEqualTo(PaymentStatus.CAPTURED);
 
+        assertThat(service.get(payment.id()).version())
+                .as("alındı 2, iade yazıldı 3, geri alındı 4")
+                .isEqualTo(4);
+
         provider.unreachable = false;
-        assertThat(service.refund(payment.id()).status()).isEqualTo(PaymentStatus.REFUNDED);
+        assertThat(service.refund(payment.id())).satisfies(refunded -> {
+            assertThat(refunded.status()).isEqualTo(PaymentStatus.REFUNDED);
+            assertThat(refunded.version()).isEqualTo(5);
+        });
     }
 
     /** Okumayla yazma arasında başka bir istek iade ettiyse onun sonucu döner; sağlayıcıya ikinci kez gidilmez. */
@@ -422,7 +451,7 @@ class PaymentServiceTest {
                 hook.run();
             }
             Payment current = rows.get(next.id());
-            if (current == null || current.status() != expected) {
+            if (current == null || current.status() != expected || current.version() != next.version() - 1) {
                 return false;
             }
             rows.put(next.id(), next);
@@ -456,6 +485,7 @@ class PaymentServiceTest {
     static class Events implements PaymentEvents {
 
         final List<Payment> published = new ArrayList<>();
+        final List<Instant> at = new ArrayList<>();
         private final Transactions transactions;
 
         Events(Transactions transactions) {
@@ -466,6 +496,7 @@ class PaymentServiceTest {
         public void publish(Payment payment, Instant occurredAt) {
             transactions.requireActive();
             published.add(payment);
+            at.add(occurredAt);
         }
     }
 

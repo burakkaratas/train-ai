@@ -1,0 +1,36 @@
+# booking'in reporting için yayınladığı olay (ADR-0082): ödendi ve satıldı, aralık ayrımı. Sürüm 3 (açıldı 1, ödeme
+# istendi 2): okuma modeli son durumu sürümle seçer. Kimlikler BookingEventsBase'de.
+description: Rezervasyon onaylanınca CONFIRMED olayı, sürüm 3
+label: reporting_booking_confirmed
+input:
+  triggeredBy: bookingConfirmed()
+outputMessage:
+  sentTo: booking.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b8
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e8
+    type: CONFIRMED
+    occurredAt: "2026-12-21T10:02:00Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b8
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    allocation:
+      resourceId: 0193f0a0-0000-7000-8000-0000000000f8
+      holdId: 0193f0a0-0000-7000-8000-0000000000d8
+    price:
+      amount: 1200.00
+      currency: TRY
+    expiresAt: "2026-12-21T10:10:00Z"
+    recipient:
+      locale: tr
+    version: 3
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/booking/BookingEvent.avsc

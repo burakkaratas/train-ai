@@ -10,6 +10,8 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -180,6 +182,73 @@ class ClickHouseMigratorIT {
                 });
     }
 
+    /**
+     * Yanıt gelmeyen yazma sınırsız beklemez: bağlantının ağ süresi {@code write-timeout}'tan. Sürücünün
+     * {@code socket_timeout}'u tek bağlantıda geçerdi, havuz onu sıfırlar; test havuzun verdiği bağlantıyla.
+     */
+    @Test
+    void theIngestPoolGivesUpOnAnAnswerThatDoesNotCome() {
+        contextRunner()
+                .withPropertyValues(
+                        "reservation.clickhouse.migrations.location=classpath*:clickhouse-migrations/sample",
+                        "reservation.clickhouse.ingest.enabled=true",
+                        "reservation.clickhouse.ingest.write-timeout=1s",
+                        "reservation.clickhouse.ingest.password="
+                                + ReservationClickHouse.password(ReservationClickHouse.INGEST))
+                .run(context -> {
+                    JdbcClient ingest = JdbcClient.create(
+                            context.getBean(ClickHouseIngest.class).dataSource());
+                    Instant started = Instant.now();
+
+                    assertThatThrownBy(() -> ingest.sql("SELECT sleep(2)")
+                                    .query(Long.class)
+                                    .single())
+                            .hasStackTraceContaining("timed out");
+                    assertThat(Duration.between(started, Instant.now())).isLessThan(Duration.ofSeconds(2));
+                });
+    }
+
+    /**
+     * Yazar (ADR-0082) yalnızca açan serviste; göçlerden sonra açılır, yazar, okuyamaz. Servisin DataSource'u yine
+     * okuyucu.
+     */
+    @Test
+    void theIngestPoolWritesButCannotRead() {
+        contextRunner()
+                .withPropertyValues(
+                        "reservation.clickhouse.migrations.location=classpath*:clickhouse-migrations/sample",
+                        "reservation.clickhouse.reader.password="
+                                + ReservationClickHouse.password(ReservationClickHouse.READER),
+                        "reservation.clickhouse.ingest.enabled=true",
+                        "reservation.clickhouse.ingest.password="
+                                + ReservationClickHouse.password(ReservationClickHouse.INGEST))
+                .run(context -> {
+                    assertThat(context).hasNotFailed().hasSingleBean(DataSource.class);
+                    JdbcClient ingest = JdbcClient.create(
+                            context.getBean(ClickHouseIngest.class).dataSource());
+                    JdbcClient reader = JdbcClient.create(context.getBean(DataSource.class));
+
+                    assertThat(ingest.sql("INSERT INTO sample VALUES (1)").update())
+                            .isEqualTo(1);
+                    assertThat(ingest.sql("SELECT currentUser()")
+                                    .query(String.class)
+                                    .single())
+                            .isEqualTo(ReservationClickHouse.INGEST);
+                    assertThatThrownBy(() -> ingest.sql("SELECT count() FROM sample")
+                                    .query(Long.class)
+                                    .single())
+                            .hasMessageContaining("ACCESS_DENIED");
+                    assertThat(reader.sql("SELECT count() FROM sample")
+                                    .query(Long.class)
+                                    .single())
+                            .isEqualTo(1);
+                });
+        contextRunner()
+                .withPropertyValues(
+                        "reservation.clickhouse.migrations.location=classpath*:clickhouse-migrations/sample")
+                .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ClickHouseIngest.class));
+    }
+
     @Test
     void withoutAnAddressThereIsNoMigrator() {
         new ApplicationContextRunner()
@@ -215,6 +284,8 @@ class ClickHouseMigratorIT {
                                 ReservationClickHouse.READER,
                                 ReservationClickHouse.password(ReservationClickHouse.READER),
                                 1),
+                        new ClickHouseProperties.Ingest(
+                                false, ReservationClickHouse.INGEST, null, 1, Duration.ofSeconds(30)),
                         new ClickHouseProperties.Migrations(true, "unused")),
                 List.of(migrations));
     }

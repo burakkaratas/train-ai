@@ -1,0 +1,30 @@
+# payment'ın reporting için yayınladığı olay (ADR-0082): para iade edildi. Gelir raporu iadeyi eksi sayar. Sürüm 3
+# (açıldı 1, alındı 2). Kimlikler PaymentEventsBase'de.
+description: İade edilince REFUNDED olayı, sağlayıcı, tutar ve sürüm 3
+label: reporting_payment_refunded
+input:
+  triggeredBy: paymentRefunded()
+outputMessage:
+  sentTo: payment.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b5
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e5
+    type: REFUNDED
+    occurredAt: "2026-12-21T10:01:01Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b5
+    paymentId: 0193f0a0-0000-7000-8000-000000000095
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    amount:
+      amount: 480.00
+      currency: TRY
+    version: 3
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/payment/PaymentEvent.avsc

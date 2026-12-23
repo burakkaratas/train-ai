@@ -51,6 +51,7 @@ final class BookingEventMapper {
                 .setExpiresAt(booking.expiresAt())
                 .setRecipient(new Recipient(booking.contact().email(), locale == null ? DEFAULT_LOCALE : locale))
                 .setPayment(payment)
+                .setVersion(booking.version())
                 .build();
     }
 

@@ -47,6 +47,9 @@ class ClickHouseDefaultsEnvironmentPostProcessorTest {
                 .isNull();
         assertThat(dev.getProperty("reservation.clickhouse.owner.password")).isEqualTo("reporting_owner");
         assertThat(dev.getProperty("reservation.clickhouse.reader.password")).isEqualTo("analyst");
+        assertThat(production.getProperty("reservation.clickhouse.ingest.password"))
+                .isNull();
+        assertThat(dev.getProperty("reservation.clickhouse.ingest.password")).isEqualTo("reporting_ingest");
     }
 
     /** Servisin kendi ayarı (application.yaml, ortam değişkeni) her zaman üstün gelir. */

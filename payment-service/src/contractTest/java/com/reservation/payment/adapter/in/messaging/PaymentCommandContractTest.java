@@ -111,7 +111,8 @@ class PaymentCommandContractTest {
                     null,
                     "sim",
                     at,
-                    at);
+                    at,
+                    3);
         }
 
         @Override

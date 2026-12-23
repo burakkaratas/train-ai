@@ -82,11 +82,12 @@ class ReplyListenersTest {
                 new Money(new BigDecimal("1.00"), "TRY"),
                 NOW,
                 new Recipient(null, "tr"),
-                payment);
+                payment,
+                2L);
     }
 
     private static PaymentEvent payment(PaymentEventType type) {
-        return new PaymentEvent(UUID.randomUUID().toString(), type, NOW, BOOKING, PAYMENT, null);
+        return new PaymentEvent(UUID.randomUUID().toString(), type, NOW, BOOKING, PAYMENT, null, null, null, 2L);
     }
 
     static final class Recording implements Sagas {

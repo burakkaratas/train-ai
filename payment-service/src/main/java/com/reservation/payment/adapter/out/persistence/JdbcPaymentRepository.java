@@ -22,18 +22,19 @@ import org.springframework.stereotype.Repository;
  * {@link PaymentRepository} portunun PostgreSQL gerçekleştirimi: {@code payment} tablosu, düz SQL ile (ADR-0047).
  *
  * <p>booking'deki gibi (ADR-0046) JPA değil: yazma {@code insert ... on conflict do nothing}, güncelleme koşullu
- * {@code update ... where status = :expected}. İkisi de yarışı satır sayısıyla öğrenir, kısıt ihlaliyle değil.
+ * {@code update ... where status = :expected and version = :önceki} (ADR-0082). İkisi de yarışı satır sayısıyla öğrenir,
+ * kısıt ihlaliyle değil.
  */
 @Repository
 class JdbcPaymentRepository implements PaymentRepository {
 
     private static final String COLUMNS = """
             id, booking_id, customer_id, provider_id, amount, currency, method, status, decline_reason,
-            provider_reference, created_at, updated_at""";
+            provider_reference, created_at, updated_at, version""";
 
     private static final String INSERT = "insert into payment (" + COLUMNS + """
             , request_key) values (:id, :booking, :customer, :provider, :amount, :currency, :method, :status,
-                      :reason, :reference, :createdAt, :updatedAt, cast(:key as varchar))
+                      :reason, :reference, :createdAt, :updatedAt, :version, cast(:key as varchar))
             """;
 
     /** Etkin ödemenin indeksine çarpan satır yazılmaz. */
@@ -85,6 +86,7 @@ class JdbcPaymentRepository implements PaymentRepository {
                         .param("reference", payment.providerReference())
                         .param("createdAt", utc(payment.createdAt()))
                         .param("updatedAt", utc(payment.updatedAt()))
+                        .param("version", payment.version())
                         .param("key", requestKey)
                         .update()
                 == 1;
@@ -95,14 +97,16 @@ class JdbcPaymentRepository implements PaymentRepository {
         return jdbc.sql("""
                         update payment
                            set status = :status, decline_reason = :reason, provider_reference = :reference,
-                               updated_at = :updatedAt
-                         where id = :id and status = :expected""")
+                               updated_at = :updatedAt, version = :version
+                         where id = :id and status = :expected and version = :previous""")
                         .param("status", next.status().name())
                         .param("reason", next.declineReason())
                         .param("reference", next.providerReference())
                         .param("updatedAt", utc(next.updatedAt()))
                         .param("id", next.id().value())
                         .param("expected", expected.name())
+                        .param("version", next.version())
+                        .param("previous", next.version() - 1)
                         .update()
                 == 1;
     }
@@ -148,7 +152,8 @@ class JdbcPaymentRepository implements PaymentRepository {
                 rs.getString("decline_reason"),
                 rs.getString("provider_reference"),
                 instant(rs, "created_at"),
-                instant(rs, "updated_at"));
+                instant(rs, "updated_at"),
+                rs.getLong("version"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

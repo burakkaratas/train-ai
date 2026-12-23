@@ -54,7 +54,8 @@ class BookingTest {
                 booking.createdAt(),
                 null,
                 Contact.NONE,
-                null);
+                null,
+                2);
         assertThat(expired.statusAt(NOW)).isEqualTo(BookingStatus.EXPIRED);
     }
 
@@ -67,7 +68,10 @@ class BookingTest {
 
         assertThat(expired.status()).isEqualTo(BookingStatus.EXPIRED);
         assertThat(expired.paymentId()).isNull();
-        assertThat(expired).usingRecursiveComparison().ignoringFields("status").isEqualTo(booking);
+        assertThat(expired)
+                .usingRecursiveComparison()
+                .ignoringFields("status", "version")
+                .isEqualTo(booking);
         assertThatThrownBy(expired::expired).isInstanceOf(SystemException.class);
         assertThatThrownBy(() -> booking.paying().confirmed(UUID.randomUUID()).expired())
                 .isInstanceOf(SystemException.class);
@@ -136,13 +140,52 @@ class BookingTest {
         assertThat(confirmed.statusAt(EXPIRES.plusSeconds(1))).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(confirmed)
                 .usingRecursiveComparison()
-                .ignoringFields("status", "paymentId")
+                .ignoringFields("status", "paymentId", "version")
                 .isEqualTo(booking);
         assertThat(failed.status()).isEqualTo(BookingStatus.FAILED);
         assertThat(failed.paymentId()).isEqualTo(payment);
         assertThat(booking.paymentId()).isNull();
         notPayable(confirmed, NOW, BookingStatus.CONFIRMED);
         notPayable(failed, NOW, BookingStatus.FAILED);
+    }
+
+    /** Sürüm (ADR-0082): açılınca 1, her durum değişikliğinde bir artar; ret sonrası yeniden açılış da yeni sürüm. */
+    @Test
+    void everyStatusChangeIsANewVersion() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
+        UUID payment = UUID.randomUUID();
+
+        Booking paying = booking.paying();
+        Booking reopened = paying.paymentFailed("card-declined");
+        Booking confirmed = reopened.paying().confirmed(payment);
+
+        assertThat(booking.version()).isEqualTo(Booking.FIRST_VERSION).isEqualTo(1);
+        assertThat(paying.version()).isEqualTo(2);
+        assertThat(reopened.version()).isEqualTo(3);
+        assertThat(reopened.status()).isEqualTo(booking.status());
+        assertThat(confirmed.version()).isEqualTo(5);
+        assertThat(booking.expired().version()).isEqualTo(2);
+        assertThat(booking.paying().failed(payment).version()).isEqualTo(3);
+    }
+
+    @Test
+    void aVersionStartsAtOne() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
+
+        assertThatThrownBy(() -> new Booking(
+                        booking.id(),
+                        CUSTOMER,
+                        PROVIDER,
+                        HOLD,
+                        PRICE,
+                        BookingStatus.PENDING_PAYMENT,
+                        EXPIRES,
+                        booking.createdAt(),
+                        null,
+                        Contact.NONE,
+                        null,
+                        0))
+                .isInstanceOf(SystemException.class);
     }
 
     private static void notPayable(Booking booking, Instant at, BookingStatus status) {

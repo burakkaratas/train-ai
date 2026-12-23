@@ -62,15 +62,26 @@ public class ReservationKafkaAutoConfiguration {
         return new RawDeadLetterProducer(producers.copyWithConfigurationOverride(overrides));
     }
 
+    /**
+     * DLT'ye yazan kurtarıcı: {@code <topic>.DLT}, bölümü Kafka seçer. Okunamayan mesaj ham baytlarıyla, çözülmüş
+     * mesaj Avro'yla. Bean: kendi hata işleyicisini kuran servis (okuma modelinin toplu tüketicisi, ADR-0082) aynı
+     * kurtarıcıyı kullanır.
+     */
     @Bean
-    @ConditionalOnMissingBean(CommonErrorHandler.class)
-    DefaultErrorHandler reservationKafkaErrorHandler(
-            KafkaTemplate<Object, Object> template, RawDeadLetterProducer raw, KafkaMessagingProperties messaging) {
+    @ConditionalOnMissingBean
+    DeadLetterPublishingRecoverer reservationKafkaDeadLetterRecoverer(
+            KafkaTemplate<Object, Object> template, RawDeadLetterProducer raw) {
         Map<Class<?>, KafkaOperations<?, ?>> templates = new LinkedHashMap<>();
         templates.put(byte[].class, raw.template());
         templates.put(Object.class, template);
-        var recoverer = new DeadLetterPublishingRecoverer(
+        return new DeadLetterPublishingRecoverer(
                 templates, (record, failure) -> new TopicPartition(ReservationTopics.deadLetterOf(record.topic()), -1));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(CommonErrorHandler.class)
+    DefaultErrorHandler reservationKafkaErrorHandler(
+            DeadLetterPublishingRecoverer recoverer, KafkaMessagingProperties messaging) {
         var retry = messaging.retry();
         var backOff = new ExponentialBackOffWithMaxRetries(retry.attempts());
         backOff.setInitialInterval(retry.initialInterval().toMillis());

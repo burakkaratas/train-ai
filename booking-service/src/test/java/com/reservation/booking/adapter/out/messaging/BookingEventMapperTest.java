@@ -82,6 +82,18 @@ class BookingEventMapperTest {
         assertThat(BookingStatus.values()).hasSize(5);
     }
 
+    /** Olay rezervasyonun sürümünü taşır (ADR-0082): okuma modeli son durumu bununla seçer. */
+    @Test
+    void theEventCarriesTheBookingsVersion() {
+        Booking pending = open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE);
+        Booking reopened = pending.paying().paymentFailed("card-declined");
+
+        assertThat(BookingEventMapper.toEvent(pending, EVENT_ID, NOW).getVersion())
+                .isEqualTo(1L);
+        assertThat(BookingEventMapper.toEvent(reopened, EVENT_ID, NOW).getVersion())
+                .isEqualTo(3L);
+    }
+
     /** Ödeme isteği (ADR-0074): yöntem ve payment'ın anahtarı olayda; öbür olaylarda alan boş. */
     @Test
     void aPaymentRequestCarriesTheMethodAndTheKey() {

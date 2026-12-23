@@ -43,6 +43,22 @@ class PaymentEventMapperTest {
         assertThat(event.getDeclineReason()).isEqualTo("INSUFFICIENT_FUNDS");
     }
 
+    /** Okuma modeli için (ADR-0082): sağlayıcı, iki haneli tutar ve para birimi, ödemenin sürümü. */
+    @Test
+    void theEventCarriesTheProviderTheAmountAndTheVersion() {
+        Payment refunded = PENDING.captured("ref", NOW).refunded(NOW.plusSeconds(5));
+
+        PaymentEvent event = PaymentEventMapper.toEvent(refunded, EVENT_ID, NOW);
+
+        assertThat(event.getProviderId()).isEqualTo(PENDING.providerId().toString());
+        assertThat(event.getAmount().getAmount()).isEqualTo(new BigDecimal("480.00"));
+        assertThat(event.getAmount().getCurrency()).isEqualTo("TRY");
+        assertThat(event.getVersion()).isEqualTo(3L);
+        assertThat(PaymentEventMapper.toEvent(PENDING.declined("x", NOW), EVENT_ID, NOW)
+                        .getVersion())
+                .isEqualTo(2L);
+    }
+
     @Test
     void theTypeFollowsTheStatus() {
         Payment captured = PENDING.captured("ref", NOW);

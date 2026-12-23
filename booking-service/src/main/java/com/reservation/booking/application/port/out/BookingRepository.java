@@ -18,8 +18,9 @@ public interface BookingRepository {
     boolean insert(Booking booking);
 
     /**
-     * Rezervasyonun yeni durumunu yazar: durumu, ödemesi ve ret nedeni. Rezervasyon hâlâ {@code expected} durumundaysa
-     * yazılır; değilse (aynı anda başka bir istek yazdı, olay ikinci kez geldi) yazmaz, {@code false} döner.
+     * Rezervasyonun yeni durumunu yazar: durumu, ödemesi, ret nedeni ve sürümü. Rezervasyon hâlâ {@code expected}
+     * durumunda ve bir önceki sürümdeyse ({@code next.version() - 1}, ADR-0082) yazılır; değilse (aynı anda başka bir
+     * istek yazdı, olay ikinci kez geldi, durum arada gidip aynı yere döndü) yazmaz, {@code false} döner.
      */
     boolean update(Booking next, BookingStatus expected);
 

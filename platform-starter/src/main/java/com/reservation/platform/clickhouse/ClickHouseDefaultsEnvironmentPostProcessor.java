@@ -18,11 +18,11 @@ import org.springframework.core.env.MapPropertySource;
  * }</pre>
  *
  * <p>Gerisi buradan gelir: adres {@code jdbc:clickhouse:http://localhost:8123} (docker compose), kullanıcılar
- * {@link ClickHouseProperties}'in varsayılanları ({@code reporting_owner}, {@code reporting_ro}).
+ * {@link ClickHouseProperties}'in varsayılanları ({@code reporting_owner}, {@code reporting_ro}, {@code reporting_ingest}).
  *
  * <p><b>Parolalar yalnızca {@code dev} profilinde</b> varsayılanlı (kullanıcının adı, compose'daki gibi; ADR-0045). Öbür
- * ortamlarda {@code RESERVATION_CLICKHOUSE_OWNER_PASSWORD} ve {@code RESERVATION_CLICKHOUSE_READER_PASSWORD}
- * verilmezse bağlantı açılmaz.
+ * ortamlarda {@code RESERVATION_CLICKHOUSE_OWNER_PASSWORD}, {@code RESERVATION_CLICKHOUSE_READER_PASSWORD} ve
+ * (yazan serviste) {@code RESERVATION_CLICKHOUSE_INGEST_PASSWORD} verilmezse bağlantı açılmaz.
  *
  * <p>Veritabanı yoksa (öbür servisler) hiçbir şey eklenmez. Kaynak <b>en düşük önceliğe</b> eklenir: servisin
  * {@code application.yaml}'ı ve ortam değişkenleri her zaman üstün gelir.
@@ -45,6 +45,8 @@ public final class ClickHouseDefaultsEnvironmentPostProcessor implements Environ
                     "reservation.clickhouse.owner.password", "${reservation.clickhouse.owner.user:reporting_owner}");
             defaults.put(
                     "reservation.clickhouse.reader.password", "${reservation.clickhouse.reader.user:reporting_ro}");
+            defaults.put(
+                    "reservation.clickhouse.ingest.password", "${reservation.clickhouse.ingest.user:reporting_ingest}");
         }
         environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE_NAME, defaults));
     }

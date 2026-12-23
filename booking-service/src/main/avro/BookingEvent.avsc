@@ -115,6 +115,12 @@
         }
       ],
       "default": null
+    },
+    {
+      "name": "version",
+      "type": "long",
+      "default": 0,
+      "doc": "Rezervasyonun sürümü (ADR-0082): açılınca 1, her durum değişikliğinde bir artar. Okuma modeli (reporting-service) son durumu bununla seçer; sıra dışı gelen eski olay yenisini ezemez. step-14.5'te varsayılanla eklendi: 0, alan eklenmeden önce yayınlanmış olay."
     }
   ]
 }

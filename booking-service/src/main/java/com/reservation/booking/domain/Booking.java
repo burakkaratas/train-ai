@@ -24,6 +24,8 @@ import org.jspecify.annotations.Nullable;
  * @param contact bildirimin alıcısı (ADR-0072): rezervasyonu açan kullanıcının e-postası ve dili
  * @param paymentFailure son ödeme denemesi neden alınamadı (ADR-0074): sağlayıcının ret nedeni ya da
  *     {@link #PROVIDER_UNREACHABLE}. Yalnızca ödeme bekleyen rezervasyonda; yeni deneme siler
+ * @param version rezervasyonun sürümü (ADR-0082): açılınca 1, her durum değişikliğinde bir artar. Güncelleme bir
+ *     önceki sürümle koşullu; olay sürümü taşır, okuma modeli son durumu bununla seçer
  */
 public record Booking(
         BookingId id,
@@ -36,10 +38,14 @@ public record Booking(
         Instant createdAt,
         @Nullable UUID paymentId,
         Contact contact,
-        @Nullable String paymentFailure) {
+        @Nullable String paymentFailure,
+        long version) {
 
     /** Ödeme sağlayıcısına ulaşılamadı, para alınmadı (saga'nın nedensiz REOPEN komutu); yeniden ödenebilir. */
     public static final String PROVIDER_UNREACHABLE = "provider-unreachable";
+
+    /** Açılan rezervasyonun sürümü. */
+    public static final long FIRST_VERSION = 1;
 
     public Booking {
         Objects.requireNonNull(id, "id");
@@ -51,6 +57,9 @@ public record Booking(
         Objects.requireNonNull(expiresAt, "expiresAt");
         Objects.requireNonNull(createdAt, "createdAt");
         Objects.requireNonNull(contact, "contact");
+        if (version < FIRST_VERSION) {
+            throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
+        }
     }
 
     /**
@@ -73,7 +82,8 @@ public record Booking(
                 now.truncatedTo(ChronoUnit.MICROS),
                 null,
                 contact,
-                null);
+                null,
+                FIRST_VERSION);
     }
 
     /**
@@ -156,7 +166,18 @@ public record Booking(
 
     private Booking with(BookingStatus next, @Nullable UUID payment, @Nullable String failure) {
         return new Booking(
-                id, customerId, providerId, hold, price, next, expiresAt, createdAt, payment, contact, failure);
+                id,
+                customerId,
+                providerId,
+                hold,
+                price,
+                next,
+                expiresAt,
+                createdAt,
+                payment,
+                contact,
+                failure,
+                version + 1);
     }
 
     /** Bu müşterinin bu tutma için açtığı rezervasyon mu: tekrarlanan istek ancak öyleyse aynı rezervasyonu alır. */

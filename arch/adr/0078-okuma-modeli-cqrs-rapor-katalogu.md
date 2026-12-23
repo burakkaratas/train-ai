@@ -254,3 +254,9 @@ Olayların taşıması gerekenler (14.5'te şema evrimiyle, varsayılanlı alanl
   <https://materialize.com/docs/license/>; RisingWave premium <https://docs.risingwave.com/get-started/premium-features>.
 * İlgili: ADR-0014 (sahiplik), ADR-0022 (servis başına şema), ADR-0057 (sağlayıcı kimliği kaynakta), ADR-0060 (kişisel
   veri), ADR-0072 (olaylar), ADR-0075 (outbox). Issue #24.
+
+**Güncelleme (step-14.5, [ADR-0082](0082-okuma-modelinin-beslenmesi.md)):** besleme `booking.events` ve
+`payment.events` ile başladı. `inventory.catalog` olayı doluluk raporuyla birlikte 14.6'ya kaydı: tüketeni o rapor,
+14.5'te tüketicisiz bir olay olurdu. `inventory.events` okunmuyor: satış booking'in `CONFIRMED`'ında görünüyor. Olay
+tablolarının anahtarı olay kimliği değil aggregate ve sürüm (`(provider_id, occurred_at, booking_id | payment_id,
+version)`): payment yeniden yayında yeni kimlik veriyordu; `message_id` yalnızca iz için sütunda.

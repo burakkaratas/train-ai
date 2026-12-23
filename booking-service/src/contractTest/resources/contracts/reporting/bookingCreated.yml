@@ -1,0 +1,37 @@
+# booking'in reporting için yayınladığı olay (ADR-0082): rezervasyon açıldı, adet ayrımı. Okuma modeli sağlayıcıyı,
+# ayrımı, tutarı ve sürümü okur; müşteri ve alıcı (kişisel veri) okunmaz, şema müşteriyi zorunlu tuttuğu için gövdede. Kimlikler BookingEventsBase'de.
+description: Rezervasyon açılınca CREATED olayı, sürüm 1
+label: reporting_booking_created
+input:
+  triggeredBy: bookingCreatedInASection()
+outputMessage:
+  sentTo: booking.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b7
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e7
+    type: CREATED
+    occurredAt: "2026-12-21T10:00:00Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b7
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    allocation:
+      eventId: 0193f0a0-0000-7000-8000-0000000000c7
+      section: FLOOR
+      holdId: 0193f0a0-0000-7000-8000-0000000000d7
+    price:
+      amount: 480.00
+      currency: TRY
+    expiresAt: "2026-12-21T10:10:00Z"
+    recipient:
+      locale: tr
+    version: 1
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/booking/BookingEvent.avsc

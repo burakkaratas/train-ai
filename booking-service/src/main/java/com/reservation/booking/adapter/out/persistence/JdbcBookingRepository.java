@@ -32,15 +32,15 @@ import org.springframework.stereotype.Repository;
  * <p><b>Neden JPA değil?</b> Yazma tek bir {@code insert ... on conflict (hold_id) do nothing}: aynı tutmanın iki
  * isteğinden biri yazar, öbürü 0 satır görür. JPA'da aynı iş kısıt ihlaliyle ({@code DataIntegrityViolationException})
  * öğrenilirdi; ihlal işlemi bozar, akış hatayla yönetilirdi. Durum geçişleri (ödeme isteği, olaylarla gelen sonuç,
- * süre aşımı; ADR-0047, ADR-0074) koşullu: {@code update ... where status = :beklenen}, yarışı ve tekrar gelen olayı
- * satır sayısıyla öğrenir; JPA'ya geçmek için neden yok.
+ * süre aşımı; ADR-0047, ADR-0074) koşullu: {@code update ... where status = :beklenen and version = :önceki}
+ * (ADR-0082), yarışı ve tekrar gelen olayı satır sayısıyla öğrenir; JPA'ya geçmek için neden yok.
  */
 @Repository
 class JdbcBookingRepository implements BookingRepository {
 
     private static final String COLUMNS = """
             id, customer_id, provider_id, kind, hold_id, event_id, section, resource_id, price_amount, price_currency,
-            status, expires_at, created_at, payment_id, contact_email, contact_locale, payment_failure""";
+            status, expires_at, created_at, payment_id, contact_email, contact_locale, payment_failure, version""";
 
     /** Tutmanın rezervasyonu: kimlik koruma tablosundan, rezervasyon kimlikle (tek partition). */
     static final String FIND_BY_HOLD = "select " + COLUMNS
@@ -76,7 +76,7 @@ class JdbcBookingRepository implements BookingRepository {
                         select booking_id, :customer, :provider, :kind, :hold, cast(:event as uuid),
                                cast(:section as varchar), cast(:resource as uuid), :amount, :currency, :status,
                                :expiresAt, :createdAt, cast(:payment as uuid), cast(:email as varchar),
-                               cast(:locale as varchar), cast(:failure as varchar)
+                               cast(:locale as varchar), cast(:failure as varchar), :version
                           from claimed""")
                         .param("id", booking.id().value())
                         .param("customer", booking.customerId())
@@ -95,6 +95,7 @@ class JdbcBookingRepository implements BookingRepository {
                         .param("email", booking.contact().email())
                         .param("locale", booking.contact().locale())
                         .param("failure", booking.paymentFailure())
+                        .param("version", booking.version())
                         .update()
                 == 1;
     }
@@ -103,13 +104,15 @@ class JdbcBookingRepository implements BookingRepository {
     public boolean update(Booking next, BookingStatus expected) {
         return jdbc.sql("""
                         update booking set status = :status, payment_id = cast(:payment as uuid),
-                               payment_failure = cast(:failure as varchar)
-                         where id = :id and status = :expected""")
+                               payment_failure = cast(:failure as varchar), version = :version
+                         where id = :id and status = :expected and version = :previous""")
                         .param("status", next.status().name())
                         .param("payment", next.paymentId())
                         .param("failure", next.paymentFailure())
                         .param("id", next.id().value())
                         .param("expected", expected.name())
+                        .param("version", next.version())
+                        .param("previous", next.version() - 1)
                         .update()
                 == 1;
     }
@@ -180,7 +183,8 @@ class JdbcBookingRepository implements BookingRepository {
                 instant(rs, "created_at"),
                 rs.getObject("payment_id", UUID.class),
                 new Contact(rs.getString("contact_email"), rs.getString("contact_locale")),
-                rs.getString("payment_failure"));
+                rs.getString("payment_failure"),
+                rs.getLong("version"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

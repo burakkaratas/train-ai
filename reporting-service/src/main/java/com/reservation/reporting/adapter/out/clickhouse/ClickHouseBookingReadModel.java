@@ -6,6 +6,7 @@ import com.reservation.reporting.domain.BookingCursor;
 import com.reservation.reporting.domain.BookingQuery;
 import com.reservation.reporting.domain.BookingRow;
 import com.reservation.reporting.domain.BookingStatus;
+import com.reservation.reporting.domain.ChangeSource;
 import com.reservation.reporting.domain.ReportScope;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -83,11 +84,17 @@ class ClickHouseBookingReadModel implements BookingReadModel {
         return new Slice(rows, asOf().orElse(null));
     }
 
-    /** Tablonun en yeni olayı, kapsamdan bağımsız (ADR-0081); boş tabloda yok. */
+    /**
+     * Tüketicinin su seviyesi (ADR-0082): booking olaylarının okuma modeline yazılmış en yenisi, kapsamdan bağımsız.
+     * Henüz olay yazılmadıysa yok. {@code ingest_watermark} kaynak başına en yeniyi tutar; {@code max} birleşmeden önce de
+     * doğru, {@code FINAL} gerekmez.
+     */
     private Optional<Instant> asOf() {
-        return jdbc.sql(
-                        "SELECT count() AS events, toUnixTimestamp64Milli(max(updated_at)) AS latest FROM booking_current")
-                .query((rs, _) -> rs.getLong("events") == 0
+        return jdbc.sql("""
+                        SELECT count() AS batches, toUnixTimestamp64Milli(max(occurred_at)) AS latest
+                        FROM ingest_watermark WHERE source = :source""")
+                .param("source", ChangeSource.BOOKING.name())
+                .query((rs, _) -> rs.getLong("batches") == 0
                         ? Optional.<Instant>empty()
                         : Optional.of(Instant.ofEpochMilli(rs.getLong("latest"))))
                 .single();

@@ -26,7 +26,10 @@ public interface PaymentRepository {
     /** İsteğin anahtarıyla açılmış ödeme (ADR-0074); yoksa boş. */
     Optional<Payment> findByRequestKey(String requestKey);
 
-    /** Ödemeyi {@code next} durumuna geçirir, ancak durumu hâlâ {@code expected} ise; değilse {@code false}. */
+    /**
+     * Ödemeyi {@code next} durumuna geçirir, ancak durumu hâlâ {@code expected} ve sürümü bir önceki
+     * ({@code next.version() - 1}, ADR-0082) ise; değilse {@code false}.
+     */
     boolean update(Payment next, PaymentStatus expected);
 
     Optional<Payment> findById(PaymentId id);

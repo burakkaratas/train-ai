@@ -129,7 +129,7 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
     /** Tekrar gelen istek: sonuçlanmışsa sonucu yeniden yayınlanır (ilk yayın kaybolmuş olabilir); sürüyorsa beklenir. */
     private void repeated(Payment payment) {
         if (payment.status() != PaymentStatus.PENDING) {
-            announce(payment, clock.instant());
+            announce(payment);
         }
     }
 
@@ -172,9 +172,13 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
         }));
     }
 
-    /** Yazması olmayan olay (tekrar gelen istek, sağlayıcıdan sonraki iade): kendi işleminde. */
-    private void announce(Payment payment, Instant occurredAt) {
-        transactions.executeWithoutResult(_ -> events.publish(payment, occurredAt));
+    /**
+     * Yazması olmayan olay (tekrar gelen istek, sağlayıcıdan sonraki iade): kendi işleminde. Anı durumun değiştiği an
+     * ({@code updatedAt}), yayın anı değil (ADR-0082): aynı durum değişikliğinin yeniden yayını aynı sürüm ve aynı anla
+     * gider, okuma modeli onu bir kez sayar.
+     */
+    private void announce(Payment payment) {
+        transactions.executeWithoutResult(_ -> events.publish(payment, payment.updatedAt()));
     }
 
     /**
@@ -187,7 +191,7 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
         if (payment.status() == PaymentStatus.REFUNDED) {
             // Tekrar gelen iade (HTTP ya da satılamadı olayı): sonuç yeniden yayınlanır; iade sağlayıcıdan sonra, olayı
             // yazılmadan durmuş olabilir.
-            announce(payment, clock.instant());
+            announce(payment);
             return payment;
         }
         Payment refunded = payment.refunded(clock.instant());
@@ -198,11 +202,11 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
         try {
             provider.refund(Objects.requireNonNull(payment.providerReference()), payment.amount());
         } catch (RuntimeException unreachable) {
-            payments.update(payment, PaymentStatus.REFUNDED);
+            payments.update(refunded.refundUndone(clock.instant()), PaymentStatus.REFUNDED);
             throw unreachable;
         }
         metrics.refunded();
-        announce(refunded, refunded.updatedAt());
+        announce(refunded);
         return refunded;
     }
 
