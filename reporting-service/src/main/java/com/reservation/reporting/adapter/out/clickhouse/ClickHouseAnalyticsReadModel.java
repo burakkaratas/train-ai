@@ -66,7 +66,7 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
                         rs.getLong("captured_total"),
                         rs.getLong("refunded_total")))
                 .list();
-        return new RevenueReport(rows, refreshedAt("revenue_daily"));
+        return new RevenueReport(rows, revenueRefreshedAt());
     }
 
     @Override
@@ -186,9 +186,9 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
         }
     }
 
-    /** Yenilemenin gördüğü su seviyesi; hedef boşsa (henüz yenilenmediyse ya da olay yoksa) yok. */
-    private @Nullable Instant refreshedAt(String target) {
-        return jdbc.sql("SELECT toUnixTimestamp64Milli(max(as_of)) AS latest FROM " + target)
+    /** Gelir yenilemesinin gördüğü su seviyesi; hedef boşsa (henüz yenilenmediyse ya da olay yoksa) yok. */
+    private @Nullable Instant revenueRefreshedAt() {
+        return jdbc.sql("SELECT toUnixTimestamp64Milli(max(as_of)) AS latest FROM revenue_daily")
                 .query((rs, _) -> {
                     long latest = rs.getLong("latest");
                     return rs.wasNull() ? null : Instant.ofEpochMilli(latest);
