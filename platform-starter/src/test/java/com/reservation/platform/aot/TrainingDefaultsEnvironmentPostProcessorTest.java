@@ -36,6 +36,8 @@ class TrainingDefaultsEnvironmentPostProcessorTest {
         postProcessor.postProcessEnvironment(environment, new SpringApplication());
 
         assertThat(environment.getProperty("spring.flyway.enabled")).isEqualTo("false");
+        assertThat(environment.getProperty("reservation.clickhouse.migrations.enabled"))
+                .isEqualTo("false");
         assertThat(environment.getProperty("spring.datasource.hikari.initialization-fail-timeout"))
                 .isEqualTo("-1");
         assertThat(environment.getProperty("spring.jpa.database")).isEqualTo("postgresql");

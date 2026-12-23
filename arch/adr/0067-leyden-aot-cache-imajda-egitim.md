@@ -172,3 +172,7 @@ sınıf yolunda olmayan bağımlılıklara dayanır; zararsız.
   her JVM'e), ADR-0066 (ZGC); step-06.11 native image ve CRaC karşılaştırması; issue #58.
 * Yeniden değerlendirme: JDK'nın ZGC için arşivlenmiş heap desteği, Leyden'ın sonraki JEP'leri (AOT kod önbelleği), Spring
   Boot'un eğitim koşusunda istek atma desteği.
+
+**Güncelleme (step-14.4):** `training` profili ClickHouse göçlerini de kapatır
+(`reservation.clickhouse.migrations.enabled=false`, ADR-0080): reporting-service'in ilk CI imaj işinde göç
+çalıştırıcısı build konteynerinde ClickHouse'a bağlanamayıp açılışı durdurdu.

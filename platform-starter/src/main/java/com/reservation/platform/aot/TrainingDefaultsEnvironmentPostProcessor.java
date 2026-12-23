@@ -11,11 +11,13 @@ import org.springframework.core.env.MapPropertySource;
  * AOT cache eğitim koşusunun ayarları (ADR-0067). İmaj alınırken Spring Boot buildpack'i uygulamayı bir kez
  * {@code training} profiliyle açar ({@code -XX:AOTCacheOutput}, {@code -Dspring.context.exit=onRefresh}): Spring context
  * yenilenene kadar yüklenen, bağlanan ve ilklenen sınıflar cache'e yazılır, JVM çıkar. Build konteynerinde PostgreSQL,
- * Redis, Keycloak ve Collector yoktur; bu kaynak açılışta onlara <b>bağlanan</b> her şeyi kapatır, sınıfların yüklenmesine
+ * ClickHouse, Redis, Keycloak ve Collector yoktur; bu kaynak açılışta onlara <b>bağlanan</b> her şeyi kapatır, sınıfların yüklenmesine
  * dokunmaz: Hibernate, Hikari, Lettuce, Quartz ve Security yine kurulur, yalnızca bağlantı açılmaz.
  *
  * <ul>
  *   <li>Flyway kapalı: göç veritabanı ister. Flyway'in sınıfları cache'e girmez; göç çalışma zamanında eskisi gibi.
+ *   <li>ClickHouse göçleri kapalı (ADR-0080): çalıştırıcı açılışta şemanın sahibiyle bağlanır. Okuyucu havuzu
+ *       ({@code reporting_ro}) zaten ilk bağlantıda açılır.
  *   <li>Hikari havuzu ilk bağlantıyı denemez ({@code initialization-fail-timeout=-1}); Hibernate sürücüden metadata
  *       okumaz ve şemayı denetlemez: veritabanı türü açıkça PostgreSQL ({@code spring.jpa.database}; lehçe ondan türer,
  *       açıkça yazılırsa Hibernate 7 uyarır), {@code ddl-auto=none}. Spring Boot {@code spring.jpa.database} verilmezse
@@ -36,6 +38,7 @@ public final class TrainingDefaultsEnvironmentPostProcessor implements Environme
 
     static final Map<String, Object> DEFAULTS = Map.ofEntries(
             Map.entry("spring.flyway.enabled", false),
+            Map.entry("reservation.clickhouse.migrations.enabled", false),
             Map.entry("spring.datasource.hikari.initialization-fail-timeout", -1),
             Map.entry("spring.jpa.database", "postgresql"),
             Map.entry("spring.jpa.hibernate.ddl-auto", "none"),

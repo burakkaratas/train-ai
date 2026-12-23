@@ -127,6 +127,8 @@ Yeni hexagonal servis `reporting-service` (port 8086), saga'nın iskeletinden: `
   ile `<= 0`: başta `~` da okunamaz), denetim kaldırıldı, sınır dışı hatası da okunamayan imleç sayılıyor.
 * Kır ve gör (step-14.4): kapsam süzgeci kalkınca, `FINAL` olmayınca, imleç uygulanmayınca, müşteri girebilince,
   kapsamsız port metodu eklenince, uygulama katmanı JDBC'ye bağlanınca ilgili test düştü (6/6).
+* İmaj: ilk CI'da eğitim koşusu (ADR-0067, ClickHouse'suz) göçte düştü; `training` profili ClickHouse göçlerini de
+  kapatır (`TrainingDefaultsEnvironmentPostProcessorTest`), yerelde aynı koşu önce 1, sonra 0 ile çıktı.
 
 ## Seçeneklerin Artı ve Eksileri
 

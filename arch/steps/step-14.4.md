@@ -96,6 +96,16 @@ vardı. `JdbcClient` her zaman `PreparedStatement` kullanır; OpenTelemetry JDBC
 temizlemez (değerler zaten `?` ile bağlı varsayılır), `Statement`'ınkini temizler. Raporların sorgularında değerler
 hep parametre; test `Statement` ile (`JdbcTemplate.queryForObject`) temizlemenin ClickHouse'ta da çalıştığını sınar.
 
+### Eğitim koşusunda ClickHouse yok
+
+CI'ın imaj işi (`image (reporting-service)`) düştü: buildpack AOT cache için uygulamayı `training` profiliyle bir kez
+açar (ADR-0067), build konteynerinde ClickHouse yok, göç çalıştırıcısı açılışta şemanın sahibiyle bağlanıp
+`PLT-SYS-0007` ile açılışı durdurdu. `TrainingDefaultsEnvironmentPostProcessor` artık
+`reservation.clickhouse.migrations.enabled=false` yazar (anahtar 14.3'ten beri var); okuyucu havuzu zaten ilk
+bağlantıda açılır, ona dokunulmadı. Yerelde aynı koşu (`java -Dspring.profiles.active=training
+-Dspring.context.exit=onRefresh -jar ...`, ClickHouse'suz adres): düzeltmeden önce `PLT-SYS-0007` ve çıkış kodu 1,
+sonra 0.
+
 ## Kendin dene
 
 ```bash
