@@ -34,12 +34,12 @@ class ReconciliationMetrics {
     static final AttributeKey<String> SOURCE = IngestMetrics.SOURCE;
     static final AttributeKey<String> OUTCOME = AttributeKey.stringKey("reconciliation.outcome");
 
-    private final LongCounter reconciliations;
-    private final Map<ChangeSource, AtomicLong> mismatches = new EnumMap<>(ChangeSource.class);
+    private final LongCounter outcomes;
+    private final Map<ChangeSource, AtomicLong> mismatchesBySource = new EnumMap<>(ChangeSource.class);
 
     ReconciliationMetrics(OpenTelemetry openTelemetry) {
         Meter meter = openTelemetry.getMeter(ReconciliationMetrics.class.getPackageName());
-        this.reconciliations = meter.counterBuilder(RECONCILIATIONS)
+        this.outcomes = meter.counterBuilder(RECONCILIATIONS)
                 .setDescription("Okuma modelinin günlük mutabakatları: uyuşan, uyuşmayan, sahibe ulaşılamayan")
                 .setUnit("{reconciliation}")
                 .build();
@@ -48,15 +48,15 @@ class ReconciliationMetrics {
                 .setDescription("Son mutabakatta uyuşmayan durum ve para birimi grupları")
                 .setUnit("{group}")
                 .buildWithCallback(measurement -> {
-                    synchronized (mismatches) {
-                        mismatches.forEach((source, count) -> measurement.record(count.get(), source(source)));
+                    synchronized (mismatchesBySource) {
+                        mismatchesBySource.forEach((source, count) -> measurement.record(count.get(), source(source)));
                     }
                 });
     }
 
     void reconciled(Reconciliation result) {
-        synchronized (mismatches) {
-            mismatches
+        synchronized (mismatchesBySource) {
+            mismatchesBySource
                     .computeIfAbsent(result.source(), _ -> new AtomicLong())
                     .set(result.differences().size());
         }
@@ -68,7 +68,7 @@ class ReconciliationMetrics {
     }
 
     private void count(ChangeSource source, String outcome) {
-        reconciliations.add(1, source(source).toBuilder().put(OUTCOME, outcome).build());
+        outcomes.add(1, source(source).toBuilder().put(OUTCOME, outcome).build());
     }
 
     private static Attributes source(ChangeSource source) {

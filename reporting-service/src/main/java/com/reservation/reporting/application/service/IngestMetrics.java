@@ -27,12 +27,12 @@ class IngestMetrics {
     static final AttributeKey<String> SOURCE = AttributeKey.stringKey("reporting.source");
     static final List<Double> BUCKETS = List.of(0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0, 300.0, 600.0);
 
-    private final DoubleHistogram delay;
+    private final DoubleHistogram delays;
     private final Clock clock;
     private final Map<ChangeSource, Attributes> attributes = new EnumMap<>(ChangeSource.class);
 
     IngestMetrics(OpenTelemetry openTelemetry, Clock clock) {
-        this.delay = openTelemetry
+        this.delays = openTelemetry
                 .getMeter(IngestMetrics.class.getPackageName())
                 .histogramBuilder(DELAY)
                 .setDescription("Olayın anından okuma modeline yazılmasına kadar geçen süre")
@@ -51,7 +51,7 @@ class IngestMetrics {
         Attributes of = attributes.get(source);
         for (Instant moment : occurredAt) {
             Duration elapsed = Duration.between(moment, now);
-            delay.record(elapsed.isNegative() ? 0 : elapsed.toNanos() / 1e9, of);
+            delays.record(elapsed.isNegative() ? 0 : elapsed.toNanos() / 1e9, of);
         }
     }
 }

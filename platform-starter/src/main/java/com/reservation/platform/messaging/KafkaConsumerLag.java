@@ -39,12 +39,12 @@ public final class KafkaConsumerLag implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(KafkaConsumerLag.class);
 
     private final Admin admin;
-    private final String group;
+    private final String consumerGroup;
     private final ObservableLongGauge gauge;
 
     private KafkaConsumerLag(Admin admin, String group, OpenTelemetry openTelemetry) {
         this.admin = admin;
-        this.group = group;
+        this.consumerGroup = group;
         this.gauge = openTelemetry
                 .getMeter(KafkaConsumerLag.class.getPackageName())
                 .gaugeBuilder(LAG)
@@ -52,7 +52,8 @@ public final class KafkaConsumerLag implements AutoCloseable {
                 .setDescription("Tüketici grubunun geriliği: konunun okunmamış mesajları")
                 .setUnit("{message}")
                 .buildWithCallback(measurement -> lagByTopic()
-                        .forEach((topic, lag) -> measurement.record(lag, Attributes.of(GROUP, group, TOPIC, topic))));
+                        .forEach((topic, lag) ->
+                                measurement.record(lag, Attributes.of(GROUP, consumerGroup, TOPIC, topic))));
     }
 
     /** Ölçeri bağlar; {@link #close()} ölçeri kaldırır ve yönetim istemcisini kapatır. */
@@ -63,7 +64,7 @@ public final class KafkaConsumerLag implements AutoCloseable {
     /** Konu başına gerilik, ada göre sıralı; Kafka'ya ulaşılamazsa boş. */
     Map<String, Long> lagByTopic() {
         try {
-            Map<TopicPartition, OffsetAndMetadata> committed = admin.listConsumerGroupOffsets(group)
+            Map<TopicPartition, OffsetAndMetadata> committed = admin.listConsumerGroupOffsets(consumerGroup)
                     .partitionsToOffsetAndMetadata()
                     .get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
             Map<TopicPartition, OffsetSpec> latest = new LinkedHashMap<>();
@@ -92,7 +93,7 @@ public final class KafkaConsumerLag implements AutoCloseable {
         } catch (ExecutionException | TimeoutException unreachable) {
             LOG.atDebug()
                     .setCause(unreachable)
-                    .addKeyValue("messaging.consumer.group.name", group)
+                    .addKeyValue("messaging.consumer.group.name", consumerGroup)
                     .log("Consumer lag could not be read");
             return Map.of();
         }
