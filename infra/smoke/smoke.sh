@@ -211,6 +211,8 @@ if [[ -n "$BACKOFFICE_URL" ]]; then
   JAR="$(mktemp)"
   status="$(curl -sS -o /dev/null -D "$HEADERS" -w '%{http_code}' -c "$JAR" "$BACKOFFICE_URL/")"
   login="$(sed -n 's/^[Ll]ocation: *//p' "$HEADERS" | tr -d '\r')"
+  # Spring'in yönlendirmesi göreli olabilir (/backoffice/oauth2/...): adresin köküyle tamamlanır.
+  [[ "$login" == /* ]] && login="$(sed -E 's#^(https?://[^/]+).*#\1#' <<< "$BACKOFFICE_URL")$login"
   [[ "$status" == "302" && "$login" == *"/backoffice/oauth2/authorization/reservation-user" ]] \
     || fail "GET $BACKOFFICE_URL/: durum $status, yönlendirme '$login' (giriş yolu bekleniyordu)"
   status="$(curl -sS -o /dev/null -D "$HEADERS" -w '%{http_code}' -b "$JAR" -c "$JAR" "$login")"
