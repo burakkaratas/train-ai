@@ -63,13 +63,13 @@ final class AuditInterceptor implements MethodInterceptor {
 
     private final TransactionAttributeSource transactionAttributes = new AnnotationTransactionAttributeSource();
     private final Supplier<PlatformTransactionManager> transactions;
-    private final Supplier<AuditLog> log;
+    private final Supplier<AuditLog> auditLog;
     private final Supplier<JsonMapper> json;
 
     AuditInterceptor(
-            Supplier<PlatformTransactionManager> transactions, Supplier<AuditLog> log, Supplier<JsonMapper> json) {
+            Supplier<PlatformTransactionManager> transactions, Supplier<AuditLog> auditLog, Supplier<JsonMapper> json) {
         this.transactions = transactions;
-        this.log = log;
+        this.auditLog = auditLog;
         this.json = json;
     }
 
@@ -99,7 +99,7 @@ final class AuditInterceptor implements MethodInterceptor {
         Object result;
         try {
             result = invocation.proceed();
-            log.get().add(call.success(json.get()));
+            auditLog.get().add(call.success(json.get()));
         } catch (Throwable failure) {
             if (rollsBack(definition, failure)) {
                 manager.rollback(status);
@@ -136,7 +136,7 @@ final class AuditInterceptor implements MethodInterceptor {
         var isolated = new TransactionTemplate(transactions.get());
         isolated.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         try {
-            isolated.executeWithoutResult(_ -> log.get().add(call.failure(code)));
+            isolated.executeWithoutResult(_ -> auditLog.get().add(call.failure(code)));
         } catch (RuntimeException unwritten) {
             LOG.error(
                     "Audit record of the rejected {} could not be written ({})",
