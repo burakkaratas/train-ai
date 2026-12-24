@@ -148,6 +148,9 @@ açık, `grafana_ro` da her sağlayıcıyı görür.
   * `INSERT` ve `DROP` `ACCESS_DENIED` ile düşer.
   * `system.users` okunamaz.
   * `SETTINGS max_rows_to_read = 0` `READONLY` ile düşer.
+* Kötü: Trivy (KSV-0109) veri kaynakları ConfigMap'indeki `password` anahtarını sır sanıyor. Anahtarın adı Grafana'nın
+  şemasında sabit, değeri yalnızca `${GRAFANA_RO_CLICKHOUSE_PASSWORD}` başvurusu. `infra/trivy/trivyignore.yaml`'da gerekçeli
+  ve süreli istisna var (2027-06-30); istisnasız tarama 1 ile düşüyor, istisnalı 0.
 * Kötü: Eklenti açılışta internetten iner. Ağsız bir ortamda kurulmaz ve Trivy'nin imaj taramasına girmez. Prod'da
   eklentiyi imaja koymak gerekir (AWS notu).
 * Kötü: `grafana_ro` politikasız bir tabloda hiç satır görmez ve **hata almaz** (ADR-0084'ün

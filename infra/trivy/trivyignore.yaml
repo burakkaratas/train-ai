@@ -26,4 +26,10 @@ misconfigurations:
     paths: ["**/reservation-infra/templates/postgres.yaml", "**/reservation-infra/templates/redis.yaml"]
     statement: "ConfigMap'teki hazırlık betikleri (infra/postgres/init, infra/redis/start.sh) parola değişkenlerinin ADLARINI içerir, değerlerini değil; değerler Secret'tan ortam değişkeni olarak gelir. Betikler compose ve testlerle ortak."
     expired_at: 2027-06-30
+  # ADR-0090: Grafana'nın ClickHouse veri kaynağı. Provisioning şeması parolanın anahtarını secureJsonData.password olarak
+  # sabitler; değer ortam değişkenine başvuru (${GRAFANA_RO_CLICKHOUSE_PASSWORD}), parola clickhouse-secrets'tan gelir.
+  - id: KSV-0109
+    paths: ["**/reservation-infra/templates/otel.yaml"]
+    statement: "lgtm-grafana-datasources ConfigMap'indeki 'password' anahtarı Grafana provisioning'in zorunlu adı; değeri ${GRAFANA_RO_CLICKHOUSE_PASSWORD} başvurusu, parolanın kendisi değil. Değer Secret'tan (clickhouse-secrets) ortam değişkeni olarak gelir; dosya compose ile ortak."
+    expired_at: 2027-06-30
 secrets: []
