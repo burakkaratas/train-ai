@@ -368,8 +368,12 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
     || fail "reservation_reporting_ingest_delay_seconds_count{reporting_source=\"booking\"} Prometheus'ta yok"
   [[ -n "$(promq "$lag")" ]] \
     || fail "reservation_kafka_consumer_lag{messaging_consumer_group_name=\"reporting\"} Prometheus'ta yok"
-  [[ "$(promq 'max(reservation_reporting_reconciliation_mismatches)')" == 0 ]] \
-    || fail "reservation_reporting_reconciliation_mismatches sıfır değil"
+  # Gösterge son karşılaştırmanın sonucu; yukarıdaki döngünün ilk denemeleri (yoldaki olay) 1 yazmış olabilir ve
+  # metrik 15 s'de bir gider: son, uyuşan karşılaştırmanın sıfırı gelene kadar beklenir.
+  mismatches='max(reservation_reporting_reconciliation_mismatches)'
+  for _ in $(seq 1 20); do [[ "$(promq "$mismatches")" == 0 ]] && break; sleep 2; done
+  [[ "$(promq "$mismatches")" == 0 ]] \
+    || fail "reservation_reporting_reconciliation_mismatches sıfır değil: $(promq "$mismatches")"
   echo "  okuma modelinin gecikmesi ve geriliği ölçülüyor, mutabakatta uyuşmazlık yok"
   # Servis haritası (ADR-0063): Tempo'nun metrics-generator'ı ödemenin izinden gateway -> booking kenarını üretti mi. Üretim
   # izin Tempo'ya varmasından sonra, seri Prometheus'a remote write ile: en çok 60 saniye beklenir.
