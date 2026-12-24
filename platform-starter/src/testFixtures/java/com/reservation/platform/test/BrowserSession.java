@@ -42,7 +42,10 @@ public final class BrowserSession {
     public static final String REGISTERED_REDIRECT =
             REGISTERED_BACKOFFICE + "/login/oauth2/code/" + ReservationLogin.REGISTRATION_ID;
 
-    private static final Pattern LOGIN_FORM = Pattern.compile("action=\"([^\"]*login-actions/authenticate[^\"]*)\"");
+    /** Formun hedefi; giriş formu olduğu yoldan anlaşılır (tek tırnaksız grup: geri izleme yok, Sonar S8786). */
+    private static final Pattern FORM_ACTION = Pattern.compile("action=\"([^\"]*)\"");
+
+    private static final String LOGIN_ACTION = "login-actions/authenticate";
 
     private static final String PASSWORD = "test";
 
@@ -72,11 +75,15 @@ public final class BrowserSession {
         String authorize = location(get(ReservationLogin.LOGIN_PAGE));
         HttpResponse<String> page =
                 send(HttpRequest.newBuilder(URI.create(authorize)).GET());
-        var form = LOGIN_FORM.matcher(page.body());
-        if (!form.find()) {
-            throw new IllegalStateException("Keycloak'ın giriş formu yok: " + page.statusCode() + " " + authorize);
-        }
-        String action = form.group(1).replace("&amp;", "&");
+        String action = FORM_ACTION
+                .matcher(page.body())
+                .results()
+                .map(form -> form.group(1))
+                .filter(target -> target.contains(LOGIN_ACTION))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "Keycloak'ın giriş formu yok: " + page.statusCode() + " " + authorize))
+                .replace("&amp;", "&");
         String callback = location(send(HttpRequest.newBuilder(URI.create(action))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(
