@@ -1,5 +1,6 @@
 package com.reservation.reporting.adapter.in.web;
 
+import com.reservation.platform.audit.NotAudited;
 import com.reservation.reporting.application.port.in.Reconciliations;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -32,6 +33,7 @@ class ReconciliationController {
 
     @PostMapping(version = "1")
     @PreAuthorize("hasRole('ADMIN')")
+    @NotAudited("yalnızca okur ve karşılaştırır, hiçbir şey yazmaz; sonucu metrik ve log (ADR-0087)")
     @Operation(
             operationId = "reconcileDay",
             summary = "Bir günün okuma modelini sahipleriyle karşılaştırır (yönetici)",

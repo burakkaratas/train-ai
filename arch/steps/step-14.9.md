@@ -3,7 +3,7 @@
 **Konu:** okuma modeli ne kadar geride ve sahipleriyle tutarlı mı: olay başına yazma gecikmesi, tüketici grubunun
 Kafka geriliği, her gün booking ve payment'ın kendi saydığıyla karşılaştırma. Uyuşmazlık metrik, WARN ve alarm.
 **ADR:** [ADR-0087](../adr/0087-okuma-modeli-tazelik-ve-mutabakat.md). **Issue:** #32. **Önceki:**
-[step-14.13](step-14.13.md). **Sonraki:** step-14.10.
+[step-14.13](step-14.13.md). **Sonraki:** [step-14.10](step-14.10.md).
 
 ## Bu adımda ne yaptık?
 

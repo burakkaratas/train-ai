@@ -21,6 +21,7 @@ import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotId;
 import com.reservation.inventory.domain.SlotStatus;
 import com.reservation.inventory.domain.TimeRange;
+import com.reservation.platform.audit.AuditTrail;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
@@ -98,6 +99,8 @@ class EventService implements EventCommands, EventQueries {
                 command.prices(),
                 now);
         events.add(event);
+        AuditTrail.target(event.id().value());
+        AuditTrail.changed(null, EventAudit.of(event));
         return event;
     }
 
@@ -233,11 +236,17 @@ class EventService implements EventCommands, EventQueries {
      *       aynı anda gelen istekleri sıraya koyar; sürüm, dakikalar önce okunmuş eski bir hâle dayanan isteği yakalar.
      *   <li><b>Domain:</b> görebildiği ama yönetemediği etkinlikte 403, durum uygun değilse 409.
      * </ul>
+     *
+     * <p>Denetim kaydı (ADR-0088): hedef ilk iş olarak söylenir, reddedilen denemede de görünür; önce ve sonra yazımdan
+     * sonra. Komutun yazımdan sonraki adımı (kaynağı kaplamak) reddederse kayıtta önce/sonra olmaz: hiçbiri kalmadı.
      */
     private Event update(EventId id, ExpectedVersion expected, Requester requester, UnaryOperator<Event> change) {
+        AuditTrail.target(id.value());
         Event current = visible(events.findForUpdate(id), id, requester);
         expected.check(current.version());
-        return events.update(change.apply(current));
+        Event changed = events.update(change.apply(current));
+        AuditTrail.changed(EventAudit.of(current), EventAudit.of(changed));
+        return changed;
     }
 
     static Event visible(Optional<Event> found, EventId id, Requester requester) {

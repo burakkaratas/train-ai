@@ -10,6 +10,7 @@ import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.TimeRange;
+import com.reservation.platform.audit.AuditTrail;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.ValidationException;
@@ -49,6 +50,8 @@ class ResourceService implements ResourceCommands, ResourceQueries {
                 command.turnover(),
                 command.rental());
         resources.add(resource);
+        AuditTrail.target(resource.id().value());
+        AuditTrail.changed(null, ResourceAudit.of(resource));
         catalog.resourceDefined(resource, clock.instant());
         return resource;
     }

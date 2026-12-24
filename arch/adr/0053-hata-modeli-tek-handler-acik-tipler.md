@@ -313,3 +313,8 @@ Ayrıntılar step-05.12'nin belgesinde (`arch/steps/step-05.12.md`).
   yeniden deneme ve devre kesiciyi koydu: `ResilientExchangeAdapter` `TranslatingExchangeAdapter`'ı sarar, yalnızca
   `ApiCallException`'a bakar (`PLT-API-0001` ve 503 denenir; 4xx, `PLT-API-0003` denenmez). Yeni kod `PLT-API-0004` (devre
   açık, 503, `Retry-After`); hata tablosundaki "503 step-07'de" notu kapandı.
+* **Güncelleme (2026-12-24, [ADR-0088](0088-denetim-kaydi.md)):** denetim kaydı bırakan use case'te transaction'ı denetim
+  katmanı açar (`AuditInterceptor`, eşzamanlılık çevirisi ile transaction katmanı arasında); commit ve commit'te çıkan
+  sürüm hatası orada. Çeviri (`PLT-BUS-0003`, 409) o katmanda da yapılır: `@Transactional` olmayan yönetici use case'ini
+  (`ErrorMessageAdministration`) eşzamanlılık çevirisi sarmaz. `CONCURRENCY_ERRORS_ARE_TRANSLATED_AT_THE_TRANSACTION`
+  bunu zaten izin verir (`MethodInterceptor`).

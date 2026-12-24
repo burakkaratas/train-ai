@@ -3,7 +3,10 @@ package com.reservation.platform.test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.platform.error.catalog.CachingErrorMessageStore;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,18 +66,21 @@ public abstract class AbstractErrorMessageOverrideIT {
 
     /**
      * Platformun migration'ı servisinkilerden ayrı geçmişte: başlangıç satırı (0), hata mesajı tablosu (1),
-     * tekrarlanabilir istek tablosu (2, ADR-0047), Quartz'ın tabloları (3, ADR-0044) ve outbox tablosu (4, ADR-0075).
+     * tekrarlanabilir istek tablosu (2, ADR-0047), Quartz'ın tabloları (3, ADR-0044), outbox tablosu (4, ADR-0075) ve
+     * denetim kaydı (5, ADR-0088).
      */
     @Test
     void platformMigrationsHaveTheirOwnHistory() {
         assertThat(jdbc.queryForList(
                         "select version from platform_schema_history where success order by installed_rank",
                         String.class))
-                .containsExactly("0", "1", "2", "3", "4");
+                .containsExactly("0", "1", "2", "3", "4", "5");
     }
 
+    /** Değişiklik ve silme denetim kaydı bırakır (ADR-0088): önce ve sonra, mesajın kendisi. */
     @Test
     void adminChangesAMessageWithoutRedeploying() {
+        long since = lastAuditRecord();
         assertUnauthenticatedDetail("tr", FILE_MESSAGE_TR);
 
         put(AUTHENTICATION_REQUIRED, "tr", "Önce giriş yapın; token''ınız yok.")
@@ -104,6 +110,10 @@ public abstract class AbstractErrorMessageOverrideIT {
                 .expectStatus()
                 .isNoContent();
         assertUnauthenticatedDetail("tr", FILE_MESSAGE_TR);
+        assertThat(auditRecordsSince(since))
+                .containsExactly(
+                        "error-message.put|success|PLT-SEC-0001/tr|-|-|Önce giriş yapın; token''ınız yok.",
+                        "error-message.delete|success|PLT-SEC-0001/tr|-|Önce giriş yapın; token''ınız yok.|-");
     }
 
     /**
@@ -135,6 +145,7 @@ public abstract class AbstractErrorMessageOverrideIT {
 
     @Test
     void onlyAdminsChangeMessages() {
+        long since = lastAuditRecord();
         client.put()
                 .uri(API + "/{code}/{locale}", AUTHENTICATION_REQUIRED, "tr")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -145,10 +156,13 @@ public abstract class AbstractErrorMessageOverrideIT {
                 .isForbidden();
         assertThat(jdbc.queryForObject("select count(*) from error_message", Integer.class))
                 .isZero();
+        // Rolü olmayanın denemesi kapıda kalır: güvenlik logunda, denetimde değil.
+        assertThat(auditRecordsSince(since)).isEmpty();
     }
 
     @Test
     void invalidChangesAreRejected() {
+        long since = lastAuditRecord();
         put(AUTHENTICATION_REQUIRED, "tr", "Kapanmayan {0")
                 .expectStatus()
                 .isBadRequest()
@@ -163,6 +177,11 @@ public abstract class AbstractErrorMessageOverrideIT {
                 .isEqualTo("PLT-BUS-0001");
         assertThat(jdbc.queryForObject("select count(*) from error_message", Integer.class))
                 .isZero();
+        // Reddedilen deneme kalır: kimin, neyi, neden.
+        assertThat(auditRecordsSince(since))
+                .containsExactly(
+                        "error-message.put|failure|PLT-SEC-0001/tr|PLT-VAL-0009|-|-",
+                        "error-message.put|failure|XYZ-BUS-0001/tr|PLT-BUS-0001|-|-");
     }
 
     private RestTestClient.ResponseSpec put(String code, String locale, String message) {
@@ -172,6 +191,18 @@ public abstract class AbstractErrorMessageOverrideIT {
                 .body(Map.of("message", message))
                 .headers(headers -> headers.setBearerAuth(ada))
                 .exchange();
+    }
+
+    private long lastAuditRecord() {
+        return Objects.requireNonNull(jdbc.queryForObject("select coalesce(max(id), 0) from audit_event", Long.class));
+    }
+
+    /** Denetim satırları: eylem, sonuç, hedef, hata kodu, önceki ve sonraki mesaj ({@code -} boş). */
+    private List<@Nullable String> auditRecordsSince(long since) {
+        return jdbc.queryForList("""
+                        select action || '|' || outcome || '|' || target_id || '|' || coalesce(error_code, '-') || '|'
+                               || coalesce(before_state ->> 'message', '-') || '|' || coalesce(after_state ->> 'message', '-')
+                        from audit_event where id > ? and actor_name = 'ada' order by id""", String.class, since);
     }
 
     /** Önbelleğin isabet ("hit") ya da kaçırma ("miss") sayısı ({@code recordStats}, ADR-0027). */

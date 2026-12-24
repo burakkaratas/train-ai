@@ -87,6 +87,24 @@ public final class ReservationArchitectureRules {
             "org.springframework.security.core.AuthenticationException",
             "java.lang.Exception");
 
+    private static final String AUDITED = "com.reservation.platform.audit.Audited";
+    private static final String NOT_AUDITED = "com.reservation.platform.audit.NotAudited";
+    private static final String PRE_AUTHORIZE = "org.springframework.security.access.prepost.PreAuthorize";
+
+    /** Değiştiren HTTP yöntemleri: {@code GET} dışındaki eşlemeler. */
+    private static final DescribedPredicate<JavaMethod> MUTATING_MAPPING = DescribedPredicate.describe(
+            "are mapped to POST, PUT, PATCH or DELETE",
+            method -> Stream.of("Post", "Put", "Patch", "Delete")
+                    .anyMatch(verb -> method.isAnnotatedWith("org.springframework.web.bind.annotation." + verb + "Mapping")));
+
+    /** {@code @PreAuthorize}'ında sağlayıcı ya da yönetici rolü geçen metotlar. */
+    private static final DescribedPredicate<JavaMethod> AUTHORIZED_FOR_PROVIDER_OR_ADMIN = DescribedPredicate.describe(
+            "are authorized for PROVIDER or ADMIN",
+            method -> method.tryGetAnnotationOfType(PRE_AUTHORIZE)
+                    .map(annotation -> String.valueOf(annotation.get("value").orElse("")))
+                    .filter(expression -> expression.contains("'PROVIDER'") || expression.contains("'ADMIN'"))
+                    .isPresent());
+
     private ReservationArchitectureRules() {}
 
     /** Hexagonal katmanlar. Henüz kodu olmayan katmanlar (ör. domain) boş olabilir. */
@@ -302,6 +320,25 @@ public final class ReservationArchitectureRules {
             .should(declareOperationIdAndSummary())
             .allowEmptyShould(true)
             .because("API belgesi sözleşmedir: işlem adı Java metodunun adına bağlı kalmamalı (ADR-0015)");
+
+    /**
+     * Sağlayıcının ve yöneticinin değiştirici uç noktası denetim kaydı bırakır (ADR-0088): {@code POST}, {@code PUT},
+     * {@code PATCH} ya da {@code DELETE} eşlemesi, {@code @PreAuthorize}'ında {@code PROVIDER} ya da {@code ADMIN}
+     * geçiyorsa ya kendisi {@code @Audited}, ya {@code @Audited} bir metodu (giriş portu, use case) çağırıyor, ya da
+     * {@code @NotAudited("gerekçe")} ile neden kayıt bırakmadığını söylüyor. Yeni bir sağlayıcı komutu kaydı unutursa
+     * build kırılır. Müşteri ve servis uç noktaları kural dışı: müşterinin işlemi kendi kaydında (rezervasyon, ödeme),
+     * servisin çağrısı makinenin.
+     */
+    @ArchTest
+    public static final ArchRule MUTATING_ENDPOINTS_ARE_AUDITED = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith("org.springframework.web.bind.annotation.RestController")
+            .and(MUTATING_MAPPING)
+            .and(AUTHORIZED_FOR_PROVIDER_OR_ADMIN)
+            .should(beAuditedOrSayWhyNot())
+            .allowEmptyShould(true)
+            .because("sağlayıcının ve yöneticinin değişikliği kim, ne, neye sorusuna yıllar sonra da cevap vermeli (ADR-0088)");
 
     /**
      * Her sınıf @NullMarked bir pakette (veya kendisi @NullMarked) olmalı. NullAway sadece @NullMarked kodu denetler
@@ -636,6 +673,26 @@ public final class ReservationArchitectureRules {
                         .filter(access -> access.getTarget().getParameterTypes().isEmpty())
                         .forEach(access -> events.add(SimpleConditionEvent.violated(
                                 access, access.getDescription() + ": Locale.ROOT ile çağırın")));
+            }
+        };
+    }
+
+    private static ArchCondition<JavaMethod> beAuditedOrSayWhyNot() {
+        return new ArchCondition<>("be @Audited, call an @Audited method or be @NotAudited") {
+            @Override
+            public void check(JavaMethod method, ConditionEvents events) {
+                boolean audited = method.isAnnotatedWith(AUDITED)
+                        || method.isAnnotatedWith(NOT_AUDITED)
+                        || method.getMethodCallsFromSelf().stream()
+                                .map(call -> call.getTarget().resolveMember())
+                                .flatMap(Optional::stream)
+                                .anyMatch(called -> called.isAnnotatedWith(AUDITED));
+                if (!audited) {
+                    events.add(SimpleConditionEvent.violated(
+                            method,
+                            method.getFullName() + " değiştiriyor ama @Audited bir use case çağırmıyor"
+                                    + " (kayıt bırakmıyorsa @NotAudited(\"gerekçe\"))"));
+                }
             }
         };
     }

@@ -29,6 +29,9 @@ class ArchitectureTest {
     static final ArchRule ENDPOINTS_ARE_DOCUMENTED = ReservationArchitectureRules.ENDPOINTS_ARE_DOCUMENTED;
 
     @ArchTest
+    static final ArchRule MUTATING_ENDPOINTS_ARE_AUDITED = ReservationArchitectureRules.MUTATING_ENDPOINTS_ARE_AUDITED;
+
+    @ArchTest
     static final ArchRule CODE_IS_NULL_MARKED = ReservationArchitectureRules.CODE_IS_NULL_MARKED;
 
     @ArchTest

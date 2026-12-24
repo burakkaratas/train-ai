@@ -223,3 +223,7 @@ en az 1 bağlantı (testFixtures context customizer).
   * [PostgreSQL 18: INSERT ... ON CONFLICT](https://www.postgresql.org/docs/18/sql-insert.html)
   * [Spring Framework: JdbcClient](https://docs.spring.io/spring-framework/reference/data-access/jdbc/core.html)
   * [HikariCP: connectionTimeout (varsayılan 30 saniye)](https://github.com/brettwooldridge/HikariCP)
+* **Güncelleme (2026-12-24, [ADR-0088](0088-denetim-kaydi.md)):** yönetici API'sinin değiştiren iki işlemi
+  (`ErrorMessageAdministration.put` ve `delete`) denetim kaydı bırakır: eylem `error-message.put|delete`, hedef
+  `<kod>/<dil>`, önce ve sonra mesajın kendisi; reddedilen deneme (`PLT-VAL-0008...0010`, `PLT-BUS-0001`) `failure`.
+  Sınıf `final` değil (denetim katmanı CGLIB ile sarar). Platform göçlerinin geçmişi 0...5 (`V5__create_audit_event`).

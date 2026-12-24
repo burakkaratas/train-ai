@@ -4,6 +4,7 @@ import com.reservation.inventory.domain.RentalTerms;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.Section;
+import com.reservation.platform.audit.Audited;
 import java.time.Duration;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -12,6 +13,7 @@ import org.jspecify.annotations.Nullable;
 public interface ResourceCommands {
 
     /** Kaynağın sahibi, isteği yapan kullanıcı olur. */
+    @Audited(action = "resource.define", target = "resource")
     Resource define(DefineResourceCommand command, Requester requester);
 
     /**
