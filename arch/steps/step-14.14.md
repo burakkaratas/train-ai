@@ -128,5 +128,6 @@ Her deney bir şeyi bozdu, betiği ya da simülasyonu koştu, geri aldı. Yerel 
 
 Taban: değişikliksiz `freshness.sh` geçti: okuma modeli p95 3,8 s ve 3,9 s, ekran 29,5 s ve 29,8 s; `trap` düzeltmesinden
 sonra 4,2 s ve 29,1 s, çıkış 0.
-`ReportCacheSimulation` geçti (3351 istek, 0 hata, isabet p95 16 ms, ıskalama p95 40 ms). `actionlint` temiz. Sonuç
+`ReportCacheSimulation` geçti (3351 istek, 0 hata, isabet p95 16 ms, ıskalama p95 40 ms). `actionlint` temiz. Gecelik iş
+CI'da elle tetiklendi ve geçti: okuma modeli p95 0,9 s, ekran 24,0 s; Gatling 0 hata, isabet p95 14 ms, ıskalama 59 ms. Sonuç
 6 kırdı, 1 bulgu (3).

@@ -135,6 +135,10 @@ grup eşiği beklemeleri saymıyor (aşağıda). Betik süreyi doğrudan ölçer
   * Rezervasyon başına sorgucu (20 × saniyede 4) okuyucunun kotasını tüketti, sistemi yavaşlattı: okuma modeli 17–43 s,
     ekrandan yavaş.
   * Önceki koşudan kalan sorgucular bir ölçümü 16,6 s'ye çıkardı. `trap` ile düzeldi.
+* Gecelik iş CI'da elle tetiklendi (`workflow_dispatch`, 003a683): bütün işler yeşil.
+  * `freshness.sh`: okuma modeli p95 0,9 s, ekran p95 24,0 s (20 rezervasyon). p50 ile en kötü aynı: hızlı runner'da
+    onaylar tek partide geldi, rezervasyonlar aynı sorguda göründü.
+  * `ReportCacheSimulation`: 3351 istek, 0 hata; isabet p95 14 ms, ıskalama p95 59 ms.
 * `actionlint` 1.7.12 `load-test.yml` için temiz.
 * Kır ve gör: 7 deneyin 6'sı kırdı, Kafka'nın duraklatılması geçti (ölçü onaydan başlıyor, beklenen)
   ([step-14.14](../steps/step-14.14.md)). Bir deney betiğin çıkış kodunu düzeltti: `trap`'teki işsiz `kill` 2 dönüp kodu
