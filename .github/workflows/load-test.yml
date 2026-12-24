@@ -6,6 +6,11 @@
 # Neden her PR'da değil: koşu birkaç dakika sürer ve paylaşılan runner'da süre ölçümü gürültülüdür. Doğruluğu (tek
 # kazanan) PR'da SlotHoldApiIT ve SlotHoldFallbackIT 20 HTTP isteğiyle zaten sınıyor; burada aynı kural 500 istekle ve
 # gecikme eşikleriyle. Gecelik koşu, gün içinde giren gerilemeyi ertesi sabah gösterir.
+#
+# Okuma modeli (ADR-0091): servislerin imajlarıyla açılmış sistemde uçtan uca tazelik (infra/smoke/freshness.sh:
+# rezervasyon onaylandıktan sonra raporda kaç saniyede görünüyor) ve gateway üzerinden rapor yük testi
+# (ReportCacheSimulation, ADR-0085). İmajlar bu iş akışında üretilir: CI'ın imaj artifact'leri bir gün yaşar, gece
+# başka bir commit'te koşulabilir.
 name: load-test
 
 on:
@@ -99,5 +104,106 @@ jobs:
           path: |
             infra/load-tests/build/reports/gatling/
             ${{ runner.temp }}/inventory-service.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  image:
+    name: image (${{ matrix.service }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # Rezervasyon akışının ve raporun servisleri; bildirim ve backoffice ölçülen yolda değil.
+        service: [api-gateway, inventory-service, booking-service, payment-service, saga-service, reporting-service]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+
+      - name: İmaj
+        working-directory: ${{ matrix.service }}
+        run: ./gradlew bootBuildImage
+
+      - name: İmajı kaydet
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: docker save "reservation/$SERVICE:latest" | gzip -1 > "$RUNNER_TEMP/$SERVICE.tar.gz"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-${{ matrix.service }}
+          path: ${{ runner.temp }}/${{ matrix.service }}.tar.gz
+          retention-days: 1
+
+  read-model:
+    name: okuma modeli (tazelik ve rapor yükü)
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # Yük testi tek sağlayıcının token'ıyla saniyede 100 istek: gateway'in dakikadaki sınırı (600, ADR-0077) ölçülen şey
+    # değil, yükseltilir. compose.apps.yaml bu değişkeni gateway'e geçirir.
+    env:
+      RESERVATION_RATELIMIT_POLICIES_API_LIMIT: "1000000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+
+      - name: İmajları yükle
+        run: for f in "$RUNNER_TEMP"/images/*.tar.gz; do gunzip -c "$f" | docker load; done
+
+      # Yalnızca ölçülen yolun servisleri (bağımlılıklarıyla: Keycloak, PostgreSQL, Redis, Kafka, ClickHouse, ...).
+      - name: Sistem
+        run: |
+          docker compose -f infra/compose.yaml -f infra/compose.apps.yaml up -d --wait --wait-timeout 300 \
+            api-gateway inventory-service booking-service payment-service saga-service reporting-service
+
+      # Eşikler betikte (ADR-0091): okuma modeli p95 10 s, sağlayıcının ekranı p95 60 s (önbellek dahil).
+      - name: Uçtan uca tazelik
+        run: infra/smoke/freshness.sh
+
+      # Rapor önbelleği (ADR-0085), gateway üzerinden: isabet p95 100 ms, ıskalama p95 1000 ms, hata yok.
+      - name: Rapor yük testi
+        if: ${{ !cancelled() }}
+        working-directory: infra/load-tests
+        run: ./gradlew gatlingRun --simulation com.reservation.loadtest.reporting.ReportCacheSimulation -Ploadtest.baseUrl=http://localhost:8080
+
+      - name: Loglar
+        if: ${{ failure() }}
+        run: docker compose -f infra/compose.yaml -f infra/compose.apps.yaml logs --no-color > "$RUNNER_TEMP/compose.log"
+
+      - name: Raporlar
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: read-model
+          path: |
+            infra/load-tests/build/reports/gatling/
+            ${{ runner.temp }}/compose.log
           if-no-files-found: ignore
           retention-days: 14

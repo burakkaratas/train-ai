@@ -279,3 +279,5 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
   `SameRangeHoldSimulation`: aynı odanın aynı saatine 500 istek, tek kazanan; gecelik koşuda Redis kapatılmadan önce.
 * **Güncelleme (2026-12-21, [ADR-0069](0069-dayaniklilik-yeniden-deneme-devre-kesici.md)):** yeniden değerlendirmede anılan
   devre kesici step-07'de servisler arası HTTP çağrılarına geldi; Redis için step-07.1 (#61).
+* **Güncelleme (2026-12-24, [ADR-0091](0091-uctan-uca-tazelik-ve-rapor-yuk-testi.md)):** gecelik iş okuma modelini de ölçüyor: `image` (altı servisin imajı) ve
+  `read-model` (compose'da açılmış sistem, `freshness.sh` ve gateway üzerinden `ReportCacheSimulation`).

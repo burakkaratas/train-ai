@@ -4,7 +4,7 @@
 ne kadar geride olduğu ve ClickHouse'un sağlığı. Grafana'da, ClickHouse'un resmi eklentisiyle, salt okur `grafana_ro`
 kullanıcısıyla. Sağlayıcının raporu Grafana'da değil, reporting'in API'sinde kalır.
 **ADR:** [ADR-0090](../adr/0090-admin-panolari-grafana.md). **Issue:** #35. **Önceki:** [step-14.11](step-14.11.md).
-**Sonraki:** step-14.14.
+**Sonraki:** [step-14.14](step-14.14.md).
 
 ## Bu adımda ne yaptık?
 

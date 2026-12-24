@@ -153,3 +153,6 @@ Cloud'da profil sınırları SQL ile (`CREATE SETTINGS PROFILE`), aynı değerle
   [HikariCP](https://github.com/brettwooldridge/HikariCP#gear-configuration-knobs-baby).
 * Adım: [step-14.8](../steps/step-14.8.md). İlgili: ADR-0029, ADR-0069, ADR-0070, ADR-0078, ADR-0079, ADR-0081,
   ADR-0082, ADR-0084. Issue #31.
+* **Güncelleme (2026-12-24, [ADR-0091](0091-uctan-uca-tazelik-ve-rapor-yuk-testi.md)):** `ReportCacheSimulation` gecelik `load-test.yml`'da, gateway üzerinden koşuyor:
+  isabet p95 16 ms, ıskalama p95 40 ms, 3351 istek, hata 0. Önbelleğin uçtan uca bedeli ölçüldü: onaydan sağlayıcının
+  ekranında görünmeye p95 ~30 s (önbelleksiz okuma modeli ~4 s); 30 s'lik süre tazelik hedefinin (60 s) içinde.

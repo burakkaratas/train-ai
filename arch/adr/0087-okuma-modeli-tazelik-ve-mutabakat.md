@@ -154,3 +154,6 @@ Kapsam ve uyuşmazlık: booking + payment (seçilen; dört kaynak ya da yalnızc
 * Araştırma: [Backoffice ve rapor için analitik veritabanı](../research/backoffice-ve-rapor-analitik-veritabani.md)
 * İlgili: ADR-0044 (Quartz), ADR-0062 (metrikler ve kurallar), ADR-0078 (okuma modeli), ADR-0082 (su seviyesi),
   ADR-0085 (Redis), ADR-0086 (kind)
+* **Güncelleme (2026-12-24, [ADR-0091](0091-uctan-uca-tazelik-ve-rapor-yuk-testi.md)):** uçtan uca tazelik `infra/smoke/freshness.sh` ile ölçülüyor: onay olayının anından
+  sağlayıcının raporunda görünmeye, okuma modeli (p95 hedefi 10 s, ölçülen ~4 s) ve önbellekli ekran (60 s, ölçülen
+  ~30 s) ayrı; gecelik. Yazma gecikmesinin histogramı önbelleği ve sorguyu görmediği için ikisi birbirini tamamlar.
