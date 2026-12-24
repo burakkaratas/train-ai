@@ -1,6 +1,7 @@
 org.springframework.boot.EnvironmentPostProcessor=\
   com.reservation.platform.profile.ProfileEnvironmentPostProcessor,\
   com.reservation.platform.security.SecurityDefaultsEnvironmentPostProcessor,\
+  com.reservation.platform.security.LoginDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.openapi.OpenApiDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.logging.LoggingDefaultsEnvironmentPostProcessor,\
   com.reservation.platform.tracing.TracingDefaultsEnvironmentPostProcessor,\

@@ -76,6 +76,50 @@ class AuditTrailIT {
                         new Row("zeynep", "event.cancel", "event", "failure", "INV-BUS-0004"));
     }
 
+    /**
+     * Yönetici kaydı API'den okur (ADR-0089): en yeniden eskiye, önce ve sonra JSON olarak. Sağlayıcı kendi etkinliğinin
+     * kaydını bile okuyamaz: kayıt yöneticinin aracı.
+     */
+    @Test
+    void theAdminReadsTheTimelineNewestFirst() {
+        String orhan = ReservationKeycloak.accessToken("orhan");
+        String draft = TestEvents.create(client, orhan, TestEvents.resource(client, orhan));
+        command(draft, "/publish", "orhan", 200);
+        command(draft, "/cancel", "zeynep", 403);
+
+        client.get()
+                .uri("/api/v1/admin/audit-events?targetType=event&targetId=" + draft)
+                .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("ada")))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$[*].action")
+                .isEqualTo(List.of("event.cancel", "event.publish", "event.create"))
+                .jsonPath("$[0].outcome")
+                .isEqualTo("failure")
+                .jsonPath("$[0].errorCode")
+                .isEqualTo("INV-BUS-0004")
+                .jsonPath("$[0].actorName")
+                .isEqualTo("zeynep")
+                .jsonPath("$[1].before.status")
+                .isEqualTo("DRAFT")
+                .jsonPath("$[1].after.status")
+                .isEqualTo("PUBLISHED");
+        client.get()
+                .uri("/api/v1/admin/audit-events?targetType=event&targetId=" + draft)
+                .headers(headers -> headers.setBearerAuth(orhan))
+                .exchange()
+                .expectStatus()
+                .isForbidden();
+        client.get()
+                .uri("/api/v1/admin/audit-events?targetType=event")
+                .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("ada")))
+                .exchange()
+                .expectStatus()
+                .isBadRequest();
+    }
+
     private List<@Nullable Row> records(String targetId) {
         return jdbc.sql("""
                         select actor_name, action, target_type, outcome, error_code

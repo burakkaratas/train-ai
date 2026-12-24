@@ -46,3 +46,8 @@ crash.*.log
 infra/terraform/kind/reservation-config
 # Kişisel değişken değerleri (environment, secrets_revision): Terraform *.auto.tfvars dosyalarını kendiliğinden okur
 infra/terraform/kind/*.auto.tfvars
+
+# Vaadin (ADR-0089): eklentinin build sırasında ürettikleri. Önceden derlenmiş üretim paketinin kopyası (src/main/bundles)
+# ve Flow'un ürettiği içe aktarma dosyaları; kaynakları Vaadin'in jar'larında.
+backoffice-service/src/main/bundles/
+backoffice-service/src/main/frontend/generated/

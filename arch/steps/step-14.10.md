@@ -3,7 +3,7 @@
 **Konu:** sağlayıcının ve yöneticinin değiştirici işlemleri kalıcı bir kayıt bırakır: kim, ne zaman, neye, neyi neye
 çevirdi; kural reddettiyse neden. Kayıt iş işlemiyle aynı transaction'da, servisin kendi tablosunda, yalnızca eklenir.
 **ADR:** [ADR-0088](../adr/0088-denetim-kaydi.md). **Issue:** #33. **Önceki:** [step-14.9](step-14.9.md).
-**Sonraki:** step-14.11.
+**Sonraki:** [step-14.11](step-14.11.md).
 
 ## Bu adımda ne yaptık?
 

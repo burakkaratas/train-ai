@@ -13,7 +13,66 @@ security:
 tags:
 - description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
   name: error-messages
+- description: Denetim kaydı (yalnızca ADMIN)
+  name: audit-events
 paths:
+  /api/v1/admin/audit-events:
+    get:
+      description: |-
+        Başarılı ve kuralın reddettiği değiştirici işlemler (ADR-0088); en çok 100 satır.
+
+        **Yetki:** ADMIN
+      operationId: listAuditEvents
+      parameters:
+      - description: Hedefin türü (ör. event)
+        in: query
+        name: targetType
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - description: Hedefin kimliği
+        in: query
+        name: targetId
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEventResponse"
+          description: Satırlar; hedefin kaydı yoksa boş liste
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: targetType ya da targetId yok veya çok uzun (`PLT-VAL-0002`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Yönetici değil (`PLT-SEC-0002`)
+      summary: "Bir hedefin denetim kaydı, en yeniden eskiye"
+      tags:
+      - audit-events
+      x-required-roles:
+      - ADMIN
   /api/v1/admin/error-messages:
     get:
       description: |-
@@ -160,6 +219,72 @@ paths:
       - ADMIN
 components:
   schemas:
+    AuditEventResponse:
+      type: object
+      properties:
+        action:
+          type: string
+          example: event.publish
+        actorId:
+          type: string
+          format: uuid
+          description: İşlemi yapan kullanıcı (token'ın sub'ı)
+        actorName:
+          type: string
+        actorRoles:
+          type: array
+          description: O anki rolleri
+          items:
+            type: string
+        after:
+          type:
+          - string
+          - "null"
+          description: Sonraki durum
+        before:
+          type:
+          - string
+          - "null"
+          description: "Önceki durum, use case'in seçtiği alanlar"
+        errorCode:
+          type:
+          - string
+          - "null"
+          description: Reddin hata kodu; yalnızca failure'da
+          example: PLT-BUS-0003
+        id:
+          type: integer
+          format: int64
+        occurredAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum:
+          - success
+          - failure
+        targetId:
+          type:
+          - string
+          - "null"
+          description: Oluşturma reddedildiyse yok
+        targetType:
+          type: string
+          example: event
+        traceId:
+          type:
+          - string
+          - "null"
+          description: İsteğin izi (trace)
+      required:
+      - action
+      - actorId
+      - actorName
+      - actorRoles
+      - id
+      - occurredAt
+      - outcome
+      - targetType
     ErrorMessageRequest:
       type: object
       properties:

@@ -27,4 +27,5 @@ dependencies {
     implementation(libs.gatling.gradle.plugin)
     implementation(libs.stubborn.contract.gradle.plugin)
     implementation(libs.avro.compiler)
+    implementation(libs.vaadin.flow.gradle.plugin)
 }

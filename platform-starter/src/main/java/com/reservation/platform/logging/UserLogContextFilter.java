@@ -10,6 +10,7 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.MDC;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -34,13 +35,11 @@ public final class UserLogContextFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (!(authentication instanceof JwtAuthenticationToken jwt)
-                || jwt.getToken().getSubject() == null) {
+        String subject = subject(SecurityContextHolder.getContext().getAuthentication());
+        if (subject == null) {
             chain.doFilter(request, response);
             return;
         }
-        String subject = jwt.getToken().getSubject();
         // Erişim satırı (AccessLogFilter) istek bitince, MDC temizlendikten sonra okur (ADR-0060).
         request.setAttribute(ReservationRequestAttributes.USER_ID, subject);
         // MDC log satırı için (ThreadLocal, Logback okur); Scoped Value (JEP 506) isteğin alt görevleri için
@@ -48,6 +47,18 @@ public final class UserLogContextFilter extends OncePerRequestFilter {
         try (MDC.MDCCloseable _ = MDC.putCloseable(USER_ID, subject)) {
             runAs(subject, request, response, chain);
         }
+    }
+
+    /**
+     * Token'ın {@code sub}'ı: API'de Bearer token'dan, tarayıcı girişinde (ADR-0089) oturumdaki kullanıcıdan (adı
+     * {@code sub}, {@code LoginDefaultsEnvironmentPostProcessor}). Kimlik yoksa ya da anonimse yok.
+     */
+    private static @Nullable String subject(@Nullable Authentication authentication) {
+        return switch (authentication) {
+            case JwtAuthenticationToken jwt -> jwt.getToken().getSubject();
+            case OAuth2AuthenticationToken login -> login.getName();
+            case null, default -> null;
+        };
     }
 
     /**

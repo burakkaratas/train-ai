@@ -1,6 +1,7 @@
 package com.reservation.platform.management;
 
 import com.reservation.platform.client.ServiceClients;
+import com.reservation.platform.security.ReservationLogin;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.concurrent.StructuredTaskScope;
@@ -38,6 +39,11 @@ import org.springframework.web.client.RestClient;
  * <p>Isınma readiness'ı hiçbir zaman sonsuza kadar tutmaz ve açılışı düşürmez: süresi sınırlıdır
  * ({@code reservation.warmup.timeout}, varsayılan 30 saniye), adımlardaki hata yalnızca günlüğe yazılır. Keycloak
  * kapalıyken servis yine açılır (ADR-0013), yalnızca ısınmamış olur. JIT derlemesini ısıtmaz; o step-06.9'un konusu.
+ *
+ * <p>Giriş modunda (backoffice, ADR-0089) servis token'ı yoktur: oradaki istemci yöneticisi kullanıcının isteğine bağlı,
+ * ısınmanın iş parçasında istek yok; uç token'sız çağrılır (sağlık uçları açık). Uygulama bir yol altındaysa
+ * ({@code server.servlet.context-path}) uç o yolun altındadır; Actuator ayrı porttaysa onun yolu
+ * ({@code management.server.base-path}).
  */
 public final class ReadinessWarmup implements ApplicationRunner {
 
@@ -119,7 +125,7 @@ public final class ReadinessWarmup implements ApplicationRunner {
                 // Readiness grubu: hazır olmadan önce 503 (OUT_OF_SERVICE) döner; veritabanı olan serviste bağlantı da
                 // açılır (ADR-0050). Durum önemli değil, yolun kendisi ısınır.
                 var entity = self.get()
-                        .uri("/actuator/health/readiness")
+                        .uri(readinessPath())
                         .headers(headers -> {
                             if (token != null) {
                                 headers.setBearerAuth(token);
@@ -138,7 +144,7 @@ public final class ReadinessWarmup implements ApplicationRunner {
 
     private @Nullable String serviceToken() {
         OAuth2AuthorizedClientManager manager = clients.getIfAvailable();
-        if (manager == null) {
+        if (manager == null || ReservationLogin.MODE.equals(environment.getProperty(ReservationLogin.MODE_PROPERTY))) {
             return null;
         }
         try {
@@ -151,6 +157,15 @@ public final class ReadinessWarmup implements ApplicationRunner {
             LOG.info("Warmup could not obtain the service token", e);
             return null;
         }
+    }
+
+    /** Kendi readiness ucunun yolu: bağlam yolu (ya da ayrı yönetim portunun yolu) + Actuator'ın yolu. */
+    String readinessPath() {
+        String prefix = environment.containsProperty("local.management.port")
+                ? environment.getProperty("management.server.base-path", "")
+                : environment.getProperty("server.servlet.context-path", "");
+        return prefix + environment.getProperty("management.endpoints.web.base-path", "/actuator")
+                + "/health/readiness";
     }
 
     private RestClient selfClient() {

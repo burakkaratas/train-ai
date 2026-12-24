@@ -8,7 +8,9 @@ import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Role;
 import org.springframework.core.Ordered;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -49,5 +51,19 @@ public final class ReservationAuditAutoConfiguration {
                 new DefaultPointcutAdvisor(new AnnotationMatchingPointcut(null, Audited.class, true), interceptor);
         advisor.setOrder(ORDER);
         return advisor;
+    }
+
+    /**
+     * Kaydın okunması (ADR-0089): yöneticinin zaman çizelgesi. Yalnızca web uygulamasında; Spring MVC'yi servis getirir.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @ConditionalOnClass(name = "org.springframework.web.servlet.DispatcherServlet")
+    static class AuditReadConfiguration {
+
+        @Bean
+        AuditEventController reservationAuditEventController(JdbcClient jdbc, JsonMapper json) {
+            return new AuditEventController(new AuditEvents(jdbc), json);
+        }
     }
 }

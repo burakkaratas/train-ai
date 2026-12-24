@@ -362,3 +362,7 @@ servisin kendi `BUS` kodudur (`INV-BUS-0004`). İki 403'ü `errorCode` ayırır.
 * **Güncelleme (2026-12-23, [ADR-0077](0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** yeni `Reason` `TOO_MANY_REQUESTS` (429, `PLT-BUS-0006`,
   `BusinessException.tooManyRequests`). `Retry-After` `ReservationException`'ın alanı oldu: 503 ve 429 aynı yoldan,
   saniyeye yukarı yuvarlanarak yazılır.
+
+* **Güncelleme (2026-12-24, [ADR-0089](0089-backoffice-vaadin.md)):** `ONLY_RESERVATION_EXCEPTIONS_ARE_THROWN` derleyicinin `$deserializeLambda$`
+  yöntemini kural dışı tutar: serileştirilebilir lambdalar (Vaadin'in dinleyicileri) için derleyici bu yöntemi yazar,
+  tanımadığı lambda için `IllegalArgumentException` atar (`MatchException` gibi).

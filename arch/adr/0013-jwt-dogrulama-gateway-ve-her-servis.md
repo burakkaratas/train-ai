@@ -306,3 +306,8 @@ token'sız 401; bozuk imza `Invalid signature`; master realm token'ı `no matchi
 `X-Forwarded-*`'ı yalnızca iç ağdan gelen istekte taşır (`trusted-proxies`; proto, host ve port eklenmez, yazılır),
 servisler `server.request.header.forwarded.strategy=web-server` ile başlıklara yalnızca iç ağdan güvenir. `Location`
 istemcinin gördüğü adresi gösterir (`ForwardedHeadersIT`, `ProxyHeadersIT`). Hız sınırı ve devre kesici de geldi.
+
+* **Güncelleme (2026-12-24, [ADR-0089](0089-backoffice-vaadin.md)):** platformun ikinci kipi, giriş (`reservation.security.mode=login`): kullanıcı
+  Keycloak'ta Authorization Code ve PKCE ile girer, token'lar sunucudaki oturumda kalır (BFF), API'ye kullanıcının access
+  token'ı taşınır (`@ClientRegistrationId("reservation-user")`). Bu kipte kaynak sunucu zinciri kurulmaz; gateway ve
+  servisler token'ı yine bu ADR'deki gibi doğrular. Yalnızca backoffice kullanır.

@@ -160,7 +160,7 @@ jobs:
       # Bir servis kırılınca diğerleri durdurulmaz: hepsinin durumu tek koşuda görülür.
       fail-fast: false
       matrix:
-        project: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service]
+        project: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service, backoffice-service]
     uses: ./.github/workflows/gradle-build.yml
     with:
       project: ${{ matrix.project }}
@@ -206,7 +206,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service]
+        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service, backoffice-service]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -553,10 +553,12 @@ jobs:
       # e-posta denetimleri için port-forward (ADR-0056, ADR-0062, ADR-0063, ADR-0072).
       - name: Smoke test
         # kind'da log toplayıcı yok (Collector DaemonSet'i step-05.10'un values'una, ADR-0059): Loki denetimi atlanır.
-        # reporting-service kind'da da (step-14.13, ADR-0086): metrik gönderen yedi servis.
+        # reporting-service (step-14.13, ADR-0086) ve backoffice-service (step-14.11, ADR-0089) kind'da da: metrik gönderen
+        # sekiz servis. Backoffice Envoy'un api dinleyicisinde, /backoffice önekiyle.
         env:
           LOKI_URL: ""
-          METRIC_SERVICES: "7"
+          METRIC_SERVICES: "8"
+          BACKOFFICE_URL: http://localhost:8080/backoffice
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &

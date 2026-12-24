@@ -178,3 +178,8 @@ Soru kullanıcıya sorulmadı, önerilen seçildi (2026-12-24).
 * Araştırma: [Loglama yığını ve standartları](../research/loglama-yigini-ve-standartlari.md)
 * İlgili: ADR-0014 (rol ve sahiplik), ADR-0023 (şema ve roller), ADR-0024 (işlem sınırı), ADR-0026 (hata mesajı
   yönetimi), ADR-0053 (eşzamanlılık çevirisi), ADR-0060 (loglama), ADR-0075 (outbox)
+
+* **Güncelleme (2026-12-24, [ADR-0089](0089-backoffice-vaadin.md)):** kaydı okuyan API geldi: `GET /api/v1/admin/audit-events?targetType=&targetId=`
+  (platform, veritabanı olan her serviste, yalnızca ADMIN, en yenisi önce, en çok 100), gateway'de
+  `/api/v1/admin/inventory/**`. Backoffice etkinliğin zaman çizelgesini buradan okur. Gerekçe alanı yine kapsam dışı:
+  yayınlama ve iptal sahibin API'si, gövdeye alan sahibin sözleşmesini değiştirir.

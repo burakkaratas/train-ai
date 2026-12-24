@@ -8,6 +8,7 @@ import jakarta.servlet.DispatcherType;
 import java.util.List;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.security.autoconfigure.web.servlet.ServletWebSecurityAutoConfiguration;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.web.OAuth2ResourceServerWebSecurityAutoConfiguration;
@@ -71,6 +72,11 @@ public final class ReservationSecurityAutoConfiguration {
      */
     @Bean
     @SuppressWarnings("java:S4502")
+    // ADR-0089: tarayıcı girişli uygulamada (reservation.security.mode=login) zinciri uygulama kurar.
+    @ConditionalOnProperty(
+            name = ReservationLogin.MODE_PROPERTY,
+            havingValue = "resource-server",
+            matchIfMissing = true)
     SecurityFilterChain reservationSecurityFilterChain(
             HttpSecurity http,
             ProblemAuthenticationEntryPoint authenticationEntryPoint,

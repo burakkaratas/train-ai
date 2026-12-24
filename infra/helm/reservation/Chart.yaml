@@ -34,3 +34,6 @@ dependencies:
   - name: reporting-service
     version: 0.1.0
     repository: file://../../../reporting-service/helm
+  - name: backoffice-service
+    version: 0.1.0
+    repository: file://../../../backoffice-service/helm

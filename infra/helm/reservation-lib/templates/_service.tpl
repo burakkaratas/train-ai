@@ -68,7 +68,10 @@ spec:
 
 {{/*
 Dışarıdan giriş (Gateway API). Gateway'in kendisi chart'ta değil (kind'da infra/helm/reservation-kind-gateway, prod'da ortamın);
-chart yalnızca rota üretir. Yalnızca gateway servisi açılır.
+chart yalnızca rota üretir. Yalnızca gateway servisi ve tarayıcının açtığı backoffice açılır (ADR-0089).
+
+Yol (ADR-0089): route.pathPrefix verilirse rotanın kuralları yalnızca o önekle eşleşir (ör. /backoffice); verilmezse her
+yol. Aynı dinleyicideki iki rotadan Gateway API en uzun öneki seçer: /backoffice backoffice'e, gerisi gateway'e.
 
 Süre (ADR-0077): Envoy isteği en çok route.timeout bekler (Gateway API timeouts.request); yol öneki başına route.timeouts
 ile ayrı süre verilir (önce eşleşen kural). Süre gateway'in kendi okuma süresinden (reservation.gateway.proxy.read-timeout,
@@ -111,6 +114,12 @@ spec:
     {{- end }}
     - timeouts:
         request: {{ required "route.timeout gerekli" .Values.route.timeout }}
+      {{- with .Values.route.pathPrefix }}
+      matches:
+        - path:
+            type: PathPrefix
+            value: {{ . }}
+      {{- end }}
       backendRefs:
         {{- include "reservation-lib.httproute-backends" (dict "root" . "weight" $weight) | nindent 8 }}
 {{- end }}

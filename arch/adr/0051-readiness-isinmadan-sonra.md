@@ -156,3 +156,8 @@ değil `RestClientException` olarak atar, handler tanımaz. Bu kararın konusu d
 * **Güncelleme (2026-12-21, [ADR-0067](0067-leyden-aot-cache-imajda-egitim.md)):** AOT cache geldi, ısınma kalır: cache
   sınıf yükleme ve bağlamayı kısaltır, ilk isteğin yolunu ısıtmaz. Eğitim koşusunda (`training` profili) ısınma kapalıdır;
   context yenilenince JVM zaten çıkar. İkisinin birlikte etkisi kind'da ölçülür (step-06.11 karşılaştırması).
+
+* **Güncelleme (2026-12-24, [ADR-0089](0089-backoffice-vaadin.md)):** ısınma kendi readiness ucunu uygulamanın yolunun altında çağırır
+  (`server.servlet.context-path`; Actuator ayrı porttaysa `management.server.base-path`), Actuator'ın yolu
+  `management.endpoints.web.base-path`'ten. Giriş kipinde servis token'ı istenmez: oradaki istemci yöneticisi
+  kullanıcının isteğine bağlıdır, uç token'sız çağrılır.

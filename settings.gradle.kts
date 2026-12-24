@@ -16,6 +16,8 @@ includeBuild("payment-service")
 includeBuild("notification-service")
 includeBuild("saga-service")
 includeBuild("reporting-service")
+// Yönetici arayüzü (Vaadin, ADR-0089).
+includeBuild("backoffice-service")
 // Ortak ArchUnit kuralları (ADR-0010): buildAll onun da testlerini ve denetimlerini çalıştırır.
 includeBuild("infra/architecture-rules")
 // Ortak auto-configuration: güvenlik (ADR-0013), API belgesi (ADR-0015), hata modeli ve traceId (ADR-0016), dil (ADR-0017),

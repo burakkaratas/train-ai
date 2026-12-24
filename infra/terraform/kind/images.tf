@@ -1,7 +1,7 @@
 # İmajlar host'tan cluster'a yüklenir (kind_load): düğümler dış kayıtlara gitmez, yavaş bir ağda Helm'in beklemesi
 # indirmeye takılmaz.
 locals {
-  services = toset(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service", "saga-service", "reporting-service"])
+  services = toset(["api-gateway", "inventory-service", "booking-service", "payment-service", "notification-service", "saga-service", "reporting-service", "backoffice-service"])
 
   envoy_gateway_version = "v1.10.1"
   # ClickHouse'un operatörü (ADR-0086): chart'ın ve imajın sürümü aynı (appVersion).

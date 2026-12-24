@@ -50,6 +50,25 @@ class ProxyHeadersIT {
         BACKEND.stop();
     }
 
+    /**
+     * Yönetici yolu (ADR-0089): {@code /api/v1/admin/inventory/**} inventory'nin {@code /api/v1/admin/**}'una; servisin
+     * kendi yönetici API'si (denetim kaydı, hata mesajları) gateway'den servis adıyla ayrılır. Kullanıcının token'ı da gider.
+     */
+    @Test
+    void theAdminPathReachesTheOwnersAdminApi() {
+        String token = ReservationKeycloak.accessToken("ada");
+        client.get()
+                .uri("/api/v1/admin/inventory/audit-events?targetType=event&targetId=e1")
+                .headers(headers -> headers.setBearerAuth(token))
+                .exchange()
+                .expectStatus()
+                .isOk();
+
+        Received received = BACKEND.received().getFirst();
+        assertThat(received.path()).isEqualTo("/api/v1/admin/audit-events");
+        assertThat(received.header("Authorization")).isEqualTo("Bearer " + token);
+    }
+
     @Test
     void theServiceSeesTheAddressTheClientSaw() {
         client.get()

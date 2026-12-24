@@ -368,6 +368,8 @@ public final class ReservationArchitectureRules {
      * <p>{@code MatchException} de kural dışıdır: onu biz değil derleyici yazar. {@code sealed} bir tip ya da enum
      * üzerindeki {@code default}suz bir {@code switch}, hiçbir dala uymayan değer için gizli bir
      * {@code throw new MatchException(...)} içerir (ör. ayrı derlenmiş bir jar yeni bir alt tip getirirse).
+     * Aynı nedenle {@code $deserializeLambda$} de kural dışıdır: serileştirilebilir bir lambda (Vaadin'in dinleyicileri,
+     * ADR-0089) için derleyici bu yöntemi yazar, tanımadığı lambda için {@code IllegalArgumentException} atar.
      */
     @ArchTest
     public static final ArchRule ONLY_RESERVATION_EXCEPTIONS_ARE_THROWN = classes()
@@ -599,7 +601,8 @@ public final class ReservationArchitectureRules {
                     JavaClass created = call.getTargetOwner();
                     if (created.isAssignableTo(Throwable.class)
                             && !created.isAssignableTo(RESERVATION_EXCEPTION)
-                            && !created.isEquivalentTo(MatchException.class)) {
+                            && !created.isEquivalentTo(MatchException.class)
+                            && !call.getOrigin().getName().equals("$deserializeLambda$")) {
                         events.add(SimpleConditionEvent.violated(
                                 call,
                                 call.getDescription() + ": " + created.getSimpleName()

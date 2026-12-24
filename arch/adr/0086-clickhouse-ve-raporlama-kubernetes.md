@@ -142,3 +142,8 @@ users.xml yerine SQL ile kullanıcı ve `config.d` yerine hizmetin ayarı (ADR-0
 * [Bitnami kataloğunun değişikliği](https://github.com/bitnami/charts/issues/35164)
 * İlgili: ADR-0050 (Helm, kind), ADR-0054 (Terraform), ADR-0064 (kaynaklar), ADR-0079 (kullanıcılar), ADR-0084 (satır
   politikası), ADR-0085 (önbellek).
+
+* **Güncelleme (2026-12-24, [ADR-0089](0089-backoffice-vaadin.md)):** ertelenen backoffice chart'ı geldi (`backoffice-service/helm`, umbrella'da, tek
+  kopya). Library chart'a iki seçimli değer: `contextPath` (probe yollarının öneki) ve `route.pathPrefix` (rota yalnızca o
+  önekle eşleşir; Envoy'un `api` dinleyicisinde `/backoffice`, gerisi gateway'e). Terraform `backoffice-service-secrets`'ı
+  yazar; smoke kind'da da backoffice'in Keycloak'a yönlendirdiğini denetler, metrik gönderen servis sekiz.

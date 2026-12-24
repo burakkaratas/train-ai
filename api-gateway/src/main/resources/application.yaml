@@ -55,6 +55,17 @@ spring:
               filters:
                 - RateLimit=api
                 - CircuitBreaker=reporting-service
+            # Yönetici API'si (ADR-0026, ADR-0089): hata mesajları ve denetim kaydı her serviste aynı adreste
+            # (/api/v1/admin/...); gateway'de servisin adıyla ayrılır, istek servise öneksiz gider. Rol (ADMIN) serviste
+            # denetlenir. Backoffice'in zaman çizelgesi inventory'nin kaydını buradan okur.
+            - id: inventory-service-admin
+              uri: ${services.inventory-service.url}
+              predicates:
+                - Path=/api/v1/admin/inventory/**
+              filters:
+                - RewritePath=/api/v1/admin/inventory/(?<rest>.*), /api/v1/admin/${rest}
+                - RateLimit=api
+                - CircuitBreaker=inventory-service
             # ADR-0015: inventory-service'in API belgesi, gateway'deki Swagger UI için. Belge token istemez (iki tarafta
             # da platform-starter'ın belge zinciri). İstek servise /v3/api-docs olarak gider.
             - id: inventory-service-api-docs

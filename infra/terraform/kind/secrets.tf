@@ -30,6 +30,8 @@ locals {
       GATEWAY_REDIS_PASSWORD    = "gateway"
       REGISTRY_DB_PASSWORD      = "registry"
       CLICKHOUSE_ADMIN_PASSWORD = "admin"
+      # Backoffice'in Keycloak istemcisi (ADR-0089): realm dosyasındaki yerel gizli anahtar istemcinin adı.
+      BACKOFFICE_CLIENT_SECRET = "reservation-backoffice"
     },
     # Okuma modeli (ADR-0079, ADR-0086): ClickHouse'un kullanıcıları ve operatörünki, compose'daki gibi parola kullanıcının
     # adı; reporting'in Redis kullanıcısı (ADR-0085), veritabanı yok, db_services'te değil.
@@ -84,6 +86,10 @@ locals {
         "reservation.clickhouse.ingest.password"                                       = local.value.REPORTING_INGEST_CLICKHOUSE_PASSWORD
         "spring.data.redis.password"                                                   = local.value.REPORTING_REDIS_PASSWORD
         "spring.security.oauth2.client.registration.reservation-service.client-secret" = local.value.REPORTING_CLIENT_SECRET
+      }
+      # backoffice-service (ADR-0089): veritabanı, Redis, Kafka yok; yalnızca giriş istemcisinin gizli anahtarı.
+      "backoffice-service-secrets" = {
+        "spring.security.oauth2.client.registration.reservation-user.client-secret" = local.value.BACKOFFICE_CLIENT_SECRET
       }
       "api-gateway-secrets" = {
         "spring.security.oauth2.client.registration.reservation-service.client-secret" = local.value.API_GATEWAY_CLIENT_SECRET

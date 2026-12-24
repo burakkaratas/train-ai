@@ -307,6 +307,42 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "reservation-backoffice",
+      "name": "Backoffice: yönetici arayüzü",
+      "description": "Vaadin backoffice'e giriş (ADR-0089): Authorization Code, gizli istemci; token sunucudaki oturumda (BFF), API'ye taşınır (aud reservation-api). Yalnızca ADMIN girer. Gizli anahtar yalnızca yerelde istemcinin adı.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "reservation-backoffice",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8087/backoffice/login/oauth2/code/reservation-user",
+        "http://localhost:8080/backoffice/login/oauth2/code/reservation-user"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8087/backoffice/##http://localhost:8080/backoffice/"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [

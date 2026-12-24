@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: backoffice-service
+  threads:
+    virtual:
+      enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          # ADR-0089: Keycloak'taki gizli istemci. Geri kalan ayarlar (akış, adresler) platform-starter'dan
+          # (LoginDefaultsEnvironmentPostProcessor); gizli anahtar üretimde
+          # SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATIONUSER_CLIENTSECRET ortamdan.
+          reservation-user:
+            client-id: reservation-backoffice
+  http:
+    serviceclient:
+      # ADR-0089: bütün API'ler gateway'den, kullanıcının token'ıyla (token relay). Servislere doğrudan gidilmez: rol,
+      # istek sınırı ve devre kesici müşteri trafiğindekiyle aynı. Üretimde SPRING_HTTP_SERVICECLIENT_GATEWAY_BASE_URL.
+      gateway:
+        base-url: http://localhost:8080
+        # Mutabakat iki sahibi sırayla çağırır; gateway'in kendi süresi 10 s (ADR-0049).
+        read-timeout: 10s
+
+server:
+  port: 8087
+  servlet:
+    # Kubernetes'te gateway'in dinleyicisinde /backoffice ile (ADR-0089); compose'da da aynı yol: geri dönüş adresleri
+    # (Keycloak'taki redirect URI) iki ortamda yalnızca host:port'ta ayrılır.
+    context-path: /backoffice
+    session:
+      # Oturum token'ları da taşır (ADR-0089); boşta kalan oturum Keycloak'ın SSO boşta süresinden (30 dk) uzun olmasın.
+      timeout: 30m
+      cookie:
+        same-site: lax
+
+reservation:
+  security:
+    # ADR-0089: tarayıcı girişi; resource server zinciri yok.
+    mode: login

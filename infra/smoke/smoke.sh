@@ -21,7 +21,9 @@
 # LOKI_URL boşsa log denetimi atlanır (kind: log toplayıcı yok).
 # Metrik: Prometheus (PROMETHEUS_URL) her servisin kaynağını görüyor mu (target_info, OTLP ile itilir; ADR-0062), ödeme
 # sayacı ve gateway'in istek histogramı var mı, etiket adlarında kimlik yok mu. PROMETHEUS_URL boşsa atlanır. Servis sayısı
-# METRIC_SERVICES (yedi: reporting-service dahil; compose'da ve kind'da, step-14.13).
+# METRIC_SERVICES (sekiz: reporting-service ve backoffice-service dahil; compose'da ve kind'da, step-14.13, step-14.11).
+# Backoffice (ADR-0089): girişsiz istek Keycloak'ın giriş sayfasına varır (BACKOFFICE_URL; compose'da 8087, kind'da Envoy'un
+# 8080'i). BACKOFFICE_URL boşsa atlanır.
 set -euo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8080}"
@@ -29,7 +31,8 @@ TEMPO_URL="${TEMPO_URL-http://localhost:3200}"
 LOKI_URL="${LOKI_URL-http://localhost:3100}"
 PROMETHEUS_URL="${PROMETHEUS_URL-http://localhost:9090}"
 PYROSCOPE_URL="${PYROSCOPE_URL-http://localhost:4040}"
-METRIC_SERVICES="${METRIC_SERVICES:-7}"
+METRIC_SERVICES="${METRIC_SERVICES:-8}"
+BACKOFFICE_URL="${BACKOFFICE_URL-http://localhost:8087/backoffice}"
 MAILPIT_URL="${MAILPIT_URL-http://localhost:8025}"
 TOKEN_URL="${TOKEN_URL:-http://localhost:8180/realms/reservation/protocol/openid-connect/token}"
 
@@ -192,6 +195,34 @@ for _ in $(seq 1 15); do
 done
 [[ "$matched" == "booking,payment" ]] || fail "okuma modeli bugün sahipleriyle uyuşmuyor: $(jq -c .sources "$RESPONSE")"
 echo "  ok  bugünün rezervasyonları ve ödemeleri okuma modelinde sahipleriyle aynı"
+
+# Denetim kaydı (ADR-0088, ADR-0089): yönetici etkinliğin zaman çizelgesini gateway'in yönetici yolundan okur
+# (/api/v1/admin/inventory/** inventory'nin /api/v1/admin/**'una). En yenisi önce: sağlayıcının yayınlaması, öncesinde
+# oluşturması.
+echo "Denetim kaydı (inventory-service, gateway'in yönetici yolu)"
+call GET "/api/v1/admin/inventory/audit-events?targetType=event&targetId=$EVENT_ID" "$ADMIN" 200
+expect '[.[].action] | join(",")' "event.publish,event.create" "etkinliğin yayınlanması ve oluşturulması, en yenisi önce"
+expect '.[0].outcome' "success" "yayınlama başarılı kaydedildi"
+
+# Backoffice (ADR-0089): girişsiz istek önce kendi giriş yoluna, oradan Keycloak'a (PKCE S256) yönlenir; Keycloak'ın
+# giriş sayfası açılır (istemci ve dönüş adresi realm'de kayıtlı, yoksa Keycloak 400 döner).
+if [[ -n "$BACKOFFICE_URL" ]]; then
+  echo "Backoffice ($BACKOFFICE_URL)"
+  JAR="$(mktemp)"
+  status="$(curl -sS -o /dev/null -D "$HEADERS" -w '%{http_code}' -c "$JAR" "$BACKOFFICE_URL/")"
+  login="$(sed -n 's/^[Ll]ocation: *//p' "$HEADERS" | tr -d '\r')"
+  [[ "$status" == "302" && "$login" == *"/backoffice/oauth2/authorization/reservation-user" ]] \
+    || fail "GET $BACKOFFICE_URL/: durum $status, yönlendirme '$login' (giriş yolu bekleniyordu)"
+  status="$(curl -sS -o /dev/null -D "$HEADERS" -w '%{http_code}' -b "$JAR" -c "$JAR" "$login")"
+  authorize="$(sed -n 's/^[Ll]ocation: *//p' "$HEADERS" | tr -d '\r')"
+  [[ "$status" == "302" && "$authorize" == *"client_id=reservation-backoffice"* && "$authorize" == *"code_challenge_method=S256"* ]] \
+    || fail "giriş yolu: durum $status, yönlendirme '$authorize' (Keycloak, istemci reservation-backoffice, PKCE bekleniyordu)"
+  status="$(curl -sS -o "$RESPONSE" -D "$HEADERS" -w '%{http_code}' "$authorize")"
+  rm -f "$JAR"
+  [[ "$status" == "200" ]] && grep -q 'login-actions/authenticate' "$RESPONSE" \
+    || fail "Keycloak'ın giriş sayfası açılmadı: durum $status"
+  echo "  ok  girişsiz istek Keycloak'ın giriş sayfasına (PKCE, reservation-backoffice)"
+fi
 
 # Bildirim (ADR-0072): booking olayı Kafka'ya yazar, notification-service okuyup Mailpit'e gönderir. Konu ayse'nin
 # dilinde (belirteçteki locale, olayda taşınır). Mailpit'in arama API'si gövdede de arar: rezervasyon numarası yeter.

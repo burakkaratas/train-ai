@@ -20,5 +20,8 @@ dependencies:
 - name: reporting-service
   repository: file://../../../reporting-service/helm
   version: 0.1.0
-digest: sha256:0b8e0568d51d2f2500d0755a1f7bcc1ad7232509871c6e41edf80bf45b11a014
-generated: "2026-12-23T21:56:39.4734674+03:00"
+- name: backoffice-service
+  repository: file://../../../backoffice-service/helm
+  version: 0.1.0
+digest: sha256:501b35694883dbe05b935069f9911159d9eb90b107035c430758760ba7362ed0
+generated: "2026-12-24T15:23:36.8098614+03:00"

@@ -99,6 +99,8 @@ avro = "1.12.2"
 # Şema kayıt servisinin Kafka serializer'ı (ADR-0072). infra/compose.yaml'daki Apicurio Registry imajıyla aynı ana sürüm.
 apicurio-registry = "3.4.0"
 pyroscope-otel = "2.2.0"
+# Backoffice arayüzü (ADR-0089): Vaadin Flow 25.4, Spring Boot 4.2 resmî desteği 25.4 ile geldi.
+vaadin = "25.4.1"
 
 [libraries]
 # --- BOM'lar ---
@@ -114,6 +116,22 @@ spring-boot-starter-validation = { module = "org.springframework.boot:spring-boo
 spring-boot-starter-security-oauth2-resource-server = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server" }
 # Servisler arası çağrı (ADR-0041): servisin kendi token'ı (client credentials) ve HTTP Interface istemcileri (RestClient).
 spring-boot-starter-security-oauth2-client = { module = "org.springframework.boot:spring-boot-starter-security-oauth2-client" }
+# Backoffice (ADR-0089): Vaadin Flow BOM ve Spring Boot starter'ı; tarayıcısız UI testleri (Vaadin 25.1'den beri Apache 2.0,
+# eski adı TestBench UI Unit Testing). Sürümler BOM'dan; reservation.vaadin uygular.
+vaadin-bom = { module = "com.vaadin:vaadin-bom", version.ref = "vaadin" }
+vaadin-spring-boot-starter = { module = "com.vaadin:vaadin-spring-boot-starter" }
+browserless-test-spring = { module = "com.vaadin:browserless-test-spring" }
+# Backoffice'in kullandığı bileşenler (ADR-0089): starter'ın bütün bileşen kataloğu (kırk modül, collaboration-engine dahil)
+# dışarıda (reservation.vaadin), yalnızca bunlar; yeni bir bileşen buraya ve bundle'a eklenir.
+vaadin-app-layout-flow = { module = "com.vaadin:vaadin-app-layout-flow" }
+vaadin-side-nav-flow = { module = "com.vaadin:vaadin-side-nav-flow" }
+vaadin-button-flow = { module = "com.vaadin:vaadin-button-flow" }
+vaadin-grid-flow = { module = "com.vaadin:vaadin-grid-flow" }
+vaadin-text-field-flow = { module = "com.vaadin:vaadin-text-field-flow" }
+vaadin-date-picker-flow = { module = "com.vaadin:vaadin-date-picker-flow" }
+vaadin-ordered-layout-flow = { module = "com.vaadin:vaadin-ordered-layout-flow" }
+vaadin-notification-flow = { module = "com.vaadin:vaadin-notification-flow" }
+spring-security-test = { module = "org.springframework.security:spring-security-test" }
 spring-boot-starter-restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }
 # İzler (ADR-0016, ADR-0061; Micrometer yok): Spring Boot'un OpenTelemetry modülü OpenTelemetrySdk bean'ini, Resource'u ve
 # OTEL_* ortam değişkenlerini kurar; TracerProvider, propagators, örnekleme ve enstrümantasyon platform-starter'dan. Starter
@@ -259,6 +277,8 @@ jackson-build-logic-bom = { module = "tools.jackson:jackson-bom", version.ref = 
 # Avro şemalarından Java sınıfları ve şema uyumluluğu denetimi (ADR-0072): build-logic'in generateAvroJava ve
 # checkAvroCompatibility görevleri. Üçüncü taraf Gradle eklentisi yok.
 avro-compiler = { module = "org.apache.avro:avro-compiler", version.ref = "avro" }
+# Backoffice (ADR-0089): Vaadin'in yalnızca Flow eklentisi (com.vaadin.flow); "com.vaadin" eklentisi Hilla'yı da getirir.
+vaadin-flow-gradle-plugin = { module = "com.vaadin:flow-gradle-plugin", version.ref = "vaadin" }
 
 # --- Kod stili araçları (ADR-0008) ---
 # Doğrudan bağımlılık olarak eklenmezler; convention plugin sürümü catalog.findVersion(...) ile okur.
@@ -289,5 +309,6 @@ pitest-junit5-plugin = { module = "org.pitest:pitest-junit5-plugin", version.ref
 [bundles]
 # Birlikte kullanılan bağımlılık grupları: build dosyasında tek satır.
 webmvc-test = ["spring-boot-starter-webmvc-test", "spring-boot-resttestclient"]
+backoffice-vaadin-components = ["vaadin-app-layout-flow", "vaadin-side-nav-flow", "vaadin-button-flow", "vaadin-grid-flow", "vaadin-text-field-flow", "vaadin-date-picker-flow", "vaadin-ordered-layout-flow", "vaadin-notification-flow"]
 
 # [plugins] bölümü kaldırıldı: servisler eklentileri doğrudan değil, convention plugin'ler üzerinden alır (ADR-0007).

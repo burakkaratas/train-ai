@@ -2,6 +2,7 @@ com.reservation.platform.json.ReservationJsonAutoConfiguration
 com.reservation.platform.i18n.ReservationI18nAutoConfiguration
 com.reservation.platform.error.web.ReservationErrorAutoConfiguration
 com.reservation.platform.security.ReservationSecurityAutoConfiguration
+com.reservation.platform.security.ReservationLoginAutoConfiguration
 com.reservation.platform.openapi.ReservationOpenApiAutoConfiguration
 com.reservation.platform.persistence.ReservationPersistenceAutoConfiguration
 com.reservation.platform.error.admin.ReservationErrorMessageAutoConfiguration

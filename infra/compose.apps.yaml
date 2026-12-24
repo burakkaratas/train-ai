@@ -8,8 +8,8 @@
 # Servisler "test" profiliyle çalışır (ADR-0045): JSON log, API belgesi açık, parolalar ve servis istemcisinin gizli
 # anahtarı ortamdan, zorunlu. Buradaki değerler compose.yaml'daki yerel varsayılanlar; imajda sır yok.
 #
-# Dışarıya yalnızca gateway açılır (8080): servisler birbirine compose ağının içinden ulaşır. bootRun'la açılan
-# servislerle aynı anda çalışmaz (aynı port).
+# Dışarıya yalnızca gateway (8080) ve tarayıcının açtığı backoffice (8087) açılır: servisler birbirine compose ağının
+# içinden ulaşır. bootRun'la açılan servislerle aynı anda çalışmaz (aynı port).
 
 x-logging: &logging
   # Loglar Docker'ın json-file dosyasına (ADR-0059): Collector bu dosyayı okur. Docker Desktop'ın varsayılanı "local" olabilir,
@@ -204,4 +204,29 @@ services:
       inventory-service:
         condition: service_healthy
       booking-service:
+        condition: service_healthy
+
+  # Yönetici arayüzü (ADR-0089): tarayıcı doğrudan açar, bu yüzden portu dışarıda. Veritabanı, Redis ve Kafka yok; okur ve
+  # yazar yalnızca gateway üzerinden, kullanıcının token'ıyla. Giriş Keycloak'ta (localhost:8180), token sunucudaki oturumda.
+  backoffice-service:
+    <<: *service
+    image: reservation/backoffice-service:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: test
+      THC_PATH: /backoffice/actuator/health
+      THC_PORT: "8087"
+      RESERVATION_KEYCLOAK_INTERNALURI: http://keycloak:8080/realms/reservation
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_USER_CLIENT_SECRET: ${BACKOFFICE_CLIENT_SECRET:-reservation-backoffice}
+      SPRING_HTTP_SERVICECLIENT_GATEWAY_BASE_URL: http://api-gateway:8080
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      PYROSCOPE_SERVER_ADDRESS: http://lgtm:4040
+      BPL_JVM_THREAD_COUNT: "50"
+      JAVA_TOOL_OPTIONS: "-XX:+UseZGC"
+      BPL_JVM_HEAD_ROOM: "20"
+    ports:
+      - "8087:8087"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      api-gateway:
         condition: service_healthy

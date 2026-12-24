@@ -1,0 +1,22 @@
+# backoffice-service değerleri (ADR-0089). Ortam farkı (profil, adresler, imaj etiketi) burada değil, umbrella chart'ın
+# values-<ortam>.yaml dosyalarında.
+image:
+  repository: reservation/backoffice-service
+port: 8087
+# Uygulama /backoffice altında (server.servlet.context-path): probe yolları bununla başlar.
+contextPath: /backoffice
+# Veritabanı, Redis, Kafka yok: okur ve yazar yalnızca gateway üzerinden, kullanıcının token'ıyla. Secret'ta yalnızca
+# Keycloak istemcisinin gizli anahtarı (backoffice-service-secrets).
+database: false
+# Tek kopya: Vaadin'in arayüz durumu ve token'lar sunucudaki oturumda (HTTP oturumu); ikinci kopya yapışkan oturum
+# (session affinity) ister, ADR-0089'da "Olumsuz". Ortam dosyası artırmaz.
+replicaCount: 1
+env:
+  SPRING_HTTP_SERVICECLIENT_GATEWAY_BASE_URL: http://api-gateway:8080
+# Tarayıcı açar: Gateway'in "api" dinleyicisinde (8080) yalnızca /backoffice öneki; gerisi gateway servisinin rotasında.
+route:
+  enabled: true
+  listener: api
+  pathPrefix: /backoffice
+  # Envoy'un istek başına süresi (ADR-0077). Arayüzün her isteği arkada gateway'i çağırabilir (okuma süresi 10 s).
+  timeout: 15s

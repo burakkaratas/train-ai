@@ -5,7 +5,8 @@ Servisin Deployment'ı (ADR-0050); aynı şablon canary kopyası için de (ADR-0
   /tmp), yetkinin yükseltilmesi kapalı, Linux yetenekleri kapalı, seccomp RuntimeDefault, ServiceAccount token'ı
   bağlanmaz (servisler Kubernetes API'sini çağırmaz).
 * Probe'lar Spring Boot'un gruplarından (/actuator/health/liveness, /readiness); açılışı startupProbe bekler, o
-  geçmeden liveness başlamaz.
+  geçmeden liveness başlamaz. Uygulama bir yol altındaysa (server.servlet.context-path, ör. backoffice'in /backoffice'i,
+  ADR-0089) contextPath değeri probe yollarının başına gelir.
 * Kapanış (ADR-0068): pod silinince Endpoints'ten çıkar, preStop'ta Kubernetes'in kendi sleep eylemi (imajda kabuk
   yok) Envoy'un ve kube-proxy'nin bunu öğrenmesini bekler, bu sırada gelen istekler karşılanır; sonra SIGTERM, Spring
   Boot'un graceful shutdown'u (yeni bağlantı yok, eldeki istekler biter, faz süresi en çok 30 s; platform-starter).
@@ -52,6 +53,7 @@ Servisin Deployment'ı (ADR-0050); aynı şablon canary kopyası için de (ADR-0
 {{- $global := $values.global | default dict -}}
 {{- $globalImage := $global.image | default dict -}}
 {{- $canaryValues := $values.canary | default dict -}}
+{{- $contextPath := $values.contextPath | default "" -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -124,19 +126,19 @@ spec:
             {{- toYaml ($values.resources | default $global.resources | default (include "reservation-lib.defaultResources" $root | fromYaml)) | nindent 12 }}
           startupProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: {{ $contextPath }}/actuator/health/liveness
               port: http
             periodSeconds: 5
             failureThreshold: {{ $values.startupFailureThreshold | default $global.startupFailureThreshold | default 60 }}
           livenessProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: {{ $contextPath }}/actuator/health/liveness
               port: http
             periodSeconds: 10
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /actuator/health/readiness
+              path: {{ $contextPath }}/actuator/health/readiness
               port: http
             periodSeconds: 5
             failureThreshold: 2
