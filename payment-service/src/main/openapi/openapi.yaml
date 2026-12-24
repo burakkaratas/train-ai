@@ -295,6 +295,46 @@ paths:
       - payments
       x-required-roles:
       - SERVICE
+  /api/v1/payments/daily-totals:
+    get:
+      description: |-
+        Okuma modelinin günlük mutabakatı için (ADR-0087). Gün UTC; bekleyen ödeme sayılmaz, durum ve para birimi başına bir satır.
+
+        **Yetki:** SERVICE
+      operationId: paymentDailyTotals
+      parameters:
+      - description: "Gün, UTC (ör. 2026-12-23)"
+        in: query
+        name: day
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyTotalsResponse"
+          description: Günün toplamları
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis değil (`PLT-SEC-0002`)
+      summary: Son değişikliği günde olan ödemelerin durum başına sayısı ve tutarı
+      tags:
+      - payments
+      x-required-roles:
+      - SERVICE
   /api/v1/payments/{id}:
     get:
       description: '**Yetki:** SERVICE'
@@ -454,6 +494,20 @@ components:
       - customerId
       - method
       - providerId
+    DailyTotalsResponse:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+          example: 2026-12-23
+        totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Total"
+      required:
+      - day
+      - totals
     ErrorMessageRequest:
       type: object
       properties:
@@ -603,6 +657,27 @@ components:
       - errorCode
       - status
       - title
+    Total:
+      type: object
+      properties:
+        amount:
+          type: number
+          example: 31500.0
+        count:
+          type: integer
+          format: int64
+          example: 42
+        currency:
+          type: string
+          example: TRY
+        status:
+          type: string
+          example: CAPTURED
+      required:
+      - amount
+      - count
+      - currency
+      - status
   securitySchemes:
     bearer:
       bearerFormat: JWT

@@ -158,6 +158,9 @@ services:
       RESERVATION_CLICKHOUSE_INGEST_PASSWORD: ${REPORTING_INGEST_CLICKHOUSE_PASSWORD:-reporting_ingest}
       SPRING_DATA_REDIS_PASSWORD: ${REPORTING_REDIS_PASSWORD:-reporting}
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${REPORTING_CLIENT_SECRET:-reporting-service}
+      # Mutabakatın karşı servisleri (ADR-0087): günlük toplamlar.
+      SPRING_HTTP_SERVICECLIENT_BOOKING_BASE_URL: http://booking-service:8082
+      SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL: http://payment-service:8083
     depends_on:
       keycloak:
         condition: service_healthy

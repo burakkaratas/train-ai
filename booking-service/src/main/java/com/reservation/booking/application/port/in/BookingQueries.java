@@ -3,6 +3,9 @@ package com.reservation.booking.application.port.in;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
+import com.reservation.booking.domain.StatusTotal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -14,4 +17,10 @@ public interface BookingQueries {
 
     /** Müşterinin rezervasyonları, eskiden yeniye; {@code after}'dan sonrakiler. */
     BookingPage list(@Nullable BookingId after, int limit, UUID customerId);
+
+    /**
+     * Günün (UTC) açılan rezervasyonları, durum ve para birimi başına sayı ve tutar toplamı (ADR-0087): okuma modelinin
+     * mutabakatı için, yalnızca servis hesabı.
+     */
+    List<StatusTotal> dailyTotals(LocalDate day);
 }

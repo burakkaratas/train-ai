@@ -15,15 +15,18 @@ import org.springframework.stereotype.Service;
 /**
  * Partinin değişikliklerini yazar, sonra kaynağın su seviyesini partinin en yeni olayına çeker (ADR-0082). Sıra
  * önemli: su seviyesi yazılmış veriden ileri gidemez; arada düşülürse parti yeniden gelir, su seviyesi geride kalır
- * (güvenli yön). Boş parti (hepsi okunamadı ya da tanınmadı) hiçbir şey yazmaz.
+ * (güvenli yön). Boş parti (hepsi okunamadı ya da tanınmadı) hiçbir şey yazmaz. Yazılan her olayın gecikmesi ölçülür
+ * (ADR-0087, {@link IngestMetrics}).
  */
 @Service
 class ChangeIngestService implements ChangeIngest {
 
     private final ReadModelWriter writer;
+    private final IngestMetrics metrics;
 
-    ChangeIngestService(ReadModelWriter writer) {
+    ChangeIngestService(ReadModelWriter writer, IngestMetrics metrics) {
         this.writer = writer;
+        this.metrics = metrics;
     }
 
     @Override
@@ -32,9 +35,9 @@ class ChangeIngestService implements ChangeIngest {
             return;
         }
         writer.bookings(changes);
-        writer.advance(
+        advanced(
                 ChangeSource.BOOKING,
-                latest(changes.stream().map(BookingChange::occurredAt).toList()));
+                changes.stream().map(BookingChange::occurredAt).toList());
     }
 
     @Override
@@ -43,9 +46,9 @@ class ChangeIngestService implements ChangeIngest {
             return;
         }
         writer.payments(changes);
-        writer.advance(
+        advanced(
                 ChangeSource.PAYMENT,
-                latest(changes.stream().map(PaymentChange::occurredAt).toList()));
+                changes.stream().map(PaymentChange::occurredAt).toList());
     }
 
     @Override
@@ -54,9 +57,9 @@ class ChangeIngestService implements ChangeIngest {
             return;
         }
         writer.catalog(changes);
-        writer.advance(
+        advanced(
                 ChangeSource.CATALOG,
-                latest(changes.stream().map(CatalogChange::occurredAt).toList()));
+                changes.stream().map(CatalogChange::occurredAt).toList());
     }
 
     @Override
@@ -65,12 +68,15 @@ class ChangeIngestService implements ChangeIngest {
             return;
         }
         writer.sales(changes);
-        writer.advance(
-                ChangeSource.SALE,
-                latest(changes.stream().map(SaleChange::soldAt).toList()));
+        advanced(ChangeSource.SALE, changes.stream().map(SaleChange::soldAt).toList());
     }
 
-    private static Instant latest(List<Instant> moments) {
-        return moments.stream().max(Comparator.naturalOrder()).orElseThrow();
+    /**
+     * Su seviyesi partinin en yeni olayına çekilir; sonra gecikme ölçülür (ADR-0087): yalnızca yazılmış olaylar sayılır,
+     * yazma düşerse ölçüm de yok.
+     */
+    private void advanced(ChangeSource source, List<Instant> moments) {
+        writer.advance(source, moments.stream().max(Comparator.naturalOrder()).orElseThrow());
+        metrics.written(source, moments);
     }
 }

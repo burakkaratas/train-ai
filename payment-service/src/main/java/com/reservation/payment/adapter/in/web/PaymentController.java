@@ -8,12 +8,16 @@ import com.reservation.platform.idempotency.IdempotentRequests;
 import com.reservation.platform.idempotency.IdempotentRequests.Outcome;
 import com.reservation.platform.security.AuthenticatedService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -115,6 +119,22 @@ class PaymentController {
     @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
     PaymentListResponse list(@RequestParam UUID bookingId) {
         return PaymentListResponse.from(queries.listByBooking(bookingId));
+    }
+
+    @GetMapping(path = "/daily-totals", version = "1")
+    @PreAuthorize("hasRole('SERVICE')")
+    @Operation(
+            operationId = "paymentDailyTotals",
+            summary = "Son değişikliği günde olan ödemelerin durum başına sayısı ve tutarı",
+            description =
+                    "Okuma modelinin günlük mutabakatı için (ADR-0087). Gün UTC; bekleyen ödeme sayılmaz, durum ve"
+                            + " para birimi başına bir satır.")
+    @ApiResponse(responseCode = "200", description = "Günün toplamları")
+    @ApiResponse(responseCode = "403", description = "Servis değil (`PLT-SEC-0002`)")
+    DailyTotalsResponse dailyTotals(
+            @Parameter(description = "Gün, UTC (ör. 2026-12-23)") @RequestParam @DateTimeFormat(iso = ISO.DATE)
+                    LocalDate day) {
+        return DailyTotalsResponse.from(day, queries.dailyTotals(day));
     }
 
     @GetMapping(path = "/{id}", version = "1")

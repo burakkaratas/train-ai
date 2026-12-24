@@ -177,6 +177,22 @@ done
 expect "[.items[] | select(.bookingId == \"$BOOKING_ID\")] | first | .price.amount == 600 and .providerId == \"$PROVIDER_ID\"" true \
   "rezervasyon sağlayıcının raporunda: onaylı, 600, kendi kimliğiyle"
 
+# Mutabakat (ADR-0087): yönetici bugünü elle karşılaştırır; reporting booking ve payment'ın günlük toplamlarını servis
+# hesabıyla alır, okuma modelininkiyle karşılaştırır. O an yolda olan olay (reddedilen ödemenin sonucu, süre aşımı)
+# geçici fark yapabilir: en çok 30 saniye yeniden denenir.
+echo "Mutabakat (reporting-service, booking ve payment)"
+ADMIN="$(token ada)"
+TODAY="$(date -u +%Y-%m-%d)"
+matched=""
+for _ in $(seq 1 15); do
+  call POST "/api/v1/reports/reconciliations?day=$TODAY" "$ADMIN" 200
+  matched="$(jq -r '[.sources[] | select(.matches) | .source] | join(",")' "$RESPONSE")"
+  [[ "$matched" == "booking,payment" ]] && break
+  sleep 2
+done
+[[ "$matched" == "booking,payment" ]] || fail "okuma modeli bugün sahipleriyle uyuşmuyor: $(jq -c .sources "$RESPONSE")"
+echo "  ok  bugünün rezervasyonları ve ödemeleri okuma modelinde sahipleriyle aynı"
+
 # Bildirim (ADR-0072): booking olayı Kafka'ya yazar, notification-service okuyup Mailpit'e gönderir. Konu ayse'nin
 # dilinde (belirteçteki locale, olayda taşınır). Mailpit'in arama API'si gövdede de arar: rezervasyon numarası yeter.
 # Olay ve e-posta istekten sonra, ayrı bir yolda: en çok 30 saniye beklenir. MAILPIT_URL boşsa atlanır.
@@ -343,6 +359,18 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   [[ -n "$all" && "$all" == "$grouped" ]] \
     || fail "booking'in HTTP sunucu serileri yönlendirme × yöntem × durumdan fazla: $all seri, $grouped grup"
   echo "  booking'in HTTP sunucu serileri: $all (yönlendirme × yöntem × durum)"
+  # Tazelik (ADR-0087): okuma modeline yazılan olayların gecikmesi ölçüldü, reporting grubunun geriliği görünüyor,
+  # mutabakat bugünü uyuşan buldu (yukarıdaki elle karşılaştırma).
+  delay='sum(reservation_reporting_ingest_delay_seconds_count{reporting_source="booking"}) > 0'
+  lag='count(reservation_kafka_consumer_lag{messaging_consumer_group_name="reporting"})'
+  for _ in $(seq 1 30); do [[ -n "$(promq "$delay")" && -n "$(promq "$lag")" ]] && break; sleep 2; done
+  [[ -n "$(promq "$delay")" ]] \
+    || fail "reservation_reporting_ingest_delay_seconds_count{reporting_source=\"booking\"} Prometheus'ta yok"
+  [[ -n "$(promq "$lag")" ]] \
+    || fail "reservation_kafka_consumer_lag{messaging_consumer_group_name=\"reporting\"} Prometheus'ta yok"
+  [[ "$(promq 'max(reservation_reporting_reconciliation_mismatches)')" == 0 ]] \
+    || fail "reservation_reporting_reconciliation_mismatches sıfır değil"
+  echo "  okuma modelinin gecikmesi ve geriliği ölçülüyor, mutabakatta uyuşmazlık yok"
   # Servis haritası (ADR-0063): Tempo'nun metrics-generator'ı ödemenin izinden gateway -> booking kenarını üretti mi. Üretim
   # izin Tempo'ya varmasından sonra, seri Prometheus'a remote write ile: en çok 60 saniye beklenir.
   edge='sum(traces_service_graph_request_total{client="api-gateway", server="booking-service"}) > 0'

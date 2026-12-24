@@ -14,11 +14,14 @@ import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
+import com.reservation.booking.domain.StatusTotal;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -259,6 +262,13 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
         }
         List<Booking> page = found.subList(0, limit);
         return new BookingPage(page, page.getLast().id());
+    }
+
+    @Override
+    public List<StatusTotal> dailyTotals(LocalDate day) {
+        Instant from = day.atStartOfDay(ZoneOffset.UTC).toInstant();
+        return bookings.totalsOpenedBetween(
+                from, day.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
     }
 
     /** Tutmanın rezervasyonu başka bir müşterinin ya da başka bir adresin: varlığı sızmaz, tutma "yok". */

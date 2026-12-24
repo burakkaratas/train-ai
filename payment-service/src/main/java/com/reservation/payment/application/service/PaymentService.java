@@ -13,12 +13,15 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.StatusTotal;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -253,5 +256,12 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
     @Override
     public List<Payment> listByBooking(UUID bookingId) {
         return payments.findByBooking(bookingId);
+    }
+
+    @Override
+    public List<StatusTotal> dailyTotals(LocalDate day) {
+        return payments.totalsSettledBetween(
+                day.atStartOfDay(ZoneOffset.UTC).toInstant(),
+                day.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
     }
 }

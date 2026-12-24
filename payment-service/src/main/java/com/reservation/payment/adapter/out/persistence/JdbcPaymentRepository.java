@@ -5,6 +5,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.StatusTotal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -46,6 +47,17 @@ class JdbcPaymentRepository implements PaymentRepository {
      * yazdırmaz. Hedefli yazılsaydı öbür indeksin çakışması işlemi bozan bir hata olurdu.
      */
     private static final String INSERT_FOR_REQUEST = INSERT + "on conflict do nothing";
+
+    /**
+     * Günün sonuçlanmış ödemeleri (ADR-0087). Bekleyen ödemenin olayı yok, sayılmaz. Günde bir koşan sorgu: tablo
+     * {@code updated_at} üstünde indekssiz taranır (her güncellemede indeks bakımı ödenmesin).
+     */
+    static final String TOTALS_SETTLED_BETWEEN = """
+            select status, currency, count(*) as payments, sum(amount) as amount
+            from payment
+            where status <> 'PENDING' and updated_at >= :from and updated_at < :to
+            group by status, currency
+            order by status, currency""";
 
     private final JdbcClient jdbc;
 
@@ -124,6 +136,19 @@ class JdbcPaymentRepository implements PaymentRepository {
         return jdbc.sql("select " + COLUMNS + " from payment where booking_id = :booking order by created_at, id")
                 .param("booking", bookingId)
                 .query(JdbcPaymentRepository::payment)
+                .list();
+    }
+
+    @Override
+    public List<StatusTotal> totalsSettledBetween(Instant from, Instant to) {
+        return jdbc.sql(TOTALS_SETTLED_BETWEEN)
+                .param("from", utc(from))
+                .param("to", utc(to))
+                .query((rs, _) -> new StatusTotal(
+                        PaymentStatus.valueOf(rs.getString("status")),
+                        rs.getString("currency"),
+                        rs.getLong("payments"),
+                        rs.getBigDecimal("amount")))
                 .list();
     }
 

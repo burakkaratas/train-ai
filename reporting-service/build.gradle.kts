@@ -14,6 +14,9 @@ plugins {
 
 dependencies {
     implementation(libs.spring.boot.starter.webmvc)
+    // ADR-0087: günlük mutabakat Quartz'la, bellekte (veritabanı yok; günde tek koşu Redis kilidiyle). İşin span'i (ADR-0061).
+    implementation(libs.spring.boot.starter.quartz)
+    runtimeOnly(libs.opentelemetry.quartz)
 }
 
 reservationEvents {

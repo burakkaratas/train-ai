@@ -3,7 +3,7 @@
 **Konu:** okuma modeli kind cluster'ında: Altinity clickhouse-operator ve tek düğümlük ClickHouseInstallation,
 reporting-service'in chart'ı, Terraform'da operatör ve sırlar; smoke raporu gateway üzerinden okur.
 **ADR:** [ADR-0086](../adr/0086-clickhouse-ve-raporlama-kubernetes.md). **Issue:** #36. **Önceki:**
-[step-14.8](step-14.8.md). **Sonraki:** step-14.9.
+[step-14.8](step-14.8.md). **Sonraki:** [step-14.9](step-14.9.md).
 
 Sıra notu: 14.13, 14.9...14.12'den önce geldi (o adımlar henüz Ready). Backoffice'in chart'ı backoffice-service'le
 birlikte step-14.11'de.

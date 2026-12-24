@@ -1,0 +1,63 @@
+# promtool test rules (ADR-0087): raporlama kurallarının birim testleri, infra/lgtm/validate.sh koşar.
+rule_files:
+  - /config/rules/reservation.yaml
+evaluation_interval: 1m
+tests:
+  # Gecikme 120 s (bütün olaylar 60-120 kovasında): beş dakika sonra uyarı, kritik yok.
+  - interval: 1m
+    input_series:
+      - series: 'reservation_reporting_ingest_delay_seconds_bucket{reporting_source="booking", le="60"}'
+        values: '0+0x20'
+      - series: 'reservation_reporting_ingest_delay_seconds_bucket{reporting_source="booking", le="120"}'
+        values: '0+10x20'
+      - series: 'reservation_reporting_ingest_delay_seconds_bucket{reporting_source="booking", le="300"}'
+        values: '0+10x20'
+      - series: 'reservation_reporting_ingest_delay_seconds_bucket{reporting_source="booking", le="+Inf"}'
+        values: '0+10x20'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ReadModelStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              reporting_source: booking
+            exp_annotations:
+              summary: "Okuma modeli booking olaylarında geride: p95 1m 57s"
+              description: "Olayın anından ClickHouse'a yazılmasına kadar geçen sürenin p95'i beş dakikadır 60 saniyenin üstünde."
+      - eval_time: 12m
+        alertname: ReadModelStaleCritical
+        exp_alerts: []
+  # Gerilik 500'de takılı: on dakika sonra uyarı. Eriyen gerilik (500'den sıfıra) uyarmaz.
+  - interval: 1m
+    input_series:
+      - series: 'reservation_kafka_consumer_lag{messaging_consumer_group_name="reporting", messaging_destination_name="booking.events"}'
+        values: '500x15'
+      - series: 'reservation_kafka_consumer_lag{messaging_consumer_group_name="reporting", messaging_destination_name="payment.events"}'
+        values: '500 400 300 200 100 0 0 0 0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ConsumerLagStuck
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              messaging_consumer_group_name: reporting
+              messaging_destination_name: booking.events
+            exp_annotations:
+              summary: "reporting grubu booking.events konusunda erimiyor"
+              description: "Okunmamış mesaj sayısı on dakikadır 100'ün altına inmedi (şu an 500): tüketici takıldı ya da yetişemiyor."
+  - interval: 1m
+    input_series:
+      - series: 'reservation_reporting_reconciliation_mismatches{reporting_source="booking", service_name="reporting-service"}'
+        values: '1x5'
+      - series: 'reservation_reporting_reconciliation_mismatches{reporting_source="payment", service_name="reporting-service"}'
+        values: '0x5'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ReadModelMismatch
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              reporting_source: booking
+            exp_annotations:
+              summary: "Okuma modeli booking için sahibiyle uyuşmuyor (1 grup)"
+              description: "Son günlük mutabakatta durum ve para birimi gruplarından 1 tanesi uyuşmadı; fark reporting-service'in WARN satırında (event.action=reporting.reconciliation)."

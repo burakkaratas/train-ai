@@ -71,3 +71,39 @@ groups:
         annotations:
           summary: "{{ $labels.client }} -> {{ $labels.server }} p99 1 saniyenin üstünde"
           description: "Çağrılan tarafın sunucu span'lerine göre p99 {{ $value | humanizeDuration }}; yavaşlayan bağımlılık (kır ve gör: inventory'ye gecikme)."
+  # Okuma modelinin tazeliği ve tutarlılığı (ADR-0087). Gecikme yazma anında ölçülür (olay yokken seri de yok, boşta
+  # alarm çalmaz); takılan tüketiciyi Kafka geriliği yakalar. Eşikler öneri (araştırma: 60 s uyarı, 5 dk kritik).
+  - name: reporting
+    rules:
+      - alert: ReadModelStale
+        expr: |
+          histogram_quantile(0.95, sum by (le, reporting_source) (rate(reservation_reporting_ingest_delay_seconds_bucket[5m]))) > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Okuma modeli {{ $labels.reporting_source }} olaylarında geride: p95 {{ $value | humanizeDuration }}"
+          description: "Olayın anından ClickHouse'a yazılmasına kadar geçen sürenin p95'i beş dakikadır 60 saniyenin üstünde."
+      - alert: ReadModelStaleCritical
+        expr: |
+          histogram_quantile(0.95, sum by (le, reporting_source) (rate(reservation_reporting_ingest_delay_seconds_bucket[5m]))) > 300
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Okuma modeli {{ $labels.reporting_source }} olaylarında beş dakikadan çok geride"
+          description: "Raporlar eskimiş veri gösteriyor; tüketicinin logu ve ClickHouse'un yazma hataları (DLT) incelenir."
+      - alert: ConsumerLagStuck
+        expr: min_over_time(reservation_kafka_consumer_lag[10m]) > 100
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.messaging_consumer_group_name }} grubu {{ $labels.messaging_destination_name }} konusunda erimiyor"
+          description: "Okunmamış mesaj sayısı on dakikadır 100'ün altına inmedi (şu an {{ $value }}): tüketici takıldı ya da yetişemiyor."
+      - alert: ReadModelMismatch
+        expr: max by (reporting_source) (reservation_reporting_reconciliation_mismatches) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Okuma modeli {{ $labels.reporting_source }} için sahibiyle uyuşmuyor ({{ $value }} grup)"
+          description: "Son günlük mutabakatta durum ve para birimi gruplarından {{ $value }} tanesi uyuşmadı; fark reporting-service'in WARN satırında (event.action=reporting.reconciliation)."

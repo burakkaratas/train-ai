@@ -147,6 +147,8 @@ testing.suites.named<JvmTestSuite>("integrationTest") {
         // ADR-0075: OutboxRelayIT: yayınlayıcı gerçek PostgreSQL'de, Kafka'nın yerine MockProducer (kafka-clients),
         // temizlik işi Quartz Job'u. Starter değil: Boot'un Kafka ve Quartz auto-configuration'ı öbür IT'lere girmesin.
         implementation(libs.spring.kafka)
+        // ADR-0087: KafkaConsumerLagIT gerçek Kafka'yla (ReservationKafka: testFixtures yalnızca derlemede görür).
+        implementation(libs.testcontainers.kafka)
         implementation(libs.avro)
         implementation(libs.quartz)
         // ADR-0077: RateLimiterIT: sayaç gerçek Redis'te, gateway'in ACL kullanıcısıyla. Starter değil: Boot'un Redis

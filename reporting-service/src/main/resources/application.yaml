@@ -10,6 +10,14 @@ spring:
       use:
         path-segment: 1
       supported: 1
+  http:
+    serviceclient:
+      # Mutabakatın karşı servisleri (ADR-0087): günlük toplamlar. Üretimde SPRING_HTTP_SERVICECLIENT_BOOKING_BASE_URL ve
+      # SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL ortamdan.
+      booking:
+        base-url: http://localhost:8082
+      payment:
+        base-url: http://localhost:8083
   kafka:
     consumer:
       # Toplu dinleyici (ADR-0082): bir poll en çok 500 kayıt, tablo başına tek INSERT. Platformun 100'ü kayıt başına
@@ -42,3 +50,7 @@ reservation:
 reporting:
   cache:
     ttl: 30s
+  # Günlük mutabakat (ADR-0087): her gün bu saatte (UTC) dün karşılaştırılır; uyuşmayan kaynak bir süre sonra bir kez daha.
+  reconciliation:
+    at: "03:00"
+    recheck-delay: 1m

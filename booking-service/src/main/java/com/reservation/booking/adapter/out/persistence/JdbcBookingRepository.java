@@ -8,6 +8,7 @@ import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
+import com.reservation.booking.domain.StatusTotal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -53,6 +54,17 @@ class JdbcBookingRepository implements BookingRepository {
     /** Müşterinin sonraki sayfası: imleçten sonra. */
     static final String LIST_AFTER = "select " + COLUMNS
             + " from booking where customer_id = :customer and id > :after order by id limit :limit";
+
+    /**
+     * Aralıkta açılan rezervasyonların toplamları (ADR-0087). Süzgeç kimlikte: partition anahtarı o, sorgu yalnızca
+     * aralığın aylarını okur; açılış anı kimliğin zamanıyla aynı milisaniye (BookingId.newId, Booking.open).
+     */
+    static final String TOTALS_OPENED_BETWEEN = """
+            select status, price_currency, count(*) as bookings, sum(price_amount) as amount
+            from booking
+            where id >= :from and id < :to
+            group by status, price_currency
+            order by status, price_currency""";
 
     private final JdbcClient jdbc;
 
@@ -131,6 +143,27 @@ class JdbcBookingRepository implements BookingRepository {
                 .param("hold", holdId)
                 .query(JdbcBookingRepository::booking)
                 .optional();
+    }
+
+    @Override
+    public List<StatusTotal> totalsOpenedBetween(Instant from, Instant to) {
+        return jdbc.sql(TOTALS_OPENED_BETWEEN)
+                .param("from", lowestIdAt(from))
+                .param("to", lowestIdAt(to))
+                .query((rs, _) -> new StatusTotal(
+                        BookingStatus.valueOf(rs.getString("status")),
+                        rs.getString("price_currency"),
+                        rs.getLong("bookings"),
+                        rs.getBigDecimal("amount")))
+                .list();
+    }
+
+    /**
+     * O milisaniyenin en küçük UUIDv7'si: zaman 48 bit, gerisi sıfır. PostgreSQL UUID'yi bayt bayt karşılaştırır; o
+     * milisaniyede ve sonrasında üretilen her kimlik bundan büyük ya da eşit, öncekiler küçük.
+     */
+    static UUID lowestIdAt(Instant moment) {
+        return new UUID(moment.toEpochMilli() << 16, 0L);
     }
 
     @Override

@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Date;
 import org.junit.jupiter.api.Test;
+import org.quartz.CronTrigger;
 import org.quartz.Job;
 import org.quartz.JobDetail;
 import org.quartz.JobExecutionContext;
@@ -52,8 +55,28 @@ class ScheduledJobsTest {
                         Date.from(Instant.now().plus(Duration.ofMinutes(5))));
     }
 
+    /** Günlük tetik (ADR-0087): saat UTC'de, sonraki tur ertesi gün aynı saat; kaçırılan tur bir kez çalışır. */
+    @Test
+    void aDailyTriggerFiresAtTheSameUtcTimeEveryDay() {
+        JobDetail job = ScheduledJobs.recurringJob(Noop.class, "reconciliation");
+
+        CronTrigger trigger = ScheduledJobs.dailyAt(job, LocalTime.of(3, 15));
+
+        assertThat(trigger.getJobKey()).isEqualTo(job.getKey());
+        assertThat(trigger.getKey()).isEqualTo(TriggerKey.triggerKey("reconciliation", ScheduledJobs.RECURRING));
+        assertThat(trigger.getTimeZone().toZoneId().normalized()).isEqualTo(ZoneOffset.UTC);
+        assertThat(trigger.getMisfireInstruction()).isEqualTo(CronTrigger.MISFIRE_INSTRUCTION_FIRE_ONCE_NOW);
+        // Tetikleyici "şimdi" başlar: ilk tur başlangıçtan sonraki ilk 03:15 UTC, sonrakiler tam bir gün arayla.
+        Instant start = trigger.getStartTime().toInstant();
+        Instant first = trigger.getFireTimeAfter(trigger.getStartTime()).toInstant();
+        assertThat(first.atZone(ZoneOffset.UTC).toLocalTime()).isEqualTo(LocalTime.of(3, 15));
+        assertThat(first).isAfter(start).isBefore(start.plus(Duration.ofDays(1)));
+        assertThat(trigger.getFireTimeAfter(Date.from(first)).toInstant()).isEqualTo(first.plus(Duration.ofDays(1)));
+    }
+
     @Test
     void anOnDemandJobIsDurableAndRecovered() {
+
         JobKey key = JobKey.jobKey("booking-expiry", "booking");
 
         JobDetail job = ScheduledJobs.onDemandJob(Noop.class, key);

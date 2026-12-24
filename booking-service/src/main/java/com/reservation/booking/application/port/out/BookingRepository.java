@@ -3,6 +3,8 @@ package com.reservation.booking.application.port.out;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.StatusTotal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,4 +32,11 @@ public interface BookingRepository {
 
     /** Müşterinin rezervasyonları, kimlik sırasıyla, {@code after}'dan sonra; en çok {@code limit} tane. */
     List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit);
+
+    /**
+     * {@code [from, to)} aralığında açılan rezervasyonların durum ve para birimi başına sayısı ve tutar toplamı
+     * (ADR-0087). Aralık kimlikten (UUIDv7'nin zamanı): okuma modeli açılış anını kimlikten çıkarır, iki taraf aynı
+     * sınırı görür; sorgu yalnızca aralığın partition'larını okur.
+     */
+    List<StatusTotal> totalsOpenedBetween(Instant from, Instant to);
 }

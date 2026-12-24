@@ -10,6 +10,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.StatusTotal;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
 import io.opentelemetry.api.common.Attributes;
@@ -20,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -61,6 +63,19 @@ class PaymentServiceTest {
             new PaymentMetrics(openTelemetry),
             events,
             transactions);
+
+    /** Günün toplamları (ADR-0087): gün UTC'de, yarım açık aralık; repository'nin yanıtı olduğu gibi döner. */
+    @Test
+    void dailyTotalsCoverTheUtcDay() {
+        StatusTotal captured = new StatusTotal(PaymentStatus.CAPTURED, "TRY", 2, new BigDecimal("1200.00"));
+        payments.totals = List.of(captured);
+
+        List<StatusTotal> totals = service.dailyTotals(LocalDate.of(2026, 12, 23));
+
+        assertThat(totals).containsExactly(captured);
+        assertThat(payments.totalsFrom).isEqualTo(Instant.parse("2026-12-23T00:00:00Z"));
+        assertThat(payments.totalsTo).isEqualTo(Instant.parse("2026-12-24T00:00:00Z"));
+    }
 
     @Test
     void theMoneyIsCapturedAndRecorded() {
@@ -478,6 +493,21 @@ class PaymentServiceTest {
                             && row.createdAt().isBefore(cutoff))
                     .limit(limit)
                     .toList();
+        }
+
+        @Nullable
+        Instant totalsFrom;
+
+        @Nullable
+        Instant totalsTo;
+
+        List<StatusTotal> totals = List.of();
+
+        @Override
+        public List<StatusTotal> totalsSettledBetween(Instant from, Instant to) {
+            totalsFrom = from;
+            totalsTo = to;
+            return totals;
         }
     }
 

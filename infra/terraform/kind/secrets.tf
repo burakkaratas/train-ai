@@ -36,6 +36,8 @@ locals {
     { for user in local.clickhouse_users : "${upper(user)}_CLICKHOUSE_PASSWORD" => user },
     { CLICKHOUSE_OPERATOR_PASSWORD = local.clickhouse_operator_user },
     { for service in local.cache_services : "${upper(service)}_REDIS_PASSWORD" => service },
+    # Mutabakat (ADR-0087): reporting de servis istemcisi (booking ve payment'ın günlük toplamları).
+    { for service in local.cache_services : "${upper(service)}_CLIENT_SECRET" => "${service}-service" },
     merge([for service in local.db_services : {
       "${upper(service)}_DB_PASSWORD"       = service
       "${upper(service)}_OWNER_DB_PASSWORD" = "${service}_owner"
@@ -74,13 +76,14 @@ locals {
       }
       # ClickHouse (ADR-0086): users.xml parolaları ortamdan okur (from_env).
       "clickhouse-secrets" = { for name in local.clickhouse_passwords : name => local.value[name] }
-      # reporting-service: veritabanı yok (PostgreSQL), servis istemcisi yok (yalnızca token doğrular). ClickHouse'un üç
-      # kullanıcısı ve Redis.
+      # reporting-service: veritabanı yok (PostgreSQL). ClickHouse'un üç kullanıcısı, Redis ve servis istemcisinin gizli
+      # anahtarı (ADR-0087: mutabakat booking ve payment'ı çağırır).
       "reporting-service-secrets" = {
-        "reservation.clickhouse.owner.password"  = local.value.REPORTING_OWNER_CLICKHOUSE_PASSWORD
-        "reservation.clickhouse.reader.password" = local.value.REPORTING_RO_CLICKHOUSE_PASSWORD
-        "reservation.clickhouse.ingest.password" = local.value.REPORTING_INGEST_CLICKHOUSE_PASSWORD
-        "spring.data.redis.password"             = local.value.REPORTING_REDIS_PASSWORD
+        "reservation.clickhouse.owner.password"                                        = local.value.REPORTING_OWNER_CLICKHOUSE_PASSWORD
+        "reservation.clickhouse.reader.password"                                       = local.value.REPORTING_RO_CLICKHOUSE_PASSWORD
+        "reservation.clickhouse.ingest.password"                                       = local.value.REPORTING_INGEST_CLICKHOUSE_PASSWORD
+        "spring.data.redis.password"                                                   = local.value.REPORTING_REDIS_PASSWORD
+        "spring.security.oauth2.client.registration.reservation-service.client-secret" = local.value.REPORTING_CLIENT_SECRET
       }
       "api-gateway-secrets" = {
         "spring.security.oauth2.client.registration.reservation-service.client-secret" = local.value.API_GATEWAY_CLIENT_SECRET

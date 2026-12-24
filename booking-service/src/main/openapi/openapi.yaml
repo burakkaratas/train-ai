@@ -304,6 +304,47 @@ paths:
       - CUSTOMER
       - PROVIDER
       - ADMIN
+  /api/v1/bookings/daily-totals:
+    get:
+      description: |-
+        Okuma modelinin günlük mutabakatı için (ADR-0087). Gün UTC; durum ve para birimi başına bir satır, rezervasyon olmayan durum yok.
+
+        **Yetki:** SERVICE
+      operationId: bookingDailyTotals
+      parameters:
+      - description: "Gün, UTC (ör. 2026-12-23)"
+        in: query
+        name: day
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyTotalsResponse"
+          description: Günün toplamları
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Servis hesabı değil (`PLT-SEC-0002`)
+      summary: Günün açılan rezervasyonlarının durum başına sayısı ve tutarı (servis
+        hesabı)
+      tags:
+      - bookings
+      x-required-roles:
+      - SERVICE
   /api/v1/bookings/{id}:
     get:
       description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN"
@@ -475,6 +516,20 @@ components:
           - SLOT
           - QUANTITY
           - RANGE
+    DailyTotalsResponse:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+          example: 2026-12-23
+        totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/Total"
+      required:
+      - day
+      - totals
     ErrorMessageRequest:
       type: object
       properties:
@@ -868,6 +923,27 @@ components:
       - id
       - kind
       - price
+      - status
+    Total:
+      type: object
+      properties:
+        amount:
+          type: number
+          example: 31500.0
+        count:
+          type: integer
+          format: int64
+          example: 42
+        currency:
+          type: string
+          example: TRY
+        status:
+          type: string
+          example: CONFIRMED
+      required:
+      - amount
+      - count
+      - currency
       - status
   securitySchemes:
     bearer:

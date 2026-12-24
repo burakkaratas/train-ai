@@ -11,3 +11,7 @@ clickhouse: true
 redis: true
 # Olaylar (ADR-0082): global.kafka.*.
 kafka: true
+# Mutabakatın karşı servisleri (ADR-0087): günlük toplamlar cluster içi adresleriyle (Service adı ve portu).
+env:
+  SPRING_HTTP_SERVICECLIENT_BOOKING_BASE_URL: http://booking-service:8082
+  SPRING_HTTP_SERVICECLIENT_PAYMENT_BASE_URL: http://payment-service:8083

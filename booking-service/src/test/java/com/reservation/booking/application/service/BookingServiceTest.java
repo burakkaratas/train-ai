@@ -16,6 +16,7 @@ import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
+import com.reservation.booking.domain.StatusTotal;
 import com.reservation.platform.error.BusinessException;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
@@ -25,6 +26,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -70,6 +72,19 @@ class BookingServiceTest {
             .build();
     final BookingService service = new BookingService(
             bookings, inventory, expiries, EXPIRY, clock, new BookingMetrics(openTelemetry), events, transactions);
+
+    /** Günün toplamları (ADR-0087): gün UTC'de, yarım açık aralık; repository'nin yanıtı olduğu gibi döner. */
+    @Test
+    void dailyTotalsCoverTheUtcDay() {
+        StatusTotal confirmed = new StatusTotal(BookingStatus.CONFIRMED, "TRY", 3, new BigDecimal("1800.00"));
+        bookings.totals = List.of(confirmed);
+
+        List<StatusTotal> totals = service.dailyTotals(LocalDate.of(2026, 12, 23));
+
+        assertThat(totals).containsExactly(confirmed);
+        assertThat(bookings.totalsFrom).isEqualTo(Instant.parse("2026-12-23T00:00:00Z"));
+        assertThat(bookings.totalsTo).isEqualTo(Instant.parse("2026-12-24T00:00:00Z"));
+    }
 
     @Test
     void aHoldIsBookedAtItsQuote() {
@@ -561,6 +576,21 @@ class BookingServiceTest {
                     .sorted(Comparator.comparing(booking -> booking.id().value()))
                     .limit(limit)
                     .toList();
+        }
+
+        @Nullable
+        Instant totalsFrom;
+
+        @Nullable
+        Instant totalsTo;
+
+        List<StatusTotal> totals = List.of();
+
+        @Override
+        public List<StatusTotal> totalsOpenedBetween(Instant from, Instant to) {
+            totalsFrom = from;
+            totalsTo = to;
+            return totals;
         }
     }
 

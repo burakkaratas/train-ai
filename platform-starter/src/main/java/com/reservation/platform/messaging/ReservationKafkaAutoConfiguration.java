@@ -2,21 +2,28 @@ package com.reservation.platform.messaging;
 
 import com.reservation.platform.resilience.ReservationCircuitBreakers;
 import com.reservation.platform.resilience.ReservationResilienceAutoConfiguration;
+import io.opentelemetry.api.OpenTelemetry;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
+import org.springframework.boot.opentelemetry.autoconfigure.OpenTelemetrySdkAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.KafkaOperations;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
@@ -40,7 +47,12 @@ import org.springframework.kafka.support.LoggingProducerListener;
  *
  * <p>Yeniden deneme dinleyicinin işini tekrarlar: dinleyici idempotent olmalı (tüketici olayın kimliğini saklar).
  */
-@AutoConfiguration(after = {KafkaAutoConfiguration.class, ReservationResilienceAutoConfiguration.class})
+@AutoConfiguration(
+        after = {
+            KafkaAutoConfiguration.class,
+            ReservationResilienceAutoConfiguration.class,
+            OpenTelemetrySdkAutoConfiguration.class
+        })
 @ConditionalOnClass(KafkaTemplate.class)
 @ConditionalOnProperty(KafkaDefaultsEnvironmentPostProcessor.CLIENT_ID)
 @EnableConfigurationProperties(KafkaMessagingProperties.class)
@@ -115,7 +127,31 @@ public class ReservationKafkaAutoConfiguration {
         };
     }
 
-    /** Avro'nun sınıf denetimine olay sınıfları eklenir ({@link AvroEventTrust}); Avro yoksa yapılandırma yok. */
+    /**
+     * Tüketici grubunun geriliği (ADR-0087, {@link KafkaConsumerLag}): grubu olan her serviste. Yönetim istemcisi Boot'un
+     * {@link KafkaAdmin} ayarlarıyla (aynı bağlantı), kendi istemci adıyla ({@code <client-id>-lag}).
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnBean(OpenTelemetry.class)
+    @ConditionalOnProperty("spring.kafka.consumer.group-id")
+    static class ConsumerLag {
+
+        @Bean(destroyMethod = "close")
+        KafkaConsumerLag reservationKafkaConsumerLag(
+                KafkaAdmin kafkaAdmin, OpenTelemetry openTelemetry, Environment environment) {
+            Map<String, Object> config = new LinkedHashMap<>(kafkaAdmin.getConfigurationProperties());
+            config.put(
+                    AdminClientConfig.CLIENT_ID_CONFIG,
+                    environment.getRequiredProperty(KafkaDefaultsEnvironmentPostProcessor.CLIENT_ID) + "-lag");
+            return KafkaConsumerLag.observe(
+                    Admin.create(config),
+                    environment.getRequiredProperty("spring.kafka.consumer.group-id"),
+                    openTelemetry);
+        }
+    }
+
+    /** Avro'nun sınıf denetimine olay sınıfları eklenir
+     * ({@link AvroEventTrust}); Avro yoksa yapılandırma yok. */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "org.apache.avro.util.ClassSecurityValidator")
     static class AvroTrust {

@@ -1,6 +1,7 @@
 package com.reservation.reporting.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.reporting.application.port.out.ReadModelWriter;
 import com.reservation.reporting.domain.AllocationKind;
@@ -13,8 +14,14 @@ import com.reservation.reporting.domain.ChangeSource;
 import com.reservation.reporting.domain.PaymentChange;
 import com.reservation.reporting.domain.PaymentOutcome;
 import com.reservation.reporting.domain.SaleChange;
+import io.opentelemetry.sdk.OpenTelemetrySdk;
+import io.opentelemetry.sdk.metrics.SdkMeterProvider;
+import io.opentelemetry.sdk.metrics.data.HistogramPointData;
+import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -26,7 +33,52 @@ class ChangeIngestServiceTest {
     static final Instant T0 = Instant.parse("2026-12-23T10:00:00Z");
 
     final RecordingWriter writer = new RecordingWriter();
-    final ChangeIngestService service = new ChangeIngestService(writer);
+    final InMemoryMetricReader reader = InMemoryMetricReader.create();
+    final IngestMetrics metrics = new IngestMetrics(
+            OpenTelemetrySdk.builder()
+                    .setMeterProvider(SdkMeterProvider.builder()
+                            .registerMetricReader(reader)
+                            .build())
+                    .build(),
+            Clock.fixed(T0.plusSeconds(10), ZoneOffset.UTC));
+    final ChangeIngestService service = new ChangeIngestService(writer, metrics);
+
+    /**
+     * Tazelik (ADR-0087): yazılan her olayın gecikmesi (yazma anı − olayın anı) kaynağın histogramına; saati ileride
+     * olan üreticinin olayı sıfır sayılır.
+     */
+    @Test
+    void everyWrittenEventRecordsItsDelayUnderItsSource() {
+        service.bookings(List.of(booking(T0), booking(T0.plusSeconds(4)), booking(T0.plusSeconds(30))));
+        service.payments(List.of(payment(T0.plusSeconds(9))));
+
+        HistogramPointData bookings = delay("booking");
+        assertThat(bookings.getCount()).isEqualTo(3);
+        assertThat(bookings.getSum()).isEqualTo(16.0);
+        assertThat(bookings.getMin()).isZero();
+        assertThat(bookings.getMax()).isEqualTo(10.0);
+        assertThat(bookings.getBoundaries()).isEqualTo(IngestMetrics.BUCKETS);
+        assertThat(delay("payment").getSum()).isEqualTo(1.0);
+    }
+
+    /** Yazılamayan parti ölçülmez: gecikme yalnızca okuma modeline varan olayın. */
+    @Test
+    void aFailedWriteRecordsNoDelay() {
+        writer.failing = true;
+
+        assertThatThrownBy(() -> service.sales(List.of(sale(T0)))).isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(reader.collectAllMetrics()).isEmpty();
+    }
+
+    private HistogramPointData delay(String source) {
+        return reader.collectAllMetrics().stream()
+                .filter(metric -> metric.getName().equals(IngestMetrics.DELAY))
+                .flatMap(metric -> metric.getHistogramData().getPoints().stream())
+                .filter(point -> source.equals(point.getAttributes().get(IngestMetrics.SOURCE)))
+                .findFirst()
+                .orElseThrow();
+    }
 
     @Test
     void bookingsAreWrittenThenTheWatermarkMovesToTheNewestEvent() {
@@ -141,6 +193,7 @@ class ChangeIngestServiceTest {
     static final class RecordingWriter implements ReadModelWriter {
 
         final List<String> calls = new ArrayList<>();
+        boolean failing;
 
         @Override
         public void bookings(List<BookingChange> changes) {
@@ -159,6 +212,9 @@ class ChangeIngestServiceTest {
 
         @Override
         public void sales(List<SaleChange> changes) {
+            if (failing) {
+                throw new IllegalArgumentException("ClickHouse unavailable");
+            }
             calls.add("sales " + changes.size());
         }
 

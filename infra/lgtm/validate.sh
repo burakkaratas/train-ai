@@ -12,4 +12,6 @@ IMAGE="grafana/otel-lgtm:0.44.0"
 run() { docker run --rm -v "$HERE:/config:ro" --entrypoint /otel-lgtm/prometheus/promtool "$IMAGE" "$@"; }
 run check config /config/prometheus.yaml
 for rule in "$HERE"/rules/*.yaml; do run check rules "/config/rules/$(basename "$rule")"; done
+# Kuralların birim testleri (ADR-0087): sentetik serilerle hangi kuralın ne zaman çaldığı.
+for test in "$HERE"/rules-tests/*.test.yaml; do run test rules "/config/rules-tests/$(basename "$test")"; done
 echo "Prometheus yapılandırması ve kuralları geçerli ($IMAGE)"

@@ -1,8 +1,13 @@
 package com.reservation.reporting;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 
 import com.reservation.architecture.ReservationArchitectureRules;
+import com.reservation.reporting.application.port.in.Reconciliations;
+import com.reservation.reporting.application.port.out.OwnerTotals;
+import com.reservation.reporting.application.port.out.ReconciliationLock;
 import com.reservation.reporting.domain.ReportScope;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
@@ -38,11 +43,17 @@ class ArchitectureTest {
             .areDeclaredInClassesThat()
             .areInterfaces()
             .and()
+            .areDeclaredInClassesThat(
+                    not(belongToAnyOf(Reconciliations.class, OwnerTotals.class, ReconciliationLock.class)))
+            .and()
             .doNotHaveRawReturnType(void.class)
             .should(takeTheScopeFirst())
             .because(
                     "rapor kimin satırlarını okuduğunu kapsamdan bilir; kapsamsız sorgu her sağlayıcıyı okur (ADR-0081)."
-                            + " Yazan portlar (okuma modelinin beslenmesi, ADR-0082) bir şey döndürmez, kapsamları yok");
+                            + " Yazan portlar (okuma modelinin beslenmesi, ADR-0082) bir şey döndürmez, kapsamları yok."
+                            + " Mutabakatın okuma modeline dokunmayan portları (sahiplerin toplamı, günün kilidi, yalnızca"
+                            + " yöneticinin tetiklediği tur) dışarıda; okuma modelini okuyan ReconciliationReadModel kuralda"
+                            + " (ADR-0087)");
 
     private static ArchCondition<JavaMethod> takeTheScopeFirst() {
         return new ArchCondition<>("take ReportScope as the first parameter") {

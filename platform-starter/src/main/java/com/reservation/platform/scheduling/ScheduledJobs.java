@@ -2,7 +2,12 @@ package com.reservation.platform.scheduling;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
 import java.util.Date;
+import java.util.TimeZone;
+import org.quartz.CronScheduleBuilder;
+import org.quartz.CronTrigger;
 import org.quartz.Job;
 import org.quartz.JobBuilder;
 import org.quartz.JobDetail;
@@ -92,6 +97,21 @@ public final class ScheduledJobs {
                         .withIntervalInMilliseconds(interval.toMillis())
                         .repeatForever()
                         .withMisfireHandlingInstructionNextWithRemainingCount())
+                .build();
+    }
+
+    /**
+     * Her gün aynı saatte (UTC) çalışan tekrarlayan işin tetiği (ADR-0087): ör. dünün mutabakatı gece 03:00'te. Saat
+     * dilimi açıkça UTC; sunucunun yereline kalmaz. Kaçırılan tur (zamanlayıcı o saatte kapalıydı) açılınca bir kez
+     * çalışır, birikmiş turlar art arda çalışmaz (cron'un {@code FireAndProceed} kuralı).
+     */
+    public static CronTrigger dailyAt(JobDetail job, LocalTime atUtc) {
+        return TriggerBuilder.newTrigger()
+                .forJob(job)
+                .withIdentity(job.getKey().getName(), RECURRING)
+                .withSchedule(CronScheduleBuilder.dailyAtHourAndMinute(atUtc.getHour(), atUtc.getMinute())
+                        .inTimeZone(TimeZone.getTimeZone(ZoneOffset.UTC))
+                        .withMisfireHandlingInstructionFireAndProceed())
                 .build();
     }
 
