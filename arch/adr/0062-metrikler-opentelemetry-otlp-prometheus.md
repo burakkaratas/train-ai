@@ -252,7 +252,10 @@ paketi (`com.reservation.inventory`); sınıf `OpenTelemetry` bean'ini alır, en
   (`url_path`, `user_agent_original`...) ve booking'in HTTP sunucu serilerinin sayısı, yönlendirme × yöntem × durum ile
   sözleşmenin sınırlı anahtarlarına göre gruplanmış sayıya eşit. Kır ve gör: liste eski haline dönünce booking'in
   `MetricsIT`'i düştü (`Expected size: 1 but was: 4`: noktalar `network.peer.address`, `url.query`, `user_agent.original`
-  ile ayrıştı).
+  ile ayrıştı). İlk CI koşusunda smoke düştü: etiket adı denetimi bütün Prometheus'a bakıyordu, LGTM imajının kendi
+  Collector'ı dışa aktarım sayaçlarına (`otelcol_exporter_sent_*`) hedefin sabit yolunu `url_path` olarak yazıyor. Denetim
+  servislerin serileriyle sınırlandı (`service_namespace="reservation"`); düzeltmesiz imajlarla koşan kind kümesinde aynı
+  sorgu altı servisin serilerini buldu.
 * **AWS'de:** Collector'ın yerine ADOT Collector, `otlphttp/lgtm` yerine `prometheusremotewrite` ile Amazon Managed
   Prometheus (SigV4), panolar Amazon Managed Grafana'ya aynı JSON ile; servis tarafı değişmez.
 * Micrometer taslağı (`wip/step-06.5-metrics-draft`) bu ADR'den sonra silinir: panolar ve kurallar OTel adlarıyla

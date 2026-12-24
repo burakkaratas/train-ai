@@ -330,8 +330,13 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   # Seri disiplini (#64, ADR-0062): istek başına değişen HTTP anahtarları etiket olamaz, booking'in HTTP sunucu serileri
   # yönlendirme × yöntem × durum mertebesinde kalır (rezervasyon kimliği yolda; süzgeç yolu düşürmeseydi her rezervasyon
   # yeni bir seri açardı). Gruplamada sözleşmenin sınırlı anahtarları var: seri sayısı grup sayısına eşitse başka etiket yok.
-  bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(test("^(url_path|url_full|url_query|user_agent_original|network_peer_address|client_port)$"))] | join(", ")')"
-  [[ -z "$bad" ]] || fail "Prometheus'ta istek başına değişen etiket var: $bad"
+  # Yalnızca servislerin serileri (service_namespace="reservation"): LGTM'in kendi Collector'ı dışa aktarım sayaçlarına
+  # hedefin sabit yolunu url_path olarak yazar (otelcol_exporter_sent_*), istek başına değil.
+  bad=""
+  for label in url_path url_full url_query user_agent_original network_peer_address client_port; do
+    [[ -z "$(promq "count({service_namespace=\"reservation\", $label!=\"\"})")" ]] || bad="$bad $label"
+  done
+  [[ -z "$bad" ]] || fail "servislerin metriklerinde istek başına değişen etiket var:$bad"
   series='count(http_server_request_duration_seconds_count{service_name="booking-service"})'
   shape='count(count by (job, instance, http_route, http_request_method, http_response_status_code, error_type, server_address, server_port, url_scheme, network_protocol_name, network_protocol_version) (http_server_request_duration_seconds_count{service_name="booking-service"}))'
   all="$(promq "$series")"; grouped="$(promq "$shape")"
