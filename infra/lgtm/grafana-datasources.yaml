@@ -1,7 +1,8 @@
 # LGTM imajının Grafana veri kaynakları (ADR-0063). İmajın /otel-lgtm/grafana/conf/provisioning/datasources/grafana-datasources.yaml
 # dosyasının yerine bağlanır (compose volume; Helm ConfigMap, --set-file otel.grafanaDatasources). İmajın dosyasından farkı
 # Tempo'daki tracesToProfiles: izdeki bir span'den o anın profiline (Pyroscope) geçiş; servis adı span kaynağındaki
-# service.name'den Pyroscope'un service_name etiketine eşlenir. $$ Grafana'nın provisioning dosyasındaki kaçış: $ olarak okunur.
+# service.name'den Pyroscope'un service_name etiketine eşlenir. ClickHouse (ADR-0090): okuma modeli, ADMIN panoları için
+# grafana_ro kullanıcısıyla. $$ Grafana'nın provisioning dosyasındaki kaçış: $ olarak okunur; tek $ ortam değişkenidir.
 apiVersion: 1
 
 datasources:
@@ -65,3 +66,22 @@ datasources:
     type: grafana-pyroscope-datasource
     uid: pyroscope
     url: http://127.0.0.1:4040
+
+  # Okuma modeli (ADR-0090): ClickHouse'un resmi eklentisi (GF_PLUGINS_PREINSTALL_SYNC ile kurulur), salt okur grafana_ro
+  # kullanıcısı (infra/clickhouse/users.xml: reader profili ve kotası, SELECT ON reporting.*, satır politikalarında kapsamsız:
+  # ADMIN bütün sağlayıcıları görür). Adres compose'da ve kind'da aynı servis adı (clickhouse:8123, HTTP). Parola
+  # ortamdan: compose'da GRAFANA_RO_CLICKHOUSE_PASSWORD, kind'da clickhouse-secrets. Panolar düzenlenmez (editable: false):
+  # sorgular depodaki JSON'da.
+  - name: ClickHouse
+    type: grafana-clickhouse-datasource
+    uid: clickhouse
+    editable: false
+    jsonData:
+      host: clickhouse
+      port: 8123
+      protocol: http
+      secure: false
+      username: grafana_ro
+      defaultDatabase: reporting
+    secureJsonData:
+      password: ${GRAFANA_RO_CLICKHOUSE_PASSWORD}

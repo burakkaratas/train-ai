@@ -9,4 +9,18 @@
     <access_control_improvements>
         <users_without_row_policies_can_read_rows>false</users_without_row_policies_can_read_rows>
     </access_control_improvements>
+    <!--
+      Sunucunun metrikleri (ADR-0090): Prometheus biçiminde 9363'te, kimliksiz (yalnızca cluster ve compose ağı; host'a
+      açılmaz). OpenTelemetry Collector kazır, OTLP ile Prometheus'a iter; Collector'da yalnızca ADMIN panosunun ve
+      uyarıların kullandığı seriler tutulur (infra/otel/collector.yaml). errors: hata kodu başına sayaç
+      (ACCESS_DENIED, QUOTA_EXCEEDED, UNKNOWN_SETTING).
+    -->
+    <prometheus>
+        <endpoint>/metrics</endpoint>
+        <port>9363</port>
+        <metrics>true</metrics>
+        <events>true</events>
+        <asynchronous_metrics>true</asynchronous_metrics>
+        <errors>true</errors>
+    </prometheus>
 </clickhouse>

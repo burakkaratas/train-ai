@@ -61,5 +61,12 @@ otel:
   prometheusRules: ""
   # Grafana veri kaynakları (ADR-0063: Tempo -> Pyroscope geçişi), --set-file ile: infra/lgtm/grafana-datasources.yaml
   grafanaDatasources: ""
+  # Panolar (ADR-0090), compose'unkilerle aynı dosyalar: sağlayıcı (infra/lgtm/grafana/provisioning/dashboards/reservation.yaml)
+  # ve dosya adından içeriğe panolar (infra/lgtm/grafana/dashboards/*.json; terraform fileset ile, check-charts.sh döngüyle).
+  grafanaDashboardProvider: ""
+  grafanaDashboards: {}
+  # Açılışta eşzamanlı kurulan eklentiler (GF_PLUGINS_PREINSTALL_SYNC; compose.yaml ile aynı sürüm): okuma modelinin
+  # veri kaynağı (ADR-0090).
+  grafanaPlugins: grafana-clickhouse-datasource@4.26.0
   # Grafana'nın yerel yöneticisi (anonim erişim kapalı, ADR-0059). Yalnızca dev ve test; Keycloak girişi kind'da yok.
   grafanaAdminPassword: admin

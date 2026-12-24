@@ -61,3 +61,39 @@ tests:
             exp_annotations:
               summary: "Okuma modeli booking için sahibiyle uyuşmuyor (1 grup)"
               description: "Son günlük mutabakatta durum ve para birimi gruplarından 1 tanesi uyuşmadı; fark reporting-service'in WARN satırında (event.action=reporting.reconciliation)."
+  # ClickHouse'un kazıması (ADR-0090): bir dakikalık düşüş uyarmaz, iki dakikayı aşan düşüş kritik.
+  - interval: 1m
+    input_series:
+      - series: 'up{job="clickhouse", instance="clickhouse:9363"}'
+        values: '1 1 0 1 1 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ClickHouseDown
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: ClickHouseDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              job: clickhouse
+              instance: clickhouse:9363
+            exp_annotations:
+              summary: "ClickHouse'a ulaşılamıyor (clickhouse:9363)"
+              description: "Collector iki dakikadır ClickHouse'un metrik ucunu kazıyamıyor: okuma modeli yazılmıyor, raporlar ve ADMIN panoları boş."
+  # Parça sayısı 1200'de on dakika: uyarı; 900 uyarmaz.
+  - interval: 1m
+    input_series:
+      - series: 'ClickHouseAsyncMetrics_MaxPartCountForPartition{instance="clickhouse:9363"}'
+        values: '1200x15'
+      - series: 'ClickHouseAsyncMetrics_MaxPartCountForPartition{instance="clickhouse-b:9363"}'
+        values: '900x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ClickHouseTooManyParts
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              instance: clickhouse:9363
+            exp_annotations:
+              summary: "ClickHouse'ta bir bölümde 1200 parça"
+              description: "Birleştirme yetişmiyor; 3000'de INSERT reddedilir. Tüketicinin yazma sıklığı (ADR-0082) ve birleştirmeler incelenir."

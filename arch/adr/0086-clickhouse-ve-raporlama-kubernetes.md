@@ -147,3 +147,4 @@ users.xml yerine SQL ile kullanıcı ve `config.d` yerine hizmetin ayarı (ADR-0
   kopya). Library chart'a iki seçimli değer: `contextPath` (probe yollarının öneki) ve `route.pathPrefix` (rota yalnızca o
   önekle eşleşir; Envoy'un `api` dinleyicisinde `/backoffice`, gerisi gateway'e). Terraform `backoffice-service-secrets`'ı
   yazar; smoke kind'da da backoffice'in Keycloak'a yönlendirdiğini denetler, metrik gönderen servis sekiz.
+* **Güncelleme (2026-12-24, [ADR-0090](0090-admin-panolari-grafana.md)):** "Kapsam dışı"taki ClickHouse metrikleri step-14.12'de geldi. ClickHouse'un kendi `/metrics`'i kullanıldı (operatörün exporter'ı değil): `config.xml`'de `<prometheus>` (9363), CHI servisinde `metrics` portu. Collector kazır. Uyarılar: `ClickHouseDown`, `ClickHouseTooManyParts`. Grafana'nın parolası aynı `clickhouse-secrets`'tan.

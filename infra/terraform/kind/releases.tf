@@ -93,6 +93,11 @@ resource "helm_release" "infra" {
       prometheusConfig   = file("${local.root}/infra/lgtm/prometheus.yaml")
       prometheusRules    = file("${local.root}/infra/lgtm/rules/reservation.yaml")
       grafanaDatasources = file("${local.root}/infra/lgtm/grafana-datasources.yaml")
+      # ADR-0090: compose'un bağladığı pano sağlayıcısı ve panolar (dosya adından içeriğe; ConfigMap'in anahtarları).
+      grafanaDashboardProvider = file("${local.root}/infra/lgtm/grafana/provisioning/dashboards/reservation.yaml")
+      grafanaDashboards = { for dashboard in fileset("${local.root}/infra/lgtm/grafana/dashboards", "*.json") :
+        dashboard => file("${local.root}/infra/lgtm/grafana/dashboards/${dashboard}")
+      }
     }
     chartDigest = local.chart_digest.infra
   })]

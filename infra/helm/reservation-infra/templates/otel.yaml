@@ -165,7 +165,7 @@ spec:
       annotations:
         checksum/loki-config: {{ .Values.otel.lokiConfig | sha256sum }}
         checksum/prometheus-config: {{ print .Values.otel.prometheusConfig .Values.otel.prometheusRules | sha256sum }}
-        checksum/grafana-datasources: {{ .Values.otel.grafanaDatasources | sha256sum }}
+        checksum/grafana-datasources: {{ print .Values.otel.grafanaDatasources .Values.otel.grafanaDashboardProvider | sha256sum }}
     spec:
       automountServiceAccountToken: false
       # İmaj root olmadan, rastgele bir kullanıcıyla ve 0 grubuyla açılır; veri /data'ya (otel-lgtm belgesi), Tempo'nun
@@ -201,6 +201,19 @@ spec:
               value: "false"
             - name: GF_SECURITY_ADMIN_PASSWORD
               value: {{ .Values.otel.grafanaAdminPassword | quote }}
+            # Okuma modelinin veri kaynağı (ADR-0090): ClickHouse'un resmi eklentisi açılışta, Grafana açılmadan kurulur
+            # (eşzamanlı: veri kaynağı provisioning'den önce hazır); /data'ya (emptyDir), her açılışta indirilir.
+            - name: GF_PLUGINS_PREINSTALL_SYNC
+              value: {{ .Values.otel.grafanaPlugins | quote }}
+            {{- if .Values.clickhouse.enabled }}
+            # grafana_ro'nun parolası; grafana-datasources.yaml ${GRAFANA_RO_CLICKHOUSE_PASSWORD} ile okur. ClickHouse'un
+            # kendi kullanıcısıyla aynı Secret.
+            - name: GRAFANA_RO_CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: clickhouse-secrets
+                  key: GRAFANA_RO_CLICKHOUSE_PASSWORD
+            {{- end }}
             # Tempo'nun logu pod logunda: çökerse nedeni görünür (imaj bileşenlerin logunu varsayılan olarak kapatır).
             - name: ENABLE_LOGS_TEMPO
               value: "true"
@@ -267,6 +280,16 @@ spec:
               mountPath: /otel-lgtm/grafana/conf/provisioning/datasources/grafana-datasources.yaml
               subPath: grafana-datasources.yaml
               readOnly: true
+            # Panolar (ADR-0090): compose'daki pano sağlayıcısı ve "Reservation: ..." panoları, aynı dosyalar (--set-file).
+            # Pano dizini subPath'siz bağlanır: ConfigMap değişince kubelet dosyaları günceller, sağlayıcı 30 s'de yeniden
+            # okur; pod yeniden başlamaz (izler ve loglar emptyDir'de kalır).
+            - name: grafana-datasources
+              mountPath: /otel-lgtm/grafana/conf/provisioning/dashboards/reservation.yaml
+              subPath: dashboards-reservation.yaml
+              readOnly: true
+            - name: grafana-dashboards
+              mountPath: /otel-lgtm/grafana/dashboards/reservation
+              readOnly: true
       volumes:
         - name: data
           emptyDir:
@@ -283,6 +306,9 @@ spec:
         - name: grafana-datasources
           configMap:
             name: lgtm-grafana-datasources
+        - name: grafana-dashboards
+          configMap:
+            name: lgtm-grafana-dashboards
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -311,3 +337,18 @@ metadata:
     {{- include "infra.labels" $lgtm | nindent 4 }}
 data:
   grafana-datasources.yaml: {{ required "otel.grafanaDatasources gerekli: --set-file otel.grafanaDatasources=infra/lgtm/grafana-datasources.yaml" .Values.otel.grafanaDatasources | quote }}
+  dashboards-reservation.yaml: {{ required "otel.grafanaDashboardProvider gerekli: --set-file otel.grafanaDashboardProvider=infra/lgtm/grafana/provisioning/dashboards/reservation.yaml" .Values.otel.grafanaDashboardProvider | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lgtm-grafana-dashboards
+  labels:
+    {{- include "infra.labels" $lgtm | nindent 4 }}
+data:
+  {{- if not .Values.otel.grafanaDashboards }}
+  {{- fail "otel.grafanaDashboards gerekli: her pano için --set-file 'otel.grafanaDashboards.<ad>\\.json=infra/lgtm/grafana/dashboards/<ad>.json'" }}
+  {{- end }}
+  {{- range $name, $dashboard := .Values.otel.grafanaDashboards }}
+  {{ $name }}: {{ $dashboard | quote }}
+  {{- end }}

@@ -107,3 +107,23 @@ groups:
         annotations:
           summary: "Okuma modeli {{ $labels.reporting_source }} için sahibiyle uyuşmuyor ({{ $value }} grup)"
           description: "Son günlük mutabakatta durum ve para birimi gruplarından {{ $value }} tanesi uyuşmadı; fark reporting-service'in WARN satırında (event.action=reporting.reconciliation)."
+      # ClickHouse'un sunucusu (ADR-0090): Collector 9363'ü kazır (infra/otel/collector.yaml). Kazıma iki dakika düşerse
+      # okuma modeli yazılmıyor ve raporlar okunmuyor; ReadModelStale ondan sonra gelir.
+      - alert: ClickHouseDown
+        expr: up{job="clickhouse"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ClickHouse'a ulaşılamıyor ({{ $labels.instance }})"
+          description: "Collector iki dakikadır ClickHouse'un metrik ucunu kazıyamıyor: okuma modeli yazılmıyor, raporlar ve ADMIN panoları boş."
+      # Tablonun bir bölümünde çok parça: küçük ve sık INSERT'ler birleşmeden birikti. ClickHouse 1000'de INSERT'i
+      # yavaşlatır (parts_to_delay_insert), 3000'de reddeder (parts_to_throw_insert).
+      - alert: ClickHouseTooManyParts
+        expr: max by (instance) (ClickHouseAsyncMetrics_MaxPartCountForPartition) > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "ClickHouse'ta bir bölümde {{ $value }} parça"
+          description: "Birleştirme yetişmiyor; 3000'de INSERT reddedilir. Tüketicinin yazma sıklığı (ADR-0082) ve birleştirmeler incelenir."

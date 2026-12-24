@@ -70,4 +70,7 @@ spec:
           ports:
             - name: http
               port: 8123
+            # Sunucunun metrikleri (ADR-0090, config.xml): Collector kazır.
+            - name: metrics
+              port: 9363
 {{- end }}

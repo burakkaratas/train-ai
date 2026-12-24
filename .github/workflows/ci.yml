@@ -549,8 +549,8 @@ jobs:
           terraform apply -input=false -no-color kind.tfplan
           echo "Cluster ve sistem $(( $(date +%s) - start )) saniyede hazır" >> "$GITHUB_STEP_SUMMARY"
 
-      # Tempo'nun, Prometheus'un, Pyroscope'un ve Mailpit'in API'si cluster dışına açık değil: smoke'un iz, metrik, profil ve
-      # e-posta denetimleri için port-forward (ADR-0056, ADR-0062, ADR-0063, ADR-0072).
+      # Tempo'nun, Prometheus'un, Pyroscope'un, Mailpit'in ve Grafana'nın API'si cluster dışına açık değil: smoke'un iz, metrik,
+      # profil, e-posta ve ADMIN panosu denetimleri için port-forward (ADR-0056, ADR-0062, ADR-0063, ADR-0072, ADR-0090).
       - name: Smoke test
         # kind'da log toplayıcı yok (Collector DaemonSet'i step-05.10'un values'una, ADR-0059): Loki denetimi atlanır.
         # reporting-service (step-14.13, ADR-0086) ve backoffice-service (step-14.11, ADR-0089) kind'da da: metrik gönderen
@@ -564,8 +564,9 @@ jobs:
           kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &
           kubectl port-forward -n reservation service/lgtm 4040:4040 > "$RUNNER_TEMP/port-forward-pyroscope.log" 2>&1 &
           kubectl port-forward -n reservation service/mailpit 8025:8025 > "$RUNNER_TEMP/port-forward-mailpit.log" 2>&1 &
-          trap 'kill %1 %2 %3 %4' EXIT
-          for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && curl -sf http://localhost:9090/-/ready > /dev/null && curl -sf http://localhost:4040/ready > /dev/null && curl -sf http://localhost:8025/readyz > /dev/null && break; sleep 1; done
+          kubectl port-forward -n reservation service/lgtm 3000:3000 > "$RUNNER_TEMP/port-forward-grafana.log" 2>&1 &
+          trap 'kill %1 %2 %3 %4 %5' EXIT
+          for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && curl -sf http://localhost:9090/-/ready > /dev/null && curl -sf http://localhost:4040/ready > /dev/null && curl -sf http://localhost:8025/readyz > /dev/null && curl -sf http://localhost:3000/api/health > /dev/null && break; sleep 1; done
           infra/smoke/smoke.sh
 
       - name: Kesinti testi

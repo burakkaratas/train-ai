@@ -365,7 +365,8 @@ curl localhost:18081/actuator/health/readiness          # probe uçları token i
 
 ```bash
 kubectl port-forward -n reservation svc/lgtm 3000:3000 3200:3200
-# Grafana: http://localhost:3000 (giriş yok: imaj anonim kullanıcıya Admin rolü verir), Explore -> Tempo; ya da bir izin kimliğiyle (hata yanıtındaki traceId):
+# Grafana: http://localhost:3000 (yerel yönetici admin / admin; anonim erişim kapalı, ADR-0059). Reservation klasöründe
+# compose'un panoları, yönetim panosu dahil (okuma modeli ve ClickHouse, ADR-0090). Explore -> Tempo; ya da bir izin kimliğiyle (hata yanıtındaki traceId):
 curl -s -H 'Accept: application/json' localhost:3200/api/traces/<traceId> | jq '[.. | objects | select(.key? == "service.name") | .value.stringValue] | unique'
 ```
 

@@ -19,6 +19,22 @@ receivers:
       grpc:
         endpoint: 0.0.0.0:4317
 
+  # ClickHouse'un sunucu metrikleri (ADR-0090): 9363'teki Prometheus ucu (infra/clickhouse/config.xml), compose'da ve
+  # kind'da aynı servis adıyla. Prometheus kazımaz (ADR-0062): Collector kazır, OTLP ile iter. Uç ~3700 seri verir; yalnızca
+  # ADMIN panosunun kullandıkları tutulur: sorgular ve hatalıları, satırlar, çalışan sorgu, bellek, en çok parçalı bölüm,
+  # okuyucuların çarptığı hata kodları. ClickHouse yoksa (kurulmadıysa) kazıma düşer, up 0 olur; başka hat etkilenmez.
+  prometheus/clickhouse:
+    config:
+      scrape_configs:
+        - job_name: clickhouse
+          scrape_interval: 15s
+          static_configs:
+            - targets: [clickhouse:9363]
+          metric_relabel_configs:
+            - source_labels: [__name__]
+              regex: ClickHouse(ProfileEvents_(SelectQuery|InsertQuery|FailedSelectQuery|FailedInsertQuery|SelectedRows|InsertedRows)|Metrics_(Query|MemoryTracking)|AsyncMetrics_(MaxPartCountForPartition|Uptime)|ErrorMetric_(ACCESS_DENIED|AUTHENTICATION_FAILED|QUOTA_EXCEEDED|UNKNOWN_SETTING|READONLY|TOO_MANY_ROWS|TIMEOUT_EXCEEDED|MEMORY_LIMIT_EXCEEDED))
+              action: keep
+
   # Docker'ın json-file logları (ADR-0059). compose her konteyneri json-file sürücüsüyle ve compose servis adını satıra
   # yazan "labels" seçeneğiyle açar (x-logging); dizin salt okunur bağlanır. Okuma konumları file_storage'da: Collector
   # yeniden başlayınca satırlar ne tekrar ne eksik gelir. Kubernetes'te bu alıcı DaemonSet ister (/var/log/pods,
@@ -185,7 +201,7 @@ service:
       processors: [memory_limiter, transform/logs, redaction/logs, batch]
       exporters: [otlphttp/lgtm]
     metrics:
-      receivers: [otlp]
+      receivers: [otlp, prometheus/clickhouse]
       processors: [memory_limiter, batch]
       exporters: [otlphttp/lgtm]
   telemetry:

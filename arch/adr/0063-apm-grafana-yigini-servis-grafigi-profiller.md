@@ -196,3 +196,4 @@ denemesiyle (Collector fan-out) ölçülür; o gün bu ADR'ye güncelleme notu d
     [Java span profiles](https://grafana.com/docs/pyroscope/latest/configure-client/trace-span-profiles/java-span-profiles/)
   * [SigNoz](https://github.com/SigNoz/signoz), [SigNoz self-host](https://signoz.io/docs/install/self-host/),
     [SigNoz Kubernetes](https://signoz.io/docs/install/kubernetes/)
+* **Güncelleme (2026-12-24, [ADR-0090](0090-admin-panolari-grafana.md)):** `grafana-datasources.yaml`'a ClickHouse veri kaynağı (`uid: clickhouse`, `grafana_ro`) girdi; eklentisi `GF_PLUGINS_PREINSTALL_SYNC` ile kurulur. Kind'da veri kaynakları ConfigMap'ine pano sağlayıcısı da girdi, panolar `lgtm-grafana-dashboards`'ta.

@@ -95,6 +95,16 @@ run "external_images_come_from_the_infra_chart" {
     condition     = yamldecode(helm_release.infra.values[0]).otel.grafanaDatasources == file("${local.root}/infra/lgtm/grafana-datasources.yaml")
     error_message = "Grafana veri kaynakları infra/lgtm/grafana-datasources.yaml'dan okunmalı (ADR-0063)."
   }
+
+  assert {
+    condition     = yamldecode(helm_release.infra.values[0]).otel.grafanaDashboards["yonetim.json"] == file("${local.root}/infra/lgtm/grafana/dashboards/yonetim.json")
+    error_message = "ADMIN panosu infra/lgtm/grafana/dashboards/yonetim.json'dan okunmalı (ADR-0090)."
+  }
+
+  assert {
+    condition     = length(yamldecode(helm_release.infra.values[0]).otel.grafanaDashboards) == length(fileset("${local.root}/infra/lgtm/grafana/dashboards", "*.json"))
+    error_message = "infra/lgtm/grafana/dashboards altındaki bütün panolar kind'a gitmeli (ADR-0090)."
+  }
 }
 
 run "every_secret_is_write_only" {

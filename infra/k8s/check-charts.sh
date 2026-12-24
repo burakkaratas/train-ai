@@ -28,10 +28,16 @@ INFRA_FILES=(
   --set-file otel.prometheusConfig=infra/lgtm/prometheus.yaml
   --set-file otel.prometheusRules=infra/lgtm/rules/reservation.yaml
   --set-file otel.grafanaDatasources=infra/lgtm/grafana-datasources.yaml
+  # ADR-0090: pano sağlayıcısı ve panolar (compose'un bağladığı dosyalar); panolar aşağıda, dosya başına bir --set-file.
+  --set-file otel.grafanaDashboardProvider=infra/lgtm/grafana/provisioning/dashboards/reservation.yaml
   # ADR-0086: ClickHouse'un kullanıcıları ve sunucu ayarı (compose ve testlerle aynı dosyalar).
   --set-file clickhouse.users=infra/clickhouse/users.xml
   --set-file clickhouse.config=infra/clickhouse/config.xml
 )
+for dashboard in infra/lgtm/grafana/dashboards/*.json; do
+  # Anahtardaki nokta Helm'de yol ayırıcı: \. ile kaçırılır (ConfigMap'in anahtarı dosyanın adı).
+  INFRA_FILES+=(--set-file "otel.grafanaDashboards.$(basename "$dashboard" .json)\.json=$dashboard")
+done
 
 echo "==> Bağımlılıklar"
 infra/helm/build-dependencies.sh

@@ -24,6 +24,8 @@
 # METRIC_SERVICES (sekiz: reporting-service ve backoffice-service dahil; compose'da ve kind'da, step-14.13, step-14.11).
 # Backoffice (ADR-0089): girişsiz istek Keycloak'ın giriş sayfasına varır (BACKOFFICE_URL; compose'da 8087, kind'da Envoy'un
 # 8080'i). BACKOFFICE_URL boşsa atlanır.
+# ADMIN panoları (ADR-0090): Grafana'nın API'si (GRAFANA_URL, yerel yönetici GRAFANA_AUTH): yönetim panosu açılıyor, her
+# ClickHouse panelinin sorgusu hatasız, akışın rezervasyonu grafana_ro ile okuma modelinde. GRAFANA_URL boşsa atlanır.
 set -euo pipefail
 
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:8080}"
@@ -34,6 +36,8 @@ PYROSCOPE_URL="${PYROSCOPE_URL-http://localhost:4040}"
 METRIC_SERVICES="${METRIC_SERVICES:-8}"
 BACKOFFICE_URL="${BACKOFFICE_URL-http://localhost:8087/backoffice}"
 MAILPIT_URL="${MAILPIT_URL-http://localhost:8025}"
+GRAFANA_URL="${GRAFANA_URL-http://localhost:3000}"
+GRAFANA_AUTH="${GRAFANA_AUTH:-admin:admin}"
 TOKEN_URL="${TOKEN_URL:-http://localhost:8180/realms/reservation/protocol/openid-connect/token}"
 
 RESPONSE="$(mktemp)"
@@ -408,6 +412,15 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   [[ "$(promq "$mismatches")" == 0 ]] \
     || fail "reservation_reporting_reconciliation_mismatches sıfır değil: $(promq "$mismatches")"
   echo "  okuma modelinin gecikmesi ve geriliği ölçülüyor, mutabakatta uyuşmazlık yok"
+  # ClickHouse'un sunucusu (ADR-0090): Collector 9363'ü kazıyor, yalnızca süzülen seriler geliyor (uçta ~3700).
+  scraped='up{job="clickhouse"} == 1'
+  selects='sum(ClickHouseProfileEvents_SelectQuery_total) > 0'
+  for _ in $(seq 1 30); do [[ -n "$(promq "$scraped")" && -n "$(promq "$selects")" ]] && break; sleep 2; done
+  [[ -n "$(promq "$scraped")" ]] || fail "Collector ClickHouse'un metrik ucunu kazımıyor (up{job=\"clickhouse\"})"
+  [[ -n "$(promq "$selects")" ]] || fail "ClickHouseProfileEvents_SelectQuery_total Prometheus'ta yok"
+  clickhouse_series="$(promq 'count({job="clickhouse"})')"
+  (( clickhouse_series < 100 )) || fail "ClickHouse'tan $clickhouse_series seri geldi; Collector'ın süzgeci (metric_relabel_configs) çalışmıyor"
+  echo "  ClickHouse'un sunucu metrikleri: $clickhouse_series seri (süzülmüş)"
   # Servis haritası (ADR-0063): Tempo'nun metrics-generator'ı ödemenin izinden gateway -> booking kenarını üretti mi. Üretim
   # izin Tempo'ya varmasından sonra, seri Prometheus'a remote write ile: en çok 60 saniye beklenir.
   edge='sum(traces_service_graph_request_total{client="api-gateway", server="booking-service"}) > 0'
@@ -429,6 +442,40 @@ if [[ -n "$PYROSCOPE_URL" ]]; then
   for _ in $(seq 1 30); do profiled payment-service && break; sleep 2; done
   profiled payment-service || fail "Pyroscope'ta payment-service profili yok ($PYROSCOPE_URL/querier.v1.QuerierService/LabelValues)"
   echo "  payment-service profili Pyroscope'ta"
+fi
+
+# ADMIN panoları (ADR-0090): pano Grafana'da, panellerin sorguları ClickHouse'un okuma modelinde çalışıyor. Yalnızca 200
+# yetmez: grafana_ro satır politikasında anılmazsa sorgu hatasız boş döner (kır ve gör); akışın rezervasyonu aranır.
+# Eklenti kurulmadıysa veri kaynağı 404, parola yanlışsa AUTHENTICATION_FAILED.
+if [[ -n "$GRAFANA_URL" ]]; then
+  echo "ADMIN panoları ($GRAFANA_URL)"
+  code="$(curl -sS -o "$RESPONSE" -D "$HEADERS" -w '%{http_code}' -u "$GRAFANA_AUTH" "$GRAFANA_URL/api/dashboards/uid/reservation-yonetim")"
+  [[ "$code" == 200 ]] || fail "yönetim panosu Grafana'da yok: $code (beklenen 200)"
+  cp "$RESPONSE" "$RESPONSE.dashboard"
+  # grafana_ro'nun sorgusu Grafana'nın sorgu API'sinden (panelin yaptığı istek): ilk çerçevenin değerleri $RESPONSE'ta.
+  grafana_query() {
+    local code
+    code="$(curl -sS -o "$RESPONSE" -D "$HEADERS" -w '%{http_code}' -u "$GRAFANA_AUTH" -X POST -H 'Content-Type: application/json' \
+      -d "$(jq -n --argjson target "$1" '{queries: [$target + {intervalMs: 60000, maxDataPoints: 100}], from: "now-1d", to: "now"}')" \
+      "$GRAFANA_URL/api/ds/query")"
+    [[ "$code" == 200 && -z "$(jq -r '.results.A.error // empty' "$RESPONSE")" ]]
+  }
+  panels=0
+  while IFS= read -r panel; do
+    title="$(jq -r '.title' <<< "$panel")"
+    grafana_query "$(jq -c '.target' <<< "$panel")" || fail "yönetim panosunun \"$title\" paneli ClickHouse'ta çalışmadı"
+    panels=$((panels + 1))
+  done < <(jq -c '.dashboard.panels[] | select(.datasource.uid == "clickhouse") | {title, target: .targets[0]}' "$RESPONSE.dashboard")
+  rm -f "$RESPONSE.dashboard"
+  (( panels > 0 )) || fail "yönetim panosunda ClickHouse paneli yok"
+  echo "  yönetim panosu açılıyor, $panels ClickHouse paneli hatasız"
+  booking="$(jq -nc --arg id "$BOOKING_ID" '{refId: "A", datasource: {type: "grafana-clickhouse-datasource", uid: "clickhouse"},
+    editorType: "sql", queryType: "table", format: 1,
+    rawSql: "SELECT count() FROM booking_current FINAL WHERE booking_id = toUUID(\u0027\($id)\u0027) AND status = \u0027CONFIRMED\u0027"}')"
+  grafana_query "$booking" || fail "rezervasyonun sorgusu Grafana'nın ClickHouse veri kaynağında çalışmadı"
+  [[ "$(jq -r '.results.A.frames[0].data.values[0][0]' "$RESPONSE")" == 1 ]] \
+    || fail "rezervasyon $BOOKING_ID Grafana'nın ClickHouse veri kaynağında onaylı görünmüyor (grafana_ro)"
+  echo "  rezervasyon grafana_ro ile okuma modelinde: onaylı (bütün sağlayıcılar, ADMIN)"
 fi
 
 echo "Smoke test geçti."

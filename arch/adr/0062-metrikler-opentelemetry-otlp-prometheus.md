@@ -266,3 +266,4 @@ paketi (`com.reservation.inventory`); sınıf `OpenTelemetry` bean'ini alır, en
   [OTel Java instrumentation: runtime-telemetry](https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/runtime-telemetry/runtime-telemetry/library),
   [hikaricp-3.0](https://github.com/open-telemetry/opentelemetry-java-instrumentation/tree/main/instrumentation/hikaricp-3.0/library),
   [Grafana otel-lgtm](https://github.com/grafana/docker-otel-lgtm)
+* **Güncelleme (2026-12-24, [ADR-0090](0090-admin-panolari-grafana.md)):** Prometheus hâlâ kazıma yapmaz. Kazınarak alınabilen tek kaynak ClickHouse'un `/metrics`'i (9363): onu Collector'ın `prometheus/clickhouse` alıcısı kazır ve OTLP ile iter. Uçtaki ~3700 seriden panonun ve uyarıların kullandığı 24'ü tutulur.
