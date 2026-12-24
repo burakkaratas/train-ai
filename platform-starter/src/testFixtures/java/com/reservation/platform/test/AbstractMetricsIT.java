@@ -104,6 +104,34 @@ public abstract class AbstractMetricsIT {
                         assertThat(exemplar.getSpanContext().isValid()).isTrue());
     }
 
+    /**
+     * Seri sayısı istek sayısıyla büyümez (#64): aynı yönlendirmeye farklı sorgu ve {@code User-Agent} ile gelen istekler tek
+     * noktada toplanır. Süzgeç enstrümantasyonun öznitelik önerisini (advice) geçersiz kıldığı için {@code url.path},
+     * {@code url.query}, {@code user_agent.original} ve {@code network.peer.address} noktaya giriyordu; yolda kimlik olan
+     * uçta her kayıt yeni bir seri açıyordu.
+     */
+    @Test
+    void httpSeriesDoNotGrowWithThePathQueryOrUserAgent() {
+        for (int probe = 0; probe < 3; probe++) {
+            String agent = "metrics-probe-" + probe;
+            client.get()
+                    .uri("/actuator/health?probe=" + probe)
+                    .header("User-Agent", agent)
+                    .exchange()
+                    .expectStatus()
+                    .isOk();
+        }
+
+        List<HistogramPointData> health = httpServerPoints().stream()
+                .filter(p -> "/actuator/health".equals(p.getAttributes().get(HTTP_ROUTE)))
+                .toList();
+        assertThat(health).hasSize(1);
+        assertThat(health.getFirst().getAttributes().asMap().keySet())
+                .extracting(AttributeKey::getKey)
+                .contains("http.route", "http.request.method", "http.response.status_code")
+                .doesNotContain("url.path", "url.query", "user_agent.original", "network.peer.address", "client.port");
+    }
+
     @Test
     void jvmMetricsArePresent() {
         assertThat(names()).containsAll(JVM_METRICS);

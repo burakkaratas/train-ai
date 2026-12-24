@@ -8,12 +8,17 @@ import java.util.regex.Pattern;
  * Metrik özniteliklerinin anahtar disiplini (ADR-0062): bir öznitelik değeri başına Prometheus'ta bir seri açılır; kimlik
  * ya da kişisel veri öznitelik olursa seri sayısı istek sayısıyla büyür ve kişisel veri metrik deposuna sızar. Yasak
  * anahtar: kimlik gibi görünen ({@code booking.id}, {@code userId}, {@code uuid}) ya da ADR-0060'ın yasak alan adlarından
- * biri ({@code email}, {@code card}, {@code token}...) olan. Yalın {@code id} serbesttir; {@code server.address} ve
- * {@code network.peer.address} serbesttir (OpenTelemetry'nin veritabanı ve HTTP istemci metrikleri bağlanılan ana makineyi
- * böyle yazar; değer kümesi bir iki ana makinedir, posta adresi değildir). {@code client.address} listede yok: istemci
- * IP'si kullanıcı başına bir değerdir. Kimlik olmasa da seri patlatan iki anahtar da yasak:
- * {@code db.query.text} (sorgu metni; JDBC ve Lettuce enstrümantasyonu noktaya yazıyor, sorgu başına bir seri açılırdı;
- * {@code db.query.summary} kalır) ve {@code network.peer.port} (istemcinin geçici portu, bağlantı başına bir değer).
+ * biri ({@code email}, {@code card}, {@code token}...) olan. Yalın {@code id} serbesttir; {@code server.address} serbesttir
+ * (OpenTelemetry'nin veritabanı ve HTTP istemci metrikleri bağlanılan ana makineyi böyle yazar; değer kümesi bir iki ana
+ * makinedir, posta adresi değildir). {@code client.address} listede yok: istemci IP'si kullanıcı başına bir değerdir.
+ *
+ * <p>Kimlik olmasa da değer kümesi sınırsız anahtarlar da yasak: {@code db.query.text}
+ * (sorgu metni; JDBC ve Lettuce enstrümantasyonu noktaya yazıyor; {@code db.query.summary} kalır), istek başına değişen
+ * HTTP anahtarları ({@code url.path}, {@code url.full}, {@code url.query}: yoldaki kimlik; {@code user_agent.original})
+ * ve karşı ucun adresi ile geçici portu ({@code network.peer.address}, {@code network.peer.port}, {@code client.port}).
+ * HTTP anahtarlarını normalde enstrümantasyonun öznitelik önerisi (advice) eler; ama SDK bir enstrümana herhangi bir
+ * {@code View} eşleşince öneriyi hiç uygulamıyor ({@code ViewRegistry}, SDK 1.68), bu yüzden süzgeç onları kendisi düşürür
+ * (#64). Yönlendirme kalıbı {@code http.route} ve hedefin adı {@code server.address} kalır.
  *
  * <p>Uygulandığı yer: {@link ReservationMetricsAutoConfiguration}'daki her enstrümana uygulanan {@code View}
  * ({@code setAttributeFilter}); yasak anahtar noktadan düşer, metrik kalır. Aynı sözlük her servisin
@@ -30,10 +35,21 @@ public final class MetricAttributes {
 
     private static final Pattern BEFORE_LAST_SEGMENT = Pattern.compile("^.*[._-]");
 
-    private static final Set<String> ALLOWED_ADDRESS_KEYS = Set.of("server.address", "network.peer.address");
+    private static final Set<String> ALLOWED_ADDRESS_KEYS = Set.of("server.address");
 
-    /** Kimlik değil ama değer kümesi sınırsız: sorgu metni ve istemcinin geçici portu. */
-    private static final Set<String> HIGH_CARDINALITY_KEYS = Set.of("db.query.text", "network.peer.port");
+    /**
+     * Kimlik değil ama değer kümesi sınırsız: sorgu metni, istek başına değişen HTTP anahtarları, karşı ucun adresi ve geçici
+     * portu.
+     */
+    private static final Set<String> HIGH_CARDINALITY_KEYS = Set.of(
+            "db.query.text",
+            "url.path",
+            "url.full",
+            "url.query",
+            "user_agent.original",
+            "network.peer.address",
+            "network.peer.port",
+            "client.port");
 
     private MetricAttributes() {}
 

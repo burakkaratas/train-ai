@@ -327,6 +327,17 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(. != "service_instance_id") | select(test("(^|[._])(id|uuid)$"; "i") or test("(user|customer|booking|payment|hold)_?id$"; "i"))] | join(", ")')"
   [[ -z "$bad" ]] || fail "Prometheus'ta kimlik etiketi var: $bad"
   echo "  kimlik etiketi yok"
+  # Seri disiplini (#64, ADR-0062): istek başına değişen HTTP anahtarları etiket olamaz, booking'in HTTP sunucu serileri
+  # yönlendirme × yöntem × durum mertebesinde kalır (rezervasyon kimliği yolda; süzgeç yolu düşürmeseydi her rezervasyon
+  # yeni bir seri açardı). Gruplamada sözleşmenin sınırlı anahtarları var: seri sayısı grup sayısına eşitse başka etiket yok.
+  bad="$(curl -sSf "$PROMETHEUS_URL/api/v1/labels" 2>/dev/null | jq -r '[.data[] | select(test("^(url_path|url_full|url_query|user_agent_original|network_peer_address|client_port)$"))] | join(", ")')"
+  [[ -z "$bad" ]] || fail "Prometheus'ta istek başına değişen etiket var: $bad"
+  series='count(http_server_request_duration_seconds_count{service_name="booking-service"})'
+  shape='count(count by (job, instance, http_route, http_request_method, http_response_status_code, error_type, server_address, server_port, url_scheme, network_protocol_name, network_protocol_version) (http_server_request_duration_seconds_count{service_name="booking-service"}))'
+  all="$(promq "$series")"; grouped="$(promq "$shape")"
+  [[ -n "$all" && "$all" == "$grouped" ]] \
+    || fail "booking'in HTTP sunucu serileri yönlendirme × yöntem × durumdan fazla: $all seri, $grouped grup"
+  echo "  booking'in HTTP sunucu serileri: $all (yönlendirme × yöntem × durum)"
   # Servis haritası (ADR-0063): Tempo'nun metrics-generator'ı ödemenin izinden gateway -> booking kenarını üretti mi. Üretim
   # izin Tempo'ya varmasından sonra, seri Prometheus'a remote write ile: en çok 60 saniye beklenir.
   edge='sum(traces_service_graph_request_total{client="api-gateway", server="booking-service"}) > 0'

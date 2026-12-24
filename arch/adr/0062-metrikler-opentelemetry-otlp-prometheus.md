@@ -238,6 +238,21 @@ paketi (`com.reservation.inventory`); sınıf `OpenTelemetry` bean'ini alır, en
   öznitelik önerisini (advice) geçersiz kılıyor. HTTP sunucu süresi bu yüzden `url.path`, `user_agent.original` ve
   `network.peer.address` taşıyor, yoldaki kimlik her rezervasyonda yeni bir seri açıyor. step-10'un kind ölçümünde
   booking ve api-gateway 2000 serilik sınıra dayandı. Düzeltme #64'te.
+* **Güncelleme (2026-12-24, [#64](https://github.com/burakkaratas/train-ai/issues/64), düzeltme):** Nedeni SDK'nın kendisi:
+  bir enstrümana herhangi bir `View` eşleşince `ViewRegistry` (SDK 1.68) öneriyi hiç uygulamıyor, yalnızca hiçbir view
+  eşleşmeyen enstrümanın varsayılan view'ına öneri süzgeci konuyor; süzgeci öneriyle birleştiren genel bir API yok.
+  Seçilen (kullanıcı seçti): tek joker `View` kalır, yasak liste önerinin düşüreceği sınırsız anahtarlarla genişler
+  (`MetricAttributes`: `url.path`, `url.full`, `url.query`, `user_agent.original`, `network.peer.address`, `client.port`;
+  `network.peer.port` ve `db.query.text` zaten vardı). Seçilmeyenler: view'ı kaldırıp öneriye güvenmek (önerisi olmayan
+  enstrüman ve platformun kendi sayaçları süzülmezdi, koruma yalnızca IT'de kalırdı), meter kapsamı başına view (öneri
+  korunur ama kapsam listesi elle tutulur, yeni bir kütüphane süzgeçsiz gelirdi). Bedeli: HTTP istemci ve veritabanı
+  metriklerinde `network.peer.address` (karşı ucun IP'si) de düşer; hedefin adı `server.address` kalır. Doğrulama:
+  `AbstractMetricsIT.httpSeriesDoNotGrowWithThePathQueryOrUserAgent` (aynı yönlendirmeye üç farklı sorgu ve
+  `User-Agent`: tek nokta; her serviste), `MetricAttributesTest` 6 yeni yasak anahtar; smoke'ta Prometheus etiket adları
+  (`url_path`, `user_agent_original`...) ve booking'in HTTP sunucu serilerinin sayısı, yönlendirme × yöntem × durum ile
+  sözleşmenin sınırlı anahtarlarına göre gruplanmış sayıya eşit. Kır ve gör: liste eski haline dönünce booking'in
+  `MetricsIT`'i düştü (`Expected size: 1 but was: 4`: noktalar `network.peer.address`, `url.query`, `user_agent.original`
+  ile ayrıştı).
 * **AWS'de:** Collector'ın yerine ADOT Collector, `otlphttp/lgtm` yerine `prometheusremotewrite` ile Amazon Managed
   Prometheus (SigV4), panolar Amazon Managed Grafana'ya aynı JSON ile; servis tarafı değişmez.
 * Micrometer taslağı (`wip/step-06.5-metrics-draft`) bu ADR'den sonra silinir: panolar ve kurallar OTel adlarıyla

@@ -26,7 +26,13 @@ class MetricAttributesTest {
                 "authorization",
                 "password",
                 "db.query.text",
-                "network.peer.port"
+                "network.peer.port",
+                "network.peer.address",
+                "client.port",
+                "url.path",
+                "url.full",
+                "url.query",
+                "user_agent.original"
             })
     void identifiersAndSensitiveNamesAreForbidden(String key) {
         assertThat(MetricAttributes.isForbiddenKey(key)).as(key).isTrue();
@@ -41,7 +47,9 @@ class MetricAttributesTest {
                 "http.request.method",
                 "http.response.status_code",
                 "server.address",
-                "network.peer.address",
+                "url.scheme",
+                "error.type",
+                "network.protocol.version",
                 "db.system.name",
                 "db.operation.name",
                 "db.query.summary",
