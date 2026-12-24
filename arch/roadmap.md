@@ -216,7 +216,7 @@ Avro ile (step-08.2). Araştırma ve alternatifler:
 | step-14.8 | Rapor önbelleği ve sorgu sınırları (#31, ADR-0085): raporlar Redis'te 30 s, anahtarda kapsam (`ReportCache` portu, Redis kullanıcısı `reporting`), Redis yoksa ClickHouse'tan; okuyucunun sorgusu süreli (15 s) ve `clickhouse` devresinden (502, açıkken 503 + `Retry-After`); okur profiline bellek sınırı; Gatling `ReportCacheSimulation` | `ReportCacheIT` 4 (isabet ClickHouse'a gitmez, kapsam ayrı, donmuş ClickHouse 502 sonra 503), `ReportsWithoutRedisIT` 1, `RedisIsolationIT` 7, platform `ClickHouseReadsTest` 8, `ClickHouseMigratorIT` 15; PIT %100 (36/36), `ClickHouseReads` 9/9; Gatling isabet p95 8 ms, ıskalama 29 ms; kır ve gör 9/9 |
 | step-14.9 | Tazelik ve günlük mutabakat (#32, ADR-0087): olay başına yazma gecikmesi histogramı, platformda tüketici geriliği ölçeri; booking ve payment'a `SERVICE` uç noktası `daily-totals`; reporting'de bellek içi Quartz + Redis kilidiyle günde tek mutabakat (dün, 03:00 UTC), bir yeniden karşılaştırma, ADMIN'in elle tetiklemesi; dört alarm (`promtool test rules`); smoke bugünü uyuşan bulur | `ReconciliationIT` 5 (uyuşma, kaybolan olay metriği, 502, 403, kilit), `DailyTotalsIT` booking 4 ve payment 2, `KafkaConsumerLagIT` 3, `ReconciliationServiceTest` 8, `ReconciliationTest` 5, `ChangeIngestServiceTest` 7, `ScheduledJobsTest` 5; promtool kural testi; kır ve gör 9/9 |
 | step-14.10 | Denetim kaydı: müşteri dışı kullanıcıların değiştirici işlemleri, iş işlemiyle aynı transaction'da, yalnızca ekleme | Geri alınan işlem kayıt bırakmaz, reddedilen deneme `failure` |
-| step-14.11 | Backoffice arayüzü: `backoffice-service` (Vaadin, BFF, token relay) | Rol bazlı görünürlük |
+| step-14.11 | Backoffice arayüzü: `backoffice-service` (Vaadin, BFF, token relay), yalnızca ADMIN; sağlayıcı ekranları step-17.5'te (React) | ADMIN dışı rol 403 |
 | step-14.12 | ADMIN panoları Grafana'da | Pano smoke testi |
 | step-14.13 | ClickHouse ve raporlama Kubernetes'te (#36, ADR-0086): Altinity clickhouse-operator 0.28 Terraform'la (yalnızca `reservation`'ı izler, parolası write-only Secret'ta), ClickHouseInstallation altyapı chart'ında (compose'un users.xml ve config.xml'i, `default` silinir, uid 101), reporting-service chart'ı umbrella'da, Terraform ClickHouse'u bekler; smoke raporu gateway üzerinden okur; backoffice chart'ı step-14.11'de | check-charts.sh (kubeconform 131 kaynak, CHI şemasıyla), `terraform test` 8/8, yerel kind'da CHI `Completed` ve rapor 200, CI'da kind apply, smoke, kesinti, destroy; kır ve gör 8/8 |
 | step-14.14 | Uçtan uca tazelik ve rapor yük testi | E2E, Gatling eşiği |
@@ -229,6 +229,22 @@ aynı şekilde (#47). Alt adımlar ilk ADR'de kesinleşir.
 | Adım | Konu | Kalite / test |
 |---|---|---|
 | step-15 | Üyelik sistemi (#47): üyeliğin sahibi (platform, sağlayıcı ya da ikisi), kayıt (Keycloak self-registration ya da kayıt API'si), `membership-service` ya da var olan servis, booking'in üyeliği öğrenmesi (token claim, servis çağrısı, olayla yerel kopya), plan kataloğu, ücret ve yenileme (payment, Quartz), olaylar (outbox), KVKK/GDPR | Keycloak kayıt IT'si, durum makinesi ve yenileme IT'leri, üç ayırma türünde fiyat ve kota; kır ve gör: süresi dolmuş üyeliğe indirim, dolan kota |
+
+## step-17: Web ön yüzü (React)
+
+Müşteri uygulaması ve sağlayıcı paneli React ile; ADMIN ekranları Vaadin backoffice'te kalır (step-14.11, #34). Kararlar
+2026-12-24'te kullanıcıyla alındı: iki uygulama ve ortak paket (pnpm workspace), shadcn/ui + Tailwind, kimlik BFF ile
+(token sunucuda, tarayıcıda HttpOnly çerez). Tıklanabilir prototipin (yedi ekran, örnek veri) bağlantısı #68'de. Alt
+adımlar ilk ADR'de kesinleşir.
+
+| Adım | Konu | Kalite / test |
+|---|---|---|
+| step-17.1 | Ön yüz kararı (#68, yalnızca ADR): React + TypeScript + Vite, workspace düzeni, BFF'nin yeri (gateway ya da ince `web-bff`), OpenAPI'den tipler, veri katmanı ve yönlendirme, test ve dağıtım | Seçenekler kaynaklı (SPA + PKCE, Next.js) |
+| step-17.2 | İskelet ve BFF (#69): `web/` workspace, `oauth2Login`, oturum Redis'te, `TokenRelay`, CSRF, çıkış, i18n, CI işleri, compose ve Helm | Token tarayıcıda yok; CSRF kır ve gör |
+| step-17.3 | Müşteri: keşfet ve seçim (#70): üç ayırma türü (yer haritası, adet, zaman aralığı), tutma ve 409 | Aynı yere iki tarayıcı (Playwright), ekran okuyucu |
+| step-17.4 | Müşteri: ödeme ve durum (#71): geri sayım, `Idempotency-Key`, 202 + sorgu, rezervasyonlarım, iptal ve iade | Uçtan uca ödeme akışı, çift tıklama tek ödeme |
+| step-17.5 | Sağlayıcı paneli (#72): raporlar (`asOf`, ipucu, tablo görünümü), etkinlik ve kaynak taslağı, yayınla, ertele, iptal | İki sağlayıcı birbirini görmez |
+| step-17.6 | Uçtan uca testler, erişilebilirlik ve dağıtım (#73): Playwright compose ve kind'da, axe, JS bütçesi, Helm, Web Vitals | axe ihlali 0, bütçe kır ve gör |
 
 ## Güvenlik tasarımı
 
