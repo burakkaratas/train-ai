@@ -166,7 +166,7 @@ services:
   # ve sınırlar infra/clickhouse/users.xml'de, sunucu ayarı (satır politikası, ADR-0084) config.xml'de (testler aynı
   # dosyaları kullanır); default kullanıcısı yok. Kalıcılık yok: okuma modeli olaylardan yeniden kurulur.
   clickhouse:
-    image: clickhouse/clickhouse-server:26.8.73.10-alpine
+    image: clickhouse/clickhouse-server:26.12.2.9-alpine
     logging: *logging
     environment:
       # İmajın giriş betiği kullanıcı kurmasın: kullanıcılar users.xml'den.
