@@ -95,7 +95,8 @@ public final class ReservationArchitectureRules {
     private static final DescribedPredicate<JavaMethod> MUTATING_MAPPING = DescribedPredicate.describe(
             "are mapped to POST, PUT, PATCH or DELETE",
             method -> Stream.of("Post", "Put", "Patch", "Delete")
-                    .anyMatch(verb -> method.isAnnotatedWith("org.springframework.web.bind.annotation." + verb + "Mapping")));
+                    .anyMatch(verb ->
+                            method.isAnnotatedWith("org.springframework.web.bind.annotation." + verb + "Mapping")));
 
     /** {@code @PreAuthorize}'ında sağlayıcı ya da yönetici rolü geçen metotlar. */
     private static final DescribedPredicate<JavaMethod> AUTHORIZED_FOR_PROVIDER_OR_ADMIN = DescribedPredicate.describe(
@@ -338,7 +339,8 @@ public final class ReservationArchitectureRules {
             .and(AUTHORIZED_FOR_PROVIDER_OR_ADMIN)
             .should(beAuditedOrSayWhyNot())
             .allowEmptyShould(true)
-            .because("sağlayıcının ve yöneticinin değişikliği kim, ne, neye sorusuna yıllar sonra da cevap vermeli (ADR-0088)");
+            .because(
+                    "sağlayıcının ve yöneticinin değişikliği kim, ne, neye sorusuna yıllar sonra da cevap vermeli (ADR-0088)");
 
     /**
      * Her sınıf @NullMarked bir pakette (veya kendisi @NullMarked) olmalı. NullAway sadece @NullMarked kodu denetler
