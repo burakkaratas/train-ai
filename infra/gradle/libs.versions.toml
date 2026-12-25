@@ -19,7 +19,7 @@ spotless = "8.12.0"
 palantir-java-format = "2.103.0"
 checkstyle = "14.5.0"
 # Derleme zamanı hata analizi (ADR-0009). Error Prone 2.43+ en az JDK 21 ister.
-errorprone = "2.53.0"
+errorprone = "2.54.0"
 errorprone-gradle-plugin = "5.2.0"
 nullaway = "0.14.4"
 # SLF4J kalıpları (ADR-0060): sabit olmayan biçim dizgesi (string birleştirme, String.format), yer tutucu ve argüman sayısı
@@ -52,7 +52,7 @@ jacoco = "0.8.16"
 dependency-check = "13.1.0"
 # Mutasyon testi (ADR-0028). pitest-junit5-plugin, PIT'in JUnit 5 testlerini çalıştırmasını sağlar.
 # Gradle eklentisi yalnızca Gradle Plugin Portal'da güncel (Maven Central'da 1.15.0'da kaldı).
-pitest = "1.31.0"
+pitest = "1.31.1"
 pitest-junit5-plugin = "1.2.3"
 pitest-gradle-plugin = "1.19.0"
 # Yük testi (ADR-0033). Eklenti Gatling sürümünü kendi sürüm numarasının ilk üç hanesinden seçer: 3.16.1 -> Gatling 3.16.1.
@@ -68,19 +68,19 @@ guava-contract-test = "33.8.0-jre"
 # Açıklı geçişlilerin tabanı (ADR-0072, Dependabot): Kafka istemcisinin sıkıştırma kütüphaneleri (kafka-clients 4.4
 # lz4-java 1.11.2 ve snappy-java 1.1.10.7 getirir) ve Apicurio serde'nin Jackson 2'si (Boot BOM'u 2.22.2). Kısıt
 # reservation.java-conventions'ta; kafka-clients bu sürümleri kendisi getirince satırlar silinir.
-lz4-java-floor = "1.11.4"
+lz4-java-floor = "1.16.0"
 snappy-java-floor = "1.1.10.12"
-jackson2-floor = "2.22.4"
+jackson2-floor = "2.23.1"
 # Gömülü Tomcat'in tabanı (Trivy, Dependabot): Spring Boot 4.2.0 BOM'u 11.0.27 seçer, CVE-2026-118028 (RewriteValve,
 # CRITICAL) 11.0.29'da düzeldi. Üç modül aynı sürümde (core, el, websocket). Boot BOM'u 11.0.29+ seçince satır silinir.
-tomcat-floor = "11.0.29"
+tomcat-floor = "11.0.30"
 # WireMock'un handlebars'ının tabanı (Dependabot, geliştirme kapsamı): WireMock 3.13.3 4.3.1 getirir, GHSA-r4gv-qr8j-p3pg
 # (CVE-2026-55760, FileTemplateLoader yol aşımı) 4.5.2'de düzeldi. Spring Cloud Contract 4.5.5 getiriyor, ikisi aynı sürümde.
 # WireMock 4.5.2+ getirince satır silinir.
-handlebars-floor = "4.5.5"
+handlebars-floor = "4.6.1"
 # build-logic'in sınıf yolundaki Jackson 3 tabanı: stubborn eklentisi açıklı 3.1.5'i ister. Spring Boot eklentisinin
 # çalışırken getirdiği sürümle aynı tutulur (Boot yükseltilince bakılır).
-jackson-build-logic = "3.1.8"
+jackson-build-logic = "3.3.1"
 # Konteyner imajı (ADR-0049): Paketo builder'ı ve run image'ı (Ubuntu 26.04, Spring Boot 4.2'nin varsayılanı). Sürüm
 # sabit: aynı kaynaktan aynı imaj. Dependabot bunları görmez; Trivy kritik bir OS açığı bulunca elle yükseltilir.
 paketo-builder = "0.1.89"
