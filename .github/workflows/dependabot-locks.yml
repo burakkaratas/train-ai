@@ -1,0 +1,129 @@
+# Dependabot'un Gradle PR'ında bütün kilit dosyaları (ADR-0058, #55). Katalog (infra/gradle/libs.versions.toml) on iki
+# build'in ortak kataloğu; Dependabot ise kilidi dizin dizin günceller ve ilk dizinde durur: grup PR'ları (#57, #62,
+# #66, #75) yalnızca kataloğu ve api-gateway/gradle.lockfile'ı değiştirdi, öbür kilitler eski sürümü dayattı (STRICT)
+# ve build'ler düştü. Bu iş PR'da infra/gradle/lock-all.sh'yi çalıştırır ve kilitleri PR'a commit'ler.
+#
+# İki iş, iki yetki:
+# * lock: salt okur token. Gradle burada çalışır: PR yeni bir eklenti sürümü getirebilir, build betiği onu çalıştırır.
+#   Yazma yetkisi bu işe hiç verilmez. Sonuç bir yama (artifact).
+# * commit: yazma yetkisi, Gradle yok. Yama yalnızca gradle.lockfile dosyalarına dokunuyorsa uygulanır; PR'ın dalı bu
+#   arada değişmişse commit'lenmez.
+#
+# GITHUB_TOKEN'la yapılan push yeni bir iş akışı koşusu başlatmaz (GitHub'ın kuralı; workflow_dispatch istisna). Yeni
+# commit'in CI'ı bu yüzden elle tetiklenir: kontroller commit'e bağlı, PR'da görünür.
+name: dependabot-locks
+
+on:
+  pull_request:
+    paths:
+      - infra/gradle/libs.versions.toml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-locks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  lock:
+    name: kilitleri yenile
+    # Yalnızca Dependabot'un bu depodaki dalı. Başkasının PR'ında kilit, yazanın işi (infra/gradle/lock-all.sh).
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+          # PR'ın dalından önbellek yazılmaz.
+          cache-read-only: true
+
+      - name: Kilitler
+        run: infra/gradle/lock-all.sh
+
+      # Yalnızca kilit dosyaları değişmiş olmalı; başka bir dosya değiştiyse betik beklenmedik bir şey yaptı.
+      - name: Yama
+        id: diff
+        run: |
+          other="$(git diff --name-only | grep -vE '(^|/)gradle\.lockfile$' || true)"
+          if [[ -n "$other" ]]; then
+            echo "Kilit dışı dosyalar değişti:"; echo "$other"; exit 1
+          fi
+          git diff --binary > "$RUNNER_TEMP/locks.patch"
+          if [[ -s "$RUNNER_TEMP/locks.patch" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Kilitler güncel." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - if: ${{ steps.diff.outputs.changed == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: locks-patch
+          path: ${{ runner.temp }}/locks.patch
+          retention-days: 1
+
+  commit:
+    name: kilitleri commit'le
+    needs: lock
+    if: ${{ needs.lock.outputs.changed == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      # Dependabot'un dalına push.
+      contents: write
+      # Yeni commit'in CI'ı (workflow_dispatch).
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          # Push için; Gradle ya da depodan bir betik bu işte çalışmaz.
+          persist-credentials: true
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: locks-patch
+          path: ${{ runner.temp }}
+
+      - name: Commit ve push
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]]; then
+            echo "Dal bu arada değişti ($(git rev-parse HEAD), beklenen $HEAD_SHA); yeni koşu kilitleri yeniler."
+            exit 0
+          fi
+          other="$(git apply --numstat "$RUNNER_TEMP/locks.patch" | cut -f3 | grep -vE '(^|/)gradle\.lockfile$' || true)"
+          if [[ -n "$other" ]]; then
+            echo "Yama kilit dışı dosyalara dokunuyor, uygulanmadı:"; echo "$other"; exit 1
+          fi
+          git apply "$RUNNER_TEMP/locks.patch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -am "deps: kilit dosyaları (infra/gradle/lock-all.sh)"
+          git push origin "HEAD:$HEAD_REF"
+
+      - name: CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: gh workflow run ci.yml --ref "$HEAD_REF"

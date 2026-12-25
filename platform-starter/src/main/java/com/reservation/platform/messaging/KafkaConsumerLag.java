@@ -5,6 +5,7 @@ import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.ObservableLongGauge;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -86,7 +87,7 @@ public final class KafkaConsumerLag implements AutoCloseable {
                     lag.merge(partition.topic(), Math.max(0, end.offset() - offset.offset()), Long::sum);
                 }
             });
-            return lag;
+            return Collections.unmodifiableMap(lag);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return Map.of();

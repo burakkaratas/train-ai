@@ -106,7 +106,7 @@ final class AuthorizationOperationCustomizer implements GlobalOperationCustomize
             }
             roles.add(role.group(1));
         }
-        return roles;
+        return List.copyOf(roles);
     }
 
     /** Metottaki kural, yoksa sınıftaki: Spring Security de aynı sırayla arar. */

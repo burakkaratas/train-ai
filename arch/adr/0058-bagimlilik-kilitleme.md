@@ -171,3 +171,16 @@ desteklediğinde ya da bir imzalı yayın zinciri (Sigstore) Maven Central'da ya
 * [GitHub Changelog: Dependabot support for Gradle lockfiles is now generally available (2025-06-24)](https://github.blog/changelog/2025-06-24-dependabot-support-for-gradle-lockfiles-is-now-generally-available/)
 * [Renovate: Gradle manager, lock dosyaları](https://docs.renovatebot.com/modules/manager/gradle)
 * [OSV-Scanner: desteklenen kilit dosyaları](https://google.github.io/osv-scanner/supported-languages-and-lockfiles/)
+
+* **Güncelleme (2026-12-25, #55):** doğrulama olumsuz: Dependabot'un grup PR'ları (#57, #62, #66, #75) kataloğu ve
+  yalnızca `api-gateway/gradle.lockfile`'ı güncelledi, öbür on bir kilit eski sürümü dayattı ve build'ler düştü. "Yetmezse"
+  yolu uygulandı: `.github/workflows/dependabot-locks.yml` Dependabot'un PR'ında kilitleri yeniler. İki iş: Gradle salt
+  okur token'la çalışır ve bir yama üretir; yazma yetkili iş Gradle'sız, yalnızca `gradle.lockfile`'lara dokunan yamayı
+  commit'ler, sonra yeni commit'in CI'ını `workflow_dispatch` ile tetikler (GITHUB_TOKEN'la push yeni koşu başlatmaz).
+  Kökteki `lockAll` görevi kalktı, yerine `infra/gradle/lock-all.sh`. Ölçülen (#75 üzerinde): kök build build-logic'i
+  kendisi yapılandırdığı için build-logic'in kilidi eskiyse görev hiç açılmadı ("Dependency version enforced by Dependency
+  Locking"); açıldığında paralel ve kökün süreciyle birlikte derleme build-logic'in `build/` dizinini bozdu ("Failed to
+  create MD5 hash", ardından erişimcisiz derleme: `Unresolved reference 'implementation'`; bozuk çıktı yerel build
+  önbelleğine de girdi). Betik önce build-logic'i, sonra on bir build'i sırayla yazar: 89 s, on iki kilit, yalnızca kilit
+  dosyaları değişti. Aynı PR'ın gerçek hatası da göründü: Error Prone 2.54'ün `MixedMutabilityReturnType`'ı iki
+  platform metodunda (düzeltildi, değiştirilemez dönüş).
