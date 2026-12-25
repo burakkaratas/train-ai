@@ -194,4 +194,7 @@ desteklediğinde ya da bir imzalı yayın zinciri (Sigstore) Maven Central'da ya
   olayında PR'ın parametreleri, dalda dispatch'te dalın açık PR'ı (GitHub API) ile PR analizi, PR'sız dalda analiz
   atlanır. Dispatch dalın kendi `ci.yml`'ini çalıştırdığından düzeltme PR'a yeniden tabanlanınca gelir (`@dependabot
   recreate`). Bot'un push'una GitHub'ın kendi açtığı `pull_request` koşuları "action_required"da bekler; sayılan kontrol
-  dispatch'inki, commit'e bağlı (15 kontrol).
+  dispatch'inki, commit'e bağlı (15 kontrol). Doğrulama (#75 yeniden yaratıldı, 1f74361 + kilit commit'i 93d1542):
+  `sonar` PR analizi (`pullRequest=75`, kapı geçti), CI 27 iş yeşil (notification-service imajı ilk denemede Maven
+  Central 429, yeniden koşuda geçti). ADR-0058'in kabul ölçütü böylece sağlandı: Dependabot'un grup PR'ı on üç kilidi
+  birlikte günceller ve CI'ı geçer. #48 2026-12-20'de kapanmıştı (grup PR'ı onu kapsadı).
