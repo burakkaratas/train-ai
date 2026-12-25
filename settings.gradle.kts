@@ -25,3 +25,5 @@ includeBuild("infra/architecture-rules")
 includeBuild("platform-starter")
 // Yük testleri (ADR-0033): çalışan servise istek atar; buildAll yalnızca derler ve denetler.
 includeBuild("infra/load-tests")
+// Uçtan uca testler (ADR-0093): çalışan sisteme gateway üzerinden; buildAll yalnızca derler ve denetler.
+includeBuild("infra/e2e-tests")

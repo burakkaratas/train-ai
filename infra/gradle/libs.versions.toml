@@ -295,6 +295,15 @@ errorprone-annotations = { module = "com.google.errorprone:error_prone_annotatio
 # @NullMarked ve @Nullable anotasyonları. Sürüm Spring Boot BOM'undan.
 jspecify = { module = "org.jspecify:jspecify" }
 
+# --- Uçtan uca testler (ADR-0093) ---
+# Çalışan sisteme gateway üzerinden istek atan JUnit testleri (infra/e2e-tests). Sürümler Spring Boot BOM'undan; servisler
+# bunları spring-boot-starter-test'ten alır, bu build Spring'siz.
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+assertj-core = { module = "org.assertj:assertj-core" }
+awaitility = { module = "org.awaitility:awaitility" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
+
 # --- Test kapsamı (ADR-0019) ---
 # Doğrudan bağımlılık olarak eklenmez: Gradle'ın jacoco eklentisi ajanı kendisi indirir, convention plugin sürümü
 # catalog.findVersion(...) ile okur. Burada olması Dependabot'un sürümü görmesi için.

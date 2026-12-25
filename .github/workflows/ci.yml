@@ -1,8 +1,8 @@
 # Sürekli entegrasyon (ADR-0020): her push'ta ve her PR'da tek iş akışı. step-05.14'ten beri imaj, Trivy, smoke,
 # kurulum kodu, kind ve PR denetimleri (göçler, bağımlılık incelemesi) de burada; bir push'un sonucu tek koşuda.
 #
-#   sonar ──┬── rules ── platform ── build (altı servis) ─┬── image (altı servis) ─┬── smoke
-#           │                                             └── load-tests           │
+#   sonar ──┬── rules ── platform ── build (altı servis) ─┬── image (altı servis) ─┬── smoke, e2e
+#           │                                             └── load-tests, e2e-tests │
 #           ├── config ──────────────────────────────────────────────────────────────┤
 #           └── terraform ───────────────────────────────────────────────────────────┴── kubernetes (kind)
 #   PR'da ayrıca: migrations, dependency-review
@@ -12,7 +12,7 @@
 #
 # Bir build işi = bir Gradle build'i (ADR-0005: build'ler bağımsız); adımları gradle-build.yml'de. Servisler build-logic'i ve
 # platform-starter'ı kaynaktan derler; ortak koddaki bir değişiklik bu yüzden hiçbir servisi atlamaz. Build'ler yine de
-# bağımlılık sırasıyla koşar (architecture-rules, platform-starter, servisler, load-tests): ortak koddaki hata kendi
+# bağımlılık sırasıyla koşar (architecture-rules, platform-starter, servisler, load-tests, e2e-tests): ortak koddaki hata kendi
 # testlerinde görünür, sonrakiler boşuna başlamaz. Yol filtresi bilerek yok.
 #
 # "./gradlew build" yerelde ne çalıştırıyorsa burada da onu çalıştırır: derleme ve Error Prone/NullAway (ADR-0009),
@@ -178,6 +178,15 @@ jobs:
     with:
       project: load-tests
       dir: infra/load-tests
+
+  # Uçtan uca testler derlenir ve denetlenir; koşuları aşağıdaki e2e işinde, imajlarla açılmış sistemde (ADR-0093).
+  e2e-tests:
+    name: build (e2e-tests)
+    needs: build
+    uses: ./.github/workflows/gradle-build.yml
+    with:
+      project: e2e-tests
+      dir: infra/e2e-tests
 
   # --- Konteyner imajı, Trivy, smoke, kurulum kodu, kind (ADR-0049, ADR-0050, ADR-0054) ---
   #
@@ -432,6 +441,73 @@ jobs:
         with:
           name: smoke-logs
           path: ${{ runner.temp }}/compose.log
+          retention-days: 7
+
+  # Uçtan uca testler (ADR-0093): smoke'la aynı imajlar ve aynı compose, ayrı runner'da paralel. Smoke tek akışın her
+  # katmanını denetler (iz, log, metrik, rapor, pano); E2E üç ayırma türünü ve iptal yollarını (vazgeçen müşteri, düşen
+  # tutmanın iadesi, etkinlik iptali). Testler infra/e2e-tests'te, gateway üzerinden; JUnit raporu artifact'te.
+  e2e:
+    name: e2e
+    needs: [image, e2e-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+          cache-provider: external
+
+      # build (e2e-tests) işinin main'de kaydettiği önbellek; yalnızca okunur.
+      - name: Gradle önbelleği (geri yükle)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-home-v1-${{ runner.os }}-e2e-tests-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
+          restore-keys: gradle-home-v1-${{ runner.os }}-e2e-tests-
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: image-*
+          path: ${{ runner.temp }}/images
+          merge-multiple: true
+
+      - name: İmajları yükle
+        run: for f in "$RUNNER_TEMP"/images/*.tar.gz; do gunzip -c "$f" | docker load; done
+
+      - name: Sistem
+        run: |
+          start=$(date +%s)
+          docker compose -f infra/compose.yaml -f infra/compose.apps.yaml up -d --wait --wait-timeout 300
+          echo "Sistem $(( $(date +%s) - start )) saniyede hazır" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Uçtan uca testler
+        working-directory: infra/e2e-tests
+        run: ./gradlew e2eTest
+
+      - name: Loglar
+        if: ${{ failure() }}
+        run: docker compose -f infra/compose.yaml -f infra/compose.apps.yaml logs --no-color > "$RUNNER_TEMP/compose.log"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e
+          path: |
+            infra/e2e-tests/build/reports/tests/e2eTest/
+            infra/e2e-tests/build/test-results/e2eTest/
+            ${{ runner.temp }}/compose.log
+          if-no-files-found: ignore
           retention-days: 7
 
   # Kurulumun kodu (ADR-0054). Cluster gerekmez: testler sahte sağlayıcılarla yalnızca plan yapar.

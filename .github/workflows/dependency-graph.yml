@@ -44,6 +44,7 @@ jobs:
           - { project: reporting-service, dir: reporting-service }
           - { project: backoffice-service, dir: backoffice-service }
           - { project: load-tests, dir: infra/load-tests }
+          - { project: e2e-tests, dir: infra/e2e-tests }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -195,7 +195,6 @@ oraya taşınabilir tutulur.
 | step-10 | Transactional Outbox (#12, ADR-0075): olay durumu yazan işlemde `outbox_event`'e (`Outbox.add`, platform), kendi yayınlayıcımız (`OutboxRelay`) commit sonrası uyanır ve 1 s'de bir tarar, parti başına advisory lock ile tek etkin yayınlayıcı ve `id` sırası; en az bir kez, gönderilemeyen kenara (`failed_at`); `sent_at` ve 7 gün sonra Quartz temizliği; booking ve payment'ta yazma ile olay tek işlem, inventory'de ayrı işlem; iz bağlamı satırda; metrikler `reservation.outbox.*` | Tutarlılık testleri: `AbstractOutboxIT` her yayıncıda (commit sonrası, geri alma, işlemsiz ret, durmuş yayınlayıcı, Kafka dondurulmuşken, dört eşzamanlı yayınlayıcı, okunamayan yük, temizlik, iz); smoke'ta `reservation_outbox_events_total` |
 | step-11 | Saga, orkestrasyon (#13, ADR-0076): ayrı `saga-service` (8085) ödemeyi yürütür; elle yazılmış durum makinesi (`Saga.on`, saf fonksiyon), `saga` ve `saga_step` tabloları, `version` ile koşullu güncelleme; komutlar `payment.commands`, `inventory.commands`, `booking.commands`'a outbox'tan, yanıtlar katılımcıların olaylarından; cevapsız komut son tarihte aynı anahtarla yeniden (1, 2, 4, en çok 5 dk); koreografi kalktı: katılımcılar yalnızca kendi komutlarını dinler, `booking_allocation` yazılmaz, booking'in ödeme ve satış HTTP'si kalktı; metrikler `reservation.sagas`, `reservation.saga.resent` | Saga senaryoları (`SagaFlowIT`, `SagaTimeoutIT`), `SagaTest`, komut ve olay sözleşmeleri üç yönde; smoke ödemenin izini altı serviste ve komut span'lerini denetler; kind'da temiz koşuda saga p95 160 ms, A/B'de çöküşler iki sürümde de (bellek sınırı ve Quartz kilidi, #65); karşılaştırma tablosu ADR-0076'da |
 | step-12 | api-gateway (#14, ADR-0077): çağıran (`sub` → `azp` → adres) başına hız sınırı platformda (`RateLimiter`, Redis 8.8 `INCREX`, sabit pencere, `reservation.rate-limit.policies`), aşan 429 `PLT-BUS-0006` + `Retry-After`, Redis yoksa geçer; servis başına devre kesici rota filtresi (`RateLimit=api`, `CircuitBreaker=<servis>`); rota süreleri Envoy HTTPRoute'unda (`route.timeouts`); `X-Forwarded-*` yalnızca iç ağdan (`trusted-proxies`, `forwarded.strategy=web-server`), `Location` düzeldi; gateway'de grup `read-timeout`'u; Spring Cloud 2026.0.1 / Boot 4.2.1; WebMVC ile WebFlux karşılaştırması | `RateLimitIT` (429, `Retry-After`, güvenlik satırı), `RateLimiterIT` (100 eşzamanlı istekte sınır kadar), `ProxyCircuitBreakerIT`, her serviste `ForwardedHeadersIT` ve grup süreli `ServiceCallIT`, `check-charts.sh` süre denetimi |
-| step-13 | Uçtan uca testler | E2E, tam sistem Gatling (her ayırma türü için bir senaryo), CI'da smoke ve E2E aşamaları |
 
 ## step-14: Backoffice ve raporlama
 
@@ -229,6 +228,15 @@ aynı şekilde (#47). Alt adımlar ilk ADR'de kesinleşir.
 | Adım | Konu | Kalite / test |
 |---|---|---|
 | step-15 | Üyelik sistemi (#47): üyeliğin sahibi (platform, sağlayıcı ya da ikisi), kayıt (Keycloak self-registration ya da kayıt API'si), `membership-service` ya da var olan servis, booking'in üyeliği öğrenmesi (token claim, servis çağrısı, olayla yerel kopya), plan kataloğu, ücret ve yenileme (payment, Quartz), olaylar (outbox), KVKK/GDPR | Keycloak kayıt IT'si, durum makinesi ve yenileme IT'leri, üç ayırma türünde fiyat ve kota; kır ve gör: süresi dolmuş üyeliğe indirim, dolan kota |
+
+## step-16: Uçtan uca testler
+
+Sistemin tamamı kullanıcının yolundan: üç ayırma türü, mutlu yol ve iptaller, imajlarla açılmış sistemde (#15). Yol
+haritasında önce `step-13` adıyla duruyordu.
+
+| Adım | Konu | Kalite / test |
+|---|---|---|
+| step-16 | Uçtan uca testler ve tam sistem yükü (#15, ADR-0093): `infra/e2e-tests` (ayrı build, `reservation.e2e-test`; JUnit, JDK `HttpClient`, Jackson, AssertJ, Awaitility) çalışan sisteme gateway üzerinden, hedef `-Pe2e.*`; `BookingJourneyE2eTest` dört senaryo × üç tür (sealed `Allocation`): ret sonra ödeme, vazgeçen müşteri, ödemeden önce düşen tutmanın iadesi, etkinlik iptali; `AllocationFlowSimulation` üç tür aynı anda; CI'da `build (e2e-tests)` ve smoke'la paralel `e2e`, gecelik `full-system`; bulgular #78 (onaylı rezervasyonda etkinlik iptali, müşterinin iptali, aralık kaynağının kapatılması) | E2E 12 test (11 geçti, 1 atlandı) 16 s; Gatling yerelde tür başına 3/s (gözlem yığını kapalı: 0 hata, p95 23-35 ms; açık: VM'in CPU'su, p95 ~1 s); `actionlint`; kır ve gör 4/6 (saga ve notification kapalı, Mailpit'siz, yanlış adres; 2 bulgu) |
 
 ## step-17: Web ön yüzü (React)
 

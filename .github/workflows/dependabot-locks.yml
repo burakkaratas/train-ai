@@ -1,4 +1,4 @@
-# Dependabot'un Gradle PR'ında bütün kilit dosyaları (ADR-0058, #55). Katalog (infra/gradle/libs.versions.toml) on iki
+# Dependabot'un Gradle PR'ında bütün kilit dosyaları (ADR-0058, #55). Katalog (infra/gradle/libs.versions.toml) on üç
 # build'in ortak kataloğu; Dependabot ise kilidi dizin dizin günceller ve ilk dizinde durur: grup PR'ları (#57, #62,
 # #66, #75) yalnızca kataloğu ve api-gateway/gradle.lockfile'ı değiştirdi, öbür kilitler eski sürümü dayattı (STRICT)
 # ve build'ler düştü. Bu iş PR'da infra/gradle/lock-all.sh'yi çalıştırır ve kilitleri PR'a commit'ler.
