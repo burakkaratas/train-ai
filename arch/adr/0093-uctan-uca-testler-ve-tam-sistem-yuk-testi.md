@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-25
 decision-makers: [proje ekibi]
 ---
@@ -185,11 +185,18 @@ Build'in dokunduğu yerler: kökteki composite build, `infra/gradle/lock-all.sh`
   | slot: tut | 1116 | 2284 | 569 | 343 | 119 | 67 | 52 | 46 | 36 | 63 |
 
   Eşik aşımı yalnızca ilk 45 saniye: servislerin JIT'i, bağlantı havuzları ve Kafka'nın ilk atamaları. 60. saniyeden
-  sonra bütün sistem eşiklerin onda birinde. Çözüm 60 s ısınma (yukarıda); eşikler değişmedi. 07:24'teki 503'ler aynı
-  soğuk başlangıcın devreyi açması: inventory'nin ilk çağrıları 2 s'lik okuma süresini aştı, booking'in devresi açıldı
-  (PLT-API-0004). Isınmalı ilk gecelik koşu: [doğrulanacak].
+  sonra bütün sistem eşiklerin onda birinde. Çözüm 60 s ısınma (yukarıda); eşikler değişmedi. 07:24'teki 503'lerin hepsi
+  12 saniyelik bir pencerede (`PLT-API-0004`): soğuk inventory'ye giden çağrılar gateway'in vekil devresini (85) ve
+  booking'in `inventory` devresini (25) açtı. Isınmalı koşu (2026-12-25 12:52,
+  `workflow_dispatch`, 2/s): 3442 istek, 0 hata, istek p95 36 ms, ödeme ve onay p95 42–45 ms; her istek ve her grup
+  eşiğin ellide birinde. Aynı koşuda yarış işinin ilk simülasyonu (`SameSlotHoldSimulation`, `bootRun`'la açılmış soğuk
+  inventory, 500 kullanıcı aynı anda) `slotu tut` p95 1649 ms'yle (eşik 1500) düştü; gecelik koşuda ise son
+  simülasyonun seyircisi 788 ms'yle (eşik 700). Aynı soğuk başlangıç ve paylaşımlı runner, ayrı simülasyon ailesi
+  (ADR-0033, ADR-0037, ADR-0040): takip issue'su #79.
 * `actionlint` (ci.yml, load-test.yml, dependency-graph.yml) temiz.
 * OpenAPI değişmedi, göçlere dokunulmadı.
+* CI (225c651) yeşil: 27 iş (build matrisi e2e-tests ve load-tests dahil, imajlar, smoke, `e2e`, kind, sonar); göçler
+  ve bağımlılık incelemesi PR'a özgü, atlandı. Kabul 2026-12-25.
 
 ## Seçeneklerin Artı ve Eksileri
 

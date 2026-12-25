@@ -148,3 +148,8 @@ Her deney bir şeyi bozdu, testi koştu, geri aldı. Yerel compose, bu adımın 
 
 Taban: değişikliksiz koşuda `BookingJourneyE2eTest` 12 test, 11 geçti, 1 atlandı, 16 s. `actionlint` temiz. Sonuç 4
 kırdı, 2 bulgu (5, 6).
+
+Gecelik `full-system` (4 çekirdekli runner, tür başına 2/s): ısınmasız üç koşu düştü (5/s'te havuz doldu; 2/s'te 110
+adet 503, sonra 0 hata ama ödeme ve onay p95 3,7–4,1 s), ısınmalı koşu geçti: 3442 istek, 0 hata, istek p95 36 ms,
+ödeme ve onay p95 42–45 ms. Aynı koşuda yarış işi sınırdaki eşikleriyle düştü (`slotu tut` 1649 ms, eşik 1500): #79.
+CI (225c651) yeşil: 27 iş, `e2e` ve smoke paralel; ADR-0093 kabul edildi.
