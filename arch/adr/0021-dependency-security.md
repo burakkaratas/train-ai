@@ -262,3 +262,13 @@ dizinleri kapsamıyordu: Gatling'in bağımlılıkları grafikte yoktu, wrapper'
 Ayrıca `dependency-submit` ilk günden beri her koşuda kırılıyordu: "The Dependency graph is disabled for this
 repository". Bu bir depo ayarıydı, kod değil. Dependabot uyarıları açıldı (`PUT /repos/{owner}/{repo}/vulnerability-alerts`,
 bağımlılık grafiğini de açar); grafik o günden beri gönderiliyor, açık uyarı yok.
+
+**Güncelleme (2026-12-25, #45):** zamanlanmış `dependency-check` 2026-12-16'dan beri her gün düştü: altı gün NVD 429
+(API anahtarı yok, veritabanı hiç inmedi), iki gün Maven Central 429 (işin Gradle önbelleği yalnızca başarıda kaydediliyor,
+hiç kaydedilmemişti; sekiz build sıfırdan çözülüyordu). Değişiklikler: anahtar (`NVD_API_KEY`, depo secret'ı) yoksa iş
+taramaya girmeden açık bir hatayla düşer; Gradle önbelleği kendi anahtarı yoksa CI'ın bir build'ininkinden geri yüklenir;
+zamanlanmış koşu düşünce `dependency-check` etiketli açık issue'ya yorum yazılır (yoksa açılır), ayrı ve yalnızca
+`issues: write` yetkili bir işte. Alternatif değerlendirildi: anahtarsız da günlük çalışan Dependabot uyarıları (GitHub
+Advisory Database, bağımlılık grafiği her push'ta) ve her push'ta imajların Trivy kapısı var; dependency-check NVD'nin CVSS
+eşiğini (7.0) ve KEV'i ekliyor, kalır. Soru kullanıcıya sorulmadı, önerilen seçildi (2026-12-25). Anahtarı depo sahibi
+alır ve secret olarak ekler.

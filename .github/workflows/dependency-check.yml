@@ -7,6 +7,12 @@
 #
 # Önbellek: NVD veritabanı (~/.gradle/dependency-check-data) bir koşudan diğerine taşınır, her gün yalnızca fark
 # iner. Geri yükleme ve kaydetme ayrı adımlar: açık bulunup iş kırılsa da güncellenen veritabanı kaydedilir.
+#
+# NVD anahtarsız istemciyi 429 ile sınırlıyor; veritabanı hiç inmiyordu ve iş 2026-12-16'dan beri her gün düştü (#45).
+# Anahtar depo secret'ı NVD_API_KEY (https://nvd.nist.gov/developers/request-an-api-key). Yoksa iş taramaya girmeden,
+# yirmi altı yeniden deneme beklemeden düşer. Zamanlanmış koşu düşünce "dependency-check" etiketli açık issue'ya yorum
+# yazılır (yoksa açılır): kırmızı iş günlerce görülmeden kalmaz. Anahtarsız da günlük çalışan: Dependabot uyarıları
+# (bağımlılık grafiği her push'ta, GitHub Advisory Database) ve her push'ta imajların Trivy kapısı.
 name: dependency-check
 
 on:
@@ -54,7 +60,11 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-home-v1-${{ runner.os }}-dependency-check-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
-          restore-keys: gradle-home-v1-${{ runner.os }}-dependency-check-
+          # Kendi önbelleği yoksa CI'ın bir build'ininki (aynı katalog, bağımlılıkların çoğu): sekiz build'i Maven
+          # Central'dan sıfırdan çözmek 429 alıyordu (2026-12-20, 2026-12-24).
+          restore-keys: |
+            gradle-home-v1-${{ runner.os }}-dependency-check-
+            gradle-home-v1-${{ runner.os }}-
 
       - name: NVD veritabanı (geri yükle)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -64,9 +74,18 @@ jobs:
           key: nvd-${{ github.run_id }}
           restore-keys: nvd-
 
+      - name: NVD anahtarı
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [[ -z "$NVD_API_KEY" ]]; then
+            echo "::error title=NVD_API_KEY yok::Depo secret'ı NVD_API_KEY tanımlı değil. NVD anahtarsız istemciye 429 dönüyor, veritabanı inmez (#45). Anahtar: https://nvd.nist.gov/developers/request-an-api-key"
+            exit 1
+          fi
+
       - name: Tarama
         env:
-          # Depo secret'ı. Yoksa boş gelir: tarama anahtarsız ve çok yavaş çalışır.
+          # Depo secret'ı; loga ve yapılandırma dosyasına yazılmaz (eklenti ortamdan okur, ADR-0045).
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         # Tarama önce veritabanını günceller (ilk build; diğerleri kilidi bekler ve güncel veritabanını kullanır).
         # Ayrı bir dependencyCheckUpdate adımı yok: 13.1.0'da o görev KEV adresi gibi analizör ayarlarını uygulamıyor.
@@ -104,3 +123,28 @@ jobs:
             infra/*/build/reports/dependency-check/
           if-no-files-found: ignore
           retention-days: 14
+
+  # Zamanlanmış koşu düşünce görünür olsun (#45). Ayrı iş: tarama işinin token'ı salt okur kalır.
+  notify:
+    name: düşüşü bildir
+    needs: scan
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          issue="$(gh issue list --label dependency-check --state open --limit 1 --json number --jq '.[0].number // empty')"
+          body="Zamanlanmış dependency-check düştü: $RUN_URL"
+          if [[ -n "$issue" ]]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh label create dependency-check --color B60205 --description "Zamanlanmış bağımlılık taraması" 2> /dev/null || true
+            gh issue create --title "Zamanlanmış dependency-check düşüyor" --label dependency-check --body "$body"
+          fi
