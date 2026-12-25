@@ -252,6 +252,7 @@ jobs:
 
       # Eşikler simülasyonda (ADR-0093): hata yok, her istek p95 2 s, ödemeden onaya p95 3 s. Tür başına saniyede 2:
       # dört çekirdekli runner'da 5'te booking'in bağlantı havuzu (10) doldu, devreler açıldı, isteklerin %16'sı düştü.
+      # Ölçümden önce 60 s ısınma (simülasyonun varsayılanı): soğuk JVM'lerde ilk 45 s'nin p95'i 11 s'ye çıkıyordu.
       - name: Üç ayırma türü
         working-directory: infra/load-tests
         run: >-

@@ -100,6 +100,13 @@ Eşikler:
 * Her istek p95 2 s.
 * Ödeme ve onaya kadarki sorguların toplamı p95 3 s. Gatling grubun eşiğinde beklemeyi saymaz (ADR-0091).
 
+Ölçümden önce **ısınma** (`loadtest.warmUpSeconds`, varsayılan 60 s; 0 kapatır): her tür saniyede bir kullanıcıyla
+aynı akışı yürür, istekleri sessizdir (`silent()`) ve ödeme grubu açılmaz; ne raporda ne eşiklerde. Ölçüm ısınmanın
+son kullanıcısı bitince başlar (`andThen`). Gerekçe Doğrulama'da: gecelik CI'da ödeme ve onayın p95'i ilk 15 s'de 11
+s, 45. s'ye kadar 2 s'nin üstünde, 60. s'den sonra 250 ms'nin altında. Soğuk JVM'lerin (JIT, bağlantı havuzları,
+Kafka'nın ilk atamaları) sayısı ölçülen şey değil; sistem kalıcı ortamda açılışta trafik almadan önce ısınır
+(ADR-0051'in readiness ısınması, ADR-0067'nin Leyden önbelleği). Eşikler bu yüzden sıcak sistemin eşiğidir.
+
 `BookingFlowSimulation` kalır: bağlantı havuzunun ölçüsü (ADR-0073), tek tür.
 
 ### CI
@@ -159,6 +166,28 @@ Build'in dokunduğu yerler: kökteki composite build, `infra/gradle/lock-all.sh`
   yönlendirmesi, sistemin yolu değil. Tür başına 5/s'lik ilk koşu Redis konteyneri yeniden yaratıldıktan hemen sonra
   başladı (bağlantı reddi, Redis devresi açık): geçersiz, tabloya girmedi. Eşiklerin ölçüsü gecelik CI koşusu (Linux
   runner, Docker Desktop yok).
+* `AllocationFlowSimulation`, gecelik `full-system` (ubuntu-24.04 runner, 4 çekirdek), ısınmasız:
+
+  | Koşu | Tür başına | İstek | Hata | İstek p95 | Ödeme ve onay p95 |
+  |---|---|---|---|---|---|
+  | 2026-12-25 07:02 | 5/s | — | %16 | — | — |
+  | 2026-12-25 07:24 | 2/s | 3815 | 110 (hepsi 503) | 0,4–1,2 s | 5,5–6,1 s |
+  | 2026-12-25 10:43 (gecelik) | 2/s | 4105 | 0 | 0,6–1,5 s | 3,7–4,1 s |
+
+  5/s'te booking'in bağlantı havuzu (10) doldu, devreler açıldı; oran 2'ye indi. 2/s'te hata yok ama grubun eşiği
+  (3 s) üç türde de düştü. Raporun zaman serisi (15 s'lik dilimlerin en yüksek p95'i, grubun isteklerinin toplamı):
+
+  | Saniye | 0 | 15 | 30 | 45 | 60 | 75 | 90 | 105 | 120 | 135 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | slot: öde ve onay | 11435 | 4757 | 1768 | 709 | 233 | 138 | 91 | 83 | 81 | 75 |
+  | adet: öde ve onay | 11525 | 4474 | 2117 | 636 | 152 | 149 | 78 | 87 | 68 | 85 |
+  | aralık: öde ve onay | 11304 | 4824 | 2205 | 600 | 236 | 110 | 74 | 79 | 82 | 82 |
+  | slot: tut | 1116 | 2284 | 569 | 343 | 119 | 67 | 52 | 46 | 36 | 63 |
+
+  Eşik aşımı yalnızca ilk 45 saniye: servislerin JIT'i, bağlantı havuzları ve Kafka'nın ilk atamaları. 60. saniyeden
+  sonra bütün sistem eşiklerin onda birinde. Çözüm 60 s ısınma (yukarıda); eşikler değişmedi. 07:24'teki 503'ler aynı
+  soğuk başlangıcın devreyi açması: inventory'nin ilk çağrıları 2 s'lik okuma süresini aştı, booking'in devresi açıldı
+  (PLT-API-0004). Isınmalı ilk gecelik koşu: [doğrulanacak].
 * `actionlint` (ci.yml, load-test.yml, dependency-graph.yml) temiz.
 * OpenAPI değişmedi, göçlere dokunulmadı.
 
@@ -206,3 +235,4 @@ Build'in dokunduğu yerler: kökteki composite build, `infra/gradle/lock-all.sh`
 * [ADR-0076](0076-saga-orkestrasyon.md): saga'nın telafisi.
 * [ADR-0091](0091-uctan-uca-tazelik-ve-rapor-yuk-testi.md): Gatling'in grup eşiği.
 * [ADR-0092](0092-sure-asimi-tarama-isi.md): süre aşımı.
+* [ADR-0051](0051-readiness-isinmadan-sonra.md): readiness ısınmadan sonra; yük testinin ısınması aynı gerekçe.

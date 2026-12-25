@@ -52,7 +52,8 @@ Yeni ve değişen parçalar:
   * `BookingJourneyE2eTest`: dört senaryo, her biri `@EnumSource` ile üç türde.
 * **`AllocationFlowSimulation`:** üç senaryo aynı anda. Slot kullanıcıları 4000 slotluk sahnenin kuyruğundan alır,
   aralık kullanıcıları on odaya sırayla dağılır: çakışma ve ret yok. Eşikler: hata yok, her istek p95 2 s, ödeme ve
-  onaya kadarki sorgular p95 3 s.
+  onaya kadarki sorgular p95 3 s. Ölçümden önce 60 s ısınma (`loadtest.warmUpSeconds`): aynı akış saniyede bir
+  kullanıcıyla, istekler sessiz, raporda ve eşiklerde yok.
 * **CI:** `build (e2e-tests)` ve `e2e` (imajlar, compose, `./gradlew e2eTest`, JUnit raporu artifact'te; smoke'la
   paralel). Gecelik `load-test.yml`'a `full-system`; imaj matrisine notification-service.
 * **Build'in kayıtları:** kökteki composite build, `infra/gradle/lock-all.sh` (on üç kilit), Dependabot'un dizinleri,
@@ -91,6 +92,15 @@ Saga kapalıyken mesaj, `PAYING`'de kalan rezervasyonun gövdesi.
 Aynı simülasyon, aynı oran: gözlem yığını açıkken istek p95 ~1 s, kapalıyken 25-35 ms. Fark sistemde değil, VM'in
 CPU'sunda. Redis bile CPU bekledi. Yerel sayılar karşılaştırma için; eşiğin ölçüsü gecelik CI koşusu.
 
+### Soğuk sistem ölçülen şey değil
+
+Gecelik CI'da ilk koşu tür başına 5/s'te booking'in havuzunu doldurdu, 2/s'te hata yok ama ödeme ve onayın p95'i
+3,7–4,1 s (eşik 3 s). Raporun zaman serisi anlattı: grubun p95'i ilk 15 s'de 11 s, 45. s'ye kadar 2 s'nin üstünde,
+60. s'den sonra 250 ms'nin altında. Toplamın p95'i ilk 45 saniyenin esiri. Eşiği gevşetmek yanlış cevap olurdu:
+sıcak sistem eşiğin onda birinde. Doğru cevap ölçümden önce ısınma: Gatling'in `silent()` isteği istatistiğe
+girmez, `andThen` ölçümü ısınma bitince başlatır. Kalıcı ortamda da sistem trafik almadan önce ısınır (ADR-0051,
+ADR-0067); yük testi onu taklit eder.
+
 ## Kendin dene
 
 ```bash
@@ -107,7 +117,7 @@ docker compose -f infra/compose.yaml -f infra/compose.apps.yaml up -d --wait
 # kind'a karşı (Envoy 8080, Mailpit yok)
 (cd infra/e2e-tests && ./gradlew e2eTest -Pe2e.baseUrl=http://localhost:8080 -Pe2e.mailpitUrl=)
 
-# Tam sistem yükü (tür başına 5/s varsayılan)
+# Tam sistem yükü (tür başına 5/s varsayılan; 60 s ısınma, -Ploadtest.warmUpSeconds=0 kapatır)
 (cd infra/load-tests && ./gradlew gatlingRun --simulation com.reservation.loadtest.booking.AllocationFlowSimulation \
   -Ploadtest.rate=3)
 

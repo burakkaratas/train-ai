@@ -6,6 +6,7 @@ import static io.gatling.javaapi.core.CoreDsl.constantUsersPerSec;
 import static io.gatling.javaapi.core.CoreDsl.details;
 import static io.gatling.javaapi.core.CoreDsl.exec;
 import static io.gatling.javaapi.core.CoreDsl.global;
+import static io.gatling.javaapi.core.CoreDsl.group;
 import static io.gatling.javaapi.core.CoreDsl.jmesPath;
 import static io.gatling.javaapi.core.CoreDsl.rampUsersPerSec;
 import static io.gatling.javaapi.core.CoreDsl.scenario;
@@ -31,6 +32,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.IntStream;
 import org.jspecify.annotations.Nullable;
 
@@ -45,6 +47,10 @@ import org.jspecify.annotations.Nullable;
  *   <li><b>Hazırlık</b> (1 kullanıcı): token'lar; slot için {@value #ROWS} × {@value #SLOTS_PER_ROW} slotluk bir
  *       sahne ve yayında etkinliği (slot kimlikleri bir kuyruğa), adet için {@value #CAPACITY} yerlik bir alan ve
  *       etkinliği, aralık için {@value #ROOMS} oda.
+ *   <li><b>Isınma</b> (her tür için {@code loadtest.warmUpSeconds} s, saniyede 1 kullanıcı): aynı akış, istekleri
+ *       sessiz ({@code silent()}) ve grupsuz: ne raporda ne eşiklerde. Soğuk JVM'lerde ödeme ve onayın p95'i ilk 15
+ *       s'de 11 s, 45. s'ye kadar 2 s'nin üstünde, 60. s'den sonra 250 ms'nin altındaydı (gecelik CI, ADR-0093):
+ *       ısınma bitince ölçüm başlar.
  *   <li><b>slot</b>, <b>adet</b>, <b>aralık</b> (açık model, her biri: {@code loadtest.rampSeconds} s'de 1'den
  *       {@code loadtest.rate}'e, sonra {@code loadtest.seconds} s sabit): tut (201), rezervasyon (201), öde (202, yeni
  *       {@code Idempotency-Key}), sonucu sorgula (CONFIRMED). Her slot kullanıcısı kuyruktan ayrı bir slot alır; her
@@ -53,7 +59,7 @@ import org.jspecify.annotations.Nullable;
  * </ol>
  *
  * <p>Ayarlar ({@code -Ploadtest.xxx=...}): {@code baseUrl}, {@code tokenUrl}, {@code rate} (tür başına kullanıcı/s,
- * varsayılan 5), {@code rampSeconds} (varsayılan 30), {@code seconds} (varsayılan 120), {@code maxFailed} (varsayılan
+ * varsayılan 5), {@code warmUpSeconds} (varsayılan 60; 0 kapatır), {@code rampSeconds} (varsayılan 30), {@code seconds} (varsayılan 120), {@code maxFailed} (varsayılan
  * 0), {@code p95Millis} (her istek, varsayılan 2000), {@code settleP95Millis} (ödeme isteği ve onaya kadarki
  * sorguların toplamı; Gatling grubun eşiğinde beklemeyi saymaz, ADR-0091; varsayılan 3000), {@code pollMillis} (varsayılan {@value #POLL_EVERY_MILLIS}).
  */
@@ -64,6 +70,7 @@ public final class AllocationFlowSimulation extends Simulation {
     static final String PAY = "ödeme";
     static final String POLL = "sonucu sorgula";
     static final String SETTLED = "öde ve onay";
+    static final String WARM_UP = "ısınma: ";
     static final long POLL_EVERY_MILLIS = 200;
     static final Duration SETTLE_TIMEOUT = Duration.ofSeconds(30);
     static final int TOKEN_REFRESH_SECONDS = 240;
@@ -79,6 +86,7 @@ public final class AllocationFlowSimulation extends Simulation {
     private final String baseUrl = System.getProperty("loadtest.baseUrl", BookingFlowSimulation.DEFAULT_BASE_URL);
     private final String tokenUrl = System.getProperty("loadtest.tokenUrl", BookingFlowSimulation.DEFAULT_TOKEN_URL);
     private final int rate = Integer.getInteger("loadtest.rate", 5);
+    private final int warmUpSeconds = Integer.getInteger("loadtest.warmUpSeconds", 60);
     private final int rampSeconds = Integer.getInteger("loadtest.rampSeconds", 30);
     private final int seconds = Integer.getInteger("loadtest.seconds", 120);
     private final long maxFailed = Long.getLong("loadtest.maxFailed", 0L);
@@ -142,41 +150,51 @@ public final class AllocationFlowSimulation extends Simulation {
                 return session;
             });
 
-    private final ScenarioBuilder slot = booker(
-            "slot",
-            session -> {
-                String slotId = freeSlots.poll();
-                return slotId == null ? session.markAsFailed() : session.set("slotId", slotId);
-            },
-            http("slot: " + HOLD)
-                    .post("/api/v1/events/#{slotEventId}/holds")
-                    .header("Authorization", "Bearer #{token}")
-                    .body(StringBody("{\"slotIds\":[\"#{slotId}\"]}"))
-                    .asJson()
-                    .check(status().is(201), jmesPath("id").saveAs("holdId")),
-            "{\"kind\":\"SLOT\",\"holdId\":\"#{holdId}\",\"eventId\":\"#{slotEventId}\"}");
+    private ScenarioBuilder slot(boolean warmUp) {
+        return booker(
+                "slot",
+                warmUp,
+                session -> {
+                    String slotId = freeSlots.poll();
+                    return slotId == null ? session.markAsFailed() : session.set("slotId", slotId);
+                },
+                name -> http(name)
+                        .post("/api/v1/events/#{slotEventId}/holds")
+                        .header("Authorization", "Bearer #{token}")
+                        .body(StringBody("{\"slotIds\":[\"#{slotId}\"]}"))
+                        .asJson()
+                        .check(status().is(201), jmesPath("id").saveAs("holdId")),
+                "{\"kind\":\"SLOT\",\"holdId\":\"#{holdId}\",\"eventId\":\"#{slotEventId}\"}");
+    }
 
-    private final ScenarioBuilder quantity = booker(
-            "adet",
-            session -> session,
-            http("adet: " + HOLD)
-                    .post("/api/v1/events/#{quantityEventId}/sections/SAHA/holds")
-                    .header("Authorization", "Bearer #{token}")
-                    .body(StringBody("{\"quantity\":1}"))
-                    .asJson()
-                    .check(status().is(201), jmesPath("id").saveAs("holdId")),
-            "{\"kind\":\"QUANTITY\",\"holdId\":\"#{holdId}\",\"eventId\":\"#{quantityEventId}\",\"section\":\"SAHA\"}");
+    private ScenarioBuilder quantity(boolean warmUp) {
+        return booker(
+                "adet",
+                warmUp,
+                session -> session,
+                name -> http(name)
+                        .post("/api/v1/events/#{quantityEventId}/sections/SAHA/holds")
+                        .header("Authorization", "Bearer #{token}")
+                        .body(StringBody("{\"quantity\":1}"))
+                        .asJson()
+                        .check(status().is(201), jmesPath("id").saveAs("holdId")),
+                "{\"kind\":\"QUANTITY\",\"holdId\":\"#{holdId}\",\"eventId\":\"#{quantityEventId}\","
+                        + "\"section\":\"SAHA\"}");
+    }
 
-    private final ScenarioBuilder range = booker(
-            "aralık",
-            this::nextRange,
-            http("aralık: " + HOLD)
-                    .post("/api/v1/resources/#{roomId}/holds")
-                    .header("Authorization", "Bearer #{token}")
-                    .body(StringBody("{\"from\":\"#{from}\",\"to\":\"#{to}\"}"))
-                    .asJson()
-                    .check(status().is(201), jmesPath("id").saveAs("holdId")),
-            "{\"kind\":\"RANGE\",\"holdId\":\"#{holdId}\",\"resourceId\":\"#{roomId}\"}");
+    private ScenarioBuilder range(boolean warmUp) {
+        return booker(
+                "aralık",
+                warmUp,
+                this::nextRange,
+                name -> http(name)
+                        .post("/api/v1/resources/#{roomId}/holds")
+                        .header("Authorization", "Bearer #{token}")
+                        .body(StringBody("{\"from\":\"#{from}\",\"to\":\"#{to}\"}"))
+                        .asJson()
+                        .check(status().is(201), jmesPath("id").saveAs("holdId")),
+                "{\"kind\":\"RANGE\",\"holdId\":\"#{holdId}\",\"resourceId\":\"#{roomId}\"}");
+    }
 
     private final ScenarioBuilder refresher = scenario("yenileyici")
             .exec(token("ayse"), token("john"))
@@ -193,13 +211,22 @@ public final class AllocationFlowSimulation extends Simulation {
             });
 
     {
-        int total = rampSeconds + seconds;
-        List<PopulationBuilder> bookers = List.of(slot, quantity, range).stream()
-                .map(scenario -> scenario.injectOpen(
-                        rampUsersPerSec(1).to(rate).during(rampSeconds),
-                        constantUsersPerSec(rate).during(seconds)))
-                .toList();
-        List<PopulationBuilder> children = new ArrayList<>(bookers);
+        int total = warmUpSeconds + rampSeconds + seconds;
+        List<Function<Boolean, ScenarioBuilder>> kinds = List.of(this::slot, this::quantity, this::range);
+        List<PopulationBuilder> children = new ArrayList<>();
+        for (Function<Boolean, ScenarioBuilder> kind : kinds) {
+            PopulationBuilder measured = kind.apply(false)
+                    .injectOpen(
+                            rampUsersPerSec(1).to(rate).during(rampSeconds),
+                            constantUsersPerSec(rate).during(seconds));
+            // Isınmanın son kullanıcısı bitince ölçüm başlar (andThen).
+            children.add(
+                    warmUpSeconds > 0
+                            ? kind.apply(true)
+                                    .injectOpen(constantUsersPerSec(1).during(warmUpSeconds))
+                                    .andThen(measured)
+                            : measured);
+        }
         children.add(refresher.injectOpen(
                 constantUsersPerSec(1.0 / TOKEN_REFRESH_SECONDS).during(total)));
         List<Assertion> assertions = new ArrayList<>();
@@ -228,46 +255,57 @@ public final class AllocationFlowSimulation extends Simulation {
                 .assertions(assertions);
     }
 
-    /** Bir türün rezervasyon yapanı: birimi seç, tut, rezervasyon, öde ve onayı bekle. */
+    /**
+     * Bir türün rezervasyon yapanı: birimi seç, tut, rezervasyon, öde ve onayı bekle. Isınmada adlar {@value #WARM_UP}
+     * ile başlar, istekler sessizdir ve ödeme grubu açılmaz: istatistiğe, dolayısıyla eşiklere girmez.
+     */
     private ScenarioBuilder booker(
-            String kind, Function<Session, Session> pick, HttpRequestActionBuilder hold, String bookingBody) {
-        return scenario(kind)
+            String kind,
+            boolean warmUp,
+            Function<Session, Session> pick,
+            Function<String, HttpRequestActionBuilder> hold,
+            String bookingBody) {
+        String label = warmUp ? WARM_UP + kind : kind;
+        UnaryOperator<HttpRequestActionBuilder> quiet = request -> warmUp ? request.silent() : request;
+        ChainBuilder settle = settle(label, quiet);
+        return scenario(label)
                 .exec(this::enterStage)
                 .exitHereIfFailed()
                 .exec(pick)
                 .exitHereIfFailed()
-                .exec(hold)
+                .exec(quiet.apply(hold.apply(label + ": " + HOLD)))
                 .exitHereIfFailed()
-                .exec(http(kind + ": " + BOOK)
+                .exec(quiet.apply(http(label + ": " + BOOK)
                         .post("/api/v1/bookings")
                         .header("Authorization", "Bearer #{token}")
                         .body(StringBody(bookingBody))
                         .asJson()
-                        .check(status().is(201), jmesPath("id").saveAs("bookingId")))
+                        .check(status().is(201), jmesPath("id").saveAs("bookingId"))))
                 .exitHereIfFailed()
                 .exec(session -> session.set("idempotencyKey", UUID.randomUUID().toString()))
-                .group(kind + ": " + SETTLED)
-                .on(exec(http(kind + ": " + PAY)
-                                .post("/api/v1/bookings/#{bookingId}/payment")
-                                .header("Authorization", "Bearer #{token}")
-                                .header("Idempotency-Key", "#{idempotencyKey}")
-                                .body(StringBody("{\"paymentMethod\":\"card\"}"))
-                                .asJson()
-                                .check(status().is(202), jmesPath("status").saveAs("bookingStatus")))
+                .exec(warmUp ? settle : group(label + ": " + SETTLED).on(settle));
+    }
+
+    /** Öde ve onayı bekle: ödeme (202), sonra {@code PAYING} sürdükçe sorgu; onay {@code CONFIRMED}. */
+    private ChainBuilder settle(String label, UnaryOperator<HttpRequestActionBuilder> quiet) {
+        return exec(quiet.apply(http(label + ": " + PAY)
+                        .post("/api/v1/bookings/#{bookingId}/payment")
+                        .header("Authorization", "Bearer #{token}")
+                        .header("Idempotency-Key", "#{idempotencyKey}")
+                        .body(StringBody("{\"paymentMethod\":\"card\"}"))
+                        .asJson()
+                        .check(status().is(202), jmesPath("status").saveAs("bookingStatus"))))
+                .exitHereIfFailed()
+                .asLongAs(session -> "PAYING".equals(session.getString("bookingStatus")), "poll")
+                .on(exec(session -> session.getInt("poll") >= maxPolls ? session.markAsFailed() : session)
                         .exitHereIfFailed()
-                        .asLongAs(session -> "PAYING".equals(session.getString("bookingStatus")), "poll")
-                        .on(exec(session -> session.getInt("poll") >= maxPolls ? session.markAsFailed() : session)
-                                .exitHereIfFailed()
-                                .pause(pollEvery)
-                                .exec(http(kind + ": " + POLL)
-                                        .get("/api/v1/bookings/#{bookingId}")
-                                        .header("Authorization", "Bearer #{token}")
-                                        .check(
-                                                status().is(200),
-                                                jmesPath("status").saveAs("bookingStatus"))))
-                        .exec(session -> "CONFIRMED".equals(session.getString("bookingStatus"))
-                                ? session
-                                : session.markAsFailed()));
+                        .pause(pollEvery)
+                        .exec(quiet.apply(http(label + ": " + POLL)
+                                .get("/api/v1/bookings/#{bookingId}")
+                                .header("Authorization", "Bearer #{token}")
+                                .check(status().is(200), jmesPath("status").saveAs("bookingStatus")))))
+                .exec(session ->
+                        "CONFIRMED".equals(session.getString("bookingStatus")) ? session : session.markAsFailed());
     }
 
     /** Sıradaki aralık: kullanıcı {@code n} odaya {@code n % ROOMS}, saate {@code n / ROOMS}. */
