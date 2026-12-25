@@ -11,7 +11,8 @@ import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
  *
  * <p>Spring Boot uygulama açılırken {@code flyway.migrate()} çağırır; bu strateji onun yerine geçer. Önce servisin
  * migration'ları, sonra platformunkiler. Platformun Flyway'i servisinkinin ayarlarını kopyalar: aynı bağlantı (şemanın
- * sahibi), aynı şema, aynı placeholder'lar ve callback'ler; yalnızca geçmiş tablosu ve migration klasörü farklı.
+ * sahibi), aynı şema, aynı placeholder'lar ve callback'ler; geçmiş tablosu ve migration klasörü farklı, servisin Java
+ * göçleri (Spring bean'leri) kopyalanmaz.
  *
  * <p>Tuzak: servisin şeması bu noktada boş değildir (en azından servisin geçmiş tablosu vardır). Flyway, geçmiş tablosu
  * olmayan dolu bir şemaya migration uygulamaz ("Found non-empty schema(s) ... but no schema history table"). Bu yüzden
@@ -39,6 +40,9 @@ final class PlatformMigrations implements FlywayMigrationStrategy {
                 .configuration(flyway.getConfiguration())
                 .table(HISTORY)
                 .locations(LOCATION, PersistenceDefaultsEnvironmentPostProcessor.PLATFORM_CALLBACKS)
+                // Servisin Java göçleri (Spring bean'leri, #65) yapılandırmayla kopyalanır; platformun geçmişine
+                // girmez.
+                .javaMigrations()
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
                 .baselineDescription("platform")

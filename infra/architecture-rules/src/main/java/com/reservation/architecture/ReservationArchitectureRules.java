@@ -758,7 +758,9 @@ public final class ReservationArchitectureRules {
      * Göçler var olan bir tabloya indeksi kilitlemeden kurar (ADR-0052): {@code CREATE INDEX CONCURRENTLY}, tekil kısıt
      * için {@code ADD CONSTRAINT ... UNIQUE USING INDEX}. Düz {@code CREATE INDEX} indeks bitene kadar tabloya yazmayı
      * durdurur; yalnızca aynı göçte açılan (boş) tabloda serbest. Partition'lı tabloda {@code CONCURRENTLY} yok: indeks
-     * önce {@code ON ONLY} ile üst tabloya, sonra her partition'a {@code CONCURRENTLY} ile kurulup bağlanır.
+     * önce {@code ON ONLY} ile üst tabloya, sonra her partition'a {@code CONCURRENTLY} ile kurulup bağlanır. Partition
+     * adları aya göre olduğundan bu bir Java göçüdür (işlem dışında; örnek booking'in {@code ExpiryDueIndexMigration}'ı,
+     * ADR-0092): kural yalnızca SQL dosyalarını okur.
      *
      * <p>Sınıflar değil {@code db/migration} altındaki dosyalar taranır; veritabanı olmayan serviste kural boş geçer.
      */

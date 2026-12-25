@@ -4,7 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.platform.test.QueryPlan;
 import com.reservation.platform.test.ReservationPostgres;
+import java.sql.Connection;
+import java.util.List;
 import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.Configuration;
+import org.flywaydb.core.api.migration.Context;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,6 +43,9 @@ class BookingQueryPlanIT {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private Flyway flyway;
 
     @Value("${reservation.persistence.schema}")
     private String schema;
@@ -101,6 +110,65 @@ class BookingQueryPlanIT {
                 .as("%s", plan)
                 .contains("Limit", "Merge Append", "expires_at_idx", "Index Cond: (expires_at <= $1)")
                 .doesNotContain("Seq Scan", "->  Sort");
+    }
+
+    /**
+     * Göç V9 ({@link ExpiryDueIndexMigration}, #65): kısmi indeks üst tabloda geçerli ve her partition'da bağlı; açılışta
+     * platformun göçlerden sonra açtığı partition'lar (gelecek aylar) indeksi {@code ATTACH} sırasında almış.
+     */
+    @Test
+    void theExpiryIndexIsValidAndAttachedOnEveryPartition() {
+        assertThat(jdbc.queryForObject(
+                        "select indisvalid from pg_index where indexrelid = to_regclass(?)",
+                        Boolean.class,
+                        ExpiryDueIndexMigration.INDEX))
+                .isTrue();
+        assertThat(partitionsWithoutTheExpiryIndex()).isEmpty();
+        assertThat(jdbc.queryForList(
+                        "select inhrelid from pg_inherits where inhparent = 'booking'::regclass", Long.class))
+                .as("bu ay ve ileriki aylar")
+                .hasSizeGreaterThan(1);
+        // Java göçü Spring bean'i: platformun ikinci Flyway'i yapılandırmayı kopyalar ama Java göçlerini almaz.
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from platform_schema_history where description = ?",
+                        Integer.class,
+                        new ExpiryDueIndexMigration().getDescription()))
+                .isZero();
+        assertThat(jdbc.queryForObject("select type from flyway_schema_history where version = '9'", String.class))
+                .isEqualTo("JDBC");
+    }
+
+    /**
+     * Göç yeniden çalıştırılabilir: bağlanmış indeksler atlanır, hata yok, indeks yine geçerli. Bağlantı Flyway'inki:
+     * DDL şemanın sahibiyle (uygulamanın rolü yazar, tablonun sahibi değil; ADR-0023).
+     */
+    @Test
+    void theExpiryIndexMigrationCanRunAgain() throws Exception {
+        Configuration configuration = flyway.getConfiguration();
+        try (Connection connection = configuration.getDataSource().getConnection()) {
+            connection.setSchema(schema);
+            new ExpiryDueIndexMigration().migrate(new Context() {
+                @Override
+                public Configuration getConfiguration() {
+                    return configuration;
+                }
+
+                @Override
+                public Connection getConnection() {
+                    return connection;
+                }
+            });
+        }
+
+        assertThat(partitionsWithoutTheExpiryIndex()).isEmpty();
+    }
+
+    private List<@Nullable String> partitionsWithoutTheExpiryIndex() {
+        return jdbc.queryForList("""
+                select c.relname from pg_inherits p join pg_class c on c.oid = p.inhrelid
+                where p.inhparent = 'booking'::regclass
+                  and not exists (select 1 from pg_inherits i join pg_index x on x.indexrelid = i.inhrelid
+                                  where i.inhparent = to_regclass(?) and x.indrelid = c.oid)""", String.class, ExpiryDueIndexMigration.INDEX);
     }
 
     /**

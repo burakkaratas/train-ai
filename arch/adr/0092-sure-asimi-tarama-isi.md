@@ -59,6 +59,17 @@ bağımsız; kural tek bir sorguda, inventory'nin deseniyle aynı.
 kapanır: indeks tabloyla büyümez. Bölünmüş tabloda (ADR-0052) her partition'a iner; plan `Merge Append` ve partition
 başına `Index Scan`, sıralama ve tablo taraması yok (`BookingQueryPlanIT`).
 
+Göç kilitsiz ve bir Java göçü (`ExpiryDueIndexMigration`, Spring bean'i, işlem dışında): bölünmüş tabloda
+`CREATE INDEX CONCURRENTLY` yok, düz `CREATE INDEX` her partition'da indeks bitene kadar yazmayı durdurur (ArchUnit
+`migrationsBuildIndexesWithoutLocking`). Üç adım: üst tabloda `ON ONLY` (geçersiz başlar), her partition'da
+`CONCURRENTLY`, sonra `ATTACH PARTITION`; son partition bağlanınca üstteki geçerli olur. Partition adları aya göre ve
+`CONCURRENTLY` PL/pgSQL bloğunda çalışamaz: liste SQL göçünde okunamaz. Yarıda kalan geçersiz indeks yeniden çalışmada
+silinip kurulur. Sonradan açılan partition indeksi `ATTACH` sırasında alır. İlk sürüm düz `CREATE INDEX`'li bir SQL
+dosyasıydı (5149355); CI'ın mimari testi düşürdü, hiçbir kalıcı ortamda uygulanmadan (CI'ın boş veritabanları, yerel
+compose onarıldı) aynı sürüm numarasıyla bu göçe çevrildi. Platformun ikinci Flyway'i servisin yapılandırmasını
+kopyalıyordu, Java göçleri dahil: `PlatformMigrations` artık onları almaz (yoksa V9 platformun geçmişine de yazılıyordu,
+kır ve gör).
+
 ### Geçiş: genişlet, daralt
 
 * Bu sürüm (genişlet): yeni kopya tetik kurmaz, tarar. Önceki sürümün işi (`booking-expiry`, `BookingExpiryJob`) ve
@@ -113,10 +124,14 @@ başlatılır ya da `-var environment=dev`. Tetiklerin kalkması yük altındaki
   kapanmış, `PAYING`, yeniden açılan, sayfa sayfa beş rezervasyon, kalan tetik, erken tetik; `BookingExpiryJobTest`).
 * `BookingExpiryIT` 6/6: taramanın tek tekrarlayan tetiği (500 ms), rezervasyon açılınca tetik yok, ödenmeyen kendiliğinden
   `EXPIRED`, ödenen `CONFIRMED` kalır, `PAYING` saga'yı bekler ve yeniden açılınca kapanır, önceki sürümün iş tanımı duruyor.
-* `BookingQueryPlanIT` 4/4: tarama kısmi indeksten, `Merge Append`, sıralama ve tablo taraması yok.
-* booking entegrasyon testleri: 192 test; `SecurityBaselineIT`'in ısınma testi yerelde değişiklikten önce de düşüyor
-  (ısınma hiç istek atmıyor), CI'da yeşil.
-* Göç V9 compose'da uygulandı (`flyway_schema_history` 9, partition indeksleri `booking_<ay>_expires_at_idx`).
+* `BookingQueryPlanIT` 6/6: tarama kısmi indeksten, `Merge Append`, sıralama ve tablo taraması yok; indeks üstte
+  geçerli ve her partition'da bağlı (gelecek aylar dahil), göç yeniden çalışabilir, V9 yalnızca servisin geçmişinde
+  (`JDBC`), platformunkinde yok. Kır ve gör: `PlatformMigrations`'tan `.javaMigrations()` çıkınca test düşer
+  (platformun geçmişinde 1 satır).
+* booking'in bütün testleri (birim, mimari, entegrasyon): 303, hata yok.
+* Göç V9 compose'da, var olan veritabanında: SQL'li ilk sürümün satırı ve indeksi silinip yeni imaj açıldı; Java göçü
+  dört partition'da (2026-12 ile 2027-03, toplam 6965 rezervasyon) `CONCURRENTLY` kurdu ve bağladı, üstteki indeks
+  geçerli, `flyway_schema_history`'de `9 | JDBC`, platformun geçmişinde yok.
 * OpenAPI değişmedi (oasdiff boş); uygulanmış göçlere dokunulmadı.
 
 ## Seçeneklerin Artı ve Eksileri

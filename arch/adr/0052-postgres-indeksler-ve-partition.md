@@ -346,3 +346,9 @@ Gerekçe:
 * **Güncelleme (2026-12-21, [ADR-0067](0067-leyden-aot-cache-imajda-egitim.md)):** partition bakımı (`MonthlyPartitions`
   ve günlük Quartz işi) yalnızca Flyway açıkken kurulur: bağlantısı Flyway'inkidir. AOT cache eğitim koşusunda
   (`training`, Flyway kapalı) bakım yok; imaj alınırken booking bu bean yüzünden açılamamıştı.
+* **Güncelleme (2026-12-25, [ADR-0092](0092-sure-asimi-tarama-isi.md)):** var olan bölünmüş tabloya indeks bir Java
+  göçüyle (`JavaMigration` Spring bean'i, `canExecuteInTransaction() = false`): üst tabloda `ON ONLY`, her partition'da
+  `CONCURRENTLY`, sonra `ATTACH PARTITION`. Partition adları aya göre ve `CONCURRENTLY` PL/pgSQL bloğunda çalışamaz:
+  SQL göçü listeyi okuyamaz. Örnek booking'in `ExpiryDueIndexMigration`'ı (V9); düz `CREATE INDEX`'li ilk sürümünü
+  ArchUnit'in `migrationsBuildIndexesWithoutLocking`'i CI'da düşürdü. Platformun ikinci Flyway'i artık servisin Java
+  göçlerini kopyalamaz (`PlatformMigrations`).
