@@ -61,6 +61,14 @@ import org.quartz.TriggerKey;
  *   <li><b>Kurtarma</b> ({@code requestsRecovery}): iş çalışırken kopya ölürse öbür kopya işi yeniden çalıştırır.
  *       Quartz "en az bir kez" çalıştırır; iş idempotent yazılır.
  * </ul>
+ *
+ * <h2>Hangisi</h2>
+ *
+ * Tek seferlik tetiği kurmak ve silmek Quartz'ın küme kilidini ({@code QRTZ_LOCKS}, {@code TRIGGER_ACCESS}, satır kilidi)
+ * alır: bütün kopyaların bütün kurmaları o satırda sıraya girer. Varlık sık açılıp kapanıyorsa (her rezervasyon) bu
+ * kilit isteğin yolundadır; step-11'in ölçümünde booking'in en pahalı sorgusuydu (#65). O durumda tekrarlayan bir
+ * tarama ("süresi dolanları kapat", indeksli sorgu) seçilir: kilit turda bir kez alınır. Tek seferlik tetik seyrek
+ * olaylara ve saniyesi önemli olana kalır.
  */
 public final class ScheduledJobs {
 

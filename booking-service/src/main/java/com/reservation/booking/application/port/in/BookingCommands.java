@@ -43,15 +43,17 @@ public interface BookingCommands {
     Booking pay(BookingId id, UUID customerId, String paymentMethod, String requestKey);
 
     /**
-     * Süre aşımı (ADR-0044): süresi dolan, ödeme bekleyen rezervasyonu kapatır. Süre aşımı işi çağırır; tekrarlanabilir,
-     * kapanmış rezervasyona dokunmaz.
+     * Süre aşımı taraması (ADR-0044, #65): tutmasının bitişinden {@code booking.expiry.grace} geçmiş, ödeme bekleyen
+     * rezervasyonları {@code EXPIRED} yapar. Tekrarlayan iş cluster'da tek kopyada çağırır; tekrarlanabilir.
+     * {@code PAYING} rezervasyona dokunulmaz: sonucu saga yazar (ADR-0076).
      *
-     * <ul>
-     *   <li>Para alınmadıysa {@code EXPIRED}.
-     *   <li>Para alınmış ama rezervasyona yazılamamışsa (ödeme isteği yarıda kaldı) ödemenin kalanı yapılır: inventory
-     *       satarsa {@code CONFIRMED}, satamazsa para iade edilir, {@code FAILED}.
-     *   <li>Ödeme hâlâ sürüyorsa, payment ya da inventory'ye ulaşılamazsa iş daha sonraya yeniden kurulur.
-     * </ul>
+     * @return kapanan rezervasyon sayısı
+     */
+    int expireDue();
+
+    /**
+     * Tek rezervasyonun süre aşımı; {@link #expireDue}'nun kuralıyla. Geçiş için: önceki sürümün rezervasyon başına
+     * kurduğu tetikler (qrtz_triggers) bunu çağırır. Kapanmış, süresi dolmamış ve {@code PAYING} rezervasyona dokunmaz.
      */
     void expire(BookingId id);
 

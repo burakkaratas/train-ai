@@ -10,7 +10,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,12 +24,13 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * Süre aşımı, uçtan uca (ADR-0044): rezervasyon açılınca {@code qrtz_triggers}'a bir tetik yazılır; Quartz onu tutmanın
- * bitişinde çalıştırır. Bu testte bekleme payı yok ({@code booking.expiry.grace=0s}), tutma 2 saniyede biter.
+ * Süre aşımı, uçtan uca (ADR-0044, #65): tarama işi Quartz'ta tekrarlayan tek tetikle çalışır; rezervasyon açılınca
+ * tetik yazılmaz. Bu testte bekleme payı yok ({@code booking.expiry.grace=0s}), tarama yarım saniyede bir, tutma 2
+ * saniyede biter.
  */
 @SpringBootTest(
         webEnvironment = WebEnvironment.DEFINED_PORT,
-        properties = {"booking.expiry.grace=0s", "booking.expiry.retry=500ms"})
+        properties = {"booking.expiry.grace=0s", "booking.expiry.interval=500ms"})
 @AutoConfigureRestTestClient
 @Import({FakeInventory.class, SagaCommands.class})
 class BookingExpiryIT {
@@ -98,18 +98,6 @@ class BookingExpiryIT {
         return stored(booking);
     }
 
-    /**
-     * İş rezervasyonu kapatınca Quartz biten tetiği işten döndükten sonra siler: rezervasyonun durumu tetikten önce
-     * görünür (CI'da arada {@code next_fire_time = -1} görüldü).
-     */
-    private Optional<Long> awaitNoTrigger(UUID booking) throws InterruptedException {
-        Instant deadline = Instant.now().plus(WAIT);
-        while (Instant.now().isBefore(deadline) && trigger(booking).isPresent()) {
-            Thread.sleep(100);
-        }
-        return trigger(booking);
-    }
-
     private static boolean isOpen(String stored) {
         return stored.startsWith("PENDING_PAYMENT") || stored.startsWith("PAYING");
     }
@@ -128,53 +116,58 @@ class BookingExpiryIT {
                 .isAccepted();
     }
 
-    /** Rezervasyonun tetiği: süre aşımı işine bağlı, tutmanın bitişinde (milisaniye, Quartz'ın saklayışı). */
-    private Optional<Long> trigger(UUID booking) {
+    /** Rezervasyona bağlı tetik sayısı: önceki sürümün düzeni (rezervasyon başına bir tetik). */
+    private long triggersOf(UUID booking) {
         return jdbc.sql("""
-                        select next_fire_time from qrtz_triggers
-                         where sched_name = 'booking' and trigger_group = 'booking-expiry' and trigger_name = :id
-                           and job_group = 'booking' and job_name = 'booking-expiry'""")
-                .param("id", booking.toString())
-                .query((rs, row) -> rs.getLong(1))
-                .optional();
+                        select count(*) from qrtz_triggers
+                         where sched_name = 'booking' and trigger_group = 'booking-expiry' and trigger_name = :id""").param("id", booking.toString()).query(Long.class).single();
     }
 
-    /** Tetik kalıcıdır: rezervasyon açılınca tabloda, süre aşımı işine bağlı, tutmanın bitişine kurulu. */
+    /** Taramanın tek tetiği: tekrarlayan, işine bağlı, yarım saniyede bir. */
     @Test
-    void placingABookingWritesItsTrigger() {
-        Instant expiresAt = Instant.now().plus(Duration.ofMinutes(10));
-        UUID booking = placed(inventory.held(ayseId, "750.00", expiresAt));
+    void theScanIsOneRecurringTrigger() {
+        long interval = jdbc.sql("""
+                        select s.repeat_interval from qrtz_triggers t
+                          join qrtz_simple_triggers s using (sched_name, trigger_name, trigger_group)
+                         where t.sched_name = 'booking' and t.trigger_group = 'recurring'
+                           and t.trigger_name = 'booking-expiry-scan' and t.job_name = 'booking-expiry-scan'""").query(Long.class).single();
 
-        assertThat(trigger(booking)).contains(expiresAt.toEpochMilli());
+        assertThat(interval).isEqualTo(500);
     }
 
-    /** Ödeme gelmedi: iş kendiliğinden çalışır, rezervasyon EXPIRED; tetik kalkar. */
+    /** Rezervasyon açılınca tetik yazılmaz: Quartz'ın küme kilidi rezervasyonun yolunda değil (#65). */
+    @Test
+    void placingABookingWritesNoTrigger() {
+        UUID booking = placed(hold(Duration.ofMinutes(10)));
+
+        assertThat(triggersOf(booking)).isZero();
+    }
+
+    /** Ödeme gelmedi: tarama rezervasyonu kendiliğinden kapatır, EXPIRED. */
     @Test
     void anUnpaidBookingExpiresOnItsOwn() throws InterruptedException {
         UUID booking = placed(hold(Duration.ofSeconds(2)));
 
         assertThat(awaitClosed(booking)).isEqualTo("EXPIRED -");
-        assertThat(awaitNoTrigger(booking)).isEmpty();
     }
 
-    /** Saga'nın CONFIRM'ü rezervasyonu kapatınca tetik kalkar. */
+    /** Saga'nın CONFIRM'ü rezervasyonu kapattı; tutmanın bitişi geçse de tarama ona dokunmaz. */
     @Test
-    void aPaidBookingsTriggerIsRemoved() throws InterruptedException {
-        UUID hold = hold(Duration.ofMinutes(10));
-        UUID booking = placed(hold);
+    void aPaidBookingStaysConfirmed() throws InterruptedException {
+        UUID booking = placed(hold(Duration.ofSeconds(1)));
         pay(booking);
         UUID payment = UUID.randomUUID();
 
         saga.confirm(booking.toString(), payment);
-
         assertThat(awaitClosed(booking)).isEqualTo("CONFIRMED " + payment);
-        assertThat(trigger(booking)).isEmpty();
+        Thread.sleep(1_500);
+
+        assertThat(stored(booking)).isEqualTo("CONFIRMED " + payment);
     }
 
     /**
-     * Sonucu saga yazar (ADR-0076): tutma bitti ama ödemenin sonucu gelmedi, iş PAYING'e dokunmaz, kendini sonraya kurar.
-     * Saga parayı alamadığını söyleyince (REOPEN) rezervasyon yeniden ödeme bekler; tutması bittiği için sonraki tetik
-     * onu kapatır.
+     * Sonucu saga yazar (ADR-0076): tutma bitti ama ödemenin sonucu gelmedi, tarama PAYING'e dokunmaz. Saga parayı
+     * alamadığını söyleyince (REOPEN) rezervasyon yeniden ödeme bekler; tutması bittiği için sonraki tur onu kapatır.
      */
     @Test
     void aPayingBookingWaitsForTheSagaAndExpiresWhenReopened() throws InterruptedException {
@@ -184,11 +177,23 @@ class BookingExpiryIT {
         Thread.sleep(2_500);
 
         assertThat(stored(booking)).isEqualTo("PAYING -");
-        assertThat(trigger(booking)).as("iş kendini yeniden planladı").isPresent();
 
         saga.reopen(booking.toString(), "CARD_DECLINED");
         assertThat(awaitClosed(booking)).isEqualTo("EXPIRED -");
-        assertThat(awaitNoTrigger(booking)).isEmpty();
+    }
+
+    /**
+     * Geçiş (genişlet, #77'de daralt): önceki sürümün kopyaları rezervasyon başına tetik kurar. Quartz tetiği ancak işin
+     * tanımı tabloda varsa kurar; tanım kalkmış olsaydı geçiş boyunca eski kopyalar rezervasyon açamazdı. Kalan tetiğin
+     * işi rezervasyonu aynı kuralla kapatır ({@code BookingExpiryJobTest}, {@code BookingServiceTest}).
+     */
+    @Test
+    void theJobOfThePreviousVersionsTriggersStays() {
+        String job = jdbc.sql("""
+                        select job_class_name from qrtz_job_details
+                         where sched_name = 'booking' and job_group = 'booking' and job_name = 'booking-expiry'""").query(String.class).single();
+
+        assertThat(job).isEqualTo("com.reservation.booking.adapter.in.scheduling.BookingExpiryJob");
     }
 
     private static int freePort() {

@@ -345,3 +345,6 @@ Koreografiyle karşılaştırma (issue #13'ün kabul kriteri):
   Idempotency-Key). Issue #13; ölçümde bulunan Quartz kilidi ve kind bellek sınırı #65, `http.server.request.duration`
   kardinalitesi #64. Yeniden değerlendirme: payment'ın ödeme listesi ve iade uçları (elle kurtarma), `booking_allocation`'ın
   silinmesi (sonraki göç), saga'nın kesinti süresi (kopya sayısı, PodDisruptionBudget).
+* **Güncelleme (2026-12-25, [ADR-0092](0092-sure-asimi-tarama-isi.md)):** ölçümün bulduğu Quartz kilidi kalktı: süre aşımı tekrarlayan bir taramayla
+  (#65). Compose'da aynı akışla (saniyede 15, 120 s) kilit sorgusu 8119 çağrıdan 72'ye indi, tetik yazma ve silme yok.
+  kind'daki bellek sınırı `infra/k8s/README.md`'de (Bellek): yük ölçümünde LGTM 3 GiB'a kadar büyüyor.

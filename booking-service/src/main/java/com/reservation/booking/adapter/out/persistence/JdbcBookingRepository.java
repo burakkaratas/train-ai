@@ -47,6 +47,13 @@ class JdbcBookingRepository implements BookingRepository {
     static final String FIND_BY_HOLD = "select " + COLUMNS
             + " from booking where id = (select booking_id from booking_hold where hold_id = :hold)";
 
+    /** Süresi dolan, ödeme bekleyen rezervasyonlar; kısmi indeksten (V9, BookingQueryPlanIT). */
+    static final String FIND_DUE = """
+            select id from booking
+             where status = 'PENDING_PAYMENT' and expires_at <= :before
+             order by expires_at
+             limit :limit""";
+
     /** Müşterinin ilk sayfası. */
     static final String LIST_FIRST =
             "select " + COLUMNS + " from booking where customer_id = :customer order by id limit :limit";
@@ -135,6 +142,16 @@ class JdbcBookingRepository implements BookingRepository {
                 .param("id", id.value())
                 .query(JdbcBookingRepository::booking)
                 .optional();
+    }
+
+    /** Kısmi indeksle (V9, {@code booking_expiry_due_idx}): yalnızca ödeme bekleyenler, bitişe göre sıralı. */
+    @Override
+    public List<BookingId> findDue(Instant expiredBefore, int limit) {
+        return jdbc.sql(FIND_DUE)
+                .param("before", utc(expiredBefore))
+                .param("limit", limit)
+                .query((rs, _) -> new BookingId(rs.getObject("id", UUID.class)))
+                .list();
     }
 
     @Override

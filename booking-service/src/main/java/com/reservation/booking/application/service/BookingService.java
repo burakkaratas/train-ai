@@ -4,7 +4,6 @@ import com.reservation.booking.application.port.in.BookingCommands;
 import com.reservation.booking.application.port.in.BookingQueries;
 import com.reservation.booking.application.port.in.PaymentOutcomes;
 import com.reservation.booking.application.port.out.BookingEvents;
-import com.reservation.booking.application.port.out.BookingExpiries;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
 import com.reservation.booking.domain.Booking;
@@ -46,9 +45,10 @@ import org.springframework.transaction.support.TransactionOperations;
  * yayınlar; saga-service ödemenin sagasını başlatır (payment parayı alır, inventory satar, satamazsa para iade edilir),
  * sonucu booking'e komutla söyler ({@link PaymentOutcomes}). booking ne payment'ı ne inventory'nin satışını çağırır.
  *
- * <p><b>Süre aşımı</b> (ADR-0044): rezervasyon açılırken kalıcı bir tetik kurulur (tutmanın bitişi ve
- * {@code booking.expiry.grace}); rezervasyon kapanınca kaldırılır. Tetik cluster'da bir kez çalışır ve {@link #expire}'ı
- * çağırır. {@code PAYING} rezervasyon saga'nındır: tetik ona dokunmaz, yeniden kurulur.
+ * <p><b>Süre aşımı</b> (ADR-0044, #65): tekrarlayan bir tarama işi cluster'da tek kopyada {@link #expireDue}'yu
+ * çağırır; tutmasının bitişinden {@code booking.expiry.grace} geçmiş, ödeme bekleyen rezervasyonlar kapanır.
+ * Rezervasyon başına tetik yok: tetik kurmak ve silmek Quartz'ın küme kilidini ({@code QRTZ_LOCKS}) alıyordu, yük
+ * altında bütün yazmalar o satırda sıraya giriyordu. {@code PAYING} rezervasyon saga'nındır: tarama ona dokunmaz.
  */
 @Service
 @EnableConfigurationProperties(BookingExpiryProperties.class)
@@ -58,7 +58,6 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
 
     private final BookingRepository bookings;
     private final InventoryHolds inventory;
-    private final BookingExpiries expiries;
     private final BookingExpiryProperties expiry;
     private final Clock clock;
     private final BookingMetrics metrics;
@@ -68,7 +67,6 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
     BookingService(
             BookingRepository bookings,
             InventoryHolds inventory,
-            BookingExpiries expiries,
             BookingExpiryProperties expiry,
             Clock clock,
             BookingMetrics metrics,
@@ -76,7 +74,6 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
             TransactionOperations transactions) {
         this.bookings = bookings;
         this.inventory = inventory;
-        this.expiries = expiries;
         this.expiry = expiry;
         this.clock = clock;
         this.metrics = metrics;
@@ -93,9 +90,6 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
         HoldQuote quote = inventory.quote(hold, customerId);
         Instant now = clock.instant();
         Booking booking = Booking.open(BookingId.newId(now.toEpochMilli()), customerId, contact, hold, quote, now);
-        // Önce tetik, sonra kayıt: kayıt yazılamazsa (yarışı kaybetti, veritabanı hatası) tetik boşa çalışır ve
-        // rezervasyonu bulamaz. Tersi tetiği olmayan, hiç kapanmayan bir rezervasyon bırakabilirdi.
-        expiries.schedule(booking.id(), dueAt(booking));
         if (written(() -> bookings.insert(booking), () -> events.publish(booking, now))) {
             metrics.created(hold.kind());
             return new Placement(booking, true);
@@ -138,7 +132,6 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
     public void sold(BookingId id, UUID paymentId) {
         settle(id, paying -> paying.confirmed(paymentId), true).ifPresent(confirmed -> {
             metrics.confirmed(confirmed.hold().kind());
-            closed(confirmed);
         });
     }
 
@@ -146,7 +139,6 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
     public void refunded(BookingId id, UUID paymentId) {
         settle(id, paying -> paying.failed(paymentId), true).ifPresent(failed -> {
             metrics.failed(failed.hold().kind());
-            closed(failed);
         });
     }
 
@@ -174,14 +166,6 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
     }
 
     /**
-     * Kapanan rezervasyonun tetiği kaldırılır. Kalsa da zararsız (kapanmış rezervasyona dokunmaz); kaldırmak boşa
-     * çalışmasını önler.
-     */
-    private void closed(Booking booking) {
-        expiries.cancel(booking.id());
-    }
-
-    /**
      * Yazma ve olayı tek işlemde (ADR-0075): yazma tutarsa olay outbox'a yazılır, ikisi birlikte commit edilir. Yazma
      * tutmazsa (yarışı kaybetti) olay yazılmaz; olay yazılamazsa yazma da geri alınır.
      *
@@ -198,39 +182,53 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
     }
 
     /**
-     * Süre aşımı: tetik tutmanın bitişinden {@code grace} sonra çalışır. Ödeme isteği bitişten önce kabul edilir
-     * ({@link Booking#requirePayable}).
-     *
-     * <p>Kapanmış rezervasyona dokunulmaz; tetik erken çalıştıysa (düğümlerin saati) zamanına yeniden kurulur. Ödeme
-     * bekleyen rezervasyon {@code EXPIRED}. {@code PAYING} ise sonucu saga yazar (ADR-0076; saga vazgeçmez, süresi geçen
-     * adımı yeniden dener): tetik {@code retry} sonraya kurulur. Saga parayı alamadığını söylerse rezervasyon yeniden
-     * ödeme bekler, sonraki tetik onu kapatır.
+     * Süre aşımı taraması: tutmasının bitişinden {@code grace} geçmiş, ödeme bekleyen rezervasyonlar {@code batch}'lik
+     * sayfalarla kapanır. Sayfa dolu geldikçe bir sonrakine geçilir; bir sayfada hiçbiri kapanmadıysa (hepsini aynı
+     * anda başka bir istek yazdı) tur biter, kalanı sonraki tur görür.
+     */
+    @Override
+    public int expireDue() {
+        int expired = 0;
+        List<BookingId> due;
+        int closedInPage;
+        do {
+            due = bookings.findDue(clock.instant().minus(expiry.grace()), expiry.batch());
+            closedInPage = 0;
+            for (BookingId id : due) {
+                if (expireOne(id)) {
+                    closedInPage++;
+                }
+            }
+            expired += closedInPage;
+        } while (due.size() == expiry.batch() && closedInPage > 0);
+        return expired;
+    }
+
+    /**
+     * Tek rezervasyonun süre aşımı: tekrarlanabilir. Kapanmış rezervasyona, süresi dolmamışa (düğümlerin saati) ve
+     * {@code PAYING}'e (sonucu saga yazar, ADR-0076; saga parayı alamazsa rezervasyon yeniden ödeme bekler, sonraki tur
+     * onu kapatır) dokunulmaz.
      */
     @Override
     public void expire(BookingId id) {
+        expireOne(id);
+    }
+
+    private boolean expireOne(BookingId id) {
         Optional<Booking> found = bookings.findById(id).filter(Booking::isOpen);
         if (found.isEmpty()) {
-            return;
+            return false;
         }
         Booking booking = found.get();
-        Instant now = clock.instant();
-        Instant due = dueAt(booking);
-        if (now.isBefore(due)) {
-            expiries.schedule(id, due);
-            return;
-        }
-        if (booking.status() == BookingStatus.PAYING) {
-            LOG.atInfo()
-                    .addKeyValue("booking.id", id.value())
-                    .addKeyValue("booking.expiry.retry", expiry.retry())
-                    .log("Booking expiry postponed, the payment saga has not finished");
-            expiries.schedule(id, now.plus(expiry.retry()));
-            return;
+        if (clock.instant().isBefore(dueAt(booking)) || booking.status() == BookingStatus.PAYING) {
+            return false;
         }
         Booking expired = booking.expired();
         if (written(() -> bookings.update(expired, booking.status()), () -> events.publish(expired, clock.instant()))) {
             metrics.expired(booking.hold().kind());
+            return true;
         }
+        return false;
     }
 
     private Instant dueAt(Booking booking) {

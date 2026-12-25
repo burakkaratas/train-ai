@@ -9,7 +9,8 @@ import org.quartz.JobExecutionContext;
 import org.quartz.JobKey;
 
 /**
- * Rezervasyonun süre aşımı (ADR-0044): tek seferlik tetik çalışınca rezervasyonu kapatır. Kural use case'te
+ * Geçiş (#65, #77'de kalkar): önceki sürümün rezervasyon başına kurduğu tek seferlik tetiklerin işi. Süre aşımını artık
+ * {@link BookingExpiryScanJob} yapar; kalan tetik çalışınca rezervasyon aynı kuralla kapanır. Kural use case'te
  * ({@link BookingCommands#expire}); iş yalnızca tetiğin taşıdığı rezervasyon kimliğini okur.
  *
  * <p>Kurtarmalı ({@code requestsRecovery}): iş çalışırken kopya ölürse öbür kopya yeniden çalıştırır. Kimlik tetiğin
@@ -18,7 +19,7 @@ import org.quartz.JobKey;
  */
 public class BookingExpiryJob implements Job {
 
-    /** İşin adı; tetikleri kuran {@code QuartzBookingExpiries.JOB} ile aynı. */
+    /** İşin adı; önceki sürümün tetikleri buna bağlı (qrtz_triggers.job_name, job_group). */
     static final JobKey KEY = JobKey.jobKey("booking-expiry", "booking");
 
     private final BookingCommands commands;

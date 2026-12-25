@@ -74,6 +74,12 @@ Windows'ta sınır `%UserProfile%\.wslconfig`'deki `[wsl2]` altında `memory=12G
 sonra `wsl --shutdown` ve Docker Desktop'ı yeniden başlat. Bellek dar gelirse `-var environment=dev` ile her servis tek
 kopya açılır (bkz. [Ortam seçimi](#ortam-seçimi)).
 
+Yük ölçümünde (Gatling, ör. saniyede 15 rezervasyon) bu yetmez. On iki JVM yaklaşık 7,3 GiB tutar, LGTM gelen metrik,
+iz ve logla 3 GiB sınırına kadar büyür. 16 GiB'lık VM'de boş bellek bitince PostgreSQL ve Keycloak-db'nin yoklamaları
+zaman aşımına düşer, ikisi de yeniden başlar ve ölçüm hatalarla dolar (step-11, #65). Ölçümden önce LGTM'i yeniden
+başlat (`kubectl -n reservation rollout restart deployment/lgtm`), VM'e en az 20 GiB ver ya da `-var environment=dev`
+ile ölç. LGTM'in sınırını düşürmek onu yalnızca daha erken OOMKilled yapar ([ADR-0092](../../arch/adr/0092-sure-asimi-tarama-isi.md)).
+
 ### cgroup v2 (Windows'ta önemli)
 
 Kubernetes 1.35'ten beri kubelet cgroup v1'li bir makinede **açılmaz**. Önce bak:

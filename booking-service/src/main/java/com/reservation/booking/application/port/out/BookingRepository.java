@@ -30,6 +30,13 @@ public interface BookingRepository {
 
     Optional<Booking> findByHold(UUID holdId);
 
+    /**
+     * Süresi dolmuş, ödeme bekleyen ({@code PENDING_PAYMENT}) rezervasyonlar: tutmanın bitişi {@code expiredBefore}'dan
+     * önce ya da ona eşit; bitişi en eski olan önce, en çok {@code limit} tane (#65). {@code PAYING} dışarıda: sonucu
+     * saga yazar (ADR-0076).
+     */
+    List<BookingId> findDue(Instant expiredBefore, int limit);
+
     /** Müşterinin rezervasyonları, kimlik sırasıyla, {@code after}'dan sonra; en çok {@code limit} tane. */
     List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit);
 

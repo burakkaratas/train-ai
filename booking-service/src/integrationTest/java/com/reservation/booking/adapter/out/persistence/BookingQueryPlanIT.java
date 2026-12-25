@@ -90,6 +90,20 @@ class BookingQueryPlanIT {
     }
 
     /**
+     * Süre aşımı taraması (#65): her partition'ın kısmi indeksinden ({@code booking_expiry_due_idx}, V9) bitiş
+     * sırasıyla okunur, partition'lar birleştirilir ({@code Merge Append}); tablo taranmaz, ayrıca sıralanmaz.
+     */
+    @Test
+    void theExpiryScanReadsThePartialIndexInOrder() {
+        QueryPlan plan = generic(JdbcBookingRepository.FIND_DUE);
+
+        assertThat(plan.text())
+                .as("%s", plan)
+                .contains("Limit", "Merge Append", "expires_at_idx", "Index Cond: (expires_at <= $1)")
+                .doesNotContain("Seq Scan", "->  Sort");
+    }
+
+    /**
      * Tutmanın rezervasyonu: kimlik koruma tablosunun birincil anahtarından, sonra yalnızca o kimliğin partition'ı.
      * Kimlik sorgu çalışırken belli olur; PostgreSQL öbür partition'ları çalıştırmadan budar ("never executed").
      */

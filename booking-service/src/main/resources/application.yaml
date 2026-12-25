@@ -40,9 +40,11 @@ reservation:
   kafka:
     client-id: booking
 
-# Süre aşımı (ADR-0044): ödeme gelmeyen rezervasyon tutmanın bitişinden grace sonra kapanır (Quartz işi, cluster'da tek
-# kopyada). Ödemenin sonucu bekleniyorsa (PAYING, saga'nın; ADR-0076) iş retry sonra yeniden çalışır.
+# Süre aşımı (ADR-0044, #65): ödeme gelmeyen rezervasyon tutmanın bitişinden grace sonra kapanır. Tarama işi (Quartz,
+# cluster'da tek kopyada) her interval'da süresi dolanları batch'lik sayfalarla kapatır. PAYING'e dokunmaz (saga'nın,
+# ADR-0076).
 booking:
   expiry:
     grace: 1m
-    retry: 1m
+    interval: 10s
+    batch: 200

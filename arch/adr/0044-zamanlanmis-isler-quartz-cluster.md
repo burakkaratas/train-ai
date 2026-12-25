@@ -196,3 +196,7 @@ Kır ve gör:
   `OutboxPurgeJob` (`outbox-purge`, saatte bir, `@DisallowConcurrentExecution`): saklama süresi (7 gün) dolan gönderilmiş
   outbox satırlarını 1000'erlik partilerle siler. Outbox'ın yayınlayıcısı Quartz işi değil (saniye altı gecikme,
   uyandırma); tek etkinliği advisory lock'la. Kayıp olay penceresi kapandı; emniyet ağı DLT'ye düşen olay için kalır.
+* **Güncelleme (2026-12-25, [ADR-0092](0092-sure-asimi-tarama-isi.md)):** booking'in süre aşımı rezervasyon başına tek seferlik tetikten tekrarlayan bir
+  taramaya geçti: tetiği kurmak ve silmek küme kilidini (`QRTZ_LOCKS`) her rezervasyonda alıyordu, step-11'in ölçümünde
+  booking'in en pahalı sorgusuydu (#65). `booking.expiry.retry` kalktı, `interval` (10 s) ve `batch` (200) geldi.
+  Tek seferlik tetik platformda duruyor; `ScheduledJobs`'un belgesi hangisinin ne zaman seçileceğini söylüyor.

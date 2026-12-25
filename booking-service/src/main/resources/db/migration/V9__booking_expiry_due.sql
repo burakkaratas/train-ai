@@ -1,0 +1,13 @@
+-- #65 (ADR-0044 güncellemesi): süre aşımı rezervasyon başına Quartz tetiği yerine tekrarlayan bir taramayla. Tarama
+-- her turda ödeme bekleyen ve tutmasının bitişi geçmiş rezervasyonları bitiş sırasıyla okur:
+--
+--   select id from booking where status = 'PENDING_PAYMENT' and expires_at <= :before order by expires_at limit :limit
+--
+-- Kısmi indeks yalnızca ödeme bekleyenleri tutar: rezervasyonların çoğu kısa sürede kapanır (CONFIRMED, EXPIRED,
+-- FAILED), indeks tablo büyüdükçe büyümez. Bölünmüş tabloda (V4) indeks üst tabloda tanımlanır, her partition'a
+-- (sonradan açılanlara da) kendiliğinden iner.
+--
+-- CONCURRENTLY yok: bölünmüş tabloda desteklenmez ve Flyway göçü işlem içinde çalışır. Kurulurken yazmalar bekler
+-- (SHARE kilidi); tablo bugün küçük. Büyük tabloda yol her partition'da CONCURRENTLY, sonra üstte ONLY ile indeks ve
+-- ATTACH PARTITION olurdu.
+create index booking_expiry_due_idx on booking (expires_at) where status = 'PENDING_PAYMENT';

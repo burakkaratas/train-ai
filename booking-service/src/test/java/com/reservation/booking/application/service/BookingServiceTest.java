@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.booking.application.port.in.BookingCommands.Placement;
 import com.reservation.booking.application.port.out.BookingEvents;
-import com.reservation.booking.application.port.out.BookingExpiries;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
 import com.reservation.booking.domain.Booking;
@@ -59,11 +58,10 @@ class BookingServiceTest {
     final Bookings bookings = new Bookings();
     final Inventory inventory = new Inventory();
     static final BookingExpiryProperties EXPIRY =
-            new BookingExpiryProperties(Duration.ofMinutes(1), Duration.ofMinutes(2));
+            new BookingExpiryProperties(Duration.ofMinutes(1), Duration.ofSeconds(10), 2);
 
     final Transactions transactions = new Transactions();
     final Events events = new Events(transactions);
-    final Expiries expiries = new Expiries();
     final MovableClock clock = new MovableClock();
     final InMemoryMetricReader reader = InMemoryMetricReader.create();
     final OpenTelemetrySdk openTelemetry = OpenTelemetrySdk.builder()
@@ -71,7 +69,7 @@ class BookingServiceTest {
                     SdkMeterProvider.builder().registerMetricReader(reader).build())
             .build();
     final BookingService service = new BookingService(
-            bookings, inventory, expiries, EXPIRY, clock, new BookingMetrics(openTelemetry), events, transactions);
+            bookings, inventory, EXPIRY, clock, new BookingMetrics(openTelemetry), events, transactions);
 
     /** Günün toplamları (ADR-0087): gün UTC'de, yarım açık aralık; repository'nin yanıtı olduğu gibi döner. */
     @Test
@@ -221,7 +219,6 @@ class BookingServiceTest {
                     .containsExactly(new Requested(paying, "card", BookingService.paymentKey(booking.id(), "k1"), NOW));
             // Rezervasyonun kendi durum olayı yok: istek olayı onun yerine.
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
-            assertThat(expiries.cancelled).isEmpty();
         }
 
         /** payment'a giden anahtar: aynı istek aynı anahtar, başka rezervasyon ya da istek başka anahtar. */
@@ -322,7 +319,6 @@ class BookingServiceTest {
             assertThat(stored().status()).isEqualTo(BookingStatus.CONFIRMED);
             assertThat(stored().paymentId()).isEqualTo(payment);
             assertThat(events.published.getLast()).isEqualTo(Map.entry(stored(), NOW.plusSeconds(5)));
-            assertThat(expiries.cancelled).containsExactly(booking.id());
         }
 
         /** inventory satamadı, payment iade etti: FAILED. */
@@ -333,7 +329,6 @@ class BookingServiceTest {
             assertThat(stored().status()).isEqualTo(BookingStatus.FAILED);
             assertThat(stored().paymentId()).isEqualTo(payment);
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.FAILED);
-            assertThat(expiries.cancelled).containsExactly(booking.id());
         }
 
         /** Ret: rezervasyon yeniden ödeme bekler, nedeni yazılır; tetik yerinde, olay yok. */
@@ -345,7 +340,6 @@ class BookingServiceTest {
             assertThat(stored().paymentFailure()).isEqualTo("INSUFFICIENT_FUNDS");
             assertThat(stored().paymentId()).isNull();
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
-            assertThat(expiries.cancelled).isEmpty();
         }
 
         /** Olay en az bir kez gelir: ikincisi kapanmış rezervasyona dokunmaz, ikinci kez yayınlamaz. */
@@ -360,7 +354,6 @@ class BookingServiceTest {
 
             assertThat(stored()).isEqualTo(confirmed);
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
-            assertThat(expiries.cancelled).containsExactly(booking.id());
         }
 
         /** Sonucu beklemeyen rezervasyona gelen sonuç (istek hiç yapılmadı, ya da başka servisin kaydı) atlanır. */
@@ -372,7 +365,6 @@ class BookingServiceTest {
             service.sold(BookingId.newId(NOW.toEpochMilli()), payment);
 
             assertThat(bookings.findById(pending.id())).contains(pending);
-            assertThat(expiries.cancelled).isEmpty();
         }
 
         /** Okuma ile yazma arasında başkası (aynı sagadan tekrar gelen komut) yazdı: yazılan kalır, yayın onundur. */
@@ -384,11 +376,10 @@ class BookingServiceTest {
 
             assertThat(stored().status()).isEqualTo(BookingStatus.FAILED);
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
-            assertThat(expiries.cancelled).isEmpty();
         }
     }
 
-    /** Süre aşımı (ADR-0044). */
+    /** Süre aşımı taraması (ADR-0044, #65). */
     @Nested
     class Expire {
 
@@ -400,35 +391,27 @@ class BookingServiceTest {
             return bookings.findById(booking.id()).orElseThrow();
         }
 
-        /** Rezervasyon açılınca tetik kurulur: tutmanın bitişi ve bekleme payı. */
-        @Test
-        void placingABookingSchedulesItsExpiry() {
-            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due));
-
-            service.place(booking.hold(), AYSE, CONTACT);
-
-            assertThat(expiries.scheduled).hasSize(1);
-        }
-
-        @Test
-        void aPaidBookingsExpiryIsCancelled() {
-            service.pay(booking.id(), AYSE, "card", "k1");
-            service.sold(booking.id(), UUID.randomUUID());
-
-            assertThat(expiries.cancelled).containsExactly(booking.id());
-        }
-
         /** Para alınmadı: EXPIRED; ne satış ne iade. */
         @Test
         void anUnpaidBookingExpires() {
             clock.now = due;
 
-            service.expire(booking.id());
+            assertThat(service.expireDue()).isEqualTo(1);
 
             assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
             assertThat(stored().paymentId()).isNull();
             assertThat(events.published.getLast()).isEqualTo(Map.entry(stored(), due));
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED);
+        }
+
+        /** Bekleme payı dolmadan tarama dokunmaz. */
+        @Test
+        void aBookingWithinItsGraceIsLeftOpen() {
+            clock.now = due.minusMillis(1);
+
+            assertThat(service.expireDue()).isZero();
+
+            assertThat(stored()).isEqualTo(booking);
         }
 
         /** Süre aşımıyla aynı anda başkası yazdı (ödeme isteği): yazma tutmaz, süre aşımının olayı da yazılmaz. */
@@ -437,25 +420,13 @@ class BookingServiceTest {
             clock.now = due;
             bookings.beforeUpdate = () -> bookings.rows.put(booking.id(), booking.paying());
 
-            service.expire(booking.id());
+            assertThat(service.expireDue()).isZero();
 
             assertThat(stored().status()).isEqualTo(BookingStatus.PAYING);
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
         }
 
-        /** Tetik erken çalıştı (düğümün saati): rezervasyon kapanmaz, tetik zamanına taşınır. */
-        @Test
-        void anEarlyTriggerIsMovedToItsTime() {
-            clock.now = booking.expiresAt();
-            expiries.scheduled.clear();
-
-            service.expire(booking.id());
-
-            assertThat(stored()).isEqualTo(booking);
-            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due));
-        }
-
-        /** Kapanmış rezervasyona dokunulmaz; tetik ikinci kez çalışsa da (Quartz "en az bir kez") aynı. */
+        /** Kapanmış rezervasyona dokunulmaz; tarama ikinci kez çalışsa da aynı. */
         @Test
         void aClosedBookingIsLeftAlone() {
             service.pay(booking.id(), AYSE, "card", "k1");
@@ -463,48 +434,75 @@ class BookingServiceTest {
             Booking paid = stored();
             clock.now = due;
 
-            service.expire(booking.id());
-            service.expire(booking.id());
+            service.expireDue();
+            service.expireDue();
 
             assertThat(stored()).isEqualTo(paid);
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
         }
 
-        @Test
-        void anUnknownBookingIsIgnored() {
-            clock.now = due;
-
-            service.expire(BookingId.newId(NOW.toEpochMilli()));
-        }
-
-        /** Sonucu saga yazar (ADR-0076): PAYING rezervasyona dokunulmaz, tetik sonraya kurulur. */
+        /** Sonucu saga yazar (ADR-0076): PAYING rezervasyona dokunulmaz. */
         @Test
         void aPayingBookingIsLeftToTheSaga() {
             service.pay(booking.id(), AYSE, "card", "k1");
             Booking paying = stored();
             clock.now = due;
 
-            service.expire(booking.id());
+            assertThat(service.expireDue()).isZero();
 
             assertThat(stored()).isEqualTo(paying);
-            assertThat(expiries.scheduled).containsExactly(Map.entry(booking.id(), due.plus(EXPIRY.retry())));
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT);
         }
 
-        /** Saga parayı alamadı, rezervasyon tutmanın bitişinden sonra yeniden açıldı: sonraki tetik kapatır. */
+        /** Saga parayı alamadı, rezervasyon tutmanın bitişinden sonra yeniden açıldı: sonraki tur kapatır. */
         @Test
-        void aBookingReopenedAfterItsHoldEndedExpiresOnTheNextTrigger() {
+        void aBookingReopenedAfterItsHoldEndedExpiresOnTheNextScan() {
             service.pay(booking.id(), AYSE, "card", "k1");
             clock.now = due;
-            service.expire(booking.id());
+            service.expireDue();
             service.paymentFailed(booking.id(), "INSUFFICIENT_FUNDS");
-            clock.now = due.plus(EXPIRY.retry());
 
-            service.expire(booking.id());
+            assertThat(service.expireDue()).isEqualTo(1);
 
             assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
             assertThat(counted(kindOf(booking), "expired")).isEqualTo(1);
             assertThat(events.statuses()).containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.EXPIRED);
+        }
+
+        /** Sayfa ({@code batch} = 2) dolu geldikçe sonraki okunur: beş rezervasyon tek turda kapanır. */
+        @Test
+        void aScanClosesEveryDueBookingPageByPage() {
+            for (int i = 0; i < 4; i++) {
+                service.place(inventory.held(AYSE), AYSE, CONTACT);
+            }
+            clock.now = due;
+
+            assertThat(service.expireDue()).isEqualTo(5);
+
+            assertThat(bookings.rows.values()).allMatch(row -> row.status() == BookingStatus.EXPIRED);
+        }
+
+        /** Önceki sürümün tetiği (geçiş, #77): aynı kural, tekrarlanabilir; bilinmeyen rezervasyon atlanır. */
+        @Test
+        void aLeftoverTriggerExpiresTheBookingOnce() {
+            clock.now = due;
+
+            service.expire(booking.id());
+            service.expire(booking.id());
+            service.expire(BookingId.newId(NOW.toEpochMilli()));
+
+            assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
+            assertThat(counted(kindOf(booking), "expired")).isEqualTo(1);
+        }
+
+        /** Önceki sürümün erken çalışan tetiği (düğümlerin saati): rezervasyon kapanmaz, tarama zamanında kapatır. */
+        @Test
+        void anEarlyLeftoverTriggerLeavesTheBookingOpen() {
+            clock.now = booking.expiresAt();
+
+            service.expire(booking.id());
+
+            assertThat(stored()).isEqualTo(booking);
         }
     }
 
@@ -554,6 +552,17 @@ class BookingServiceTest {
             }
             rows.put(next.id(), next);
             return true;
+        }
+
+        @Override
+        public List<BookingId> findDue(Instant expiredBefore, int limit) {
+            return rows.values().stream()
+                    .filter(booking -> booking.status() == BookingStatus.PENDING_PAYMENT)
+                    .filter(booking -> !booking.expiresAt().isAfter(expiredBefore))
+                    .sorted(Comparator.comparing(Booking::expiresAt))
+                    .limit(limit)
+                    .map(Booking::id)
+                    .toList();
         }
 
         @Override
@@ -668,24 +677,6 @@ class BookingServiceTest {
             if (!active) {
                 throw new IllegalStateException("olay işlem dışında yazıldı");
             }
-        }
-    }
-
-    /** Süre aşımı tetiklerini bellekte tutar. */
-    static class Expiries implements BookingExpiries {
-
-        final Map<BookingId, Instant> scheduled = new LinkedHashMap<>();
-        final List<BookingId> cancelled = new ArrayList<>();
-
-        @Override
-        public void schedule(BookingId id, Instant at) {
-            scheduled.put(id, at);
-        }
-
-        @Override
-        public void cancel(BookingId id) {
-            cancelled.add(id);
-            scheduled.remove(id);
         }
     }
 

@@ -5,13 +5,15 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Süre aşımı işinin ayarı ({@code booking.expiry.*}, ADR-0044).
+ * Süre aşımı taramasının ayarı ({@code booking.expiry.*}, ADR-0044, #65).
  *
- * @param grace iş, tutmanın bitişinden bu kadar sonra çalışır
- * @param retry rezervasyon ödemenin sonucunu bekliyorsa ({@code PAYING}, saga'nın; ADR-0076) iş bu kadar sonra yeniden
- *     çalışır: saga sonucu yazınca rezervasyon kapanır ya da yeniden ödeme bekler, o zaman iş onu kapatır
+ * @param grace rezervasyon, tutmasının bitişinden bu kadar sonra kapanır
+ * @param interval tarama bu aralıkla çalışır: rezervasyon bitiş + {@code grace} ile bitiş + {@code grace} +
+ *     {@code interval} arasında kapanır
+ * @param batch taramanın bir sayfası: bu kadar rezervasyon okunur, kapatılır, sayfa dolu geldikçe sonraki okunur
  */
 @ConfigurationProperties("booking.expiry")
 public record BookingExpiryProperties(
         @DefaultValue("1m") Duration grace,
-        @DefaultValue("1m") Duration retry) {}
+        @DefaultValue("10s") Duration interval,
+        @DefaultValue("200") int batch) {}
