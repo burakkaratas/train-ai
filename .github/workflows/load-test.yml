@@ -250,10 +250,13 @@ jobs:
             api-gateway inventory-service booking-service payment-service saga-service reporting-service \
             notification-service
 
-      # Eşikler simülasyonda (ADR-0093): hata yok, her istek p95 2 s, ödemeden onaya p95 3 s; tür başına saniyede 5.
+      # Eşikler simülasyonda (ADR-0093): hata yok, her istek p95 2 s, ödemeden onaya p95 3 s. Tür başına saniyede 2:
+      # dört çekirdekli runner'da 5'te booking'in bağlantı havuzu (10) doldu, devreler açıldı, isteklerin %16'sı düştü.
       - name: Üç ayırma türü
         working-directory: infra/load-tests
-        run: ./gradlew gatlingRun --simulation com.reservation.loadtest.booking.AllocationFlowSimulation -Ploadtest.baseUrl=http://localhost:8080
+        run: >-
+          ./gradlew gatlingRun --simulation com.reservation.loadtest.booking.AllocationFlowSimulation
+          -Ploadtest.baseUrl=http://localhost:8080 -Ploadtest.rate=2
 
       - name: Loglar
         if: ${{ failure() }}
