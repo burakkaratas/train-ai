@@ -187,3 +187,11 @@ desteklediğinde ya da bir imzalı yayın zinciri (Sigstore) Maven Central'da ya
   İş akışının ilk gerçek koşusu (#75) Maven Central'ın 429'una düştü: setup-gradle'ın önbelleği iş adına bağlı, main'de
   bu işin girdisi yoktu, her bağımlılık uzaktan istendi. İş artık CI'ın main'de kaydettiği Gradle önbelleğini salt okunur
   geri yükler (önce `sonar`, yoksa herhangi bir build'inki) ve betiği 429'a karşı üç kez artan beklemeyle dener.
+* **Güncelleme (2026-12-25, #55, ikinci koşu):** iş #75'te çalıştı: on üç kilit ve katalog tek commit'te (b815efa),
+  yalnızca `gradle.lockfile`'lar değişti. Tetiklenen CI ise `sonar`da düştü: dispatch koşusu sırları görür (Dependabot'un
+  kendi PR koşusu görmez), analiz PR parametresiz dal analizi olarak gitti ve SonarQube Cloud'un ücretsiz planı reddetti
+  ("Organization is not allowed to access data from non main branches"). `sonar` işi artık bağlamı kendisi bulur: PR
+  olayında PR'ın parametreleri, dalda dispatch'te dalın açık PR'ı (GitHub API) ile PR analizi, PR'sız dalda analiz
+  atlanır. Dispatch dalın kendi `ci.yml`'ini çalıştırdığından düzeltme PR'a yeniden tabanlanınca gelir (`@dependabot
+  recreate`). Bot'un push'una GitHub'ın kendi açtığı `pull_request` koşuları "action_required"da bekler; sayılan kontrol
+  dispatch'inki, commit'e bağlı (15 kontrol).

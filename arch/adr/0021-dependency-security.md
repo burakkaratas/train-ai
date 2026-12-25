@@ -117,7 +117,9 @@ GitHub'ın gözden geçirdiği danışmalar. Biri ötekinin kaçırdığını ya
     görüldü). Spring Boot ve Spring Cloud aynı grupta: uyumsuz ikili çalışma anında kırılır.
   * GitHub Actions: SHA ve sürüm yorumu birlikte (ADR-0020).
   * Docker Compose: Keycloak hariç (sürümü üç yerde birlikte değişir: `compose.yaml`, `ReservationKeycloak.IMAGE`,
-    `testcontainers-keycloak`); PostgreSQL'in büyük sürümü hariç (Keycloak 26.8: PostgreSQL 14-18).
+    `testcontainers-keycloak`); PostgreSQL'in büyük sürümü hariç (Keycloak 26.8: PostgreSQL 14-18). 2026-12-25'ten
+    beri ClickHouse da hariç: üç yerde birlikte (`compose.yaml`, Helm values, `ReservationClickHouse.IMAGE`), CI'ın
+    `infra-image` işi uyumsuzlukta düşer (#76) ve sürüm LTS'te kalır (26.8, ADR-0078/0079); aylık sürüm önerisi istenmez.
   * Haftalık, pazartesi 06:00 (İstanbul). Küçük sürüm ve yamalar tek PR, büyük sürüm ayrı.
   * **Cooldown:** yeni sürüm 3 gün (büyük sürüm 7 gün) bekletilir. Ele geçirilmiş bir paket sürümü çoğu zaman ilk
     günlerde fark edilip geri çekilir. Güvenlik güncellemeleri beklemez.

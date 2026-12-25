@@ -10,7 +10,9 @@
 #   arada değişmişse commit'lenmez.
 #
 # GITHUB_TOKEN'la yapılan push yeni bir iş akışı koşusu başlatmaz (GitHub'ın kuralı; workflow_dispatch istisna). Yeni
-# commit'in CI'ı bu yüzden elle tetiklenir: kontroller commit'e bağlı, PR'da görünür.
+# commit'in CI'ı bu yüzden elle tetiklenir: kontroller commit'e bağlı, PR'da görünür. Bu koşu sırları görür; CI'ın sonar
+# işi dalın açık PR'ını bulup PR analizi yapar (ücretsiz plan dal analizine izin vermez). Dispatch dalın kendi ci.yml'ini
+# çalıştırır: ci.yml'deki bir düzeltme PR'a ancak yeniden tabanlanınca gelir (@dependabot recreate).
 name: dependabot-locks
 
 on:

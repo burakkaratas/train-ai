@@ -49,11 +49,17 @@ jobs:
   # analizden sonra infra/sonar/quality-gate.sh'ta (ücretsiz planda özel kapı yok).
   #
   # Token'sız koşu (Dependabot'un ve fork'ların PR'ları sırları görmez) analizi atlar ve build'i bekletmez; ana daldaki
-  # analiz birleştirmeden sonra yine çalışır.
+  # analiz birleştirmeden sonra yine çalışır. Ücretsiz plan yalnızca main'i ve PR'ları analiz eder: bir dalda
+  # workflow_dispatch ile koşan CI (dependabot-locks kilit commit'inin CI'ını böyle tetikler, #55) dalın açık PR'ını bulur
+  # ve PR analizi yapar; PR'sız dalda analiz atlanır.
   sonar:
     name: sonar (kalite kapısı)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Dalın açık PR'ını okumak için (yalnızca okuma).
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
@@ -67,6 +73,32 @@ jobs:
           persist-credentials: false
           # Bütün geçmiş: Sonar yeni kodu ve satırın yazarını git'ten bulur (sığ klonda her satır "yeni" olurdu).
           fetch-depth: 0
+
+      # PR olayında PR'ın parametreleri. Dalda workflow_dispatch: dalın açık PR'ı (GitHub API); yoksa analiz atlanır
+      # ("Organization is not allowed to access data from non main branches", ücretsiz plan). main'de dal analizi.
+      - name: Analizin bağlamı
+        id: ctx
+        if: ${{ env.SONAR_TOKEN != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          pr="$EVENT_PR"; head="$HEAD_REF"; base="$BASE_REF"
+          if [[ -z "$pr" && "$GITHUB_REF" != refs/heads/main ]]; then
+            read -r pr base < <(gh pr list --repo "$GITHUB_REPOSITORY" --head "$GITHUB_REF_NAME" --state open \
+              --json number,baseRefName --jq '.[0] // empty | "\(.number) \(.baseRefName)"') || true
+            head="$GITHUB_REF_NAME"
+          fi
+          if [[ -n "$pr" ]]; then
+            echo "pr=$pr" >> "$GITHUB_OUTPUT"
+            echo "args=-Dsonar.pullrequest.key=$pr -Dsonar.pullrequest.branch=$head -Dsonar.pullrequest.base=$base" >> "$GITHUB_OUTPUT"
+            echo "PR analizi: #$pr ($head -> $base)"
+          elif [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice title=SonarQube Cloud::$GITHUB_REF_NAME dalının açık PR'ı yok; ücretsiz plan yalnızca main'i ve PR'ları analiz eder, analiz atlandı."
+          fi
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: ${{ env.SONAR_TOKEN != '' }}
@@ -93,7 +125,7 @@ jobs:
 
       # Kökteki composite build sekiz build'i tek komutla derler (ADR-0005).
       - name: Analizin girdileri (derleme)
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ env.SONAR_TOKEN != '' && steps.ctx.outputs.skip != 'true' }}
         run: |
           ./gradlew compileAll
           # Kütüphaneler Gradle'ın önbelleğinden; tarayıcı yoldaki joker karakterleri kendisi açar.
@@ -111,23 +143,23 @@ jobs:
       # Ayarlar sonar-project.properties'te; burada yalnızca makineye özgü yol. Tarayıcı CLI'ın imzası GPG ile doğrulanır
       # (action'ın varsayılanı). PR'da analiz PR analizi olarak gider: Sonar yalnızca PR'ın değiştirdiği kodun bulgularını
       # kaydeder, değişmeyen Java dosyalarını hedef dalın önbelleğiyle atlar (sonar.java.skipUnchanged) ve PR'a yorum
-      # yazar. PR parametreleri açıkça verilir. Dal adı yalnızca token'ı gören PR'lardan gelir (fork ve Dependabot
-      # PR'larında bu iş atlanır).
+      # yazar. PR parametreleri açıkça verilir (yukarıdaki adım). Dal adı yalnızca token'ı gören koşulardan gelir (fork ve
+      # Dependabot PR'larında bu iş atlanır).
       - name: SonarQube Cloud
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ env.SONAR_TOKEN != '' && steps.ctx.outputs.skip != 'true' }}
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         with:
           args: >-
             -Dsonar.java.libraries=${{ env.SONAR_JAVA_LIBRARIES }}
             -Dsonar.java.test.libraries=${{ env.SONAR_JAVA_LIBRARIES }}
-            ${{ github.event_name == 'pull_request' && format('-Dsonar.pullrequest.key={0} -Dsonar.pullrequest.branch={1} -Dsonar.pullrequest.base={2}', github.event.pull_request.number, github.head_ref, github.base_ref) || '' }}
+            ${{ steps.ctx.outputs.args }}
 
       # Projenin kapısı: açık bir Blocker, High ya da Medium bulgu işi düşürür, build başlamaz. Ücretsiz planda özel kapı
       # Sonar'da kullanılamıyor; kural depoda (ADR-0055). Bulgular iş özetinde.
       - name: Kalite kapısı (Medium ve üstü bulgu yok)
-        if: ${{ env.SONAR_TOKEN != '' }}
+        if: ${{ env.SONAR_TOKEN != '' && steps.ctx.outputs.skip != 'true' }}
         env:
-          SONAR_PULL_REQUEST: ${{ github.event.pull_request.number }}
+          SONAR_PULL_REQUEST: ${{ steps.ctx.outputs.pr }}
         run: infra/sonar/quality-gate.sh
 
   # Build'ler bağımlılık sırasıyla (adımları gradle-build.yml'de): önce ortak kurallar, sonra ortak auto-configuration,

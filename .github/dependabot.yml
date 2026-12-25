@@ -88,6 +88,10 @@ updates:
       # Keycloak'ın sürümü üç yerde birlikte değişir: infra/compose.yaml, ReservationKeycloak.IMAGE (testler) ve
       # testcontainers-keycloak (katalog). Dependabot yalnızca birincisini görür; elle yükseltilir.
       - dependency-name: "*keycloak/keycloak"
+      # ClickHouse da üç yerde birlikte: infra/compose.yaml, Helm values (reservation-infra) ve ReservationClickHouse.IMAGE
+      # (testler); CI'ın infra-image işi compose ile testin imajını karşılaştırır (#76 bu yüzden düştü). Sürüm LTS'te
+      # kalır (26.8, ADR-0078/0079); aylık sürümler (26.12 gibi) önerilmez, LTS yaması elle yükseltilir.
+      - dependency-name: "*clickhouse/clickhouse-server"
       # Keycloak 26.8 PostgreSQL 14-18'i destekler. Büyük sürüm Keycloak'la birlikte, elle.
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]
