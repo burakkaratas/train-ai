@@ -184,3 +184,6 @@ desteklediğinde ya da bir imzalı yayın zinciri (Sigstore) Maven Central'da ya
   önbelleğine de girdi). Betik önce build-logic'i, sonra on bir build'i sırayla yazar: 89 s, on iki kilit, yalnızca kilit
   dosyaları değişti. Aynı PR'ın gerçek hatası da göründü: Error Prone 2.54'ün `MixedMutabilityReturnType`'ı iki
   platform metodunda (düzeltildi, değiştirilemez dönüş).
+  İş akışının ilk gerçek koşusu (#75) Maven Central'ın 429'una düştü: setup-gradle'ın önbelleği iş adına bağlı, main'de
+  bu işin girdisi yoktu, her bağımlılık uzaktan istendi. İş artık CI'ın main'de kaydettiği Gradle önbelleğini salt okunur
+  geri yükler (önce `sonar`, yoksa herhangi bir build'inki) ve betiği 429'a karşı üç kez artan beklemeyle dener.
