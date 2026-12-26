@@ -34,7 +34,7 @@ import org.springframework.stereotype.Component;
  * özeti ({@link #getChecksum()}) ifadelerin metninden, metin değişirse Flyway açılışta görür.
  */
 @Component
-final class ExpiryDueIndexMigration implements JavaMigration {
+public final class ExpiryDueIndexMigration implements JavaMigration {
 
     static final String INDEX = "booking_expiry_due_idx";
     static final String PARENT =
