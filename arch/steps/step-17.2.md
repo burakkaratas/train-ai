@@ -185,4 +185,8 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
     başlıklarında Set-Cookie yok), bunun yerine `context.cookies(uygulamaAdresi)`: Keycloak çerezleri `/realms/reservation/`
     yolunda olduğundan yol eşlemesi onları dışarıda bırakır.
 
-CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.
+**CI sonucu:** `fcb0af7` (koşu 51982656637) tümüyle yeşil. Compose e2e'de Java e2e (48 s) ve Playwright 7/7 (7,5 s: giriş,
+`document.cookie`'de yalnızca `XSRF-TOKEN`, girişsiz `/api/me` 401, başlıksız POST 403, müşteri sağlayıcı panelinde 403
+ecranı, çıkış Keycloak oturumunu kapatır, locale, axe); kind'da smoke web-bff dahil 9 servis; Helm/Trivy, Terraform, Sonar
+kapısı geçti. Yeşile kadar 9 koşu düştü (kır ve gör 20-27): workflow YAML, sonar işinde pnpm, Sonar kuralları, Biome ve
+`Chart.lock`, `gradlew` izni, `getByLabel`, varlık 404, Keycloak çerezi.

@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-26
 decision-makers: [proje ekibi]
 ---
@@ -183,8 +183,9 @@ Yerelde (2026-12-26, Node 26.15.0, pnpm 12.31.0, Gradle 9.9.4, JDK 25):
 | Kır ve gör: Playwright `getByLabel(/^…$/i)` Keycloak formunda | CI'da 11/12 test 60 s zaman aşımı; etiketin ham metni `"\n Şifre\n "`, düzenli ifade kırpılmadan eşleniyor; `getByRole("textbox", { name })` ile düzeltildi |
 | Kır ve gör: `/assets/**` işleyicisinin konumu `static/` | varlık 404 `PLT-VAL-0005` (işleyiciye `**` kısmı gider, `static/index-….js` aranır); konum `static/assets/`, IT kabuktaki `<script src>`'u ister: 200 | 
 | Kır ve gör: Playwright çerez taraması Keycloak'ın `KEYCLOAK_IDENTITY`'sini yakaladı | compose'da iki sunucu aynı `localhost` kavanozunu paylaşır; test `context.cookies(uygulamaAdresi)` ile yol eşlemesine sınırlandı (`SESSION`, `XSRF-TOKEN`; Keycloak çerezleri `/realms/reservation/` yolunda) |
+| CI `fcb0af7` (koşu 51982656637) | tüm işler yeşil: web (Biome, tsc, 18 Vitest, Vite), build web-bff 31 birim + 12 IT (gerçek Keycloak ve Redis), dokuz imaj, compose e2e: Java e2e 48 s + Playwright 7/7 (7,5 s), kind smoke (9 servis), Helm/Trivy, Terraform, Sonar kapısı; yeşile kadar 9 düşen koşu (kır ve gör 20-27) |
 
-CI (compose'da e2e, Playwright; kind'da smoke) kabul commit'inde. Sorulmadı, önerilen seçildi.
+CI `fcb0af7` yeşil (koşu 51982656637): compose e2e'de Java e2e ve Playwright 7/7 (giriş, `document.cookie`, 401, 403, CSRF, çıkış, locale, axe), kind'da smoke web-bff dahil 9 servis. Yeşile kadar 9 koşu düştü; hepsi kır ve gör 20-27 olarak belgelendi. Sorulmadı, önerilen seçildi.
 
 ## Seçeneklerin Artı ve Eksileri
 
