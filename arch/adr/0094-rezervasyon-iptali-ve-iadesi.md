@@ -97,8 +97,9 @@ notification: CANCELLED ve CANCEL_REJECTED e-postaları (nedene göre metin)    
   nedenini (`cancellation`, yeni alan) ve sürümünü taşır. Saga'nın anahtarı sürümden türer: aynı geçişin olayı iki kez
   gelirse tek saga.
 * booking `inventory.catalog`'u dinler: `EVENT_CANCELLED` etkinliğin, `RESOURCE_CLOSED` kaynağın `CONFIRMED`
-  rezervasyonlarını kısmi indekslerden (V12, Java göçü; ADR-0092'nin yolu: bölünmüş tabloda `CONCURRENTLY`) sayfa sayfa
-  `CANCELLING` yapar (200'lük sayfalar, her sayfa kendi işleminde) ve her biri için `CANCEL_REQUESTED` yayınlar. Veritabanı
+  rezervasyonlarını kısmi indekslerden (V12, Java göçü; ADR-0092'nin yolu: bölünmüş tabloda `CONCURRENTLY`; yüklem
+  `status = 'CONFIRMED' and <sütun> is not null`: hedef sütun türe göre boş, şema denetimi `indexes_with_null_values`
+  boş değerli indeksi reddeder, `= $1` boş olmamayı ima ettiğinden plan aynı) sayfa sayfa `CANCELLING` yapar (200'lük sayfalar, her sayfa kendi işleminde) ve her biri için `CANCEL_REQUESTED` yayınlar. Veritabanı
   hatası fırlar: platformun hata işleyicisi yeniden dener, denemeler biterse `inventory.catalog.DLT`. `PAYING` rezervasyona
   dokunmaz: satış onayı inventory'de
   reddedilir, saga iade eder (`FAILED`). Ödeme bekleyen rezervasyonun tutması inventory'de kalktı, süre aşımı kapatır.

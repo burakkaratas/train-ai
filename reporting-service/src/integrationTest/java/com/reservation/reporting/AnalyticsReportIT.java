@@ -213,7 +213,8 @@ class AnalyticsReportIT {
 
     /**
      * Huni: durum başına o duruma geçen ayrı rezervasyonlar, artımlı MV'den. Aynı geçiş iki kez yazıldı (yeniden
-     * yayın) ve yeniden açılan rezervasyon iki kez PENDING_PAYMENT'a geçti: ikisi de bir sayılır.
+     * yayın) ve yeniden açılan rezervasyon iki kez PENDING_PAYMENT'a geçti: ikisi de bir sayılır. Onaylanan sonra iptal edildi
+     * (ADR-0094): huni onu her durumda bir kez sayar.
      */
     @Test
     void theFunnelCountsEveryBookingOncePerStatus() throws SQLException {
@@ -224,6 +225,8 @@ class AnalyticsReportIT {
         transition(confirmed, 2, "PAYING", 20);
         transition(confirmed, 2, "PAYING", 20);
         transition(confirmed, 3, "CONFIRMED", 30);
+        transition(confirmed, 4, "CANCELLING", 40);
+        transition(confirmed, 5, "CANCELLED", 50);
         transition(reopened, 1, "PENDING_PAYMENT", 11);
         transition(reopened, 2, "PAYING", 21);
         transition(reopened, 3, "PENDING_PAYMENT", 86_400 + 5);
@@ -239,7 +242,9 @@ class AnalyticsReportIT {
                         new Step("PAYING", 2),
                         new Step("CONFIRMED", 1),
                         new Step("FAILED", 0),
-                        new Step("EXPIRED", 1));
+                        new Step("EXPIRED", 1),
+                        new Step("CANCELLING", 1),
+                        new Step("CANCELLED", 1));
     }
 
     /** Kapsam rezervasyon listesindeki gibi (ADR-0081): sağlayıcı yalnızca kendini, müşteri hiçbirini. */
