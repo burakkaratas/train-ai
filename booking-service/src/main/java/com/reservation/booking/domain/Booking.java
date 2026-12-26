@@ -19,11 +19,13 @@ import org.jspecify.annotations.Nullable;
  *     rezervasyonda var (step-08.2'nin daraltması, V6)
  * @param price inventory'nin teklifindeki fiyat; satış da aynı fiyatı yazar
  * @param expiresAt tutmanın bitişi; ödeme bu ana kadar
- * @param paymentId payment-service'teki ödeme: rezervasyon ödendiyse ({@code CONFIRMED}) ya da ödenip satılamadıysa
- *     ({@code FAILED})
+ * @param paymentId payment-service'teki ödeme: rezervasyon ödendiyse ({@code CONFIRMED}, {@code CANCELLING},
+ *     {@code CANCELLED}) ya da ödenip satılamadıysa ({@code FAILED}). İptalde kalır: iade edilen odur
  * @param contact bildirimin alıcısı (ADR-0072): rezervasyonu açan kullanıcının e-postası ve dili
  * @param paymentFailure son ödeme denemesi neden alınamadı (ADR-0074): sağlayıcının ret nedeni ya da
  *     {@link #PROVIDER_UNREACHABLE}. Yalnızca ödeme bekleyen rezervasyonda; yeni deneme siler
+ * @param cancellation iptalin nedeni (ADR-0094): yalnızca iptal edilen ({@code CANCELLING}) ve iptal edilmiş
+ *     ({@code CANCELLED}) rezervasyonda; ret rezervasyonu onaya döndürünce silinir
  * @param version rezervasyonun sürümü (ADR-0082): açılınca 1, her durum değişikliğinde bir artar. Güncelleme bir
  *     önceki sürümle koşullu; olay sürümü taşır, okuma modeli son durumu bununla seçer
  */
@@ -39,6 +41,7 @@ public record Booking(
         @Nullable UUID paymentId,
         Contact contact,
         @Nullable String paymentFailure,
+        @Nullable CancellationReason cancellation,
         long version) {
 
     /** Ödeme sağlayıcısına ulaşılamadı, para alınmadı (saga'nın nedensiz REOPEN komutu); yeniden ödenebilir. */
@@ -83,6 +86,7 @@ public record Booking(
                 null,
                 contact,
                 null,
+                null,
                 FIRST_VERSION);
     }
 
@@ -109,12 +113,23 @@ public record Booking(
     }
 
     /**
+     * İptal edilebilir mi (ADR-0094): yalnızca onaylı rezervasyon. Ödeme bekleyen rezervasyonun yolu tutmayı bırakmak,
+     * ödemesi sürenin sonucunu saga yazar; iptali süren, iptal edilmiş, satılamamış ve düşmüş rezervasyon iptal
+     * edilmez. Değilse 409 ({@code BKG-BUS-0008}).
+     */
+    public void requireCancellable() {
+        if (status != BookingStatus.CONFIRMED) {
+            throw new BusinessException(Reason.CONFLICT, "BKG-BUS-0008", id.value(), status);
+        }
+    }
+
+    /**
      * Müşteri ödemeyi istedi (ADR-0074): rezervasyon {@code PAYING}, sonucu payment'ın ve inventory'nin olayları getirir.
      * Önceki denemenin ret nedeni silinir. Yalnızca ödenebilir rezervasyon ({@link #requirePayable}).
      */
     public Booking paying() {
         requireStatus(BookingStatus.PENDING_PAYMENT);
-        return with(BookingStatus.PAYING, null, null);
+        return with(BookingStatus.PAYING, null, null, null);
     }
 
     /**
@@ -124,7 +139,7 @@ public record Booking(
     public Booking paymentFailed(String reason) {
         Objects.requireNonNull(reason, "reason");
         requireStatus(BookingStatus.PAYING);
-        return with(BookingStatus.PENDING_PAYMENT, null, reason);
+        return with(BookingStatus.PENDING_PAYMENT, null, reason, null);
     }
 
     /**
@@ -133,7 +148,7 @@ public record Booking(
      */
     public Booking expired() {
         requireStatus(BookingStatus.PENDING_PAYMENT);
-        return with(BookingStatus.EXPIRED, null, null);
+        return with(BookingStatus.EXPIRED, null, null, null);
     }
 
     /** Para alındı, inventory sattı. */
@@ -149,7 +164,29 @@ public record Booking(
     private Booking paid(BookingStatus next, UUID payment) {
         Objects.requireNonNull(payment, "payment");
         requireStatus(BookingStatus.PAYING);
-        return with(next, payment, null);
+        return with(next, payment, null, null);
+    }
+
+    /**
+     * İptal istendi (ADR-0094): rezervasyon {@code CANCELLING}, nedeniyle; saga satışı geri aldırır ve parayı iade
+     * ettirir. Yalnızca onaylı rezervasyon ({@link #requireCancellable}).
+     */
+    public Booking cancelling(CancellationReason reason) {
+        Objects.requireNonNull(reason, "reason");
+        requireStatus(BookingStatus.CONFIRMED);
+        return with(BookingStatus.CANCELLING, paymentId, null, reason);
+    }
+
+    /** Satış geri alındı, para iade edildi: rezervasyon {@code CANCELLED}; ödeme ve neden kalır. */
+    public Booking cancelled() {
+        requireStatus(BookingStatus.CANCELLING);
+        return with(BookingStatus.CANCELLED, paymentId, null, cancellation);
+    }
+
+    /** inventory geri almayı reddetti (etkinlik başlamış): rezervasyon onaylı kalır, iptalin nedeni silinir. */
+    public Booking kept() {
+        requireStatus(BookingStatus.CANCELLING);
+        return with(BookingStatus.CONFIRMED, paymentId, null, null);
     }
 
     /** Henüz kapanmamış: ödeme bekliyor ya da sonucu bekleniyor. */
@@ -164,7 +201,8 @@ public record Booking(
         }
     }
 
-    private Booking with(BookingStatus next, @Nullable UUID payment, @Nullable String failure) {
+    private Booking with(
+            BookingStatus next, @Nullable UUID payment, @Nullable String failure, @Nullable CancellationReason reason) {
         return new Booking(
                 id,
                 customerId,
@@ -177,6 +215,7 @@ public record Booking(
                 payment,
                 contact,
                 failure,
+                reason,
                 version + 1);
     }
 

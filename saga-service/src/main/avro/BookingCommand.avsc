@@ -10,15 +10,15 @@
       "type": {
         "type": "enum",
         "name": "BookingCommandType",
-        "doc": "Satıldı (CONFIRM), para alınamadı ve rezervasyon yeniden ödemeye açılır (REOPEN), para alındı ama satılamadı ve iade edildi (FAIL). Yeni değer eklenebilir: eski tüketici UNKNOWN okur.",
-        "symbols": ["UNKNOWN", "CONFIRM", "REOPEN", "FAIL"],
+        "doc": "Satıldı (CONFIRM), para alınamadı ve rezervasyon yeniden ödemeye açılır (REOPEN), para alındı ama satılamadı ve iade edildi (FAIL); satış geri alındı ve para iade edildi (CANCEL), geri alma reddedildi ve rezervasyon onaylı kalır (KEEP, nedeniyle; ADR-0094). Yeni değer eklenebilir: eski tüketici UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CONFIRM", "REOPEN", "FAIL", "CANCEL", "KEEP"],
         "default": "UNKNOWN"
       }
     },
     {"name": "issuedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Komutun yazıldığı an (UTC)."},
     {"name": "sagaId", "type": "string", "doc": "Komutu veren saga'nın kimliği (UUID v7)."},
     {"name": "bookingId", "type": "string", "doc": "Rezervasyonun kimliği; mesajın anahtarı da bu."},
-    {"name": "paymentId", "type": ["null", "string"], "default": null, "doc": "CONFIRM ve FAIL'de ödemenin kimliği."},
+    {"name": "paymentId", "type": ["null", "string"], "default": null, "doc": "CONFIRM ve FAIL'de ödemenin kimliği; CANCEL'de iade edilen ödeme (ADR-0094)."},
     {
       "name": "reason",
       "type": ["null", "string"],

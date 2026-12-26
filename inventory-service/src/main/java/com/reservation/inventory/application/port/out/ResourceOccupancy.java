@@ -48,6 +48,12 @@ public interface ResourceOccupancy {
     /** Süresi geçmiş bütün tutmaları siler; silinen satır sayısı. Kendi işleminde. */
     int purgeExpiredHolds(Instant now);
 
+    /**
+     * Kaynağın bütün açık tutmalarını siler (kapatma, ADR-0094): süresi olan satırlar. Satılmış aralıklar (süresiz) ve
+     * etkinlikler kalır. Çağıranın işleminde; silinen satır sayısı.
+     */
+    int releaseHoldsOf(ResourceId resource);
+
     /** Kaynağın {@code window} ile kesişen dolu aralıkları (süresi geçen tutmalar hariç), başlangıca göre sıralı. */
     List<Occupation> within(ResourceId resource, TimeRange window, Instant now);
 
@@ -60,4 +66,10 @@ public interface ResourceOccupancy {
 
     /** Bu tutmanın aralık satışı; yoksa ya da tutma başka türdense boş. */
     Optional<RangeSale> findSale(HoldId id);
+
+    /**
+     * Satışın geri alınması (ADR-0094), kendi işleminde: satış satırı geri alındı diye işaretlenir, doluluk satırı
+     * silinir; aralık yeniden tutulabilir. Satış zaten geri alınmışsa bir şey yazmaz ve {@code false} döner.
+     */
+    boolean releaseSale(RangeSale sale, Instant now);
 }

@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.reservation.inventory.application.port.in.ResourceCommands;
@@ -35,7 +36,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
-/** Kaynak API'sinin HTTP çevirisi (ADR-0031). Kurallar domain'de: {@code ResourceTest}. */
+/** Kaynak API'sinin HTTP çevirisi (ADR-0031, kapatma ADR-0094). Kurallar domain'de: {@code ResourceTest}. */
 @WebMvcTest(ResourceController.class)
 class ResourceControllerWebTest {
 
@@ -43,7 +44,7 @@ class ResourceControllerWebTest {
     static final List<Section> SECTIONS =
             List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 20), new SlotRow("2", 22))));
     static final Resource RESOURCE =
-            new Resource(ID, new ProviderId(ORHAN_ID), "Ankara Arena", SECTIONS, Duration.ofMinutes(30), null);
+            new Resource(ID, new ProviderId(ORHAN_ID), "Ankara Arena", SECTIONS, Duration.ofMinutes(30), null, null);
     static final String BODY = """
             {"name":"Ankara Arena","turnoverMinutes":30,
              "sections":[{"code":"A","rows":[{"label":"1","slots":20},{"label":"2","slots":22}]}]}
@@ -172,6 +173,31 @@ class ResourceControllerWebTest {
                                     {"kind":"HOLD","startsAt":"2027-01-15T18:00:00Z","endsAt":"2027-01-15T19:00:00Z",
                                      "occupiedUntil":"2027-01-15T19:30:00Z"}]}
                         """);
+    }
+
+    /** Kapatma (ADR-0094): sahibi kapatır, kaynak kapanış anıyla döner; müşteri kapatamaz; ikinci kapatma 409. */
+    @Test
+    void closeReturnsTheClosedResourceOnceAndOnlyToProviders() {
+        Instant at = Instant.parse("2027-01-15T12:00:00Z");
+        given(commands.close(ID, Requester.user(ORHAN_ID)))
+                .willReturn(new Resource(
+                        ID, new ProviderId(ORHAN_ID), "Ankara Arena", SECTIONS, Duration.ofMinutes(30), null, at))
+                .willThrow(new BusinessException(Reason.CONFLICT, "INV-BUS-0023", ID.value(), at));
+
+        assertThat(mvc.post().with(provider()).uri("/api/v1/resources/{id}/close", ID))
+                .hasStatus(200)
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"id":"019b1c3e-0000-7000-8000-000000000001","name":"Ankara Arena","closedAt":"2027-01-15T12:00:00Z"}
+                        """);
+        assertThat(mvc.post().with(provider()).uri("/api/v1/resources/{id}/close", ID))
+                .hasStatus(409)
+                .bodyJson()
+                .extractingPath("$.errorCode")
+                .isEqualTo("INV-BUS-0023");
+        assertThat(mvc.post().with(customer()).uri("/api/v1/resources/{id}/close", ID))
+                .hasStatus(403);
+        then(commands).should(times(2)).close(ID, Requester.user(ORHAN_ID));
     }
 
     /** {@code from} ve {@code to} zorunlu. */

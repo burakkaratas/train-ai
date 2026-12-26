@@ -1,0 +1,33 @@
+# inventory'nin booking için yayınladığı katalog olayı (ADR-0094): sağlayıcı etkinliği iptal etti; booking etkinliğin
+# onaylı rezervasyonlarını iptale sokar, her biri kendi saga'sıyla geri alınır ve iade edilir. Kimlikler
+# CatalogEventsBase'de.
+description: Etkinlik iptal edilince EVENT_CANCELLED olayı, etkinliğiyle
+label: booking_event_cancelled
+input:
+  triggeredBy: eventCancelled()
+outputMessage:
+  sentTo: inventory.catalog
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000c6
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e3
+    type: EVENT_CANCELLED
+    occurredAt: "2026-12-20T09:10:00Z"
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    resourceId: 0193f0a0-0000-7000-8000-0000000000f6
+    event:
+      eventId: 0193f0a0-0000-7000-8000-0000000000c6
+      name: Konser
+      startsAt: "2026-12-24T19:00:00Z"
+      endsAt: "2026-12-24T22:00:00Z"
+      status: CANCELLED
+      version: 2
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/inventory/CatalogEvent.avsc

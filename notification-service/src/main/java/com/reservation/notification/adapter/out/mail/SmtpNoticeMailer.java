@@ -3,6 +3,7 @@ package com.reservation.notification.adapter.out.mail;
 import com.reservation.notification.application.port.out.NoticeMailer;
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
+import com.reservation.notification.domain.CancellationReason;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
@@ -61,11 +62,14 @@ class SmtpNoticeMailer implements NoticeMailer {
         DateTimeFormatter time = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
                 .withLocale(locale)
                 .withZone(properties.zone());
+        CancellationReason reason = notice.cancellation();
         return new Object[] {
             notice.bookingId().toString(),
             money.format(notice.amount()),
             time.format(notice.expiresAt()),
-            place(notice.allocation())
+            place(notice.allocation()),
+            // İptalin nedeni cümle olarak ({4}); nedensiz bildirimde genel cümle (ADR-0094).
+            texts.getMessage("cancellation." + (reason == null ? "UNKNOWN" : reason.name()), null, locale)
         };
     }
 

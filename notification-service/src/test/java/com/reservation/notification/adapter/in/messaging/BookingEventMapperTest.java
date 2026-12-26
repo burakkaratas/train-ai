@@ -12,6 +12,7 @@ import com.reservation.events.booking.Recipient;
 import com.reservation.events.booking.SlotAllocation;
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
+import com.reservation.notification.domain.CancellationReason;
 import com.reservation.notification.domain.NoticeType;
 import com.reservation.platform.error.SystemException;
 import java.math.BigDecimal;
@@ -73,11 +74,42 @@ class BookingEventMapperTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"CREATED,CREATED", "CONFIRMED,CONFIRMED", "FAILED,FAILED", "EXPIRED,EXPIRED"})
+    @CsvSource({
+        "CREATED,CREATED",
+        "CONFIRMED,CONFIRMED",
+        "FAILED,FAILED",
+        "EXPIRED,EXPIRED",
+        "CANCELLED,CANCELLED",
+        "CANCEL_REJECTED,CANCEL_REJECTED"
+    })
     void eachKnownTypeHasItsNotice(BookingEventType type, NoticeType expected) {
         assertThat(notice(new SlotAllocation(EVENT, UUID.randomUUID().toString()), type)
                         .type())
                 .isEqualTo(expected);
+    }
+
+    /** İptal isteği (ADR-0094) saga'nın işi; sonucu (CANCELLED, CANCEL_REJECTED) nedeniyle bildirilir. */
+    @Test
+    void aCancellationRequestHasNoNoticeAndTheOutcomeCarriesTheReason() {
+        assertThat(BookingEventMapper.toNotice(event(
+                        new SlotAllocation(EVENT, UUID.randomUUID().toString()), BookingEventType.CANCEL_REQUESTED)))
+                .isEmpty();
+
+        BookingEvent cancelled = BookingEvent.newBuilder(
+                        event(new SlotAllocation(EVENT, UUID.randomUUID().toString()), BookingEventType.CANCELLED))
+                .setCancellation(com.reservation.events.booking.CancellationReason.EVENT_CANCELLED)
+                .build();
+        BookingEvent unknownReason = BookingEvent.newBuilder(cancelled)
+                .setCancellation(com.reservation.events.booking.CancellationReason.UNKNOWN)
+                .build();
+
+        assertThat(BookingEventMapper.toNotice(cancelled).orElseThrow().cancellation())
+                .isEqualTo(CancellationReason.EVENT_CANCELLED);
+        assertThat(BookingEventMapper.toNotice(unknownReason).orElseThrow().cancellation())
+                .isNull();
+        assertThat(notice(new SlotAllocation(EVENT, UUID.randomUUID().toString()), BookingEventType.CONFIRMED)
+                        .cancellation())
+                .isNull();
     }
 
     /** Birleşimin dışında bir nesne yalnızca kod hatasıyla gelir (deserializer şemayı okur): 500'ün sınıfı. */

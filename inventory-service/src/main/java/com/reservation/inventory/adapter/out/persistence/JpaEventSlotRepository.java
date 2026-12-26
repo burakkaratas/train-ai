@@ -155,6 +155,22 @@ class JpaEventSlotRepository implements EventSlotRepository {
                         row.soldAt()));
     }
 
+    /** Satış satırı önce: aynı satışın iki geri alması burada sıraya girer; ikincisi hiçbir şey yazmaz. */
+    @Override
+    @Transactional
+    public boolean releaseSale(SlotSale sale, Instant now) {
+        if (!sales.release(sale.holdId(), now)) {
+            return false;
+        }
+        jdbc.sql("""
+                        update event_slot set status = 'AVAILABLE', sale_id = null
+                        where event_id = :event and sale_id = :hold""")
+                .param("event", sale.eventId().value())
+                .param("hold", sale.holdId().value())
+                .update();
+        return true;
+    }
+
     private static List<UUID> uuids(Collection<SlotId> slots) {
         return slots.stream().map(SlotId::value).toList();
     }

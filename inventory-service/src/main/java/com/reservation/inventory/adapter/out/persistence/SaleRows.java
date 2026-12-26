@@ -80,6 +80,27 @@ class SaleRows {
                 == 1;
     }
 
+    /**
+     * Satışı geri alındı diye işaretler (ADR-0094); satır kalır (tekrar gelen komut aynı sonucu bulur). Zaten geri
+     * alınmışsa {@code false}.
+     */
+    boolean release(HoldId id, Instant now) {
+        return jdbc.sql("update sale set released_at = :now where hold_id = :hold and released_at is null")
+                        .param("now", utc(now))
+                        .param("hold", id.value())
+                        .update()
+                == 1;
+    }
+
+    /** Satışın geri alındığı an; satış yoksa ya da geri alınmadıysa boş. */
+    Optional<Instant> releasedAt(HoldId id) {
+        return jdbc.sql("select released_at from sale where hold_id = :hold")
+                .param("hold", id.value())
+                .query((rs, _) -> Optional.ofNullable(rs.getObject("released_at", OffsetDateTime.class)))
+                .optional()
+                .flatMap(released -> released.map(OffsetDateTime::toInstant));
+    }
+
     /** Bu tutmanın bu türdeki satış satırı. */
     Optional<Row> find(Kind kind, HoldId id) {
         return jdbc.sql("""

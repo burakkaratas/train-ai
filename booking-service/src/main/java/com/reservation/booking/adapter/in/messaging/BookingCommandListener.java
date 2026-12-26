@@ -1,5 +1,6 @@
 package com.reservation.booking.adapter.in.messaging;
 
+import com.reservation.booking.application.port.in.CancellationOutcomes;
 import com.reservation.booking.application.port.in.PaymentOutcomes;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
@@ -13,9 +14,10 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code booking.commands}'ın dinleyicisi (ADR-0076): ödemenin sonucunu saga söyler. Satıldıysa {@code CONFIRMED}
- * (CONFIRM), para alınamadıysa rezervasyon yeniden ödeme bekler (REOPEN, nedeniyle), satılamadı ve para iade edildiyse
- * {@code FAILED} (FAIL).
+ * {@code booking.commands}'ın dinleyicisi (ADR-0076): ödemenin ve iptalin sonucunu saga söyler. Satıldıysa
+ * {@code CONFIRMED} (CONFIRM), para alınamadıysa rezervasyon yeniden ödeme bekler (REOPEN, nedeniyle), satılamadı ve
+ * para iade edildiyse {@code FAILED} (FAIL); satış geri alındı ve para iade edildiyse {@code CANCELLED} (CANCEL),
+ * geri alma reddedildiyse rezervasyon onaylı kalır (KEEP, nedeniyle; ADR-0094).
  *
  * <p>Tekrar gelen komut zararsız: use case yalnızca sonucu bekleyen rezervasyonu değiştirir. Veritabanı hatası fırlar;
  * platformun hata işleyicisi yeniden dener, denemeler biterse {@code booking.commands.DLT}'ye yazar.
@@ -28,9 +30,11 @@ class BookingCommandListener {
     private static final Logger LOG = LoggerFactory.getLogger(BookingCommandListener.class);
 
     private final PaymentOutcomes outcomes;
+    private final CancellationOutcomes cancellations;
 
-    BookingCommandListener(PaymentOutcomes outcomes) {
+    BookingCommandListener(PaymentOutcomes outcomes, CancellationOutcomes cancellations) {
         this.outcomes = outcomes;
+        this.cancellations = cancellations;
     }
 
     @KafkaListener(topics = TOPIC)
@@ -43,6 +47,15 @@ class BookingCommandListener {
                 outcomes.paymentFailed(booking, reason == null ? Booking.PROVIDER_UNREACHABLE : reason);
             }
             case FAIL -> withPayment(command, paymentId -> outcomes.refunded(booking, paymentId));
+            case CANCEL -> withPayment(command, paymentId -> cancellations.cancelled(booking, paymentId));
+            case KEEP -> {
+                String reason = command.getReason();
+                if (reason == null) {
+                    skipped(command, "Booking command without its reason, skipped");
+                } else {
+                    cancellations.kept(booking, reason);
+                }
+            }
             // Saga yeni bir komut ekledi: bu sürüm onu tanımıyor, şema evriminin beklenen hali.
             case UNKNOWN -> skipped(command, "Booking command not known, skipped");
         }

@@ -17,6 +17,7 @@ import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
+import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotId;
 import com.reservation.inventory.domain.SlotStatus;
@@ -89,11 +90,13 @@ class EventService implements EventCommands, EventQueries {
     @Override
     public Event create(CreateEventCommand command, Requester requester) {
         Instant now = clock.instant();
+        Resource resource = ResourceService.find(resources, command.resourceId());
+        resource.requireOpen();
         Event event = Event.draft(
                 EventId.newId(now.toEpochMilli()),
                 requester,
                 command.name(),
-                ResourceService.find(resources, command.resourceId()),
+                resource,
                 command.startsAt(),
                 command.endsAt(),
                 command.prices(),

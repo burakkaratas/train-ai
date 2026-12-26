@@ -62,6 +62,7 @@ class RangeHoldService implements RangeHoldCommands {
     public RangeHold hold(ResourceId resourceId, TimeRange range, Requester requester) {
         Instant now = clock.instant();
         Resource resource = ResourceService.find(resources, resourceId);
+        resource.requireOpen();
         RangeHold hold = RangeHold.place(HoldId.newId(now.toEpochMilli()), resource, requester, range, now, ttl);
         TimeRange occupied = hold.occupancyOn(resource);
         if (!occupancy.hold(hold, occupied, now)) {

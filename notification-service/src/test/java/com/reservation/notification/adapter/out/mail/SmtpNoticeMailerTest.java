@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
+import com.reservation.notification.domain.CancellationReason;
 import com.reservation.notification.domain.NoticeType;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -58,6 +59,46 @@ class SmtpNoticeMailerTest {
         assertThat(sent.get(1).getSubject()).isEqualTo("Rezervasyonunuzun süresi doldu");
     }
 
+    /** İptal e-postası nedeni cümle olarak taşır (ADR-0094); nedensiz bildirim genel cümleyi. */
+    @Test
+    void aCancellationNoticeNamesItsReason() {
+        mailer.send(notice(NoticeType.CANCELLED, new Allocation.Range(UUID.randomUUID()), "tr"), "x@reservation.test");
+        mailer.send(
+                new BookingNotice(
+                        UUID.randomUUID(),
+                        NoticeType.CANCELLED,
+                        UUID.randomUUID(),
+                        new Allocation.Slot(UUID.randomUUID()),
+                        new BigDecimal("250.00"),
+                        Currency.getInstance("TRY"),
+                        Instant.parse("2026-12-21T10:10:00Z"),
+                        "x@reservation.test",
+                        Locale.ENGLISH,
+                        CancellationReason.CUSTOMER),
+                "x@reservation.test");
+        mailer.send(
+                new BookingNotice(
+                        UUID.randomUUID(),
+                        NoticeType.CANCELLED,
+                        UUID.randomUUID(),
+                        new Allocation.Slot(UUID.randomUUID()),
+                        new BigDecimal("250.00"),
+                        Currency.getInstance("TRY"),
+                        Instant.parse("2026-12-21T10:10:00Z"),
+                        "x@reservation.test",
+                        Locale.ENGLISH,
+                        null),
+                "x@reservation.test");
+
+        assertThat(sent.get(0).getSubject()).isEqualTo("Rezervasyonunuz iptal edildi");
+        assertThat(sent.get(0).getText())
+                .contains("sağlayıcı etkinliği iptal etti.")
+                .contains("250,00")
+                .contains("iade edildi");
+        assertThat(sent.get(1).getText()).contains("at your request.").contains("has been refunded");
+        assertThat(sent.get(2).getText()).contains("the booking was cancelled.");
+    }
+
     @ParameterizedTest
     @EnumSource(NoticeType.class)
     void everyTypeAndKindHasATextInBothLanguages(NoticeType type) {
@@ -85,6 +126,7 @@ class SmtpNoticeMailerTest {
                 Currency.getInstance("TRY"),
                 Instant.parse("2026-12-21T10:10:00Z"),
                 "x@reservation.test",
-                Locale.forLanguageTag(locale));
+                Locale.forLanguageTag(locale),
+                type == NoticeType.CANCELLED ? CancellationReason.EVENT_CANCELLED : null);
     }
 }

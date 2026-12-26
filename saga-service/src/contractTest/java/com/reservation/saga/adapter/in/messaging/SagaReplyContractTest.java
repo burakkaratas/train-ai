@@ -31,7 +31,8 @@ import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
  * saga'nın dinleyicileri (ADR-0076), katılımcıların saga için yazdığı olay sözleşmelerine karşı
  * ({@code booking-service/.../contracts/saga}, {@code payment-service/.../contracts/saga/events},
  * {@code inventory-service/.../contracts/saga/events}): ödeme isteği saga'yı başlatır, ödemenin ve satışın sonucu onu
- * ilerletir. Broker, kayıt servisi ve Docker yok; giriş portu kaydedici.
+ * ilerletir; iptal isteği iptal saga'sını başlatır, geri almanın sonucu onu ilerletir (ADR-0094). Broker, kayıt servisi
+ * ve Docker yok; giriş portu kaydedici.
  */
 @SpringBootTest(
         classes = SagaReplyContractTest.Slice.class,
@@ -55,6 +56,7 @@ class SagaReplyContractTest {
     @BeforeEach
     void clear() {
         sagas.started.clear();
+        sagas.cancellations.clear();
         sagas.replies.clear();
     }
 
@@ -105,21 +107,64 @@ class SagaReplyContractTest {
                         new Answer(id("b5"), new Reply.Rejected(id("95"))));
     }
 
+    /** İptal isteği (ADR-0094) iptal saga'sını ödemesiyle, nedeniyle ve rezervasyon+sürüm anahtarıyla başlatır. */
+    @Test
+    void aCancellationRequestStartsTheCancellation() {
+        assertThat(trigger.trigger("cancel_requested")).isTrue();
+
+        assertThat(sagas.started).isEmpty();
+        assertThat(sagas.cancellations)
+                .singleElement()
+                .usingRecursiveComparison()
+                .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+                .isEqualTo(new Cancellation(
+                        new BookingSnapshot(
+                                id("b8"),
+                                UUID.fromString("44444444-4444-4444-8444-444444444444"),
+                                id("a1"),
+                                new BigDecimal("1200.00"),
+                                "TRY",
+                                null,
+                                "cancel:" + id("b8") + ":4",
+                                new Allocation.Range(id("f1"), id("d8"))),
+                        id("98"),
+                        "CUSTOMER"));
+    }
+
+    @Test
+    void theReleaseOutcomesAreReplies() {
+        assertThat(trigger.trigger("sale_released")).isTrue();
+        assertThat(trigger.trigger("release_rejected")).isTrue();
+
+        assertThat(sagas.replies)
+                .containsExactly(
+                        new Answer(id("b8"), new Reply.Released(id("98"))),
+                        new Answer(id("b9"), new Reply.ReleaseRejected(id("99"), "INV-BUS-0021")));
+    }
+
     private static UUID id(String suffix) {
         return UUID.fromString(PREFIX + suffix);
     }
 
     record Answer(UUID bookingId, Reply reply) {}
 
+    record Cancellation(BookingSnapshot booking, UUID paymentId, String reason) {}
+
     /** Giriş portunun kaydedicisi. */
     static final class RecordingSagas implements Sagas {
 
         final List<BookingSnapshot> started = new CopyOnWriteArrayList<>();
+        final List<Cancellation> cancellations = new CopyOnWriteArrayList<>();
         final List<Answer> replies = new CopyOnWriteArrayList<>();
 
         @Override
         public void start(BookingSnapshot booking) {
             started.add(booking);
+        }
+
+        @Override
+        public void startCancellation(BookingSnapshot booking, UUID paymentId, String reason) {
+            cancellations.add(new Cancellation(booking, paymentId, reason));
         }
 
         @Override

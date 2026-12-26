@@ -19,15 +19,21 @@ final class SaleEventMapper {
 
     private SaleEventMapper() {}
 
-    /** Satılamayan ({@code REJECTED}) ve tanınmayan ({@code UNKNOWN}) türde {@code null}: okuma modelinde satış yok. */
+    /**
+     * Satılamayan ({@code REJECTED}), geri alınamayan ({@code RELEASE_REJECTED}) ve tanınmayan ({@code UNKNOWN}) türde
+     * {@code null}: okuma modelinde değişiklik yok. Geri alınan ({@code RELEASED}, ADR-0094) satışın satırları birim 0 ve
+     * aralıksız yazılır: {@code ReplacingMergeTree} satılanı onunla değiştirir, doluluk düşer. Geri alınan birim
+     * bilinmiyorsa (tekrar gelen komutun olayı) değişiklik yok: ilk olay düşmüştü.
+     */
     static @Nullable SaleChange change(SaleEvent event) {
         return switch (event.getType()) {
-            case SOLD -> sold(event);
-            case REJECTED, UNKNOWN -> null;
+            case SOLD -> sold(event, false);
+            case RELEASED -> event.getSold() == null ? null : sold(event, true);
+            case REJECTED, RELEASE_REJECTED, UNKNOWN -> null;
         };
     }
 
-    private static SaleChange sold(SaleEvent event) {
+    private static SaleChange sold(SaleEvent event, boolean released) {
         String provider = event.getProviderId();
         if (provider == null) {
             throw EventBatch.missing("providerId");
@@ -44,7 +50,8 @@ final class SaleEventMapper {
                         UUID.fromString(slots.getEventId()),
                         null,
                         slots.getSections().stream()
-                                .map(units -> new SaleChange.SoldSection(units.getSection(), units.getUnits()))
+                                .map(units ->
+                                        new SaleChange.SoldSection(units.getSection(), released ? 0 : units.getUnits()))
                                 .toList(),
                         null,
                         null,
@@ -57,7 +64,8 @@ final class SaleEventMapper {
                         AllocationKind.QUANTITY,
                         UUID.fromString(quantity.getEventId()),
                         null,
-                        List.of(new SaleChange.SoldSection(quantity.getSection(), quantity.getQuantity())),
+                        List.of(new SaleChange.SoldSection(
+                                quantity.getSection(), released ? 0 : quantity.getQuantity())),
                         null,
                         null,
                         event.getOccurredAt(),
@@ -70,8 +78,8 @@ final class SaleEventMapper {
                         null,
                         UUID.fromString(range.getResourceId()),
                         List.of(),
-                        range.getStart(),
-                        range.getEnd(),
+                        released ? null : range.getStart(),
+                        released ? null : range.getEnd(),
                         event.getOccurredAt(),
                         messageId);
             case null -> throw EventBatch.missing("sold");

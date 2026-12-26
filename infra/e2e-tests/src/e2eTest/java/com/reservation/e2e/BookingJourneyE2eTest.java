@@ -2,11 +2,11 @@ package com.reservation.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.reservation.e2e.Allocation.Kind;
 import com.reservation.e2e.Allocation.State;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,7 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /**
- * Rezervasyonun yolculuğu, üç ayırma türünde (ADR-0093): gateway üzerinden, gerçek imajlarla açılmış sistemde. Ödeme
+ * Rezervasyonun yolculuğu, üç ayırma türünde (ADR-0093; iptal ADR-0094): gateway üzerinden, gerçek imajlarla açılmış sistemde. Ödeme
  * saga-service'in orkestrasyonuyla (ADR-0076): istek 202 ve {@code PAYING}, sonuç rezervasyon sorgulanarak beklenir.
  *
  * <ul>
@@ -23,7 +23,11 @@ import org.junit.jupiter.params.provider.EnumSource;
  *   <li>Müşteri vazgeçer: tutma bırakılır, birim boşalır, o tutmayla rezervasyon açılamaz.
  *   <li>Tutma ödemeden önce düşer: para alınır, satış reddedilir, para iade edilir (telafi); rezervasyon
  *       {@code FAILED}, birim boş.
- *   <li>Sağlayıcı etkinliği iptal eder (slot ve adet): ödeme iade edilir, iptal edilmiş etkinlikte yeni tutma 409.
+ *   <li>Sağlayıcı ödemeden önce etkinliği iptal eder ya da kaynağı kapatır: ödeme iade edilir, yeni tutma 409.
+ *   <li>Sağlayıcı onaylı rezervasyonun etkinliğini iptal eder ya da kaynağını kapatır (ADR-0094): rezervasyon
+ *       {@code CANCELLED}, nedeni sağlayıcının, para iade edilir, e-posta "iptal edildi".
+ *   <li>Müşteri onaylı rezervasyonu iptal eder (ADR-0094): 202 ve {@code CANCELLING}, aynı anahtarla tekrar aynı
+ *       yanıt, sonunda {@code CANCELLED}; birim boşalır ve yeniden tutulur, ikinci iptal 409.
  * </ul>
  *
  * Süre aşımı (ödemesiz rezervasyonun kapanması) burada yok: tutma on dakika yaşar; {@code BookingExpiryIT} aynı yolu
@@ -116,20 +120,98 @@ class BookingJourneyE2eTest {
 
     @ParameterizedTest
     @EnumSource(Kind.class)
-    void aCancelledEventRefundsThePayment(Kind kind) {
+    void aProviderCancellationBeforePaymentRefundsThePayment(Kind kind) {
         var allocation = Allocation.prepare(kind, gateway, provider);
         String holdId = allocation.hold(customer).expect(201).text("id");
         String bookingId = gateway.post("/api/v1/bookings", customer, allocation.bookingRequest(holdId))
                 .expect(201)
                 .text("id");
 
-        assumeTrue(allocation.cancel(provider), "aralık türünde etkinlik yok, kaynağı kapatan uç da yok");
+        allocation.cancel(provider);
         pay(bookingId, "card");
 
         var failed = settled(bookingId);
         assertThat(failed.text("status")).isEqualTo("FAILED");
-        assertThat(allocation.hold(customer).expect(409).text("errorCode")).isEqualTo("INV-BUS-0009");
+        assertThat(allocation.hold(customer).expect(409).text("errorCode")).isEqualTo(allocation.closedCode());
         expectEmails(bookingId, "Rezervasyonunuz alındı", "Rezervasyonunuz tamamlanamadı");
+    }
+
+    /** Sağlayıcının iptali onaylı rezervasyonu iptal saga'sına sokar (ADR-0094): geri alma, iade, {@code CANCELLED}. */
+    @ParameterizedTest
+    @EnumSource(Kind.class)
+    void aProviderCancellationCancelsAConfirmedBookingAndRefunds(Kind kind) {
+        var allocation = Allocation.prepare(kind, gateway, provider);
+        String bookingId = confirmed(allocation);
+
+        allocation.cancel(provider);
+
+        var cancelled = settledCancellation(bookingId);
+        assertThat(cancelled.text("status")).isEqualTo("CANCELLED");
+        assertThat(cancelled.text("cancellationReason")).isEqualTo(allocation.cancellationReason());
+        assertThat(cancelled.text("paymentId"))
+                .as("para alındı, sonra iade edildi")
+                .isNotBlank();
+        assertThat(allocation.hold(customer).expect(409).text("errorCode")).isEqualTo(allocation.closedCode());
+        expectEmails(bookingId, "Rezervasyonunuz alındı", "Rezervasyonunuz onaylandı", "Rezervasyonunuz iptal edildi");
+    }
+
+    /** Müşterinin iptali (ADR-0094): 202 ve {@code CANCELLING}; aynı anahtar aynı yanıt; birim boşalır, ikinci iptal 409. */
+    @ParameterizedTest
+    @EnumSource(Kind.class)
+    void aCustomerCancelsAConfirmedBookingOnceAndTheUnitIsFreeAgain(Kind kind) {
+        var allocation = Allocation.prepare(kind, gateway, provider);
+        String bookingId = confirmed(allocation);
+        String path = "/api/v1/bookings/" + bookingId + "/cancel";
+        Map<String, String> key = Map.of("Idempotency-Key", UUID.randomUUID().toString());
+
+        var accepted = gateway.post(path, customer, null, key).expect(202);
+        assertThat(accepted.text("status")).isEqualTo("CANCELLING");
+        assertThat(accepted.text("cancellationReason")).isEqualTo("CUSTOMER");
+        assertThat(accepted.header("Location"))
+                .hasValue(gateway.settings()
+                        .baseUrl()
+                        .resolve("/api/v1/bookings/" + bookingId)
+                        .toString());
+        assertThat(accepted.header("ETag")).isPresent();
+        var replayed = gateway.post(path, customer, null, key).expect(202);
+        assertThat(replayed.header("Idempotent-Replayed")).hasValue("true");
+        assertThat(replayed.text("status")).isEqualTo("CANCELLING");
+
+        var cancelled = settledCancellation(bookingId);
+        assertThat(cancelled.text("status")).isEqualTo("CANCELLED");
+        assertThat(cancelled.text("cancellationReason")).isEqualTo("CUSTOMER");
+        assertThat(allocation.state(customer)).isEqualTo(State.FREE);
+        allocation.hold(customer).expect(201);
+        var refused = gateway.post(
+                        path,
+                        customer,
+                        null,
+                        Map.of("Idempotency-Key", UUID.randomUUID().toString()))
+                .expect(409);
+        assertThat(refused.text("errorCode")).isEqualTo("BKG-BUS-0008");
+        expectEmails(bookingId, "Rezervasyonunuz alındı", "Rezervasyonunuz onaylandı", "Rezervasyonunuz iptal edildi");
+    }
+
+    /** Tut, rezervasyon aç, öde: {@code CONFIRMED} rezervasyonun kimliği. */
+    private String confirmed(Allocation allocation) {
+        String holdId = allocation.hold(customer).expect(201).text("id");
+        String bookingId = gateway.post("/api/v1/bookings", customer, allocation.bookingRequest(holdId))
+                .expect(201)
+                .text("id");
+        pay(bookingId, "card");
+        assertThat(settled(bookingId).text("status")).isEqualTo("CONFIRMED");
+        return bookingId;
+    }
+
+    /** İptalin sonucu gelene dek ({@code CONFIRMED} ya da {@code CANCELLING} değil) rezervasyonu sorgular. */
+    private Response settledCancellation(String bookingId) {
+        return await().atMost(SETTLE)
+                .pollInterval(Duration.ofMillis(250))
+                .until(
+                        () -> gateway.get("/api/v1/bookings/" + bookingId, customer)
+                                .expect(200),
+                        response -> !List.of("CONFIRMED", "CANCELLING")
+                                .contains(response.body().path("status").asString()));
     }
 
     /** Ödeme isteği: 202, {@code PAYING} ve rezervasyonun gateway'deki adresi (ADR-0074, ADR-0077). */

@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Rezervasyonların iş sayacı (ADR-0062): {@code reservation.bookings}, {@code hold.kind} (slot, quantity, range) ve
- * {@code booking.outcome} (created, confirmed, failed, expired) öznitelikleriyle; OpenTelemetry'nin {@code Meter} API'si.
+ * {@code booking.outcome} (created, confirmed, failed, expired, cancelled) öznitelikleriyle; OpenTelemetry'nin {@code Meter} API'si.
  * Müşteri, tutma ve tutar öznitelik değil: sayaç "kaç" der, "hangisi" log ve izde (ADR-0060).
  */
 @Component
@@ -26,7 +26,7 @@ class BookingMetrics {
         this.bookings = openTelemetry
                 .getMeter(BookingMetrics.class.getPackageName())
                 .counterBuilder(INSTRUMENT)
-                .setDescription("Rezervasyonlar: açılan, onaylanan, satılamayan ve süresi dolan")
+                .setDescription("Rezervasyonlar: açılan, onaylanan, satılamayan, süresi dolan ve iptal edilen")
                 .setUnit("{booking}")
                 .build();
     }
@@ -45,6 +45,10 @@ class BookingMetrics {
 
     void expired(HoldKind kind) {
         count(kind, "expired");
+    }
+
+    void cancelled(HoldKind kind) {
+        count(kind, "cancelled");
     }
 
     private void count(HoldKind kind, String outcome) {

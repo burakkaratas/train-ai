@@ -17,10 +17,11 @@ import com.reservation.saga.domain.Command;
 import com.reservation.saga.domain.Saga;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import org.apache.avro.specific.SpecificRecord;
 
-/** Saga'nın komutu Avro mesajına (ADR-0076): her komutun kendi topic'i ve türü. */
+/** Saga'nın komutu Avro mesajına (ADR-0076, ADR-0094): her komutun kendi topic'i ve türü. */
 final class SagaCommandMapper {
 
     static final String PAYMENT_TOPIC = "payment.commands";
@@ -65,6 +66,20 @@ final class SagaCommandMapper {
                                 .setPaymentId(payment.toString())
                                 .setAllocation(allocation(snapshot.allocation()))
                                 .build());
+            case Command.ReleaseSale(BookingSnapshot snapshot, UUID payment, String reason) ->
+                new Message(
+                        INVENTORY_TOPIC,
+                        InventoryCommand.newBuilder()
+                                .setEventId(id)
+                                .setType(InventoryCommandType.RELEASE_SALE)
+                                .setIssuedAt(issuedAt)
+                                .setSagaId(sagaId)
+                                .setBookingId(booking)
+                                .setCustomerId(snapshot.customerId().toString())
+                                .setPaymentId(payment.toString())
+                                .setAllocation(allocation(snapshot.allocation()))
+                                .setReason(reason)
+                                .build());
             case Command.ConfirmBooking(UUID payment) ->
                 new Message(
                         BOOKING_TOPIC,
@@ -82,6 +97,18 @@ final class SagaCommandMapper {
                         BOOKING_TOPIC,
                         booking(id, BookingCommandType.FAIL, issuedAt, sagaId, booking)
                                 .setPaymentId(payment.toString())
+                                .build());
+            case Command.CancelBooking(UUID payment) ->
+                new Message(
+                        BOOKING_TOPIC,
+                        booking(id, BookingCommandType.CANCEL, issuedAt, sagaId, booking)
+                                .setPaymentId(payment.toString())
+                                .build());
+            case Command.KeepBooking(String reason) ->
+                new Message(
+                        BOOKING_TOPIC,
+                        booking(id, BookingCommandType.KEEP, issuedAt, sagaId, booking)
+                                .setReason(reason)
                                 .build());
         };
     }
@@ -116,7 +143,8 @@ final class SagaCommandMapper {
                 .setProviderId(booking.providerId().toString())
                 .setAmount(new Money(
                         booking.amount().setScale(AMOUNT_SCALE, RoundingMode.UNNECESSARY), booking.currency()))
-                .setMethod(booking.method())
+                // Ödeme saga'sının görüntüsünde yöntem her zaman var; iptal saga'sı CHARGE göndermez.
+                .setMethod(Objects.requireNonNull(booking.method()))
                 .setRequestKey(booking.requestKey())
                 .build();
     }

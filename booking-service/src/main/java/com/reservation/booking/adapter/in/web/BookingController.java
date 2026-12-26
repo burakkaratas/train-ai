@@ -3,8 +3,10 @@ package com.reservation.booking.adapter.in.web;
 import com.reservation.booking.application.port.in.BookingCommands;
 import com.reservation.booking.application.port.in.BookingCommands.Placement;
 import com.reservation.booking.application.port.in.BookingQueries;
+import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.Contact;
+import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.idempotency.IdempotencyKey;
 import com.reservation.platform.idempotency.IdempotentRequests;
 import com.reservation.platform.idempotency.IdempotentRequests.Outcome;
@@ -36,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
- * Rezervasyon REST API'si, sürüm 1 (ADR-0046, ödeme ADR-0047). Müşteri yalnızca kendi rezervasyonlarını görür; başkasınınki "yok".
+ * Rezervasyon REST API'si, sürüm 1 (ADR-0046, ödeme ADR-0047, iptal ADR-0094). Müşteri yalnızca kendi rezervasyonlarını görür; başkasınınki "yok".
  */
 @Tag(name = "bookings", description = "Rezervasyon: inventory'deki bir tutmaya bağlı, ödeme bekleyen kayıt")
 @RestController
@@ -60,6 +62,11 @@ class BookingController {
 
     /** Ödeme isteğinin özeti: yol ve gövde birlikte; aynı anahtar başka bir rezervasyona kullanılırsa 422. */
     record PaymentAttempt(UUID bookingId, String paymentMethod) {}
+
+    /** İptal isteğinin özeti: yalnızca yol; aynı anahtar başka bir rezervasyona kullanılırsa 422. */
+    record CancellationAttempt(UUID bookingId) {}
+
+    static final String ETAG = "Rezervasyonun sürümü (ADR-0028); iptal isteğinde If-Match ile geri gönderilir";
 
     @PostMapping(version = "1")
     @PreAuthorize("hasRole('CUSTOMER')")
@@ -150,6 +157,54 @@ class BookingController {
         return accepted.body(body);
     }
 
+    @PostMapping(path = "/{id}/cancel", version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "cancelBooking",
+            summary = "Onaylı rezervasyonun iptalini ister",
+            description = "Beklemeden kabul edilir (202): rezervasyon CANCELLING olur, satışın geri alınması ve iade"
+                    + " olaylarla ilerler (ADR-0094). Sonuç rezervasyonun kendisinden okunur (GET, `Location`): satış"
+                    + " geri alınıp para iade edilirse CANCELLED; inventory geri almayı reddederse (etkinlik ya da aralık"
+                    + " başlamış) yeniden CONFIRMED. Yalnızca CONFIRMED rezervasyon iptal edilir; ödeme bekleyen"
+                    + " rezervasyon için tutma bırakılır. `If-Match` isteğe bağlı: rezervasyonun ETag'i tutmazsa 412."
+                    + " Aynı Idempotency-Key ile tekrarlanan istek yeniden iptal istemez, rezervasyonun şimdiki halini"
+                    + " döner (`Idempotent-Replayed: true`).")
+    @ApiResponse(
+            responseCode = "202",
+            description = "İptal istendi (CANCELLING); sonucu `Location`'daki rezervasyondan sorgulayın",
+            headers = {
+                @Header(name = "Location", description = "Rezervasyonun adresi"),
+                @Header(name = "ETag", description = ETAG)
+            })
+    @ApiResponse(responseCode = "400", description = "Idempotency-Key yok ya da geçersiz (`PLT-VAL-0011`)")
+    @ApiResponse(responseCode = "404", description = "Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)")
+    @ApiResponse(
+            responseCode = "409",
+            description =
+                    "Rezervasyon onaylı değil: ödeme bekliyor, ödemesi ya da iptali sürüyor, satılamadı, düştü ya da"
+                            + " zaten iptal edildi (`BKG-BUS-0008`)")
+    @ApiResponse(responseCode = "412", description = "`If-Match` rezervasyonun sürümüyle tutmuyor (`PLT-BUS-0002`)")
+    ResponseEntity<BookingResponse> cancel(
+            @PathVariable UUID id, IdempotencyKey key, ExpectedVersion expected, AuthenticatedUser user) {
+        Outcome<BookingId> outcome = idempotent.run(
+                "booking-cancel:" + user.id(),
+                key,
+                new CancellationAttempt(id),
+                BookingId.class,
+                () -> commands.cancel(new BookingId(id), user.id(), expected).id());
+        Booking booking = queries.get(outcome.value(), user.id());
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/v1/bookings/{id}")
+                .buildAndExpand(booking.id().value())
+                .toUri();
+        ResponseEntity.BodyBuilder accepted =
+                ResponseEntity.accepted().location(location).eTag(ExpectedVersion.etag(booking.version()));
+        if (outcome.replayed()) {
+            accepted.header(REPLAYED, "true");
+        }
+        return accepted.body(BookingResponse.from(booking, clock.instant()));
+    }
+
     @GetMapping(path = "/daily-totals", version = "1")
     @PreAuthorize("hasRole('SERVICE')")
     @Operation(
@@ -168,10 +223,16 @@ class BookingController {
     @GetMapping(path = "/{id}", version = "1")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(operationId = "getBooking", summary = "Kendi rezervasyonunu döner")
-    @ApiResponse(responseCode = "200", description = "Rezervasyon")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Rezervasyon",
+            headers = @Header(name = "ETag", description = ETAG))
     @ApiResponse(responseCode = "404", description = "Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)")
-    BookingResponse get(@PathVariable UUID id, AuthenticatedUser user) {
-        return BookingResponse.from(queries.get(new BookingId(id), user.id()), clock.instant());
+    ResponseEntity<BookingResponse> get(@PathVariable UUID id, AuthenticatedUser user) {
+        Booking booking = queries.get(new BookingId(id), user.id());
+        return ResponseEntity.ok()
+                .eTag(ExpectedVersion.etag(booking.version()))
+                .body(BookingResponse.from(booking, clock.instant()));
     }
 
     @GetMapping(version = "1")

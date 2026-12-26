@@ -2,6 +2,7 @@ package com.reservation.saga;
 
 import com.reservation.events.booking.BookingEvent;
 import com.reservation.events.booking.BookingEventType;
+import com.reservation.events.booking.CancellationReason;
 import com.reservation.events.booking.Money;
 import com.reservation.events.booking.PaymentRequest;
 import com.reservation.events.booking.QuantityAllocation;
@@ -90,7 +91,34 @@ class SagaTopics {
                             Instant.now().plusSeconds(600),
                             new Recipient(null, "tr"),
                             new PaymentRequest("card", requestKey),
-                            2L));
+                            2L,
+                            null,
+                            null));
+        }
+
+        /** Onaylı rezervasyonun iptal isteği (ADR-0094): ödemesi ve nedeniyle; anahtar rezervasyondan ve sürümünden. */
+        void cancelRequested(String booking, String payment, long version) {
+            send(
+                    "booking.events",
+                    booking,
+                    new BookingEvent(
+                            UUID.randomUUID().toString(),
+                            BookingEventType.CANCEL_REQUESTED,
+                            Instant.now(),
+                            booking,
+                            UUID.randomUUID().toString(),
+                            UUID.randomUUID().toString(),
+                            new QuantityAllocation(
+                                    UUID.randomUUID().toString(),
+                                    "FLOOR",
+                                    UUID.randomUUID().toString()),
+                            new Money(new BigDecimal("480.00"), "TRY"),
+                            Instant.now().plusSeconds(600),
+                            new Recipient(null, "tr"),
+                            null,
+                            version,
+                            payment,
+                            CancellationReason.CUSTOMER));
         }
 
         void payment(String booking, PaymentEventType type, String payment, @Nullable String reason) {
@@ -120,7 +148,11 @@ class SagaTopics {
                             booking,
                             payment,
                             UUID.randomUUID().toString(),
-                            type == SaleEventType.REJECTED ? "INV-BUS-0012" : null,
+                            switch (type) {
+                                case REJECTED -> "INV-BUS-0012";
+                                case RELEASE_REJECTED -> "INV-BUS-0021";
+                                default -> null;
+                            },
                             null,
                             null));
         }

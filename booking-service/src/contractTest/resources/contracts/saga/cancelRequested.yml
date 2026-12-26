@@ -1,0 +1,39 @@
+# booking'in saga için yayınladığı olay (ADR-0094): müşteri onaylı rezervasyonu iptal etti, saga iptal saga'sını başlatır:
+# satışı geri aldırır, parayı iade ettirir. Ödeme (iadenin hedefi), iptalin nedeni (inventory'nin iade kuralı için) ve
+# sürüm (saga'nın anahtarı rezervasyon+sürüm: aynı geçişin olayı iki kez gelirse tek saga). Kimlikler BookingEventsBase'de.
+description: İptal istenince CANCEL_REQUESTED olayı, ödemesi ve nedeniyle
+label: cancel_requested
+input:
+  triggeredBy: cancelRequested()
+outputMessage:
+  sentTo: booking.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b8
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e4
+    type: CANCEL_REQUESTED
+    occurredAt: "2026-12-21T10:03:00Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b8
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    allocation:
+      resourceId: 0193f0a0-0000-7000-8000-0000000000f1
+      holdId: 0193f0a0-0000-7000-8000-0000000000d8
+    price:
+      amount: 1200.00
+      currency: TRY
+    expiresAt: "2026-12-21T10:10:00Z"
+    recipient:
+      locale: tr
+    version: 4
+    paymentId: 0193f0a0-0000-7000-8000-000000000098
+    cancellation: CUSTOMER
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/booking/BookingEvent.avsc

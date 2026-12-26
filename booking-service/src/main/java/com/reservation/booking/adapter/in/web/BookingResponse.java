@@ -6,6 +6,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.CancellationReason;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping;
@@ -42,7 +43,10 @@ sealed interface BookingResponse {
 
     String PROVIDER = "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın sahibi."
             + " step-05.15'ten önce açılmış rezervasyonda doldurulana kadar yok.";
-    String PAYMENT = "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda";
+    String PAYMENT = "payment-service'teki ödeme: CONFIRMED, FAILED, CANCELLING ve CANCELLED rezervasyonlarda; iptalde"
+            + " iade edilen ödeme";
+    String CANCELLATION = "İptalin nedeni (ADR-0094): CUSTOMER (müşteri), EVENT_CANCELLED (sağlayıcı etkinliği iptal"
+            + " etti), RESOURCE_CLOSED (sağlayıcı kaynağı kapattı). Yalnızca CANCELLING ve CANCELLED rezervasyonda";
     String PAYMENT_FAILURE =
             "Son ödeme denemesi neden alınamadı (ADR-0074): sağlayıcının ret nedeni (ör. INSUFFICIENT_FUNDS) ya da"
                     + " provider-unreachable. Yalnızca PENDING_PAYMENT rezervasyonda; yeni bir yöntemle ve yeni bir anahtarla"
@@ -70,7 +74,8 @@ sealed interface BookingResponse {
                         booking.expiresAt(),
                         booking.createdAt(),
                         booking.paymentId(),
-                        booking.paymentFailure());
+                        booking.paymentFailure(),
+                        booking.cancellation());
             case HoldRef.Quantity quantity ->
                 new QuantityBookingResponse(
                         id,
@@ -83,7 +88,8 @@ sealed interface BookingResponse {
                         booking.expiresAt(),
                         booking.createdAt(),
                         booking.paymentId(),
-                        booking.paymentFailure());
+                        booking.paymentFailure(),
+                        booking.cancellation());
             case HoldRef.Range range ->
                 new RangeBookingResponse(
                         id,
@@ -95,7 +101,8 @@ sealed interface BookingResponse {
                         booking.expiresAt(),
                         booking.createdAt(),
                         booking.paymentId(),
-                        booking.paymentFailure());
+                        booking.paymentFailure(),
+                        booking.cancellation());
         };
     }
 
@@ -110,7 +117,8 @@ sealed interface BookingResponse {
             Instant expiresAt,
             Instant createdAt,
             @Schema(description = PAYMENT) @Nullable UUID paymentId,
-            @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure)
+            @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure,
+            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason)
             implements BookingResponse {
 
         @Override
@@ -132,7 +140,8 @@ sealed interface BookingResponse {
             Instant expiresAt,
             Instant createdAt,
             @Schema(description = PAYMENT) @Nullable UUID paymentId,
-            @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure)
+            @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure,
+            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason)
             implements BookingResponse {
 
         @Override
@@ -153,7 +162,8 @@ sealed interface BookingResponse {
             Instant expiresAt,
             Instant createdAt,
             @Schema(description = PAYMENT) @Nullable UUID paymentId,
-            @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure)
+            @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure,
+            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason)
             implements BookingResponse {
 
         @Override

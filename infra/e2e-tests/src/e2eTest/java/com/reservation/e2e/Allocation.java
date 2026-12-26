@@ -50,10 +50,16 @@ sealed interface Allocation permits Allocation.Slot, Allocation.Quantity, Alloca
     BigDecimal price();
 
     /**
-     * Sağlayıcı tutulanın kaynağını iptal eder: etkinliğin iptali (If-Match ile, ADR-0028). Aralık türünde etkinlik yok
-     * ve kaynağı kapatan bir uç da yok: {@code false}.
+     * Sağlayıcı tutulanın kaynağını iptal eder: etkinliğin iptali (If-Match ile, ADR-0028) ya da aralık türünde kaynağın
+     * kapatılması (ADR-0094). Onaylı rezervasyonlar iptal saga'sına girer, yeni tutma {@link #closedCode()} ile reddedilir.
      */
-    boolean cancel(String provider);
+    void cancel(String provider);
+
+    /** İptal edilen etkinlikte ya da kapatılan kaynakta yeni tutmanın hata kodu. */
+    String closedCode();
+
+    /** Sağlayıcının iptalinin rezervasyondaki nedeni ({@code cancellationReason}). */
+    String cancellationReason();
 
     /** {@code days} gün ve {@code hours} saat sonra, saat başı. */
     private static Instant inDays(int days, int hours) {
@@ -74,14 +80,13 @@ sealed interface Allocation permits Allocation.Slot, Allocation.Quantity, Alloca
         return eventId;
     }
 
-    private static boolean cancelEvent(Gateway gateway, String provider, String eventId) {
+    private static void cancelEvent(Gateway gateway, String provider, String eventId) {
         String path = "/api/v1/events/" + eventId;
         String etag = gateway.get(path, provider)
                 .expect(200)
                 .header("ETag")
                 .orElseThrow(() -> new AssertionError("etkinliğin ETag'i yok"));
         gateway.post(path + "/cancel", provider, null, Map.of("If-Match", etag)).expect(200);
-        return true;
     }
 
     /** Yerli bölüm: iki slotluk tek sıra, müşteri ilk slotu tutar. */
@@ -142,8 +147,18 @@ sealed interface Allocation permits Allocation.Slot, Allocation.Quantity, Alloca
         }
 
         @Override
-        public boolean cancel(String provider) {
-            return cancelEvent(gateway, provider, eventId);
+        public void cancel(String provider) {
+            cancelEvent(gateway, provider, eventId);
+        }
+
+        @Override
+        public String closedCode() {
+            return "INV-BUS-0009";
+        }
+
+        @Override
+        public String cancellationReason() {
+            return "EVENT_CANCELLED";
         }
     }
 
@@ -206,8 +221,18 @@ sealed interface Allocation permits Allocation.Slot, Allocation.Quantity, Alloca
         }
 
         @Override
-        public boolean cancel(String provider) {
-            return cancelEvent(gateway, provider, eventId);
+        public void cancel(String provider) {
+            cancelEvent(gateway, provider, eventId);
+        }
+
+        @Override
+        public String closedCode() {
+            return "INV-BUS-0009";
+        }
+
+        @Override
+        public String cancellationReason() {
+            return "EVENT_CANCELLED";
         }
     }
 
@@ -264,8 +289,19 @@ sealed interface Allocation permits Allocation.Slot, Allocation.Quantity, Alloca
         }
 
         @Override
-        public boolean cancel(String provider) {
-            return false;
+        public void cancel(String provider) {
+            gateway.post("/api/v1/resources/" + resourceId + "/close", provider, null)
+                    .expect(200);
+        }
+
+        @Override
+        public String closedCode() {
+            return "INV-BUS-0023";
+        }
+
+        @Override
+        public String cancellationReason() {
+            return "RESOURCE_CLOSED";
         }
     }
 }

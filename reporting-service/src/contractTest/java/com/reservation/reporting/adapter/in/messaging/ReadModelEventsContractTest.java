@@ -100,6 +100,19 @@ class ReadModelEventsContractTest {
         assertThat(ingest.deadLetters).isEmpty();
     }
 
+    /** İptal (ADR-0094): son durum CANCELLED, sürüm 5. */
+    @Test
+    void aCancelledBookingIsItsLastVersion() {
+        assertThat(trigger.trigger("reporting_booking_cancelled")).isTrue();
+
+        assertThat(ingest.bookings).singleElement().satisfies(change -> {
+            assertThat(change.version()).isEqualTo(5);
+            assertThat(change.state().status()).isEqualTo(BookingStatus.CANCELLED);
+            assertThat(change.state().allocation()).isEqualTo(AllocationKind.SLOT);
+        });
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
     @Test
     void aCapturedPaymentCarriesTheProviderTheAmountAndTheVersion() {
         assertThat(trigger.trigger("reporting_payment_captured")).isTrue();
@@ -151,6 +164,21 @@ class ReadModelEventsContractTest {
             assertThat(sale.rangeStart()).isEqualTo(Instant.parse("2026-12-24T18:00:00Z"));
             assertThat(sale.rangeEnd()).isEqualTo(Instant.parse("2026-12-24T20:00:00Z"));
             assertThat(sale.sections()).isEmpty();
+        });
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
+    /** Geri alınan aralık (ADR-0094): satırı aralıksız yazılır, doluluk düşer. */
+    @Test
+    void aReleasedRangeLosesItsTimes() {
+        assertThat(trigger.trigger("reporting_range_released")).isTrue();
+
+        assertThat(ingest.sales).singleElement().satisfies(sale -> {
+            assertThat(sale.bookingId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000b8"));
+            assertThat(sale.allocation()).isEqualTo(AllocationKind.RANGE);
+            assertThat(sale.resourceId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000f1"));
+            assertThat(sale.rangeStart()).isNull();
+            assertThat(sale.rangeEnd()).isNull();
         });
         assertThat(ingest.deadLetters).isEmpty();
     }

@@ -1,0 +1,38 @@
+# Müşterinin iptali reddedildi (aralık başlamış), rezervasyon onaylı kaldı (ADR-0094): ret nedeni olayda yok, bildirim
+# metni yeter. Kimlikler BookingEventsBase'de.
+description: Reddedilen iptalin CANCEL_REJECTED olayı
+label: booking_cancel_rejected
+input:
+  triggeredBy: bookingCancelRejected()
+outputMessage:
+  sentTo: booking.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b8
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e5
+    type: CANCEL_REJECTED
+    occurredAt: "2026-12-21T10:04:00Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b8
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    allocation:
+      resourceId: 0193f0a0-0000-7000-8000-0000000000f1
+      holdId: 0193f0a0-0000-7000-8000-0000000000d8
+    price:
+      amount: 1200.00
+      currency: TRY
+    expiresAt: "2026-12-21T10:10:00Z"
+    recipient:
+      email: john@reservation.test
+      locale: en
+    version: 5
+    paymentId: 0193f0a0-0000-7000-8000-000000000098
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/booking/BookingEvent.avsc

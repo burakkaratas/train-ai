@@ -37,6 +37,15 @@ public interface BookingRepository {
      */
     List<BookingId> findDue(Instant expiredBefore, int limit);
 
+    /**
+     * Etkinliğin onaylı ({@code CONFIRMED}) rezervasyonları (slot ve adet), kimlik sırasıyla, en çok {@code limit} tane
+     * (ADR-0094): sağlayıcı etkinliği iptal edince hepsi iptale girer. Kısmi indeksten (V12).
+     */
+    List<BookingId> findConfirmedByEvent(UUID eventId, int limit);
+
+    /** Kaynağın onaylı rezervasyonları (aralık): sağlayıcı kaynağı kapatınca hepsi iptale girer. Kısmi indeksten (V12). */
+    List<BookingId> findConfirmedByResource(UUID resourceId, int limit);
+
     /** Müşterinin rezervasyonları, kimlik sırasıyla, {@code after}'dan sonra; en çok {@code limit} tane. */
     List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit);
 

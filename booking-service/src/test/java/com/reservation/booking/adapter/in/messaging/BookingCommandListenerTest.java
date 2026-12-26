@@ -2,6 +2,7 @@ package com.reservation.booking.adapter.in.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.reservation.booking.application.port.in.CancellationOutcomes;
 import com.reservation.booking.application.port.in.PaymentOutcomes;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
@@ -14,7 +15,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-/** Saga'nın komutlarından use case'e (ADR-0076); sözleşme testinin kapsamadığı durumlar. */
+/** Saga'nın komutlarından use case'e (ADR-0076, ADR-0094); sözleşme testinin kapsamadığı durumlar. */
 class BookingCommandListenerTest {
 
     static final Instant NOW = Instant.parse("2026-12-22T10:00:00Z");
@@ -22,7 +23,7 @@ class BookingCommandListenerTest {
     static final UUID PAYMENT = UUID.randomUUID();
 
     final Recording outcomes = new Recording();
-    final BookingCommandListener listener = new BookingCommandListener(outcomes);
+    final BookingCommandListener listener = new BookingCommandListener(outcomes, outcomes);
 
     @Test
     void aReopenCarriesItsReasonOrTheUnreachableProvider() {
@@ -44,11 +45,23 @@ class BookingCommandListenerTest {
                 .containsExactly("sold " + BOOKING + " " + PAYMENT, "refunded " + BOOKING + " " + PAYMENT);
     }
 
-    /** Ödemesiz CONFIRM ya da FAIL (saga'nın hatası) ve tanınmayan tür (şema evrimi) atlanır. */
+    /** İptal saga'sının sonuçları (ADR-0094): CANCEL ödemesiyle iptal eder, KEEP nedeniyle onaylı bırakır. */
+    @Test
+    void aCancelAndAKeepEndTheCancellation() {
+        listener.on(command(BookingCommandType.CANCEL, PAYMENT, null));
+        listener.on(command(BookingCommandType.KEEP, null, "INV-BUS-0021"));
+
+        assertThat(outcomes.calls)
+                .containsExactly("cancelled " + BOOKING + " " + PAYMENT, "kept " + BOOKING + " INV-BUS-0021");
+    }
+
+    /** Ödemesiz CONFIRM, FAIL ya da CANCEL, nedensiz KEEP (saga'nın hatası) ve tanınmayan tür (şema evrimi) atlanır. */
     @Test
     void commandsThatCannotBeAppliedAreSkipped() {
         listener.on(command(BookingCommandType.CONFIRM, null, null));
         listener.on(command(BookingCommandType.FAIL, null, null));
+        listener.on(command(BookingCommandType.CANCEL, null, null));
+        listener.on(command(BookingCommandType.KEEP, null, null));
         listener.on(command(BookingCommandType.UNKNOWN, PAYMENT, null));
 
         assertThat(outcomes.calls).isEmpty();
@@ -67,7 +80,7 @@ class BookingCommandListenerTest {
     }
 
     /** Sonuç portunun kaydedicisi. */
-    static final class Recording implements PaymentOutcomes {
+    static final class Recording implements PaymentOutcomes, CancellationOutcomes {
 
         final List<String> calls = new ArrayList<>();
 
@@ -84,6 +97,16 @@ class BookingCommandListenerTest {
         @Override
         public void refunded(BookingId id, UUID paymentId) {
             calls.add("refunded " + id.value() + " " + paymentId);
+        }
+
+        @Override
+        public void cancelled(BookingId id, UUID paymentId) {
+            calls.add("cancelled " + id.value() + " " + paymentId);
+        }
+
+        @Override
+        public void kept(BookingId id, String reason) {
+            calls.add("kept " + id.value() + " " + reason);
         }
     }
 }

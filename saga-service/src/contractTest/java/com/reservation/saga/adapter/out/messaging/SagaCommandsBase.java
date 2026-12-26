@@ -16,7 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * saga'nın komutlarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076): payment, inventory ve booking için
+ * saga'nın komutlarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076, iptal ADR-0094): payment, inventory ve booking için
  * ({@code contracts/<tüketici>}). Tetik yayıncıyı ({@link OutboxSagaCommands}) gerçek eşlemesiyle çağırır, broker yerine
  * platformun outbox'ı yakalar (ADR-0075); üretilen test yakalanan komutu sözleşmenin gövdesine karşı sınar.
  *
@@ -84,6 +84,37 @@ public abstract class SagaCommandsBase {
         commands.send(saga("a5", booking), new Command.FailBooking(uuid("95")), AT);
     }
 
+    /** İptal (ADR-0094): aralık satışını geri al, müşterinin iptali nedeniyle. */
+    public void inventoryReleaseRange() {
+        BookingSnapshot booking = cancellation("b8", new Allocation.Range(uuid("f1"), uuid("d8")), "1200.00");
+        commands.send(saga("a8", booking), new Command.ReleaseSale(booking, uuid("98"), "CUSTOMER"), AT);
+    }
+
+    /** İade edildi: rezervasyonu ödemesiyle iptal et. */
+    public void bookingCancel() {
+        BookingSnapshot booking = cancellation("b8", new Allocation.Range(uuid("f1"), uuid("d8")), "1200.00");
+        commands.send(saga("a8", booking), new Command.CancelBooking(uuid("98")), AT);
+    }
+
+    /** Geri alma reddedildi: rezervasyonu onaylı bırak, inventory'nin koduyla. */
+    public void bookingKeep() {
+        BookingSnapshot booking = cancellation("b9", new Allocation.Slot(uuid("c9"), uuid("d9")), "250.00");
+        commands.send(saga("a9", booking), new Command.KeepBooking("INV-BUS-0021"), AT);
+    }
+
+    /** İptal saga'sının görüntüsü: yöntem yok, anahtar rezervasyondan ve sürümünden (ADR-0094). */
+    private static BookingSnapshot cancellation(String id, Allocation allocation, String amount) {
+        return new BookingSnapshot(
+                uuid(id),
+                CUSTOMER,
+                PROVIDER,
+                new BigDecimal(amount),
+                "TRY",
+                null,
+                "cancel:" + uuid(id) + ":4",
+                allocation);
+    }
+
     private static BookingSnapshot booking(String id, Allocation allocation, String amount) {
         return new BookingSnapshot(
                 uuid(id),
@@ -98,7 +129,7 @@ public abstract class SagaCommandsBase {
 
     /** Komutun saga'sı: eşleme yalnızca kimliğini ve rezervasyonunu okur, durumu önemsiz. */
     private static Saga saga(String id, BookingSnapshot booking) {
-        return new Saga(uuid(id), booking, SagaStatus.CHARGING, null, null, 0, AT, 0, AT, AT);
+        return new Saga(uuid(id), booking, SagaStatus.CHARGING, null, null, null, 0, AT, 0, AT, AT);
     }
 
     private static UUID uuid(String suffix) {

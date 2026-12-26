@@ -10,8 +10,8 @@
       "type": {
         "type": "enum",
         "name": "InventoryCommandType",
-        "doc": "Parası alınmış tutmayı müşteri adına sat (CONFIRM_SALE). Yeni değer eklenebilir: eski tüketici UNKNOWN okur.",
-        "symbols": ["UNKNOWN", "CONFIRM_SALE"],
+        "doc": "Parası alınmış tutmayı müşteri adına sat (CONFIRM_SALE); satışı geri al (RELEASE_SALE, ADR-0094: nedene göre iade kuralı). Yeni değer eklenebilir: eski tüketici UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CONFIRM_SALE", "RELEASE_SALE"],
         "default": "UNKNOWN"
       }
     },
@@ -47,6 +47,12 @@
           "fields": [{"name": "resourceId", "type": "string"}, {"name": "holdId", "type": "string"}]
         }
       ]
+    },
+    {
+      "name": "reason",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "RELEASE_SALE'de iptalin nedeni (CUSTOMER, EVENT_CANCELLED, RESOURCE_CLOSED): müşterinin iptali başlamış etkinlikte ya da aralıkta reddedilir, sağlayıcının iptali her zaman geri alınır. step-16.1'de varsayılanla eklendi."
     }
   ]
 }

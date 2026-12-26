@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
 /**
- * Ödeme saga'sının orkestratörü (ADR-0076).
+ * Ödeme ve iptal saga'larının orkestratörü (ADR-0076, ADR-0094).
  *
  * <p>Her adım tek işlem: saga'nın satırı koşullu yazılır (sürüm), geçiş günlüğe düşer, komut outbox'a yazılır
  * (ADR-0075). Satırı yazamayan (başka bir pod aynı yanıtı işledi) komutu da yazmaz. Yanıt tekrar gelirse saga artık
@@ -63,20 +63,44 @@ public class SagaService implements Sagas {
     public void start(BookingSnapshot booking) {
         Instant now = clock.instant();
         Transition start = Saga.start(UuidV7.generate(now.toEpochMilli()), booking, now, properties.stepTimeout());
-        boolean started = Boolean.TRUE.equals(transactions.execute(_ -> {
-            if (!sagas.insert(start.saga())) {
-                return false;
-            }
-            write(start, null, now);
-            return true;
-        }));
-        if (started) {
+        if (started(start, now)) {
             metrics.started();
         } else {
             LOG.atDebug()
                     .addKeyValue("booking.id", booking.bookingId())
                     .log("Payment request already has a saga, skipped");
         }
+    }
+
+    @Override
+    public void startCancellation(BookingSnapshot booking, UUID paymentId, String reason) {
+        Instant now = clock.instant();
+        Transition start = Saga.startCancellation(
+                UuidV7.generate(now.toEpochMilli()), booking, paymentId, reason, now, properties.stepTimeout());
+        if (started(start, now)) {
+            metrics.cancellationStarted();
+        } else {
+            // Aynı istek ikinci kez geldi ya da rezervasyonun ödeme saga'sı henüz bitmedi (booking onaylı olmadan
+            // iptale
+            // izin vermez; yine de olursa yanıt tekrar gelince yeniden denenmez: booking CANCELLING'de kalır, zaman
+            // aşımı
+            // yok). Saga'nın günlüğünde görünür.
+            LOG.atWarn()
+                    .addKeyValue("booking.id", booking.bookingId())
+                    .addKeyValue("saga.request_key", booking.requestKey())
+                    .log("Cancellation request already has a saga or the booking has an active one, skipped");
+        }
+    }
+
+    /** Yeni saga'yı ve ilk komutunu tek işlemde yazar; anahtar ya da etkin saga çakışırsa yazmaz. */
+    private boolean started(Transition start, Instant now) {
+        return Boolean.TRUE.equals(transactions.execute(_ -> {
+            if (!sagas.insert(start.saga())) {
+                return false;
+            }
+            write(start, null, now);
+            return true;
+        }));
     }
 
     @Override

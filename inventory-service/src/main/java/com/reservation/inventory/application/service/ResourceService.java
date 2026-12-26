@@ -18,15 +18,19 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Kaynak use case'leri (ADR-0031, ADR-0036). */
+/** Kaynak use case'leri (ADR-0031, ADR-0036, kapatma ADR-0094). */
 @Service
 @Transactional
 class ResourceService implements ResourceCommands, ResourceQueries {
 
     private static final Duration MAX_SCHEDULE = Duration.ofDays(MAX_SCHEDULE_DAYS);
+
+    private static final Logger LOG = LoggerFactory.getLogger(ResourceService.class);
 
     private final ResourceRepository resources;
     private final ResourceOccupancy occupancy;
@@ -54,6 +58,30 @@ class ResourceService implements ResourceCommands, ResourceQueries {
         AuditTrail.changed(null, ResourceAudit.of(resource));
         catalog.resourceDefined(resource, clock.instant());
         return resource;
+    }
+
+    /**
+     * Kapatma (ADR-0094): kaynak, açık aralık tutmaları ve katalog olayı tek işlemde. Satılmış aralıklar kalır: onları
+     * booking katalog olayını duyunca iptal saga'sına sokar, saga geri aldırır.
+     */
+    @Override
+    public Resource close(ResourceId id, Requester requester) {
+        Instant now = clock.instant();
+        Resource resource = find(resources, id);
+        Resource closed = resource.close(requester, now);
+        if (!resources.close(closed)) {
+            throw new BusinessException(Reason.CONFLICT, "INV-BUS-0023", id.value(), now);
+        }
+        int released = occupancy.releaseHoldsOf(id);
+        AuditTrail.target(id.value());
+        AuditTrail.changed(ResourceAudit.of(resource), ResourceAudit.of(closed));
+        catalog.resourceClosed(closed, now);
+        LOG.atInfo()
+                .addKeyValue("event.action", "resource.close")
+                .addKeyValue("resource.id", id.value())
+                .addKeyValue("hold.released", released)
+                .log("Resource closed, open range holds released");
+        return closed;
     }
 
     @Override

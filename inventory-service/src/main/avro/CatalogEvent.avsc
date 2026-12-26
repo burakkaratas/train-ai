@@ -10,8 +10,8 @@
       "type": {
         "type": "enum",
         "name": "CatalogEventType",
-        "doc": "Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
-        "symbols": ["UNKNOWN", "RESOURCE_DEFINED", "EVENT_PUBLISHED", "EVENT_RESCHEDULED", "EVENT_CANCELLED"],
+        "doc": "Kaynak tanımlandı, etkinlik yayınlandı, ertelendi, iptal edildi; kaynak kapatıldı (RESOURCE_CLOSED, ADR-0094: yeni tutma ve etkinlik yok, onaylı aralık rezervasyonları iptale girer). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "RESOURCE_DEFINED", "EVENT_PUBLISHED", "EVENT_RESCHEDULED", "EVENT_CANCELLED", "RESOURCE_CLOSED"],
         "default": "UNKNOWN"
       }
     },

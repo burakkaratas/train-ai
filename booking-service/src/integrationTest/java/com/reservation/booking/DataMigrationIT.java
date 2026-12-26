@@ -95,6 +95,33 @@ class DataMigrationIT {
     }
 
     /**
+     * V11 (ADR-0094): eski rezervasyonlar nedensiz kalır; neden yalnızca iptalde ve iptalde zorunlu
+     * ({@code booking_cancellation_check}), durum denetimi yeni iki durumu tanır.
+     */
+    @Test
+    void aCancellationNeedsItsReasonAndOnlyACancellationHasOne() {
+        UUID booking = insertOldBooking(UUID.randomUUID());
+
+        flyway("latest").migrate();
+
+        assertThat(jdbc.queryForObject("select cancellation_reason from booking where id = ?", String.class, booking))
+                .isNull();
+        assertThatThrownBy(() -> jdbc.update("update booking set status = 'CANCELLING' where id = ?", booking))
+                .hasMessageContaining("booking_cancellation_check");
+        assertThatThrownBy(
+                        () -> jdbc.update("update booking set cancellation_reason = 'CUSTOMER' where id = ?", booking))
+                .hasMessageContaining("booking_cancellation_check");
+        // İptal eden rezervasyonun ödemesi var: ödeme kısıtı (V7) iptal durumlarında da ödemeyi ister.
+        assertThat(jdbc.update(
+                        "update booking set status = 'CANCELLING', cancellation_reason = 'CUSTOMER',"
+                                + " payment_id = gen_random_uuid() where id = ?",
+                        booking))
+                .isEqualTo(1);
+        assertThat(jdbc.update("update booking set status = 'CANCELLED' where id = ?", booking))
+                .isEqualTo(1);
+    }
+
+    /**
      * V10: önceki sürümün rezervasyon başına tetikleri ve işi (booking-expiry) silinir; taramanın tekrarlayan tetiği ve
      * işi (recurring/booking-expiry-scan) kalır. Tablolar platformun V3'ünün tanımıyla (yalnızca üçü, FK'lar dahil).
      */

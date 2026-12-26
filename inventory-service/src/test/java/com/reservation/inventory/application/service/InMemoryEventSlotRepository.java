@@ -151,6 +151,18 @@ class InMemoryEventSlotRepository implements EventSlotRepository {
         return Optional.ofNullable(sales.get(id));
     }
 
+    @Override
+    public synchronized boolean releaseSale(SlotSale sale, Instant now) {
+        if (sales.remove(sale.holdId()) == null) {
+            return false;
+        }
+        rows(sale.eventId()).stream()
+                .filter(row -> sale.slots().contains(row.slot.id()))
+                .forEach(row -> row.slot = new EventSlot(
+                        row.slot.id(), row.slot.section(), row.slot.row(), row.slot.number(), SlotStatus.AVAILABLE));
+        return true;
+    }
+
     /** Test yardımcısı: slotu satışsız, elle satılmış yapar (başkasının satışı). */
     void sell(EventId event, SlotId id) {
         rows(event).stream()

@@ -4,6 +4,7 @@ import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.CancellationReason;
 import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
@@ -33,7 +34,7 @@ import org.springframework.stereotype.Repository;
  * <p><b>Neden JPA değil?</b> Yazma tek bir {@code insert ... on conflict (hold_id) do nothing}: aynı tutmanın iki
  * isteğinden biri yazar, öbürü 0 satır görür. JPA'da aynı iş kısıt ihlaliyle ({@code DataIntegrityViolationException})
  * öğrenilirdi; ihlal işlemi bozar, akış hatayla yönetilirdi. Durum geçişleri (ödeme isteği, olaylarla gelen sonuç,
- * süre aşımı; ADR-0047, ADR-0074) koşullu: {@code update ... where status = :beklenen and version = :önceki}
+ * süre aşımı, iptal; ADR-0047, ADR-0074, ADR-0094) koşullu: {@code update ... where status = :beklenen and version = :önceki}
  * (ADR-0082), yarışı ve tekrar gelen olayı satır sayısıyla öğrenir; JPA'ya geçmek için neden yok.
  */
 @Repository
@@ -41,7 +42,8 @@ class JdbcBookingRepository implements BookingRepository {
 
     private static final String COLUMNS = """
             id, customer_id, provider_id, kind, hold_id, event_id, section, resource_id, price_amount, price_currency,
-            status, expires_at, created_at, payment_id, contact_email, contact_locale, payment_failure, version""";
+            status, expires_at, created_at, payment_id, contact_email, contact_locale, payment_failure,
+            cancellation_reason, version""";
 
     /** Tutmanın rezervasyonu: kimlik koruma tablosundan, rezervasyon kimlikle (tek partition). */
     static final String FIND_BY_HOLD = "select " + COLUMNS
@@ -52,6 +54,20 @@ class JdbcBookingRepository implements BookingRepository {
             select id from booking
              where status = 'PENDING_PAYMENT' and expires_at <= :before
              order by expires_at
+             limit :limit""";
+
+    /** Etkinliğin onaylı rezervasyonları; kısmi indeksten (V12, BookingQueryPlanIT). */
+    static final String FIND_CONFIRMED_BY_EVENT = """
+            select id from booking
+             where status = 'CONFIRMED' and event_id = :event
+             order by id
+             limit :limit""";
+
+    /** Kaynağın onaylı rezervasyonları; kısmi indeksten (V12, BookingQueryPlanIT). */
+    static final String FIND_CONFIRMED_BY_RESOURCE = """
+            select id from booking
+             where status = 'CONFIRMED' and resource_id = :resource
+             order by id
              limit :limit""";
 
     /** Müşterinin ilk sayfası. */
@@ -95,7 +111,8 @@ class JdbcBookingRepository implements BookingRepository {
                         select booking_id, :customer, :provider, :kind, :hold, cast(:event as uuid),
                                cast(:section as varchar), cast(:resource as uuid), :amount, :currency, :status,
                                :expiresAt, :createdAt, cast(:payment as uuid), cast(:email as varchar),
-                               cast(:locale as varchar), cast(:failure as varchar), :version
+                               cast(:locale as varchar), cast(:failure as varchar), cast(:cancellation as varchar),
+                               :version
                           from claimed""")
                         .param("id", booking.id().value())
                         .param("customer", booking.customerId())
@@ -114,6 +131,7 @@ class JdbcBookingRepository implements BookingRepository {
                         .param("email", booking.contact().email())
                         .param("locale", booking.contact().locale())
                         .param("failure", booking.paymentFailure())
+                        .param("cancellation", reason(booking))
                         .param("version", booking.version())
                         .update()
                 == 1;
@@ -123,11 +141,13 @@ class JdbcBookingRepository implements BookingRepository {
     public boolean update(Booking next, BookingStatus expected) {
         return jdbc.sql("""
                         update booking set status = :status, payment_id = cast(:payment as uuid),
-                               payment_failure = cast(:failure as varchar), version = :version
+                               payment_failure = cast(:failure as varchar),
+                               cancellation_reason = cast(:cancellation as varchar), version = :version
                          where id = :id and status = :expected and version = :previous""")
                         .param("status", next.status().name())
                         .param("payment", next.paymentId())
                         .param("failure", next.paymentFailure())
+                        .param("cancellation", reason(next))
                         .param("id", next.id().value())
                         .param("expected", expected.name())
                         .param("version", next.version())
@@ -149,6 +169,24 @@ class JdbcBookingRepository implements BookingRepository {
     public List<BookingId> findDue(Instant expiredBefore, int limit) {
         return jdbc.sql(FIND_DUE)
                 .param("before", utc(expiredBefore))
+                .param("limit", limit)
+                .query((rs, _) -> new BookingId(rs.getObject("id", UUID.class)))
+                .list();
+    }
+
+    @Override
+    public List<BookingId> findConfirmedByEvent(UUID eventId, int limit) {
+        return jdbc.sql(FIND_CONFIRMED_BY_EVENT)
+                .param("event", eventId)
+                .param("limit", limit)
+                .query((rs, _) -> new BookingId(rs.getObject("id", UUID.class)))
+                .list();
+    }
+
+    @Override
+    public List<BookingId> findConfirmedByResource(UUID resourceId, int limit) {
+        return jdbc.sql(FIND_CONFIRMED_BY_RESOURCE)
+                .param("resource", resourceId)
                 .param("limit", limit)
                 .query((rs, _) -> new BookingId(rs.getObject("id", UUID.class)))
                 .list();
@@ -234,7 +272,17 @@ class JdbcBookingRepository implements BookingRepository {
                 rs.getObject("payment_id", UUID.class),
                 new Contact(rs.getString("contact_email"), rs.getString("contact_locale")),
                 rs.getString("payment_failure"),
+                reason(rs.getString("cancellation_reason")),
                 rs.getLong("version"));
+    }
+
+    private static @Nullable String reason(Booking booking) {
+        CancellationReason reason = booking.cancellation();
+        return reason == null ? null : reason.name();
+    }
+
+    private static @Nullable CancellationReason reason(@Nullable String column) {
+        return column == null ? null : CancellationReason.valueOf(column);
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

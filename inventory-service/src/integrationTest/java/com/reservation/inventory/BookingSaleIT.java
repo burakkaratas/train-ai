@@ -2,6 +2,7 @@ package com.reservation.inventory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.reservation.events.inventory.QuantitySold;
 import com.reservation.events.inventory.SaleEvent;
 import com.reservation.events.inventory.SaleEventType;
 import com.reservation.events.saga.InventoryCommand;
@@ -40,7 +41,7 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 /**
  * Orkestrasyonda inventory (ADR-0076), uçtan uca: gerçek Kafka ve Apicurio Registry, PostgreSQL, Redis. Saga'nın satış
  * komutu ({@code inventory.commands}, CONFIRM_SALE) ayırmayı taşır; tutma müşteri adına satılır, sonuç
- * {@code inventory.events}'e yayınlanır.
+ * {@code inventory.events}'e yayınlanır. İptalde (RELEASE_SALE, ADR-0094) satış geri alınır.
  *
  * <p>Topic'ler uygulamanın bağlamı boyunca paylaşılır: her test yalnızca kendi rezervasyonunun anahtarına bakar.
  */
@@ -135,6 +136,48 @@ class BookingSaleIT {
         assertThat(allocations()).isZero();
     }
 
+    /**
+     * İptal (ADR-0094): satış geri alınır, havuzun satılanı düşer, RELEASED geri alınanı ve sağlayıcıyı taşır. Tekrar gelen
+     * komut satışı yeniden geri almaz, RELEASED birimsiz yeniden yayınlanır ({@code sale.released_at}).
+     */
+    @Test
+    void aCancelledSaleIsReleasedOnceAndRepublished() throws Exception {
+        String hold = held(2);
+        confirmSale(hold);
+        salesOf(1);
+
+        releaseSale(hold, "CUSTOMER");
+        SaleEvent released = salesOf(2).getLast();
+        releaseSale(hold, "CUSTOMER");
+        SaleEvent again = salesOf(3).getLast();
+
+        assertThat(released.getType()).isEqualTo(SaleEventType.RELEASED);
+        assertThat(released.getPaymentId()).isEqualTo(payment);
+        assertThat(released.getProviderId()).isNotNull();
+        assertThat(released.getSold()).isInstanceOfSatisfying(QuantitySold.class, sold -> {
+            assertThat(sold.getSection()).isEqualTo("SAHA");
+            assertThat(sold.getQuantity()).isEqualTo(2);
+        });
+        assertThat(soldInPool()).isZero();
+        assertThat(again.getType()).isEqualTo(SaleEventType.RELEASED);
+        assertThat(again.getSold()).isNull();
+        assertThat(database.queryForObject(
+                        "select released_at is not null from sale where hold_id = ?",
+                        Boolean.class,
+                        UUID.fromString(hold)))
+                .isTrue();
+    }
+
+    /** Satışı olmayan tutmanın geri alınması: RELEASE_REJECTED, {@code INV-BUS-0022}; rezervasyon onaylı kalır. */
+    @Test
+    void aReleaseWithoutASaleIsRejected() throws Exception {
+        releaseSale(UUID.randomUUID().toString(), "EVENT_CANCELLED");
+
+        SaleEvent rejected = salesOf(1).getFirst();
+        assertThat(rejected.getType()).isEqualTo(SaleEventType.RELEASE_REJECTED);
+        assertThat(rejected.getRejection()).isEqualTo("INV-BUS-0022");
+    }
+
     private String held(int quantity) {
         Hold hold = client.post()
                 .uri("/api/v1/events/{id}/sections/SAHA/holds", event)
@@ -167,6 +210,21 @@ class BookingSaleIT {
                 .setCustomerId(ayseId.toString())
                 .setPaymentId(payment)
                 .setAllocation(new QuantityAllocation(event, "SAHA", hold))
+                .build();
+        kafka.send("inventory.commands", booking, command).get(10, TimeUnit.SECONDS);
+    }
+
+    private void releaseSale(String hold, String reason) throws Exception {
+        InventoryCommand command = InventoryCommand.newBuilder()
+                .setEventId(UUID.randomUUID().toString())
+                .setType(InventoryCommandType.RELEASE_SALE)
+                .setIssuedAt(Instant.now())
+                .setSagaId(UUID.randomUUID().toString())
+                .setBookingId(booking)
+                .setCustomerId(ayseId.toString())
+                .setPaymentId(payment)
+                .setAllocation(new QuantityAllocation(event, "SAHA", hold))
+                .setReason(reason)
                 .build();
         kafka.send("inventory.commands", booking, command).get(10, TimeUnit.SECONDS);
     }

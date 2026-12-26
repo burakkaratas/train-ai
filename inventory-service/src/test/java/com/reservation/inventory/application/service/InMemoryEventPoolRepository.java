@@ -114,6 +114,15 @@ class InMemoryEventPoolRepository implements EventPoolRepository {
         return Optional.ofNullable(sales.get(id));
     }
 
+    @Override
+    public synchronized boolean releaseSale(QuantitySale sale, Instant now) {
+        if (sales.remove(sale.holdId()) == null) {
+            return false;
+        }
+        sold.merge(new Key(sale.eventId(), sale.section()), -sale.quantity(), Integer::sum);
+        return true;
+    }
+
     /** Test yardımcısı: bölümden satışsız, elle {@code count} yer satar (başkalarının satışları). */
     void sellOutside(EventId event, SectionCode section, int count) {
         sold.merge(new Key(event, section), count, Integer::sum);

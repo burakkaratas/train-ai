@@ -14,8 +14,8 @@
       "type": {
         "type": "enum",
         "name": "SaleEventType",
-        "doc": "Tutma satıldı ya da satılamadı (bu arada düştü, etkinlik iptal edildi, yer kalmadı: para iade edilmeli). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
-        "symbols": ["UNKNOWN", "SOLD", "REJECTED"],
+        "doc": "Tutma satıldı ya da satılamadı (bu arada düştü, etkinlik iptal edildi, yer kalmadı: para iade edilmeli); satış geri alındı (RELEASED: iptal, para iade edilmeli) ya da geri alınamadı (RELEASE_REJECTED: etkinlik ya da aralık başlamış, müşterinin iptali reddedildi) (ADR-0094). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "SOLD", "REJECTED", "RELEASED", "RELEASE_REJECTED"],
         "default": "UNKNOWN"
       }
     },
@@ -31,13 +31,13 @@
       "name": "rejection",
       "type": ["null", "string"],
       "default": null,
-      "doc": "Satılamadıysa inventory'nin hata kodu (INV-BUS-0012: tutma yok ya da süresi doldu); yalnızca REJECTED'da dolu."
+      "doc": "Satılamadıysa inventory'nin hata kodu (INV-BUS-0012: tutma yok ya da süresi doldu); yalnızca REJECTED ve RELEASE_REJECTED'da dolu (geri alma: INV-BUS-0021 başlamış, INV-BUS-0022 satış yok)."
     },
     {
       "name": "providerId",
       "type": ["null", "string"],
       "default": null,
-      "doc": "Satılanın sağlayıcısı (Keycloak sub): etkinliğin ya da kaynağın sahibi. Yalnızca SOLD'da dolu; okuma modelinin güvenlik anahtarı (ADR-0083). Alan eklenmeden önceki olayda yok."
+      "doc": "Satılanın sağlayıcısı (Keycloak sub): etkinliğin ya da kaynağın sahibi. Yalnızca SOLD ve RELEASED'da dolu; okuma modelinin güvenlik anahtarı (ADR-0083). Alan eklenmeden önceki olayda yok."
     },
     {
       "name": "sold",
@@ -87,7 +87,7 @@
         }
       ],
       "default": null,
-      "doc": "Satılan: ayırma türüne göre (ADR-0039). Yalnızca SOLD'da dolu; doluluk raporu bundan (ADR-0083)."
+      "doc": "Satılan: ayırma türüne göre (ADR-0039). SOLD'da satılan, RELEASED'da geri alınan; doluluk raporu bundan (ADR-0083)."
     }
   ]
 }

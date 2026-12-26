@@ -6,6 +6,7 @@ import com.reservation.events.booking.BookingEvent;
 import com.reservation.notification.application.port.in.Notifications;
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
+import com.reservation.notification.domain.CancellationReason;
 import com.reservation.notification.domain.NoticeType;
 import com.reservation.platform.contract.ConsumerMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
@@ -81,6 +82,26 @@ class BookingEventsContractTest {
             assertThat(notice.amount()).isEqualByComparingTo("1200.00");
             assertThat(notice.email()).isEqualTo("ayse@reservation.test");
             assertThat(notice.locale()).isEqualTo(Locale.forLanguageTag("tr"));
+        });
+    }
+
+    /** İptal (ADR-0094): bildirim nedeni taşır; ret nedensiz, rezervasyon onaylı kaldı. */
+    @Test
+    void aCancellationCarriesItsReasonAndARejectionNone() {
+        assertThat(trigger.trigger("booking_cancelled")).isTrue();
+        assertThat(trigger.trigger("booking_cancel_rejected")).isTrue();
+
+        assertThat(notifications.notices).hasSize(2);
+        assertThat(notifications.notices.getFirst()).satisfies(notice -> {
+            assertThat(notice.type()).isEqualTo(NoticeType.CANCELLED);
+            assertThat(notice.bookingId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000b9"));
+            assertThat(notice.cancellation()).isEqualTo(CancellationReason.EVENT_CANCELLED);
+            assertThat(notice.email()).isEqualTo("ayse@reservation.test");
+        });
+        assertThat(notifications.notices.getLast()).satisfies(notice -> {
+            assertThat(notice.type()).isEqualTo(NoticeType.CANCEL_REJECTED);
+            assertThat(notice.cancellation()).isNull();
+            assertThat(notice.locale()).isEqualTo(Locale.ENGLISH);
         });
     }
 

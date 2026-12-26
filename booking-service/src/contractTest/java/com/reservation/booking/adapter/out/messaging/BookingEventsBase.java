@@ -2,6 +2,7 @@ package com.reservation.booking.adapter.out.messaging;
 
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
+import com.reservation.booking.domain.CancellationReason;
 import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
@@ -17,7 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * booking'in olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0072, ADR-0076, ADR-0082): notification, saga ve
+ * booking'in olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0072, ADR-0076, ADR-0082, ADR-0094): notification, saga ve
  * reporting için
  * ({@code contracts/<tüketici>}). Tetik yayıncıyı ({@link OutboxBookingEvents}) gerçek eşlemesiyle
  * çağırır, broker yerine platformun outbox'ı yakalar ({@link SentMessages}); üretilen test yakalanan olayı sözleşmenin
@@ -87,6 +88,43 @@ public abstract class BookingEventsBase {
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d8"));
         Booking open = open("0193f0a0-0000-7000-8000-0000000000b8", hold, "1200", Contact.NONE);
         events.publish(open.paying().confirmed(UUID.randomUUID()), NOW.plusSeconds(120));
+    }
+
+    /** İptal isteği (ADR-0094): onaylı aralık rezervasyonunu müşteri iptal etti; sürüm 4, ödemesi ve nedeniyle. */
+    public void cancelRequested() {
+        Booking confirmed = confirmedRange("0193f0a0-0000-7000-8000-0000000000b8", "98", Contact.NONE);
+        events.publish(confirmed.cancelling(CancellationReason.CUSTOMER), NOW.plusSeconds(180));
+    }
+
+    /** İptal edildi (ADR-0094): sağlayıcı etkinliği iptal etti, para iade edildi; sürüm 5. notification ve reporting için. */
+    public void bookingCancelled() {
+        var hold = new HoldRef.Slot(
+                UUID.fromString("0193f0a0-0000-7000-8000-0000000000c9"),
+                UUID.fromString("0193f0a0-0000-7000-8000-0000000000d9"));
+        Booking open =
+                open("0193f0a0-0000-7000-8000-0000000000b9", hold, "250", new Contact("ayse@reservation.test", "tr"));
+        Booking cancelling = open.paying()
+                .confirmed(UUID.fromString("0193f0a0-0000-7000-8000-000000000099"))
+                .cancelling(CancellationReason.EVENT_CANCELLED);
+        events.publish(cancelling.cancelled(), NOW.plusSeconds(300));
+    }
+
+    /** İptal reddedildi (ADR-0094): aralık başlamış, rezervasyon onaylı kaldı; sürüm 5, ret nedeni olayda yok. */
+    public void bookingCancelRejected() {
+        Booking confirmed = confirmedRange(
+                "0193f0a0-0000-7000-8000-0000000000b8", "98", new Contact("john@reservation.test", "en"));
+        events.cancellationRejected(
+                confirmed.cancelling(CancellationReason.CUSTOMER).kept(), "INV-BUS-0021", NOW.plusSeconds(240));
+    }
+
+    /** f1 kaynağındaki aralık rezervasyonu ödendi ve satıldı (sürüm 3), ödemesi {@code 9x}. */
+    private static Booking confirmedRange(String id, String payment, Contact contact) {
+        var hold = new HoldRef.Range(
+                UUID.fromString("0193f0a0-0000-7000-8000-0000000000f1"),
+                UUID.fromString("0193f0a0-0000-7000-8000-0000000000d8"));
+        return open(id, hold, "1200", contact)
+                .paying()
+                .confirmed(UUID.fromString("0193f0a0-0000-7000-8000-0000000000" + payment));
     }
 
     private static Booking open(String id, HoldRef hold, String amount, Contact contact) {

@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** inventory'nin satış olayından değişikliğe (ADR-0083): satılan türüne göre, satılamayan atlanır. */
+/** inventory'nin satış olayından değişikliğe (ADR-0083): satılan türüne göre, satılamayan atlanır; geri alınan sıfırlanır (ADR-0094). */
 class SaleEventMapperTest {
 
     static final Instant AT = Instant.parse("2026-12-20T10:00:00Z");
@@ -76,6 +76,48 @@ class SaleEventMapperTest {
         assertThat(change)
                 .isEqualTo(new SaleChange(
                         PROVIDER, BOOKING, AllocationKind.RANGE, null, RESOURCE, List.of(), START, END, AT, MESSAGE));
+    }
+
+    /** Geri alınan satış (ADR-0094): aynı satırlar birim 0 ve aralıksız; {@code ReplacingMergeTree} satılanı ezer. */
+    @Test
+    void aReleasedSaleIsWrittenWithZeroUnitsAndNoTimes() {
+        assertThat(SaleEventMapper.change(sold(new QuantitySold(EVENT.toString(), "FLOOR", 4))
+                        .setType(SaleEventType.RELEASED)
+                        .build()))
+                .isEqualTo(new SaleChange(
+                        PROVIDER,
+                        BOOKING,
+                        AllocationKind.QUANTITY,
+                        EVENT,
+                        null,
+                        List.of(new SaleChange.SoldSection("FLOOR", 0)),
+                        null,
+                        null,
+                        AT,
+                        MESSAGE));
+        assertThat(SaleEventMapper.change(sold(new SlotsSold(EVENT.toString(), List.of(new SectionUnits("A", 2))))
+                        .setType(SaleEventType.RELEASED)
+                        .build()))
+                .extracting(SaleChange::sections)
+                .isEqualTo(List.of(new SaleChange.SoldSection("A", 0)));
+        assertThat(SaleEventMapper.change(sold(new RangeSold(RESOURCE.toString(), START, END))
+                        .setType(SaleEventType.RELEASED)
+                        .build()))
+                .isEqualTo(new SaleChange(
+                        PROVIDER, BOOKING, AllocationKind.RANGE, null, RESOURCE, List.of(), null, null, AT, MESSAGE));
+    }
+
+    /** Tekrar gelen geri almanın olayı birimsiz: ilk olay düşmüştü, değişiklik yok. Reddedilen geri alma da yok. */
+    @Test
+    void aReleaseWithoutUnitsAndARejectedReleaseChangeNothing() {
+        assertThat(SaleEventMapper.change(event(SaleEventType.RELEASED)
+                        .setProviderId(PROVIDER.toString())
+                        .build()))
+                .isNull();
+        assertThat(SaleEventMapper.change(event(SaleEventType.RELEASE_REJECTED)
+                        .setRejection("INV-BUS-0021")
+                        .build()))
+                .isNull();
     }
 
     /** Satılamayan satış okuma modelinde satış değil; tanınmayan tür şema evrimi. İkisi de atlanır. */

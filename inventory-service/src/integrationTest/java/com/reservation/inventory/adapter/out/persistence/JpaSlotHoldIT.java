@@ -285,6 +285,7 @@ class JpaSlotHoldIT {
                 "Kaynak",
                 List.of(new Section(A, List.of(new SlotRow("1", 3)))),
                 Duration.ZERO,
+                null,
                 null);
         resources.add(resource);
         Event event = new Event(

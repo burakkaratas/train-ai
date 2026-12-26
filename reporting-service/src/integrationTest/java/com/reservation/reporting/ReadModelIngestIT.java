@@ -277,6 +277,38 @@ class ReadModelIngestIT {
                 n -> n >= start.plusSeconds(20).toEpochMilli());
     }
 
+    /** Geri alınan satış (ADR-0094): aynı anahtara birim 0 ve aralıksız satır; FINAL okumada satılan satır kalkar. */
+    @Test
+    void aReleasedSaleReplacesItsRowsWithZeroUnitsAndNoTimes() throws Exception {
+        UUID event = UUID.randomUUID();
+        UUID resource = UUID.randomUUID();
+        UUID quantity = UUID.randomUUID();
+        UUID rental = UUID.randomUUID();
+        sell(quantity, sold(quantity, new QuantitySold(event.toString(), "FLOOR", 4), 11));
+        sell(rental, sold(rental, new RangeSold(resource.toString(), start, start.plusSeconds(7200)), 12));
+        waitFor(() -> count("SELECT count() FROM fact_sale FINAL" + mine()), n -> n == 2);
+
+        sell(
+                quantity,
+                saleEvent(quantity, SaleEventType.RELEASED, 30)
+                        .setProviderId(provider.toString())
+                        .setSold(new QuantitySold(event.toString(), "FLOOR", 4))
+                        .build());
+        sell(
+                rental,
+                saleEvent(rental, SaleEventType.RELEASED, 31)
+                        .setProviderId(provider.toString())
+                        .setSold(new RangeSold(resource.toString(), start, start.plusSeconds(7200)))
+                        .build());
+
+        waitFor(
+                () -> rows(
+                        "SELECT toString(booking_id), toString(units), toString(range_start IS NULL) FROM fact_sale FINAL"
+                                + mine() + " ORDER BY allocation"),
+                r -> r.equals(List.of(quantity + " 0 1", rental + " 0 1")));
+        assertThat(count("SELECT count() FROM fact_sale FINAL" + mine())).isEqualTo(2);
+    }
+
     /** step-14.6'dan önceki satış sağlayıcısız: kapsamlanamaz, DLT'ye; arkasındaki satış yazılır. */
     @Test
     void aSaleWithoutAProviderGoesToTheDeadLetterTopic() throws Exception {

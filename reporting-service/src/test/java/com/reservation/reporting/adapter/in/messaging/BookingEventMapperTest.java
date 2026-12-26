@@ -81,7 +81,11 @@ class BookingEventMapperTest {
         assertThat(statusOf(BookingEventType.CONFIRMED)).isEqualTo(BookingStatus.CONFIRMED);
         assertThat(statusOf(BookingEventType.FAILED)).isEqualTo(BookingStatus.FAILED);
         assertThat(statusOf(BookingEventType.EXPIRED)).isEqualTo(BookingStatus.EXPIRED);
-        assertThat(BookingEventType.values()).hasSize(6);
+        assertThat(statusOf(BookingEventType.CANCEL_REQUESTED)).isEqualTo(BookingStatus.CANCELLING);
+        assertThat(statusOf(BookingEventType.CANCELLED)).isEqualTo(BookingStatus.CANCELLED);
+        // İptal reddedildi: rezervasyon onaylı kaldı (ADR-0094).
+        assertThat(statusOf(BookingEventType.CANCEL_REJECTED)).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(BookingEventType.values()).hasSize(9);
     }
 
     /** Tanınmayan tür (üretici yeni bir tür ekledi) atlanır. */

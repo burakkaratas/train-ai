@@ -52,4 +52,10 @@ public interface EventPoolRepository {
 
     /** Bu tutmanın adet satışı; yoksa ya da tutma başka türdense boş. */
     Optional<QuantitySale> findSale(HoldId id);
+
+    /**
+     * Satışın geri alınması (ADR-0094), kendi işleminde: satış satırı geri alındı diye işaretlenir, havuzun satılanı
+     * adet kadar düşer. Satış zaten geri alınmışsa bir şey yazmaz ve {@code false} döner.
+     */
+    boolean releaseSale(QuantitySale sale, Instant now);
 }

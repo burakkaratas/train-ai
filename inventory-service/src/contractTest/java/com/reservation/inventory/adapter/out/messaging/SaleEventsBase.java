@@ -20,8 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * inventory'nin satış olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076): saga için
- * ({@code contracts/saga/events}). Tetik yayıncıyı ({@link OutboxSaleEvents}) gerçek eşlemesiyle çağırır, broker
+ * inventory'nin satış olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076, ADR-0094): saga ve reporting için
+ * ({@code contracts/saga/events}, {@code contracts/reporting/events}). Tetik yayıncıyı ({@link OutboxSaleEvents}) gerçek eşlemesiyle çağırır, broker
  * yerine platformun outbox'ı yakalar (ADR-0075). HTTP sözleşmelerinin tabanı ayrı ({@code adapter.in.web.BookingBase}).
  */
 @SpringJUnitConfig(ProducerMessagingContract.class)
@@ -80,6 +80,24 @@ public abstract class SaleEventsBase {
     /** Satılamadı (tutmanın süresi doldu): saga iadeyi komut eder. */
     public void saleRejected() {
         events.rejected(allocation("b5", "d5"), uuid("95"), "INV-BUS-0012", AT);
+    }
+
+    /** Geri alındı (ADR-0094): saga iadeyi komut eder; okuma modeli aralığı düşer. */
+    public void saleReleased() {
+        ResourceId court = new ResourceId(uuid("f1"));
+        events.released(
+                new BookingAllocation(uuid("b8"), CUSTOMER, new HoldId(uuid("d8")), new Target.Range(court)),
+                PROVIDER,
+                new SoldUnits.Range(
+                        court,
+                        new TimeRange(Instant.parse("2026-12-24T18:00:00Z"), Instant.parse("2026-12-24T20:00:00Z"))),
+                uuid("98"),
+                AT);
+    }
+
+    /** Geri alınamadı (etkinlik başlamış): saga rezervasyonu onaylı bırakır. */
+    public void releaseRejected() {
+        events.releaseRejected(allocation("b9", "d9"), uuid("99"), "INV-BUS-0021", AT);
     }
 
     private static BookingAllocation allocation(String booking, String hold) {

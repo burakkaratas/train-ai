@@ -37,6 +37,12 @@ class OutboxCatalogEvents implements CatalogEvents {
     }
 
     @Override
+    public void resourceClosed(Resource resource, Instant occurredAt) {
+        CatalogEvent event = resourceClosedEvent(resource, occurredAt);
+        outbox.add(TOPIC, event.getResourceId(), event);
+    }
+
+    @Override
     public void eventChanged(Event event, EventChange change, Instant occurredAt) {
         CatalogEvent changed = eventChangedEvent(event, change, occurredAt);
         outbox.add(TOPIC, event.id().value().toString(), changed);
@@ -57,6 +63,19 @@ class OutboxCatalogEvents implements CatalogEvents {
                 .setProviderId(resource.ownerId().value().toString())
                 .setResourceId(resource.id().value().toString())
                 .setResource(definition)
+                .setEvent(null)
+                .build();
+    }
+
+    /** Kapatma yalnızca kaynağı söyler: tanım ve etkinlik yok (ADR-0094). */
+    static CatalogEvent resourceClosedEvent(Resource resource, Instant occurredAt) {
+        return CatalogEvent.newBuilder()
+                .setEventId(UUID.randomUUID().toString())
+                .setType(CatalogEventType.RESOURCE_CLOSED)
+                .setOccurredAt(occurredAt)
+                .setProviderId(resource.ownerId().value().toString())
+                .setResourceId(resource.id().value().toString())
+                .setResource(null)
                 .setEvent(null)
                 .build();
     }

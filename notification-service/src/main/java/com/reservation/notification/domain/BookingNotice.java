@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param eventId olayın kimliği: aynı olay ikinci kez gelirse (yeniden deneme, yeniden yayın) bildirim tekrarlanmaz
  * @param email alıcı; yoksa bildirim gönderilmez. Kişisel veri: {@link #toString()} göstermez
+ * @param cancellation iptalin nedeni (ADR-0094): yalnızca iptal bildirimlerinde
  * @param locale bildirimin dili
  */
 public record BookingNotice(
@@ -24,7 +25,8 @@ public record BookingNotice(
         Currency currency,
         Instant expiresAt,
         @Nullable String email,
-        Locale locale) {
+        Locale locale,
+        @Nullable CancellationReason cancellation) {
 
     public BookingNotice {
         Objects.requireNonNull(eventId, "eventId");

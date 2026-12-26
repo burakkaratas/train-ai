@@ -57,4 +57,10 @@ public interface EventSlotRepository {
 
     /** Bu tutmanın slot satışı; yoksa ya da tutma başka türdense boş. Slotlar sıra ve numara sırasıyla. */
     Optional<SlotSale> findSale(HoldId id);
+
+    /**
+     * Satışın geri alınması (ADR-0094), kendi işleminde: satış satırı geri alındı diye işaretlenir, slotlar yeniden
+     * {@code AVAILABLE} olur. Satış zaten geri alınmışsa bir şey yazmaz ve {@code false} döner.
+     */
+    boolean releaseSale(SlotSale sale, Instant now);
 }

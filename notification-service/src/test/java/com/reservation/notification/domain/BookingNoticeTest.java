@@ -39,6 +39,7 @@ class BookingNoticeTest {
                         Currency.getInstance("TRY"),
                         Instant.EPOCH,
                         null,
+                        null,
                         null))
                 .withMessage("locale");
     }
@@ -53,6 +54,7 @@ class BookingNoticeTest {
                 Currency.getInstance("TRY"),
                 Instant.parse("2026-12-21T10:10:00Z"),
                 email,
-                Locale.ENGLISH);
+                Locale.ENGLISH,
+                null);
     }
 }

@@ -1,0 +1,31 @@
+# inventory'nin saga için yayınladığı olay (ADR-0094): iptal edilen rezervasyonun satışı geri alındı; saga payment'a
+# iadeyi komut eder. Sağlayıcı ve geri alınan birim okuma modeli için (ADR-0083). Kimlikler SaleEventsBase'de.
+description: Satış geri alınınca RELEASED olayı, geri alınan aralıkla
+label: sale_released
+input:
+  triggeredBy: saleReleased()
+outputMessage:
+  sentTo: inventory.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b8
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e8
+    type: RELEASED
+    occurredAt: "2026-12-21T10:01:02Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b8
+    paymentId: 0193f0a0-0000-7000-8000-000000000098
+    holdId: 0193f0a0-0000-7000-8000-0000000000d8
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    sold:
+      resourceId: 0193f0a0-0000-7000-8000-0000000000f1
+      start: "2026-12-24T18:00:00Z"
+      end: "2026-12-24T20:00:00Z"
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/inventory/SaleEvent.avsc

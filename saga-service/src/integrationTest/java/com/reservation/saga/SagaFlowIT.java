@@ -25,7 +25,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * Ödeme saga'sı uçtan uca (ADR-0076): gerçek Kafka ve Apicurio Registry, PostgreSQL. Test katılımcıların olaylarını
+ * Ödeme ve iptal saga'ları uçtan uca (ADR-0076, ADR-0094): gerçek Kafka ve Apicurio Registry, PostgreSQL. Test katılımcıların olaylarını
  * yayınlar ({@link SagaTopics}), saga'nın komutlarını topic'ten okur; saga'nın satırı ve geçiş günlüğü tablodan.
  *
  * <p>Topic'ler bağlam boyunca paylaşılır: her test yalnızca kendi rezervasyonunun anahtarına bakar.
@@ -123,6 +123,68 @@ class SagaFlowIT {
                 .containsExactly("PAYMENT_FAILED", "CHARGING");
     }
 
+    /** İptal (ADR-0094): onaylı rezervasyona RELEASE_SALE, geri alınınca REFUND, iade gelince CANCEL; saga CANCELLED. */
+    @Test
+    void aCancelledBookingIsReleasedRefundedAndCancelled() {
+        confirmed();
+
+        participants.cancelRequested(booking, payment, 3);
+        List<InventoryCommand> inventory =
+                participants.commands("inventory.commands", booking, InventoryCommand.class, 2);
+        assertThat(inventory.getLast().getType()).isEqualTo(InventoryCommandType.RELEASE_SALE);
+        assertThat(inventory.getLast().getReason()).isEqualTo("CUSTOMER");
+        assertThat(inventory.getLast().getPaymentId()).isEqualTo(payment);
+
+        participants.sale(booking, SaleEventType.RELEASED, payment);
+        List<PaymentCommand> payments = participants.commands("payment.commands", booking, PaymentCommand.class, 2);
+        assertThat(payments.getLast().getType()).isEqualTo(PaymentCommandType.REFUND);
+
+        participants.payment(booking, PaymentEventType.REFUNDED, payment, null);
+        List<BookingCommand> bookings = participants.commands("booking.commands", booking, BookingCommand.class, 2);
+        assertThat(bookings.getLast().getType()).isEqualTo(BookingCommandType.CANCEL);
+        assertThat(bookings.getLast().getPaymentId()).isEqualTo(payment);
+
+        assertThat(status()).isEqualTo("CANCELLED");
+        assertThat(steps())
+                .containsSequence(
+                        "- RELEASING_SALE ReleaseSale",
+                        "RELEASING_SALE REFUNDING_CANCELLATION Refund",
+                        "REFUNDING_CANCELLATION CANCELLED CancelBooking");
+        assertThat(jdbc.sql("select cancellation from saga where booking_id = cast(:id as uuid) order by created_at")
+                        .param("id", booking)
+                        .query(String.class)
+                        .list())
+                .containsExactly(null, "CUSTOMER");
+    }
+
+    /** inventory geri almayı reddetti (başlamış): iade yok, KEEP nedeniyle; saga CANCEL_REJECTED. */
+    @Test
+    void aRejectedReleaseKeepsTheBooking() {
+        confirmed();
+
+        participants.cancelRequested(booking, payment, 3);
+        participants.commands("inventory.commands", booking, InventoryCommand.class, 2);
+        participants.sale(booking, SaleEventType.RELEASE_REJECTED, payment);
+
+        List<BookingCommand> bookings = participants.commands("booking.commands", booking, BookingCommand.class, 2);
+        assertThat(bookings.getLast().getType()).isEqualTo(BookingCommandType.KEEP);
+        assertThat(bookings.getLast().getReason()).isEqualTo("INV-BUS-0021");
+        assertThat(status()).isEqualTo("CANCEL_REJECTED");
+        assertThat(participants.commands("payment.commands", booking, PaymentCommand.class, 2, Duration.ofSeconds(3)))
+                .hasSize(1);
+    }
+
+    /** Ödeme saga'sını sonuna götürür: CONFIRMED, üç komut. */
+    private void confirmed() {
+        participants.paymentRequested(booking, "key-" + booking);
+        participants.commands("payment.commands", booking, PaymentCommand.class, 1);
+        participants.payment(booking, PaymentEventType.CAPTURED, payment, null);
+        participants.commands("inventory.commands", booking, InventoryCommand.class, 1);
+        participants.sale(booking, SaleEventType.SOLD, payment);
+        participants.commands("booking.commands", booking, BookingCommand.class, 1);
+        assertThat(status()).isEqualTo("CONFIRMED");
+    }
+
     /** Tekrar gelen ve beklenmeyen yanıt saga'yı ilerletmez, komut yazmaz. */
     @Test
     void aRepeatedReplyIsHarmless() {
@@ -149,7 +211,8 @@ class SagaFlowIT {
                     .param("id", booking)
                     .query(String.class)
                     .single();
-            if (!List.of("CHARGING", "CONFIRMING_SALE", "REFUNDING").contains(status)) {
+            if (!List.of("CHARGING", "CONFIRMING_SALE", "REFUNDING", "RELEASING_SALE", "REFUNDING_CANCELLATION")
+                    .contains(status)) {
                 return status;
             }
             pause();

@@ -4,6 +4,8 @@ import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.ValidationException;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -26,6 +28,10 @@ import org.jspecify.annotations.Nullable;
  *   <li><b>Hazırlık süresi</b> 0 ile {@value #MAX_TURNOVER_HOURS} saat arası: bir etkinlik bittikten sonra kaynak bu süre
  *       boyunca dolu sayılır (sinema salonunda temizlik, toplantı odasında düzen). Kesişme bu süreyle denetlenir;
  *       etkinlik ve doğrudan kiralama için aynı.
+ *   <li><b>Kapatma (ADR-0094):</b> sahibi ya da yönetici kaynağı kapatır ({@code closedAt}); kapalı kaynakta yeni aralık
+ *       tutması ve yeni etkinlik açılmaz, açık aralık tutmaları silinir, onaylı aralık rezervasyonları iptale girer.
+ *       Yeniden açılmaz: kaynak değişmezdir, yenisi tanımlanır. Yayındaki etkinliklerine dokunulmaz; sağlayıcı onları
+ *       ayrıca iptal eder.
  *   <li><b>Sahiplik (ADR-0014):</b> kaynağı sağlayıcı tanımlar; yalnızca sahibi ve yönetici onunla etkinlik açar.
  *       Kaynağı herkes görür (oturma planı).
  * </ul>
@@ -39,7 +45,8 @@ public record Resource(
         String name,
         List<Section> sections,
         Duration turnover,
-        @Nullable RentalTerms rental) {
+        @Nullable RentalTerms rental,
+        @Nullable Instant closedAt) {
 
     /** Bir kaynaktaki en fazla slot: bir etkinliğin slotları tek bir {@code INSERT} ile oluşur. */
     public static final int MAX_SLOTS = 20_000;
@@ -83,7 +90,28 @@ public record Resource(
             List<Section> sections,
             Duration turnover,
             @Nullable RentalTerms rental) {
-        return new Resource(id, requester.asProvider(), name, sections, turnover, rental);
+        return new Resource(id, requester.asProvider(), name, sections, turnover, rental, null);
+    }
+
+    /**
+     * Kaynağı kapatır (ADR-0094): yalnızca sahibi ya da yönetici (403, {@code INV-BUS-0007}); zaten kapalıysa 409
+     * ({@code INV-BUS-0023}).
+     */
+    public Resource close(Requester requester, Instant now) {
+        requireUsableBy(requester);
+        requireOpen();
+        return new Resource(id, ownerId, name, sections, turnover, rental, now.truncatedTo(ChronoUnit.MICROS));
+    }
+
+    /** Açık mı: kapalı kaynakta yeni aralık tutması ve yeni etkinlik yok, 409 ({@code INV-BUS-0023}). */
+    public void requireOpen() {
+        if (closedAt != null) {
+            throw new BusinessException(Reason.CONFLICT, "INV-BUS-0023", id.value(), closedAt);
+        }
+    }
+
+    public boolean isClosed() {
+        return closedAt != null;
     }
 
     /** Kiralama koşulları; kaynak doğrudan kiralanmıyorsa 409 ({@code INV-BUS-0014}). */

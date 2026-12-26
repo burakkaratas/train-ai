@@ -39,6 +39,10 @@ class SagaMetrics {
         sagaCounter.add(1, Attributes.of(OUTCOME, "started"));
     }
 
+    void cancellationStarted() {
+        sagaCounter.add(1, Attributes.of(OUTCOME, "cancellation_started"));
+    }
+
     /** Saga'nın yeni adımı bitmiş bir adımsa sonucu sayılır. */
     void reached(SagaStatus status) {
         if (!status.isActive()) {

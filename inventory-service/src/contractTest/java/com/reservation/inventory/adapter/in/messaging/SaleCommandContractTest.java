@@ -30,7 +30,7 @@ import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
 /**
  * inventory'nin komut dinleyicisi (ADR-0076), saga'nın inventory için yazdığı komut sözleşmelerine karşı
  * ({@code saga-service/.../contracts/inventory}): parası alınan rezervasyonun tutması, komuttaki ayırmayla müşteri
- * adına satılır; üç ayırma türü. Broker, kayıt servisi ve Docker yok; satış portu kaydedici.
+ * adına satılır; üç ayırma türü. İptal edilenin satışı geri alınır (ADR-0094). Broker, kayıt servisi ve Docker yok; satış portu kaydedici.
  */
 @SpringBootTest(
         classes = SaleCommandContractTest.Slice.class,
@@ -52,6 +52,7 @@ class SaleCommandContractTest {
     @BeforeEach
     void clear() {
         sales.sold.clear();
+        sales.released.clear();
     }
 
     @Test
@@ -90,20 +91,42 @@ class SaleCommandContractTest {
                         id("92")));
     }
 
+    /** İptal (ADR-0094): aralık satışı geri alınır, iptalin nedeniyle (iade kuralı için). */
+    @Test
+    void aReleaseIsReleasedWithItsAllocationAndReason() {
+        assertThat(trigger.trigger("inventory_release_range")).isTrue();
+
+        assertThat(sales.sold).isEmpty();
+        assertThat(sales.released)
+                .containsExactly(new Released(
+                        new BookingAllocation(
+                                id("b8"), CUSTOMER, new HoldId(id("d8")), new Target.Range(new ResourceId(id("f1")))),
+                        id("98"),
+                        "CUSTOMER"));
+    }
+
     private static UUID id(String suffix) {
         return UUID.fromString(PREFIX + suffix);
     }
 
     record Sold(BookingAllocation allocation, UUID paymentId) {}
 
+    record Released(BookingAllocation allocation, UUID paymentId, String reason) {}
+
     /** Satış portunun kaydedicisi. */
     static final class RecordingSales implements BookingSales {
 
         final List<Sold> sold = new CopyOnWriteArrayList<>();
+        final List<Released> released = new CopyOnWriteArrayList<>();
 
         @Override
         public void sell(BookingAllocation allocation, UUID paymentId) {
             sold.add(new Sold(allocation, paymentId));
+        }
+
+        @Override
+        public void release(BookingAllocation allocation, UUID paymentId, String reason) {
+            released.add(new Released(allocation, paymentId, reason));
         }
     }
 

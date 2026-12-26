@@ -6,6 +6,7 @@ import com.reservation.events.booking.RangeAllocation;
 import com.reservation.events.booking.SlotAllocation;
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
+import com.reservation.notification.domain.CancellationReason;
 import com.reservation.notification.domain.NoticeType;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
@@ -13,8 +14,9 @@ import java.util.Currency;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
-/** Olaydan bildirime (ADR-0072), elle. Bildirimi olmayan tür (ödeme isteği) ve tanınmayan tür boş döner. */
+/** Olaydan bildirime (ADR-0072), elle. Bildirimi olmayan tür (ödeme ve iptal isteği) ve tanınmayan tür boş döner. */
 final class BookingEventMapper {
 
     private BookingEventMapper() {}
@@ -25,8 +27,10 @@ final class BookingEventMapper {
             case CONFIRMED -> NoticeType.CONFIRMED;
             case FAILED -> NoticeType.FAILED;
             case EXPIRED -> NoticeType.EXPIRED;
-            // Ödeme isteği (ADR-0074) payment'ın işi, müşteriye bildirim yok; sonucu (CONFIRMED, FAILED) bildirilir.
-            case PAYMENT_REQUESTED, UNKNOWN -> null;
+            case CANCELLED -> NoticeType.CANCELLED;
+            case CANCEL_REJECTED -> NoticeType.CANCEL_REJECTED;
+            // Ödeme ve iptal isteği (ADR-0074, ADR-0094) saga'nın işi, müşteriye bildirim yok; sonucu bildirilir.
+            case PAYMENT_REQUESTED, CANCEL_REQUESTED, UNKNOWN -> null;
         };
         if (type == null) {
             return Optional.empty();
@@ -40,7 +44,22 @@ final class BookingEventMapper {
                 Currency.getInstance(event.getPrice().getCurrency()),
                 event.getExpiresAt(),
                 event.getRecipient().getEmail(),
-                Locale.forLanguageTag(event.getRecipient().getLocale())));
+                Locale.forLanguageTag(event.getRecipient().getLocale()),
+                cancellation(event.getCancellation())));
+    }
+
+    /** Tanınmayan neden ({@code UNKNOWN}: yeni bir neden eklendi) nedensiz bildirim verir; metin genel cümleyi kullanır. */
+    private static @Nullable CancellationReason cancellation(
+            com.reservation.events.booking.@Nullable CancellationReason reason) {
+        if (reason == null) {
+            return null;
+        }
+        return switch (reason) {
+            case CUSTOMER -> CancellationReason.CUSTOMER;
+            case EVENT_CANCELLED -> CancellationReason.EVENT_CANCELLED;
+            case RESOURCE_CLOSED -> CancellationReason.RESOURCE_CLOSED;
+            case UNKNOWN -> null;
+        };
     }
 
     /** Şemanın birleşimi ({@code allocation}): üç kayıttan biri; başkası şemaya aykırı, okunurken düşer. */

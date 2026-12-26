@@ -2,6 +2,8 @@ package com.reservation.inventory.adapter.in.web;
 
 import com.reservation.inventory.domain.RentalTerms;
 import com.reservation.inventory.domain.Resource;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -20,7 +22,10 @@ record ResourceResponse(
         int capacity,
         long turnoverMinutes,
         List<SectionResponse> sections,
-        @Nullable RentalResponse rental) {
+        @Nullable RentalResponse rental,
+
+        @Schema(description = "Kapatıldığı an (ADR-0094); açık kaynakta yok") @Nullable
+        Instant closedAt) {
 
     static ResourceResponse from(Resource resource) {
         return new ResourceResponse(
@@ -40,7 +45,8 @@ record ResourceResponse(
                                         .map(row -> new RowResponse(row.label(), row.slots()))
                                         .toList()))
                         .toList(),
-                rental(resource.rental()));
+                rental(resource.rental()),
+                resource.closedAt());
     }
 
     private static @Nullable RentalResponse rental(@Nullable RentalTerms terms) {

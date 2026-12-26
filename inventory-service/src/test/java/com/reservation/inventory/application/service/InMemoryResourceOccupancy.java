@@ -140,4 +140,20 @@ class InMemoryResourceOccupancy implements ResourceOccupancy {
     public Optional<RangeSale> findSale(HoldId id) {
         return Optional.ofNullable(sales.get(id));
     }
+
+    @Override
+    public synchronized int releaseHoldsOf(ResourceId resource) {
+        int before = entries.size();
+        entries.values().removeIf(entry -> entry.resource().equals(resource) && entry.hold() != null && !entry.sold());
+        return before - entries.size();
+    }
+
+    @Override
+    public synchronized boolean releaseSale(RangeSale sale, Instant now) {
+        if (sales.remove(sale.holdId()) == null) {
+            return false;
+        }
+        entries.remove(sale.holdId());
+        return true;
+    }
 }

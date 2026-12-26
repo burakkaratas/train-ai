@@ -14,6 +14,12 @@ public interface CatalogEvents {
     void resourceDefined(Resource resource, Instant occurredAt);
 
     /**
+     * Kaynak kapatıldı (ADR-0094): booking kaynağın onaylı aralık rezervasyonlarını iptale sokar. Okuma modeli yok sayar
+     * (kapasite değişmez).
+     */
+    void resourceClosed(Resource resource, Instant occurredAt);
+
+    /**
      * Etkinliğin durumu ya da saati değişti.
      *
      * @param event değişiklikten sonraki hali (yeni sürümüyle)

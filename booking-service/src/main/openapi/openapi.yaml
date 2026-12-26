@@ -422,6 +422,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/BookingResponse"
           description: Rezervasyon
+          headers:
+            ETag:
+              description: Rezervasyonun sürümü (ADR-0028); iptal isteğinde If-Match
+                ile geri gönderilir
+              style: simple
         "401":
           content:
             application/problem+json:
@@ -443,6 +448,110 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)
       summary: Kendi rezervasyonunu döner
+      tags:
+      - bookings
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/bookings/{id}/cancel:
+    post:
+      description: |-
+        Beklemeden kabul edilir (202): rezervasyon CANCELLING olur, satışın geri alınması ve iade olaylarla ilerler (ADR-0094). Sonuç rezervasyonun kendisinden okunur (GET, `Location`): satış geri alınıp para iade edilirse CANCELLED; inventory geri almayı reddederse (etkinlik ya da aralık başlamış) yeniden CONFIRMED. Yalnızca CONFIRMED rezervasyon iptal edilir; ödeme bekleyen rezervasyon için tutma bırakılır. `If-Match` isteğe bağlı: rezervasyonun ETag'i tutmazsa 412. Aynı Idempotency-Key ile tekrarlanan istek yeniden iptal istemez, rezervasyonun şimdiki halini döner (`Idempotent-Replayed: true`).
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: cancelBooking
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Kaynağın okunduğu sürüm: GET yanıtındaki ETag, ör. `\"3\"`.\
+          \ Gönderilirse ve kaynak bu arada değiştiyse istek uygulanmaz (412). Gö\
+          nderilmezse istek güncel sürüme uygulanır."
+        in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+          example: '"3"'
+      - description: "İsteğin anahtarı: istemci her yeni istek için yeni bir değer\
+          \ üretir (UUID) ve yeniden denerken aynısını gönderir. Aynı anahtarla gelen\
+          \ istek işi yeniden yapmaz, ilk isteğin sonucunu alır. 1-255 görünür ASCII\
+          \ karakter; 24 saat hatırlanır."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          example: 5f0c9a2e-8f3b-4c4e-9a51-0b6f3d2a7c11
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingResponse"
+          description: İptal istendi (CANCELLING); sonucu `Location`'daki rezervasyondan
+            sorgulayın
+          headers:
+            ETag:
+              description: Rezervasyonun sürümü (ADR-0028); iptal isteğinde If-Match
+                ile geri gönderilir
+              style: simple
+            Location:
+              description: Rezervasyonun adresi
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Idempotency-Key yok ya da geçersiz (`PLT-VAL-0011`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Rezervasyon onaylı değil: ödeme bekliyor, ödemesi ya da iptali\
+            \ sürüyor, satılamadı, düştü ya da zaten iptal edildi (`BKG-BUS-0008`);\
+            \ ya da kaynağı aynı anda başka bir istek değiştiriyor, biraz sonra yeniden\
+            \ deneyin (`PLT-BUS-0003`); ya da aynı Idempotency-Key ile ilk istek sü\
+            rüyor, biraz sonra aynı anahtarla yeniden deneyin (`PLT-BUS-0005`)"
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: '`If-Match` rezervasyonun sürümüyle tutmuyor (`PLT-BUS-0002`)'
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Idempotency-Key başka gövdeli bir istekle kullanılmış (`PLT-BUS-0004`)
+      summary: Onaylı rezervasyonun iptalini ister
       tags:
       - bookings
       x-required-roles:
@@ -858,6 +967,17 @@ components:
       type: object
       description: Adet tutmasının rezervasyonu
       properties:
+        cancellationReason:
+          type:
+          - string
+          - "null"
+          description: "İptalin nedeni (ADR-0094): CUSTOMER (müşteri), EVENT_CANCELLED\
+            \ (sağlayıcı etkinliği iptal etti), RESOURCE_CLOSED (sağlayıcı kaynağı\
+            \ kapattı). Yalnızca CANCELLING ve CANCELLED rezervasyonda"
+          enum:
+          - CUSTOMER
+          - EVENT_CANCELLED
+          - RESOURCE_CLOSED
         createdAt:
           type: string
           format: date-time
@@ -890,7 +1010,8 @@ components:
           - string
           - "null"
           format: uuid
-          description: "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda"
+          description: "payment-service'teki ödeme: CONFIRMED, FAILED, CANCELLING\
+            \ ve CANCELLED rezervasyonlarda; iptalde iade edilen ödeme"
         price:
           $ref: "#/components/schemas/PriceResponse"
         providerId:
@@ -911,6 +1032,8 @@ components:
           - CONFIRMED
           - FAILED
           - EXPIRED
+          - CANCELLING
+          - CANCELLED
       required:
       - createdAt
       - eventId
@@ -925,6 +1048,17 @@ components:
       type: object
       description: Aralık tutmasının rezervasyonu
       properties:
+        cancellationReason:
+          type:
+          - string
+          - "null"
+          description: "İptalin nedeni (ADR-0094): CUSTOMER (müşteri), EVENT_CANCELLED\
+            \ (sağlayıcı etkinliği iptal etti), RESOURCE_CLOSED (sağlayıcı kaynağı\
+            \ kapattı). Yalnızca CANCELLING ve CANCELLED rezervasyonda"
+          enum:
+          - CUSTOMER
+          - EVENT_CANCELLED
+          - RESOURCE_CLOSED
         createdAt:
           type: string
           format: date-time
@@ -954,7 +1088,8 @@ components:
           - string
           - "null"
           format: uuid
-          description: "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda"
+          description: "payment-service'teki ödeme: CONFIRMED, FAILED, CANCELLING\
+            \ ve CANCELLED rezervasyonlarda; iptalde iade edilen ödeme"
         price:
           $ref: "#/components/schemas/PriceResponse"
         providerId:
@@ -976,6 +1111,8 @@ components:
           - CONFIRMED
           - FAILED
           - EXPIRED
+          - CANCELLING
+          - CANCELLED
       required:
       - createdAt
       - expiresAt
@@ -989,6 +1126,17 @@ components:
       type: object
       description: Slot tutmasının rezervasyonu
       properties:
+        cancellationReason:
+          type:
+          - string
+          - "null"
+          description: "İptalin nedeni (ADR-0094): CUSTOMER (müşteri), EVENT_CANCELLED\
+            \ (sağlayıcı etkinliği iptal etti), RESOURCE_CLOSED (sağlayıcı kaynağı\
+            \ kapattı). Yalnızca CANCELLING ve CANCELLED rezervasyonda"
+          enum:
+          - CUSTOMER
+          - EVENT_CANCELLED
+          - RESOURCE_CLOSED
         createdAt:
           type: string
           format: date-time
@@ -1021,7 +1169,8 @@ components:
           - string
           - "null"
           format: uuid
-          description: "payment-service'teki ödeme: CONFIRMED ve FAILED rezervasyonlarda"
+          description: "payment-service'teki ödeme: CONFIRMED, FAILED, CANCELLING\
+            \ ve CANCELLED rezervasyonlarda; iptalde iade edilen ödeme"
         price:
           $ref: "#/components/schemas/PriceResponse"
         providerId:
@@ -1040,6 +1189,8 @@ components:
           - CONFIRMED
           - FAILED
           - EXPIRED
+          - CANCELLING
+          - CANCELLED
       required:
       - createdAt
       - eventId

@@ -19,6 +19,7 @@ import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +32,7 @@ import org.springframework.data.domain.Persistable;
 
 /**
  * {@code resource} tablosunun bir satırı ve sıraları ({@code resource_row}). Kaynak değişmez ({@code @Immutable}): Hibernate
- * bu entity için hiç {@code UPDATE} yazmaz.
+ * bu entity için hiç {@code UPDATE} yazmaz; tek değişen sütun ({@code closed_at}) düz SQL ile yazılır.
  *
  * <p>Tabloda bölüm ayrı satır değil: her sıra kendi bölümünün kodunu taşır, sıralar kaynaktaki sırasıyla
  * ({@code position}). Ayakta bölüm (ADR-0040) tek satırdır, yalnızca kapasitesi
@@ -54,6 +55,9 @@ class ResourceEntity implements Persistable<UUID> {
     /** Kiralama koşulları (ADR-0037); kaynak doğrudan kiralanmıyorsa {@code null}. */
     @Embedded
     private @Nullable RentalEmbeddable rental;
+
+    /** Kapatıldığı an (ADR-0094, V13); açık kaynakta {@code null}. Yazılması {@link JpaResourceRepository#close}. */
+    private @Nullable Instant closedAt;
 
     @ElementCollection
     @CollectionTable(name = "resource_row", joinColumns = @JoinColumn(name = "resource_id"))
@@ -111,7 +115,8 @@ class ResourceEntity implements Persistable<UUID> {
                 name,
                 sections,
                 Duration.ofMinutes(turnoverMinutes),
-                rental == null ? null : rental.toDomain());
+                rental == null ? null : rental.toDomain(),
+                closedAt);
     }
 
     @Override

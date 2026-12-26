@@ -2,6 +2,7 @@ package com.reservation.booking.adapter.in.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.reservation.booking.application.port.in.CancellationOutcomes;
 import com.reservation.booking.application.port.in.PaymentOutcomes;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.events.saga.BookingCommand;
@@ -23,7 +24,7 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
 
 /**
- * booking'in saga komutu dinleyicisi (ADR-0076), saga'nın booking için yazdığı komut sözleşmelerine karşı
+ * booking'in saga komutu dinleyicisi (ADR-0076, ADR-0094), saga'nın booking için yazdığı komut sözleşmelerine karşı
  * ({@code saga-service/.../contracts/booking}). Stub runner sözleşmenin gövdesini komutun şemasıyla Avro'ya çevirir,
  * dinleyiciye verir ({@link ConsumerMessages}).
  * Broker, kayıt servisi ve Docker yok; sonuç portu kaydedici.
@@ -71,12 +72,22 @@ class BookingCommandContractTest {
         assertThat(outcomes.calls).containsExactly("sold " + id("b3") + " " + id("93"));
     }
 
+    /** İptal saga'sının sonuçları (ADR-0094). */
+    @Test
+    void aCancelCommandCancelsAndAKeepCommandKeepsTheBooking() {
+        assertThat(trigger.trigger("booking_cancel")).isTrue();
+        assertThat(trigger.trigger("booking_keep")).isTrue();
+
+        assertThat(outcomes.calls)
+                .containsExactly("cancelled " + id("b8") + " " + id("98"), "kept " + id("b9") + " INV-BUS-0021");
+    }
+
     private static UUID id(String suffix) {
         return UUID.fromString(PREFIX + suffix);
     }
 
     /** Sonuç portunun kaydedicisi: dinleyicinin çağrıları, sırayla. */
-    static final class RecordingOutcomes implements PaymentOutcomes {
+    static final class RecordingOutcomes implements PaymentOutcomes, CancellationOutcomes {
 
         final List<String> calls = new CopyOnWriteArrayList<>();
 
@@ -93,6 +104,16 @@ class BookingCommandContractTest {
         @Override
         public void refunded(BookingId id, UUID paymentId) {
             calls.add("refunded " + id.value() + " " + paymentId);
+        }
+
+        @Override
+        public void cancelled(BookingId id, UUID paymentId) {
+            calls.add("cancelled " + id.value() + " " + paymentId);
+        }
+
+        @Override
+        public void kept(BookingId id, String reason) {
+            calls.add("kept " + id.value() + " " + reason);
         }
     }
 

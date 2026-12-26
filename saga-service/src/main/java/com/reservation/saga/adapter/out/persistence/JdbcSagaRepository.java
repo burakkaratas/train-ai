@@ -18,7 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * Saga'lar {@code saga} tablosunda (V1), geçişleri {@code saga_step}'te. Ayırma üç sütunda: türü, hedefi (etkinlik ya
+ * Saga'lar {@code saga} tablosunda (V1, iptal V2), geçişleri {@code saga_step}'te. Ayırma üç sütunda: türü, hedefi (etkinlik ya
  * da kaynak), bölümü (yalnızca adetli ayırmada) ve tutmanın kimliği.
  */
 @Repository
@@ -26,9 +26,12 @@ class JdbcSagaRepository implements SagaRepository {
 
     private static final String COLUMNS = """
             id, booking_id, request_key, status, customer_id, provider_id, amount, currency, method, allocation_kind,
-            target_id, section, hold_id, payment_id, failure, attempts, deadline, version, created_at, updated_at""";
+            target_id, section, hold_id, payment_id, failure, cancellation, attempts, deadline, version, created_at,
+            updated_at""";
 
-    private static final String ACTIVE = "status in ('CHARGING', 'CONFIRMING_SALE', 'REFUNDING')";
+    /** Süren adımlar (V2'nin kısmi indeksiyle aynı liste). */
+    private static final String ACTIVE =
+            "status in ('CHARGING', 'CONFIRMING_SALE', 'REFUNDING', 'RELEASING_SALE', 'REFUNDING_CANCELLATION')";
 
     private final JdbcClient jdbc;
 
@@ -43,8 +46,8 @@ class JdbcSagaRepository implements SagaRepository {
         // Hedefsiz on conflict: hem anahtarın hem etkin saga'nın tekil indeksi satırı yazdırmaz.
         return jdbc.sql("insert into saga (" + COLUMNS + """
                         ) values (:id, :booking, :requestKey, :status, :customer, :provider, :amount, :currency, :method,
-                                  :kind, :target, :section, :hold, :payment, :failure, :attempts, :deadline, :version,
-                                  :createdAt, :updatedAt)
+                                  :kind, :target, :section, :hold, :payment, :failure, :cancellation, :attempts,
+                                  :deadline, :version, :createdAt, :updatedAt)
                         on conflict do nothing""")
                         .param("id", saga.id())
                         .param("booking", booking.bookingId())
@@ -63,6 +66,7 @@ class JdbcSagaRepository implements SagaRepository {
                         .param("hold", allocation.holdId())
                         .param("payment", saga.paymentId())
                         .param("failure", saga.failure())
+                        .param("cancellation", saga.cancellation())
                         .param("attempts", saga.attempts())
                         .param("deadline", utc(saga.deadline()))
                         .param("version", saga.version())
@@ -140,6 +144,7 @@ class JdbcSagaRepository implements SagaRepository {
                 SagaStatus.valueOf(row.getString("status")),
                 row.getObject("payment_id", UUID.class),
                 row.getString("failure"),
+                row.getString("cancellation"),
                 row.getInt("attempts"),
                 instant(row.getObject("deadline", OffsetDateTime.class)),
                 row.getInt("version"),

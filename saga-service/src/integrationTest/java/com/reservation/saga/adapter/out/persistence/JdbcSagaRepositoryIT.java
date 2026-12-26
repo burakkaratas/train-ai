@@ -22,7 +22,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * Saga'nın satırı gerçek PostgreSQL'de (ADR-0076): anahtar ve etkin rezervasyon tekil, güncelleme sürümle koşullu,
- * süresi geçenler kısmi indeksle, üç ayırma türü geri okunur. Satırlar her testte yeni kimliklerle; tablo paylaşılır.
+ * süresi geçenler kısmi indeksle, üç ayırma türü geri okunur; iptal saga'sı yöntemsiz (ADR-0094). Satırlar her testte yeni kimliklerle; tablo paylaşılır.
  */
 @SpringBootTest
 class JdbcSagaRepositoryIT {
@@ -108,6 +108,47 @@ class JdbcSagaRepositoryIT {
 
         assertThat(sagas.findActive(booking.bookingId())).isEmpty();
         assertThat(sagas.insert(started(again))).isTrue();
+    }
+
+    /**
+     * İptal saga'sı (ADR-0094, V2): yöntemsiz, nedeniyle; rezervasyonun ödeme saga'sı sürerken açılmaz (etkin tekilliği),
+     * bitince açılır ve geri okunur; aynı anahtar ikinci kez yazılmaz.
+     */
+    @Test
+    void aCancellationSagaWaitsForThePaymentSagaAndIsReadBack() {
+        BookingSnapshot booking = booking(new Allocation.Range(UUID.randomUUID(), UUID.randomUUID()));
+        Saga payment = started(booking);
+        sagas.insert(payment);
+        UUID paymentId = UUID.randomUUID();
+        BookingSnapshot request = new BookingSnapshot(
+                booking.bookingId(),
+                booking.customerId(),
+                booking.providerId(),
+                booking.amount(),
+                booking.currency(),
+                null,
+                "cancel:" + booking.bookingId() + ":4",
+                booking.allocation());
+        Saga cancellation = Saga.startCancellation(
+                        UuidV7.generate(NOW.toEpochMilli()), request, paymentId, "CUSTOMER", NOW, TIMEOUT)
+                .saga();
+
+        assertThat(sagas.insert(cancellation)).isFalse();
+        Saga captured = payment.on(new Reply.Captured(paymentId), NOW, TIMEOUT)
+                .orElseThrow()
+                .saga();
+        Saga confirmed = captured.on(new Reply.Sold(paymentId), NOW, TIMEOUT)
+                .orElseThrow()
+                .saga();
+        assertThat(sagas.update(captured, payment.version())).isTrue();
+        assertThat(sagas.update(confirmed, captured.version())).isTrue();
+
+        assertThat(sagas.insert(cancellation)).isTrue();
+        assertThat(sagas.insert(cancellation)).isFalse();
+        assertThat(sagas.findActive(booking.bookingId())).contains(cancellation);
+        assertThat(cancellation.booking().method()).isNull();
+        assertThat(cancellation.cancellation()).isEqualTo("CUSTOMER");
+        assertThat(cancellation.status()).isEqualTo(SagaStatus.RELEASING_SALE);
     }
 
     /** Güncelleme koşullu: eski sürümle yazan kaybeder. */

@@ -1,0 +1,39 @@
+# Onaylı rezervasyon sağlayıcının etkinliği iptal etmesiyle iptal edildi, parası iade edildi (ADR-0094): bildirim
+# nedeni söyler. Kimlikler BookingEventsBase'de.
+description: İptal edilen rezervasyonun CANCELLED olayı, nedeniyle
+label: booking_cancelled
+input:
+  triggeredBy: bookingCancelled()
+outputMessage:
+  sentTo: booking.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000b9
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e9
+    type: CANCELLED
+    occurredAt: "2026-12-21T10:05:00Z"
+    bookingId: 0193f0a0-0000-7000-8000-0000000000b9
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    allocation:
+      eventId: 0193f0a0-0000-7000-8000-0000000000c9
+      holdId: 0193f0a0-0000-7000-8000-0000000000d9
+    price:
+      amount: 250.00
+      currency: TRY
+    expiresAt: "2026-12-21T10:10:00Z"
+    recipient:
+      email: ayse@reservation.test
+      locale: tr
+    version: 5
+    paymentId: 0193f0a0-0000-7000-8000-000000000099
+    cancellation: EVENT_CANCELLED
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/booking/BookingEvent.avsc

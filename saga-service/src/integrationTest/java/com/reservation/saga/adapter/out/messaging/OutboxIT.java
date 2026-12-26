@@ -32,7 +32,7 @@ class OutboxIT extends AbstractOutboxIT {
                 "card",
                 "key-" + eventId,
                 new Allocation.Slot(UUID.randomUUID(), UUID.randomUUID()));
-        Saga saga = new Saga(UUID.randomUUID(), booking, SagaStatus.CONFIRMED, null, null, 0, null, 1, NOW, NOW);
+        Saga saga = new Saga(UUID.randomUUID(), booking, SagaStatus.CONFIRMED, null, null, null, 0, null, 1, NOW, NOW);
         return SagaCommandMapper.toMessage(saga, new Command.ConfirmBooking(UUID.randomUUID()), eventId, NOW)
                 .record();
     }

@@ -34,7 +34,10 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionOperations;
 
-/** Orkestratörün use case'leri (ADR-0076): her adımda satır, günlük ve komut birlikte; tekrar ve yarış zararsız. */
+/**
+ * Orkestratörün use case'leri (ADR-0076, iptal ADR-0094): her adımda satır, günlük ve komut birlikte; tekrar ve yarış
+ * zararsız.
+ */
 class SagaServiceTest {
 
     static final Instant NOW = Instant.parse("2026-12-22T10:00:00Z");
@@ -71,12 +74,25 @@ class SagaServiceTest {
                 new Allocation.Quantity(UUID.randomUUID(), "FLOOR", UUID.randomUUID()));
     }
 
+    /** İptal isteğinin görüntüsü: yöntem yok, anahtar rezervasyondan ve sürümünden. */
+    static BookingSnapshot cancellation(BookingSnapshot booking, int version) {
+        return new BookingSnapshot(
+                booking.bookingId(),
+                booking.customerId(),
+                booking.providerId(),
+                booking.amount(),
+                booking.currency(),
+                null,
+                "cancel:" + booking.bookingId() + ":" + version,
+                booking.allocation());
+    }
+
     Saga saga() {
         return repository
                 .findActive(booking.bookingId())
                 .or(() -> repository.rows.values().stream()
                         .filter(saga -> saga.booking().bookingId().equals(booking.bookingId()))
-                        .findFirst())
+                        .reduce((_, last) -> last))
                 .orElseThrow();
     }
 
@@ -120,6 +136,51 @@ class SagaServiceTest {
                         "CHARGING CONFIRMING_SALE ConfirmSale",
                         "CONFIRMING_SALE CONFIRMED ConfirmBooking");
         assertThat(counted(SagaMetrics.SAGAS, SagaMetrics.OUTCOME, "confirmed")).isEqualTo(1);
+    }
+
+    /** İptal saga'sı (ADR-0094): aynı rezervasyona, ödeme saga'sı bittikten sonra; geri al, iade et, iptal et. */
+    @Test
+    void aCancellationRequestStartsASagaAndReleasesTheSale() {
+        service.start(booking);
+        service.reply(booking.bookingId(), new Reply.Captured(PAYMENT));
+        service.reply(booking.bookingId(), new Reply.Sold(PAYMENT));
+        commands.sent.clear();
+        BookingSnapshot cancellation = cancellation(booking, 3);
+
+        service.startCancellation(cancellation, PAYMENT, "CUSTOMER");
+        service.startCancellation(cancellation, PAYMENT, "CUSTOMER");
+        service.reply(booking.bookingId(), new Reply.Released(PAYMENT));
+        service.reply(booking.bookingId(), new Reply.Refunded(PAYMENT));
+
+        assertThat(repository.rows).hasSize(2);
+        assertThat(saga().status()).isEqualTo(SagaStatus.CANCELLED);
+        assertThat(saga().cancellation()).isEqualTo("CUSTOMER");
+        assertThat(commands.sent)
+                .containsExactly(
+                        new Command.ReleaseSale(cancellation, PAYMENT, "CUSTOMER"),
+                        new Command.Refund(PAYMENT),
+                        new Command.CancelBooking(PAYMENT));
+        assertThat(repository.steps)
+                .containsSequence(
+                        "- RELEASING_SALE ReleaseSale",
+                        "RELEASING_SALE REFUNDING_CANCELLATION Refund",
+                        "REFUNDING_CANCELLATION CANCELLED CancelBooking");
+        assertThat(counted(SagaMetrics.SAGAS, SagaMetrics.OUTCOME, "cancellation_started"))
+                .isEqualTo(1);
+        assertThat(counted(SagaMetrics.SAGAS, SagaMetrics.OUTCOME, "cancelled")).isEqualTo(1);
+    }
+
+    /** inventory geri almayı reddetti: iade yok, booking'e KEEP; saga CANCEL_REJECTED. */
+    @Test
+    void aRejectedReleaseKeepsTheBooking() {
+        service.startCancellation(cancellation(booking, 3), PAYMENT, "CUSTOMER");
+        service.reply(booking.bookingId(), new Reply.ReleaseRejected(PAYMENT, "INV-BUS-0021"));
+
+        assertThat(saga().status()).isEqualTo(SagaStatus.CANCEL_REJECTED);
+        assertThat(saga().failure()).isEqualTo("INV-BUS-0021");
+        assertThat(commands.sent).last().isEqualTo(new Command.KeepBooking("INV-BUS-0021"));
+        assertThat(counted(SagaMetrics.SAGAS, SagaMetrics.OUTCOME, "cancel_rejected"))
+                .isEqualTo(1);
     }
 
     /** Tekrar gelen yanıt, etkin saga'sı olmayan rezervasyon: atlanır, komut yok. */

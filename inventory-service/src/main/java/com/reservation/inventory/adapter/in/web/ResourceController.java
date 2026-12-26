@@ -27,7 +27,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
  * Kaynak REST API'si, sürüm 1 (ADR-0031). Kaynağı sağlayıcı tanımlar; oturma planını herkes görür. Kaynak değişmez:
- * güncelleme ve silme uç noktası yok, düzen değişirse yeni kaynak tanımlanır.
+ * güncelleme ve silme uç noktası yok, düzen değişirse yeni kaynak tanımlanır; tek değişiklik kapatılması (ADR-0094).
  */
 @Tag(name = "resources", description = "Kaynaklar: oturma düzeni (bölüm, sıra, slot) ve program")
 @RestController
@@ -70,6 +70,22 @@ class ResourceController {
                 .buildAndExpand(resource.id())
                 .toUri();
         return ResponseEntity.created(location).body(ResourceResponse.from(resource));
+    }
+
+    @PostMapping(path = "/{id}/close", version = "1")
+    @PreAuthorize("hasRole('PROVIDER')")
+    @Operation(
+            operationId = "closeResource",
+            summary = "Kaynağı kapatır",
+            description = "Kapalı kaynakta yeni aralık tutması ve yeni etkinlik açılmaz; açık aralık tutmaları silinir,"
+                    + " onaylı aralık rezervasyonları iptal edilir ve iade edilir (ADR-0094). Yayındaki etkinliklerine"
+                    + " dokunulmaz: sağlayıcı onları ayrıca iptal eder. Yeniden açılmaz; yenisi tanımlanır.")
+    @ApiResponse(responseCode = "200", description = "Kapatıldı")
+    @ApiResponse(responseCode = "403", description = "Kaynak sizin değil (`INV-BUS-0007`)")
+    @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")
+    @ApiResponse(responseCode = "409", description = "Kaynak zaten kapatılmış (`INV-BUS-0023`)")
+    ResourceResponse close(@PathVariable UUID id, AuthenticatedUser user) {
+        return ResourceResponse.from(commands.close(new ResourceId(id), new Requester(user.id(), user.isAdmin())));
     }
 
     @GetMapping(path = "/{id}/schedule", version = "1")

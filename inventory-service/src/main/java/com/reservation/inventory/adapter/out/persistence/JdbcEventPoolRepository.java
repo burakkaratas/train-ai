@@ -191,6 +191,21 @@ class JdbcEventPoolRepository implements EventPoolRepository {
         return SaleOutcome.SOLD;
     }
 
+    /** Satış satırı önce (aynı satışın iki geri alması sıraya girer), sonra havuzun satılanı düşer. */
+    @Override
+    @Transactional
+    public boolean releaseSale(QuantitySale sale, Instant now) {
+        if (!sales.release(sale.holdId(), now)) {
+            return false;
+        }
+        jdbc.sql("update event_pool set sold = sold - :quantity where event_id = :event and section = :section")
+                .param("quantity", sale.quantity())
+                .param("event", sale.eventId().value())
+                .param("section", sale.section().value())
+                .update();
+        return true;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Optional<QuantitySale> findSale(HoldId id) {

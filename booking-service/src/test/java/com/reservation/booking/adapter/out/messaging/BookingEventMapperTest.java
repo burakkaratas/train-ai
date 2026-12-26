@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.CancellationReason;
 import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
@@ -79,7 +80,31 @@ class BookingEventMapperTest {
         assertThat(typeOf(pending.paying().failed(payment))).isEqualTo(BookingEventType.FAILED);
         assertThat(typeOf(pending.expired())).isEqualTo(BookingEventType.EXPIRED);
         assertThat(typeOf(pending.paying())).isEqualTo(BookingEventType.PAYMENT_REQUESTED);
-        assertThat(BookingStatus.values()).hasSize(5);
+        Booking cancelling = pending.paying().confirmed(payment).cancelling(CancellationReason.CUSTOMER);
+        assertThat(typeOf(cancelling)).isEqualTo(BookingEventType.CANCEL_REQUESTED);
+        assertThat(typeOf(cancelling.cancelled())).isEqualTo(BookingEventType.CANCELLED);
+        assertThat(BookingStatus.values()).hasSize(7);
+    }
+
+    /** İptal olayları ödemeyi ve nedeni taşır (ADR-0094): saga iadeyi, inventory iade kuralını bunlardan bilir. */
+    @Test
+    void aCancellationCarriesThePaymentAndTheReason() {
+        UUID payment = UUID.randomUUID();
+        Booking cancelling = open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE)
+                .paying()
+                .confirmed(payment)
+                .cancelling(CancellationReason.EVENT_CANCELLED);
+
+        BookingEvent event = BookingEventMapper.toEvent(cancelling, UUID.randomUUID(), NOW);
+
+        assertThat(event.getPaymentId()).isEqualTo(payment.toString());
+        assertThat(event.getCancellation())
+                .isEqualTo(com.reservation.events.booking.CancellationReason.EVENT_CANCELLED);
+        assertThat(event.getVersion()).isEqualTo(4L);
+        assertThat(BookingEventMapper.toEvent(
+                                cancelling.kept(), UUID.randomUUID(), NOW, BookingEventType.CANCEL_REJECTED, null)
+                        .getCancellation())
+                .isNull();
     }
 
     /** Olay rezervasyonun sürümünü taşır (ADR-0082): okuma modeli son durumu bununla seçer. */

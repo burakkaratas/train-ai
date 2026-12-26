@@ -135,6 +135,29 @@ class JdbcResourceOccupancy implements ResourceOccupancy {
                 .update();
     }
 
+    /** Kaynağın süresi olan satırları: tutmalar. Satılmış aralığın süresi yok, etkinliğin de. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int releaseHoldsOf(ResourceId resource) {
+        return jdbc.sql("delete from resource_occupancy where resource_id = :resource and expires_at is not null")
+                .param("resource", resource.value())
+                .update();
+    }
+
+    /** Satış satırı önce (aynı satışın iki geri alması sıraya girer), sonra doluluk satırı silinir. */
+    @Override
+    @Transactional
+    public boolean releaseSale(RangeSale sale, Instant now) {
+        if (!sales.release(sale.holdId(), now)) {
+            return false;
+        }
+        jdbc.sql("delete from resource_occupancy where hold_id = :hold and resource_id = :resource")
+                .param("hold", sale.holdId().value())
+                .param("resource", sale.resourceId().value())
+                .update();
+        return true;
+    }
+
     /** Kısmi indeks ({@code expires_at is not null}) yalnızca tutmalara bakar. */
     @Override
     @Transactional

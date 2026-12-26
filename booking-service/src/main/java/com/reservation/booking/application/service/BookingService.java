@@ -2,7 +2,9 @@ package com.reservation.booking.application.service;
 
 import com.reservation.booking.application.port.in.BookingCommands;
 import com.reservation.booking.application.port.in.BookingQueries;
+import com.reservation.booking.application.port.in.CancellationOutcomes;
 import com.reservation.booking.application.port.in.PaymentOutcomes;
+import com.reservation.booking.application.port.in.ProviderCancellations;
 import com.reservation.booking.application.port.out.BookingEvents;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.application.port.out.InventoryHolds;
@@ -10,10 +12,12 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.CancellationReason;
 import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.StatusTotal;
+import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +28,9 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -45,6 +51,11 @@ import org.springframework.transaction.support.TransactionOperations;
  * yayınlar; saga-service ödemenin sagasını başlatır (payment parayı alır, inventory satar, satamazsa para iade edilir),
  * sonucu booking'e komutla söyler ({@link PaymentOutcomes}). booking ne payment'ı ne inventory'nin satışını çağırır.
  *
+ * <p><b>İptal de öyle</b> (ADR-0094): müşterinin isteği ya da sağlayıcının katalog olayı ({@link ProviderCancellations})
+ * onaylı rezervasyonu {@code CANCELLING} yazar ve {@code CANCEL_REQUESTED} yayınlar; saga inventory'ye satışı geri
+ * aldırır, payment'a iade ettirir, sonucu komutla söyler ({@link CancellationOutcomes}). İade kuralı inventory'de:
+ * başlamış etkinliği müşteri geri alamaz, rezervasyon onaya döner.
+ *
  * <p><b>Süre aşımı</b> (ADR-0044, #65): tekrarlayan bir tarama işi cluster'da tek kopyada {@link #expireDue}'yu
  * çağırır; tutmasının bitişinden {@code booking.expiry.grace} geçmiş, ödeme bekleyen rezervasyonlar kapanır.
  * Rezervasyon başına tetik yok: tetik kurmak ve silmek Quartz'ın küme kilidini ({@code QRTZ_LOCKS}) alıyordu, yük
@@ -52,9 +63,13 @@ import org.springframework.transaction.support.TransactionOperations;
  */
 @Service
 @EnableConfigurationProperties(BookingExpiryProperties.class)
-class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes {
+class BookingService
+        implements BookingCommands, BookingQueries, PaymentOutcomes, CancellationOutcomes, ProviderCancellations {
 
     private static final Logger LOG = LoggerFactory.getLogger(BookingService.class);
+
+    /** Sağlayıcının iptalinde bir sayfada iptale giren rezervasyon sayısı; sayfa dolu geldikçe bir sonrakine geçilir. */
+    static final int CANCELLATION_BATCH = 200;
 
     private final BookingRepository bookings;
     private final InventoryHolds inventory;
@@ -122,44 +137,84 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
         return paying;
     }
 
+    /**
+     * Müşterinin iptali (ADR-0094): rezervasyon {@code CANCELLING}, ardından {@code CANCEL_REQUESTED}; saga gerisini
+     * yapar. {@code expected} ({@code If-Match}) istemcinin gördüğü sürüm: tutmazsa 412. Aynı anahtarla tekrarlanan
+     * HTTP isteğini giriş adapter'ı ayırır; olayın sürümü saga'nın anahtarı olur, aynı geçişin olayı iki kez gelse de
+     * tek saga açılır.
+     */
+    @Override
+    public Booking cancel(BookingId id, UUID customerId, ExpectedVersion expected) {
+        Booking booking = get(id, customerId);
+        expected.check(booking.version());
+        booking.requireCancellable();
+        Booking cancelling = booking.cancelling(CancellationReason.CUSTOMER);
+        Instant now = clock.instant();
+        if (!written(
+                () -> bookings.update(cancelling, BookingStatus.CONFIRMED), () -> events.publish(cancelling, now))) {
+            // Aynı anda başka bir istek (ya da sağlayıcının iptali) kazandı.
+            Booking current = get(id, customerId);
+            throw new BusinessException(Reason.CONFLICT, "BKG-BUS-0008", id.value(), current.status());
+        }
+        return cancelling;
+    }
+
     @Override
     public void paymentFailed(BookingId id, String reason) {
         // Rezervasyon yeniden ödeme bekler; tetik yerinde kalır (tutmanın bitişinde kapatır). Olay ve bildirim yok.
-        settle(id, paying -> paying.paymentFailed(reason), false);
+        settle(id, BookingStatus.PAYING, paying -> paying.paymentFailed(reason), null);
     }
 
     @Override
     public void sold(BookingId id, UUID paymentId) {
-        settle(id, paying -> paying.confirmed(paymentId), true).ifPresent(confirmed -> {
-            metrics.confirmed(confirmed.hold().kind());
-        });
+        settle(id, BookingStatus.PAYING, paying -> paying.confirmed(paymentId), events::publish)
+                .ifPresent(confirmed -> metrics.confirmed(confirmed.hold().kind()));
     }
 
     @Override
     public void refunded(BookingId id, UUID paymentId) {
-        settle(id, paying -> paying.failed(paymentId), true).ifPresent(failed -> {
-            metrics.failed(failed.hold().kind());
-        });
+        settle(id, BookingStatus.PAYING, paying -> paying.failed(paymentId), events::publish)
+                .ifPresent(failed -> metrics.failed(failed.hold().kind()));
+    }
+
+    @Override
+    public void cancelled(BookingId id, UUID paymentId) {
+        settle(id, BookingStatus.CANCELLING, cancelling -> cancelling.cancelled(), events::publish)
+                .ifPresent(cancelled -> metrics.cancelled(cancelled.hold().kind()));
+    }
+
+    @Override
+    public void kept(BookingId id, String reason) {
+        settle(
+                id,
+                BookingStatus.CANCELLING,
+                Booking::kept,
+                (kept, now) -> events.cancellationRejected(kept, reason, now));
     }
 
     /**
-     * Sonucu bekleyen rezervasyona olayın sonucunu yazar. Tekrarlanabilir: rezervasyon {@code PAYING} değilse (olay ikinci
-     * kez geldi, süre aşımı işi kapattı, rezervasyon bu serviste yok) ya da aynı anda başkası yazdıysa boş döner.
-     * {@code announced} ise yeni durumun olayı aynı işlemde yazılır.
+     * Sonucu bekleyen rezervasyona olayın sonucunu yazar. Tekrarlanabilir: rezervasyon {@code awaiting} durumunda değilse
+     * (komut ikinci kez geldi, rezervasyon bu arada başka yere gitti, bu serviste yok) ya da aynı anda başkası yazdıysa
+     * boş döner. {@code announcement} varsa yeni durumun olayı aynı işlemde yazılır.
      */
-    private Optional<Booking> settle(BookingId id, UnaryOperator<Booking> outcome, boolean announced) {
-        Optional<Booking> paying = bookings.findById(id).filter(found -> found.status() == BookingStatus.PAYING);
-        if (paying.isEmpty()) {
+    private Optional<Booking> settle(
+            BookingId id,
+            BookingStatus awaiting,
+            UnaryOperator<Booking> outcome,
+            @Nullable BiConsumer<Booking, Instant> announcement) {
+        Optional<Booking> found = bookings.findById(id).filter(booking -> booking.status() == awaiting);
+        if (found.isEmpty()) {
             LOG.atInfo()
-                    .addKeyValue("event.action", "booking.payment.outcome")
+                    .addKeyValue("event.action", "booking.outcome")
                     .addKeyValue("booking.id", id.value())
-                    .log("Payment outcome skipped, booking is not awaiting one");
+                    .addKeyValue("booking.awaiting", awaiting.name())
+                    .log("Outcome skipped, booking is not awaiting one");
             return Optional.empty();
         }
-        Booking next = outcome.apply(paying.get());
-        boolean written = written(() -> bookings.update(next, BookingStatus.PAYING), () -> {
-            if (announced) {
-                events.publish(next, clock.instant());
+        Booking next = outcome.apply(found.get());
+        boolean written = written(() -> bookings.update(next, awaiting), () -> {
+            if (announcement != null) {
+                announcement.accept(next, clock.instant());
             }
         });
         return written ? Optional.of(next) : Optional.empty();
@@ -188,20 +243,50 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
      */
     @Override
     public int expireDue() {
-        int expired = 0;
-        List<BookingId> due;
-        int closedInPage;
+        return inPages(
+                expiry.batch(),
+                limit -> bookings.findDue(clock.instant().minus(expiry.grace()), limit),
+                this::expireOne);
+    }
+
+    @Override
+    public int eventCancelled(UUID eventId) {
+        return inPages(
+                CANCELLATION_BATCH,
+                limit -> bookings.findConfirmedByEvent(eventId, limit),
+                id -> cancelOne(id, CancellationReason.EVENT_CANCELLED));
+    }
+
+    @Override
+    public int resourceClosed(UUID resourceId) {
+        return inPages(
+                CANCELLATION_BATCH,
+                limit -> bookings.findConfirmedByResource(resourceId, limit),
+                id -> cancelOne(id, CancellationReason.RESOURCE_CLOSED));
+    }
+
+    /**
+     * Sayfa sayfa geçiş: {@code page} sayfayı okur, {@code change} her rezervasyonu değiştirir (değişen sorgunun dışına
+     * çıkar). Sayfa dolu geldikçe bir sonrakine geçilir; bir sayfada hiçbiri değişmediyse tur biter.
+     *
+     * @return değişen rezervasyon sayısı
+     */
+    private static int inPages(
+            int batch, Function<Integer, List<BookingId>> page, Function<BookingId, Boolean> change) {
+        int changed = 0;
+        List<BookingId> ids;
+        int changedInPage;
         do {
-            due = bookings.findDue(clock.instant().minus(expiry.grace()), expiry.batch());
-            closedInPage = 0;
-            for (BookingId id : due) {
-                if (expireOne(id)) {
-                    closedInPage++;
+            ids = page.apply(batch);
+            changedInPage = 0;
+            for (BookingId id : ids) {
+                if (change.apply(id)) {
+                    changedInPage++;
                 }
             }
-            expired += closedInPage;
-        } while (due.size() == expiry.batch() && closedInPage > 0);
-        return expired;
+            changed += changedInPage;
+        } while (ids.size() == batch && changedInPage > 0);
+        return changed;
     }
 
     /**
@@ -224,6 +309,18 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
             return true;
         }
         return false;
+    }
+
+    /** Sağlayıcının iptalinde tek rezervasyon: onaylıysa iptale girer; değilse (bu arada müşteri iptal etti) atlanır. */
+    private boolean cancelOne(BookingId id, CancellationReason reason) {
+        Optional<Booking> found = bookings.findById(id).filter(booking -> booking.status() == BookingStatus.CONFIRMED);
+        if (found.isEmpty()) {
+            return false;
+        }
+        Booking cancelling = found.get().cancelling(reason);
+        return written(
+                () -> bookings.update(cancelling, BookingStatus.CONFIRMED),
+                () -> events.publish(cancelling, clock.instant()));
     }
 
     private Instant dueAt(Booking booking) {

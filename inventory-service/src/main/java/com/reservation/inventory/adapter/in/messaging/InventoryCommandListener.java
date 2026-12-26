@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * {@code inventory.commands}'ın dinleyicisi (ADR-0076): parası alınan rezervasyonun tutması müşteri adına satılır
- * (CONFIRM_SALE); sonuç {@code inventory.events}'e yazılır, saga onu bekler. Ayırma komutta gelir: inventory
+ * (CONFIRM_SALE) ya da iptal edilen rezervasyonun satışı geri alınır (RELEASE_SALE, ADR-0094); sonuç {@code inventory.events}'e
+ * yazılır, saga onu bekler. Ayırma komutta gelir: inventory
  * rezervasyonu ayrıca bilmez.
  *
  * <p>Arıza (Redis, veritabanı) fırlar: platformun hata işleyicisi yeniden dener, denemeler biterse
@@ -45,6 +46,16 @@ class InventoryCommandListener {
     void on(InventoryCommand command) {
         switch (command.getType()) {
             case CONFIRM_SALE -> sales.sell(allocation(command), UUID.fromString(command.getPaymentId()));
+            case RELEASE_SALE -> {
+                String reason = command.getReason();
+                if (reason == null) {
+                    LOG.atWarn()
+                            .addKeyValue("event.id", command.getEventId())
+                            .log("Release command without its reason, skipped");
+                    return;
+                }
+                sales.release(allocation(command), UUID.fromString(command.getPaymentId()), reason);
+            }
             // Saga yeni bir komut ekledi: bu sürüm onu tanımıyor, şema evriminin beklenen hali.
             case UNKNOWN ->
                 LOG.atWarn()

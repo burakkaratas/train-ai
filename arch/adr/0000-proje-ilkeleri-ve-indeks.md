@@ -1,3 +1,4 @@
+| [0094](0094-rezervasyon-iptali-ve-iadesi.md) | Rezervasyon iptali ve iadesi (#78): müşterinin iptali ile sağlayıcının iptali (etkinlik iptali, kaynağın kapatılması) aynı iptal saga'sından geçer (saga-service'te yeni adımlar); inventory satışı geri alır ve iade kuralını uygular (başlamış olanı müşteri geri alamaz), payment tam iade eder, booking `CANCELLING → CANCELLED` (ret: `CONFIRMED`), katalog olayını booking dinler, okuma modeli birim 0 satırla düşer, kaynak `closed_at` ile kapanır. Elenen: booking'in HTTP ile telafisi, koreografi, kural booking'de, saga'nın onaylı saga'ları bulması, `released` sütunu, bakım aralıkları | proposed | step-16.1 |
 ---
 status: "accepted"
 date: 2026-12-17

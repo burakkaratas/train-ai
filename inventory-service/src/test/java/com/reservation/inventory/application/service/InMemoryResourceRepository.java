@@ -23,4 +23,14 @@ class InMemoryResourceRepository implements ResourceRepository {
     public Optional<Resource> findById(ResourceId id) {
         return Optional.ofNullable(resources.get(id));
     }
+
+    @Override
+    public boolean close(Resource closed) {
+        Resource open = resources.get(closed.id());
+        if (open == null || open.isClosed()) {
+            return false;
+        }
+        resources.put(closed.id(), closed);
+        return true;
+    }
 }

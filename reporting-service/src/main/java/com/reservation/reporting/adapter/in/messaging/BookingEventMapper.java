@@ -63,6 +63,10 @@ final class BookingEventMapper {
             case CONFIRMED -> BookingStatus.CONFIRMED;
             case FAILED -> BookingStatus.FAILED;
             case EXPIRED -> BookingStatus.EXPIRED;
+            case CANCEL_REQUESTED -> BookingStatus.CANCELLING;
+            case CANCELLED -> BookingStatus.CANCELLED;
+            // İptal reddedildi (ADR-0094): rezervasyon onaylı kaldı, olayın sürümü onayı yeniden yazar.
+            case CANCEL_REJECTED -> BookingStatus.CONFIRMED;
             case UNKNOWN -> null;
         };
     }

@@ -40,7 +40,7 @@ class SagaCommandMapperTest {
     }
 
     static Saga saga(BookingSnapshot booking) {
-        return new Saga(UUID.randomUUID(), booking, SagaStatus.CHARGING, null, null, 0, AT, 0, AT, AT);
+        return new Saga(UUID.randomUUID(), booking, SagaStatus.CHARGING, null, null, null, 0, AT, 0, AT, AT);
     }
 
     /** Tutar şemanın ölçeğine (2) getirilir: tam sayı tutar da kayıpsız yazılır. */

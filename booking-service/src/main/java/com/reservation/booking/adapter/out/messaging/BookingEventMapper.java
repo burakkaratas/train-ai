@@ -2,6 +2,7 @@ package com.reservation.booking.adapter.out.messaging;
 
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.CancellationReason;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.events.booking.BookingEvent;
 import com.reservation.events.booking.BookingEventType;
@@ -18,7 +19,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Rezervasyondan olaya (ADR-0072), elle (ADR-0071'in eşleme kararı). Olayın türü rezervasyonun durumundan: açıldı,
- * ödeme istendi (ADR-0074), ödendi ve satıldı, satılamadı, süresi doldu.
+ * ödeme istendi (ADR-0074), ödendi ve satıldı, satılamadı, süresi doldu, iptal istendi, iptal edildi (ADR-0094);
+ * iptalin reddi durumdan türemez ({@link #toEvent(Booking, UUID, Instant, BookingEventType, PaymentRequest)}).
  */
 final class BookingEventMapper {
 
@@ -31,15 +33,26 @@ final class BookingEventMapper {
     private BookingEventMapper() {}
 
     static BookingEvent toEvent(Booking booking, UUID eventId, Instant occurredAt) {
-        return toEvent(booking, eventId, occurredAt, null);
+        return toEvent(booking, eventId, occurredAt, type(booking.status()), null);
     }
 
     /** {@code payment}: yalnızca ödeme isteğinde ({@code PAYMENT_REQUESTED}) dolu. */
     static BookingEvent toEvent(Booking booking, UUID eventId, Instant occurredAt, @Nullable PaymentRequest payment) {
+        return toEvent(booking, eventId, occurredAt, type(booking.status()), payment);
+    }
+
+    /** Türü verilen olay: iptalin reddinde rezervasyon onaylı ama olay {@code CANCEL_REJECTED}. */
+    static BookingEvent toEvent(
+            Booking booking,
+            UUID eventId,
+            Instant occurredAt,
+            BookingEventType type,
+            @Nullable PaymentRequest payment) {
         String locale = booking.contact().locale();
+        UUID paymentId = booking.paymentId();
         return BookingEvent.newBuilder()
                 .setEventId(eventId.toString())
-                .setType(type(booking.status()))
+                .setType(type)
                 .setOccurredAt(occurredAt)
                 .setBookingId(booking.id().value().toString())
                 .setCustomerId(booking.customerId().toString())
@@ -52,6 +65,8 @@ final class BookingEventMapper {
                 .setRecipient(new Recipient(booking.contact().email(), locale == null ? DEFAULT_LOCALE : locale))
                 .setPayment(payment)
                 .setVersion(booking.version())
+                .setPaymentId(paymentId == null ? null : paymentId.toString())
+                .setCancellation(cancellation(booking.cancellation()))
                 .build();
     }
 
@@ -62,6 +77,20 @@ final class BookingEventMapper {
             case CONFIRMED -> BookingEventType.CONFIRMED;
             case FAILED -> BookingEventType.FAILED;
             case EXPIRED -> BookingEventType.EXPIRED;
+            case CANCELLING -> BookingEventType.CANCEL_REQUESTED;
+            case CANCELLED -> BookingEventType.CANCELLED;
+        };
+    }
+
+    private static com.reservation.events.booking.@Nullable CancellationReason cancellation(
+            @Nullable CancellationReason reason) {
+        if (reason == null) {
+            return null;
+        }
+        return switch (reason) {
+            case CUSTOMER -> com.reservation.events.booking.CancellationReason.CUSTOMER;
+            case EVENT_CANCELLED -> com.reservation.events.booking.CancellationReason.EVENT_CANCELLED;
+            case RESOURCE_CLOSED -> com.reservation.events.booking.CancellationReason.RESOURCE_CLOSED;
         };
     }
 

@@ -8,7 +8,7 @@ import java.util.List;
  * Kaynağın denetim kaydındaki hâli (ADR-0088): adı, bölümlerinin kodları, hazırlanma süresi, kiralanabilir mi.
  * Bölümlerin düzeni (sıralar, slotlar) kayıtta yer tutmaz; kaynağın kendisinde.
  */
-record ResourceAudit(String name, List<String> sections, Duration turnover, boolean rentable) {
+record ResourceAudit(String name, List<String> sections, Duration turnover, boolean rentable, boolean closed) {
 
     static ResourceAudit of(Resource resource) {
         return new ResourceAudit(
@@ -17,6 +17,7 @@ record ResourceAudit(String name, List<String> sections, Duration turnover, bool
                         .map(section -> section.code().value())
                         .toList(),
                 resource.turnover(),
-                resource.rental() != null);
+                resource.rental() != null,
+                resource.isClosed());
     }
 }

@@ -21,7 +21,8 @@ final class CatalogEventMapper {
         return switch (event.getType()) {
             case RESOURCE_DEFINED -> resource(event);
             case EVENT_PUBLISHED, EVENT_RESCHEDULED, EVENT_CANCELLED -> entry(event);
-            case UNKNOWN -> null;
+            // Kaynağın kapatılması (ADR-0094) okuma modelini değiştirmez: kapasite aynı, boyutta kaynağın durumu yok.
+            case RESOURCE_CLOSED, UNKNOWN -> null;
         };
     }
 

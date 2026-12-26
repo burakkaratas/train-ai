@@ -137,6 +137,7 @@ class JpaResourceAndSlotRepositoryIT {
                 "Kaynak",
                 List.of(sections),
                 Duration.ofMinutes(15),
+                null,
                 null);
     }
 

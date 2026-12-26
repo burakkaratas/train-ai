@@ -73,6 +73,7 @@ class JpaEventRepositoryIT {
             "Harbiye",
             List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 10)))),
             Duration.ZERO,
+            null,
             null);
 
     /** İşlemsiz test ({@link #updateRequiresATransaction}) kaynağa gerek duymaz; yazsaydı satır geri alınmazdı. */

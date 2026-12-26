@@ -18,6 +18,8 @@ dependencies {
 reservationEvents {
     // Ödeme orkestrasyonu (ADR-0076): saga'nın komutları, şemalar saga-service/src/main/avro'dan.
     consumes("saga-service")
+    // İptal (ADR-0094): sağlayıcının iptali inventory'nin katalog olaylarından, şemalar inventory-service/src/main/avro'dan.
+    consumes("inventory-service")
 }
 
 // Mesaj sözleşmelerinin taban sınıfı yayıncının paketinde (ADR-0072, ADR-0076): booking'in bütün sözleşmeleri

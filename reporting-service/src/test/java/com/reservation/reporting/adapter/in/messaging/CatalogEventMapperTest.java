@@ -70,9 +70,13 @@ class CatalogEventMapperTest {
                 .isEqualTo(CatalogStatus.DRAFT);
     }
 
+    /** Tanınmayan tür ve kaynağın kapatılması (ADR-0094, booking'in işi) okuma modelini değiştirmez. */
     @Test
     void anUnknownTypeIsSkipped() {
         assertThat(CatalogEventMapper.change(event(CatalogEventType.UNKNOWN).build()))
+                .isNull();
+        assertThat(CatalogEventMapper.change(
+                        event(CatalogEventType.RESOURCE_CLOSED).build()))
                 .isNull();
     }
 

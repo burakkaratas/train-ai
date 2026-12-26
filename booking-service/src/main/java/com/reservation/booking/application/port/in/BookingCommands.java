@@ -4,9 +4,10 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldRef;
+import com.reservation.platform.concurrency.ExpectedVersion;
 import java.util.UUID;
 
-/** Giriş portu: rezervasyon açma (ADR-0046), ödeme (ADR-0047) ve süre aşımı (ADR-0044). */
+/** Giriş portu: rezervasyon açma (ADR-0046), ödeme (ADR-0047), süre aşımı (ADR-0044) ve iptal (ADR-0094). */
 public interface BookingCommands {
 
     /**
@@ -41,6 +42,18 @@ public interface BookingCommands {
      * @param requestKey müşterinin isteğinin anahtarı (Idempotency-Key); payment'a giden anahtar ondan türetilir
      */
     Booking pay(BookingId id, UUID customerId, String paymentMethod, String requestKey);
+
+    /**
+     * Müşterinin iptali (ADR-0094): onaylı rezervasyon {@code CANCELLING} olur, {@code CANCEL_REQUESTED} yayınlanır.
+     * Satışın geri alınması ve iade saga ile olaylarla ilerler; sonucu müşteri rezervasyonu sorgulayarak görür:
+     * {@code CANCELLED} ya da inventory reddettiyse (etkinlik ya da aralık başlamış) yeniden {@code CONFIRMED}.
+     *
+     * <ul>
+     *   <li>Rezervasyon yok ya da başkasınınsa 404 ({@code BKG-BUS-0003}); onaylı değilse 409 ({@code BKG-BUS-0008}).
+     *   <li>{@code expected} rezervasyonun sürümüyle tutmuyorsa 412 ({@code PLT-BUS-0002}, ADR-0028).
+     * </ul>
+     */
+    Booking cancel(BookingId id, UUID customerId, ExpectedVersion expected);
 
     /**
      * Süre aşımı taraması (ADR-0044, #65): tutmasının bitişinden {@code booking.expiry.grace} geçmiş, ödeme bekleyen

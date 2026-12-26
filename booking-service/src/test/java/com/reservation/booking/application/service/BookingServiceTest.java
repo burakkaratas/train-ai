@@ -11,11 +11,13 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
 import com.reservation.booking.domain.BookingStatus;
+import com.reservation.booking.domain.CancellationReason;
 import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
 import com.reservation.booking.domain.StatusTotal;
+import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.error.BusinessException;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
@@ -379,6 +381,180 @@ class BookingServiceTest {
         }
     }
 
+    /** İptal (ADR-0094): müşterinin isteği, saga'nın sonucu, sağlayıcının katalog olayı. */
+    @Nested
+    class Cancel {
+
+        final UUID payment = UUID.randomUUID();
+        final Booking confirmed = confirmed(inventory.held(AYSE));
+
+        Booking confirmed(HoldRef hold) {
+            Booking booking = service.place(hold, AYSE, CONTACT).booking();
+            service.pay(booking.id(), AYSE, "card", UUID.randomUUID().toString());
+            service.sold(booking.id(), payment);
+            return bookings.findById(booking.id()).orElseThrow();
+        }
+
+        Booking stored(Booking booking) {
+            return bookings.findById(booking.id()).orElseThrow();
+        }
+
+        /** İstek CANCELLING yazar ve rezervasyonun yeni halini (nedeniyle, ödemesiyle, yeni sürümüyle) yayınlar. */
+        @Test
+        void cancellingWritesTheRequestAndPublishesIt() {
+            clock.now = NOW.plusSeconds(30);
+
+            Booking cancelling = service.cancel(confirmed.id(), AYSE, ExpectedVersion.any());
+
+            assertThat(cancelling.status()).isEqualTo(BookingStatus.CANCELLING);
+            assertThat(cancelling.cancellation()).isEqualTo(CancellationReason.CUSTOMER);
+            assertThat(cancelling.paymentId()).isEqualTo(payment);
+            assertThat(cancelling.version()).isEqualTo(confirmed.version() + 1);
+            assertThat(stored(confirmed)).isEqualTo(cancelling);
+            assertThat(events.published.getLast()).isEqualTo(Map.entry(cancelling, NOW.plusSeconds(30)));
+        }
+
+        /** If-Match (ADR-0028): istemcinin gördüğü sürüm tutmazsa 412, hiçbir şey yazılmaz. */
+        @Test
+        void aStaleVersionIsNotCancelled() {
+            assertThatThrownBy(() -> service.cancel(
+                            confirmed.id(), AYSE, ExpectedVersion.oneOf(java.util.Set.of(confirmed.version() - 1))))
+                    .isInstanceOfSatisfying(
+                            BusinessException.class,
+                            e -> assertThat(e.reason()).isEqualTo(BusinessException.Reason.PRECONDITION_FAILED));
+            assertThat(stored(confirmed)).isEqualTo(confirmed);
+
+            service.cancel(confirmed.id(), AYSE, ExpectedVersion.oneOf(java.util.Set.of(confirmed.version())));
+
+            assertThat(stored(confirmed).status()).isEqualTo(BookingStatus.CANCELLING);
+        }
+
+        /** Onaylı olmayan rezervasyon 409; iptali süren de ikinci kez iptal edilmez. */
+        @Test
+        void onlyAConfirmedBookingIsCancelled() {
+            Booking pending = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+            service.cancel(confirmed.id(), AYSE, ExpectedVersion.any());
+
+            for (BookingId id : List.of(pending.id(), confirmed.id())) {
+                assertThatThrownBy(() -> service.cancel(id, AYSE, ExpectedVersion.any()))
+                        .isInstanceOfSatisfying(
+                                BusinessException.class,
+                                e -> assertThat(e.code()).isEqualTo("BKG-BUS-0008"));
+            }
+            assertThat(events.statuses()).containsOnlyOnce(BookingStatus.CANCELLING);
+        }
+
+        /** Başkasının rezervasyonu "yok". */
+        @Test
+        void onlyTheCustomerCancels() {
+            assertThatThrownBy(() -> service.cancel(confirmed.id(), JOHN, ExpectedVersion.any()))
+                    .isInstanceOfSatisfying(
+                            BusinessException.class, e -> assertThat(e.code()).isEqualTo("BKG-BUS-0003"));
+        }
+
+        /** Saga: satış geri alındı, para iade edildi: CANCELLED, ödeme ve neden kalır, olay ve metrik. */
+        @Test
+        void aRefundedCancellationCancelsTheBooking() {
+            service.cancel(confirmed.id(), AYSE, ExpectedVersion.any());
+
+            service.cancelled(confirmed.id(), payment);
+
+            Booking cancelled = stored(confirmed);
+            assertThat(cancelled.status()).isEqualTo(BookingStatus.CANCELLED);
+            assertThat(cancelled.paymentId()).isEqualTo(payment);
+            assertThat(cancelled.cancellation()).isEqualTo(CancellationReason.CUSTOMER);
+            assertThat(events.statuses())
+                    .containsExactly(
+                            BookingStatus.PENDING_PAYMENT,
+                            BookingStatus.CONFIRMED,
+                            BookingStatus.CANCELLING,
+                            BookingStatus.CANCELLED);
+            assertThat(counted("slot", "cancelled")).isEqualTo(1);
+        }
+
+        /** Saga: inventory reddetti: rezervasyon onaya döner, neden silinir; olay CANCEL_REJECTED (durumdan değil). */
+        @Test
+        void aRejectedCancellationKeepsTheBooking() {
+            service.cancel(confirmed.id(), AYSE, ExpectedVersion.any());
+
+            service.kept(confirmed.id(), "INV-BUS-0021");
+
+            Booking kept = stored(confirmed);
+            assertThat(kept.status()).isEqualTo(BookingStatus.CONFIRMED);
+            assertThat(kept.cancellation()).isNull();
+            assertThat(kept.version()).isEqualTo(confirmed.version() + 2);
+            assertThat(events.statuses())
+                    .containsExactly(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED, BookingStatus.CANCELLING);
+            assertThat(events.rejections).singleElement().satisfies(rejected -> {
+                assertThat(rejected.booking()).isEqualTo(kept);
+                assertThat(rejected.reason()).isEqualTo("INV-BUS-0021");
+            });
+            service.cancel(confirmed.id(), AYSE, ExpectedVersion.any());
+            assertThat(stored(confirmed).status()).isEqualTo(BookingStatus.CANCELLING);
+        }
+
+        /** Komut en az bir kez gelir: iptali sürmeyen rezervasyona dokunmaz. */
+        @Test
+        void aRepeatedCancellationOutcomeIsIgnored() {
+            service.cancelled(confirmed.id(), payment);
+            service.kept(confirmed.id(), "INV-BUS-0021");
+            assertThat(stored(confirmed)).isEqualTo(confirmed);
+
+            service.cancel(confirmed.id(), AYSE, ExpectedVersion.any());
+            service.cancelled(confirmed.id(), payment);
+            Booking cancelled = stored(confirmed);
+            service.cancelled(confirmed.id(), payment);
+            service.kept(confirmed.id(), "late");
+
+            assertThat(stored(confirmed)).isEqualTo(cancelled);
+            assertThat(events.rejections).isEmpty();
+        }
+
+        /** Sağlayıcının iptali: etkinliğin onaylı rezervasyonları sayfa sayfa iptale girer; öbürleri kalır. */
+        @Test
+        void aCancelledEventCancelsItsConfirmedBookingsInPages() {
+            UUID event = UUID.randomUUID();
+            List<Booking> onEvent = new ArrayList<>();
+            for (int i = 0; i < BookingService.CANCELLATION_BATCH + 1; i++) {
+                onEvent.add(confirmed(inventory.heldOn(AYSE, event)));
+            }
+            Booking pendingOnEvent =
+                    service.place(inventory.heldOn(AYSE, event), AYSE, CONTACT).booking();
+            Booking otherEvent = confirmed(inventory.held(AYSE));
+
+            assertThat(service.eventCancelled(event)).isEqualTo(onEvent.size());
+
+            for (Booking booking : onEvent) {
+                Booking cancelling = stored(booking);
+                assertThat(cancelling.status()).isEqualTo(BookingStatus.CANCELLING);
+                assertThat(cancelling.cancellation()).isEqualTo(CancellationReason.EVENT_CANCELLED);
+                assertThat(cancelling.paymentId()).isEqualTo(payment);
+            }
+            assertThat(stored(pendingOnEvent)).isEqualTo(pendingOnEvent);
+            assertThat(stored(otherEvent)).isEqualTo(otherEvent);
+            assertThat(stored(confirmed)).isEqualTo(confirmed);
+            assertThat(events.statuses().stream()
+                            .filter(status -> status == BookingStatus.CANCELLING)
+                            .count())
+                    .isEqualTo(onEvent.size());
+            assertThat(service.eventCancelled(event)).isZero();
+        }
+
+        /** Kaynağın kapatılması: aralık rezervasyonları. */
+        @Test
+        void aClosedResourceCancelsItsConfirmedRangeBookings() {
+            UUID resource = UUID.randomUUID();
+            Booking onResource = confirmed(inventory.heldAt(AYSE, resource));
+            Booking elsewhere = confirmed(inventory.heldAt(AYSE, UUID.randomUUID()));
+
+            assertThat(service.resourceClosed(resource)).isEqualTo(1);
+
+            assertThat(stored(onResource).status()).isEqualTo(BookingStatus.CANCELLING);
+            assertThat(stored(onResource).cancellation()).isEqualTo(CancellationReason.RESOURCE_CLOSED);
+            assertThat(stored(elsewhere)).isEqualTo(elsewhere);
+        }
+    }
+
     /** Süre aşımı taraması (ADR-0044, #65). */
     @Nested
     class Expire {
@@ -532,6 +708,37 @@ class BookingServiceTest {
         }
 
         @Override
+        public List<BookingId> findConfirmedByEvent(UUID eventId, int limit) {
+            return confirmed(booking -> eventId.equals(eventOf(booking.hold())), limit);
+        }
+
+        @Override
+        public List<BookingId> findConfirmedByResource(UUID resourceId, int limit) {
+            return confirmed(
+                    booking -> booking.hold() instanceof HoldRef.Range range
+                            && range.resourceId().equals(resourceId),
+                    limit);
+        }
+
+        private List<BookingId> confirmed(java.util.function.Predicate<Booking> target, int limit) {
+            return rows.values().stream()
+                    .filter(booking -> booking.status() == BookingStatus.CONFIRMED)
+                    .filter(target)
+                    .sorted(Comparator.comparing(booking -> booking.id().value()))
+                    .limit(limit)
+                    .map(Booking::id)
+                    .toList();
+        }
+
+        private static @Nullable UUID eventOf(HoldRef hold) {
+            return switch (hold) {
+                case HoldRef.Slot slot -> slot.eventId();
+                case HoldRef.Quantity quantity -> quantity.eventId();
+                case HoldRef.Range _ -> null;
+            };
+        }
+
+        @Override
         public List<BookingId> findDue(Instant expiredBefore, int limit) {
             return rows.values().stream()
                     .filter(booking -> booking.status() == BookingStatus.PENDING_PAYMENT)
@@ -587,7 +794,18 @@ class BookingServiceTest {
         final List<UUID> asked = new ArrayList<>();
 
         HoldRef held(UUID holder) {
-            HoldRef hold = new HoldRef.Slot(UUID.randomUUID(), UUID.randomUUID());
+            return heldOn(holder, UUID.randomUUID());
+        }
+
+        HoldRef heldOn(UUID holder, UUID event) {
+            return remember(new HoldRef.Slot(event, UUID.randomUUID()), holder);
+        }
+
+        HoldRef heldAt(UUID holder, UUID resource) {
+            return remember(new HoldRef.Range(resource, UUID.randomUUID()), holder);
+        }
+
+        private HoldRef remember(HoldRef hold, UUID holder) {
             holders.put(hold.holdId(), holder);
             return hold;
         }
@@ -604,11 +822,14 @@ class BookingServiceTest {
 
     record Requested(Booking booking, String method, String key, Instant at) {}
 
+    record Rejected(Booking booking, String reason, Instant at) {}
+
     /** Yayınlanan olaylar (ADR-0072): rezervasyonun durumu ve anı, sırayla. */
     static class Events implements BookingEvents {
 
         final List<Map.Entry<Booking, Instant>> published = new ArrayList<>();
         final List<Requested> requests = new ArrayList<>();
+        final List<Rejected> rejections = new ArrayList<>();
         private final Transactions transactions;
 
         Events(Transactions transactions) {
@@ -625,6 +846,12 @@ class BookingServiceTest {
         public void paymentRequested(Booking booking, String method, String requestKey, Instant occurredAt) {
             transactions.requireActive();
             requests.add(new Requested(booking, method, requestKey, occurredAt));
+        }
+
+        @Override
+        public void cancellationRejected(Booking booking, String reason, Instant occurredAt) {
+            transactions.requireActive();
+            rejections.add(new Rejected(booking, reason, occurredAt));
         }
 
         List<BookingStatus> statuses() {

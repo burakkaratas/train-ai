@@ -1504,6 +1504,58 @@ paths:
       - PROVIDER
       - ADMIN
       - SERVICE
+  /api/v1/resources/{id}/close:
+    post:
+      description: |-
+        Kapalı kaynakta yeni aralık tutması ve yeni etkinlik açılmaz; açık aralık tutmaları silinir, onaylı aralık rezervasyonları iptal edilir ve iade edilir (ADR-0094). Yayındaki etkinliklerine dokunulmaz: sağlayıcı onları ayrıca iptal eder. Yeniden açılmaz; yenisi tanımlanır.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: closeResource
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourceResponse"
+          description: Kapatıldı
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Kaynak sizin değil (`INV-BUS-0007`)
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Kaynak yok (`INV-BUS-0006`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Kaynak zaten kapatılmış (`INV-BUS-0023`)
+      summary: Kaynağı kapatır
+      tags:
+      - resources
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
   /api/v1/resources/{id}/schedule:
     get:
       description: |-
@@ -2415,6 +2467,12 @@ components:
         capacity:
           type: integer
           format: int32
+        closedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Kapatıldığı an (ADR-0094); açık kaynakta yok
         id:
           type: string
           format: uuid

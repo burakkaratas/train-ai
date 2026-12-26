@@ -14,8 +14,8 @@
       "type": {
         "type": "enum",
         "name": "BookingEventType",
-        "doc": "Rezervasyon açıldı, ödendi ve satıldı, ödendi ama satılamadı (para iade edildi), ödenmeden süresi doldu; müşteri ödemeyi istedi (PAYMENT_REQUESTED, step-09: payment parayı alır, ADR-0074). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
-        "symbols": ["UNKNOWN", "CREATED", "CONFIRMED", "FAILED", "EXPIRED", "PAYMENT_REQUESTED"],
+        "doc": "Rezervasyon açıldı, ödendi ve satıldı, ödendi ama satılamadı (para iade edildi), ödenmeden süresi doldu; müşteri ödemeyi istedi (PAYMENT_REQUESTED, step-09: payment parayı alır, ADR-0074); iptal istendi (CANCEL_REQUESTED: saga satışı geri aldırır ve parayı iade ettirir, ADR-0094), iptal edildi (CANCELLED), iptal reddedildi (CANCEL_REJECTED: etkinlik ya da aralık başlamış, rezervasyon onaylı kalır). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CREATED", "CONFIRMED", "FAILED", "EXPIRED", "PAYMENT_REQUESTED", "CANCEL_REQUESTED", "CANCELLED", "CANCEL_REJECTED"],
         "default": "UNKNOWN"
       }
     },
@@ -121,6 +121,27 @@
       "type": "long",
       "default": 0,
       "doc": "Rezervasyonun sürümü (ADR-0082): açılınca 1, her durum değişikliğinde bir artar. Okuma modeli (reporting-service) son durumu bununla seçer; sıra dışı gelen eski olay yenisini ezemez. step-14.5'te varsayılanla eklendi: 0, alan eklenmeden önce yayınlanmış olay."
+    },
+    {
+      "name": "paymentId",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "payment-service'teki ödeme (UUID): CONFIRMED, FAILED, CANCEL_REQUESTED, CANCELLED ve CANCEL_REJECTED olaylarında dolu; iptal saga'sı iadeyi bununla ister. step-16.1'de varsayılanla eklendi (ADR-0094)."
+    },
+    {
+      "name": "cancellation",
+      "doc": "İptalin nedeni (ADR-0094): yalnızca CANCEL_REQUESTED, CANCELLED ve CANCEL_REJECTED olaylarında. inventory'nin iade kuralı nedene bakar: müşterinin iptali başlamış etkinlikte reddedilir, sağlayıcının iptali her zaman geri alınır. step-16.1'de varsayılanla eklendi.",
+      "type": [
+        "null",
+        {
+          "type": "enum",
+          "name": "CancellationReason",
+          "doc": "Müşteri iptal etti, sağlayıcı etkinliği iptal etti, sağlayıcı kaynağı kapattı.",
+          "symbols": ["UNKNOWN", "CUSTOMER", "EVENT_CANCELLED", "RESOURCE_CLOSED"],
+          "default": "UNKNOWN"
+        }
+      ],
+      "default": null
     }
   ]
 }

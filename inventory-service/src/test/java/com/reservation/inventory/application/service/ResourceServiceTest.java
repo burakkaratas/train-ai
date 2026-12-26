@@ -1,17 +1,27 @@
 package com.reservation.inventory.application.service;
 
+import static com.reservation.inventory.application.service.EventServiceTest.AYSE;
 import static com.reservation.inventory.application.service.EventServiceTest.NOW;
 import static com.reservation.inventory.application.service.EventServiceTest.ORHAN;
+import static com.reservation.inventory.application.service.EventServiceTest.ZEYNEP;
 import static com.reservation.inventory.application.service.EventServiceTest.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
+import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.Money;
+import com.reservation.inventory.domain.RangeHold;
+import com.reservation.inventory.domain.RangeSale;
+import com.reservation.inventory.domain.RentalTerms;
+import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotRow;
+import com.reservation.inventory.domain.TimeRange;
 import com.reservation.platform.error.BusinessException.Reason;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
@@ -19,15 +29,17 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Kaynak use case'leri: tanımla ve oku (ADR-0031). */
+/** Kaynak use case'leri: tanımla ve oku (ADR-0031), kapat (ADR-0094). */
 class ResourceServiceTest {
 
+    /** Kiralık kort: bölümsüz kaynak kiralanabilir olmalı. */
+    static final RentalTerms RENTAL = new RentalTerms(
+            Money.of(BigDecimal.TEN, "TRY"), Duration.ofMinutes(30), Duration.ofMinutes(30), Duration.ofHours(8));
+
     private final RecordingCatalogEvents catalog = new RecordingCatalogEvents();
-    private final ResourceService service = new ResourceService(
-            new InMemoryResourceRepository(),
-            new InMemoryResourceOccupancy(new InMemoryEventRepository()),
-            catalog,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+    private final InMemoryResourceOccupancy occupancy = new InMemoryResourceOccupancy(new InMemoryEventRepository());
+    private final ResourceService service =
+            new ResourceService(new InMemoryResourceRepository(), occupancy, catalog, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
     void aDefinedResourceIsStoredAndOwnedByItsCreator() {
@@ -49,5 +61,43 @@ class ResourceServiceTest {
     @Test
     void anUnknownResourceIsNotFound() {
         assertRejected(() -> service.get(new ResourceId(UUID.randomUUID())), Reason.NOT_FOUND, "INV-BUS-0006");
+    }
+
+    /** Kapatma (ADR-0094): kaynak kapanır, açık aralık tutmaları bırakılır, satılan kalır, katalog olayı yazılır. */
+    @Test
+    void aClosedResourceReleasesItsOpenHoldsAndKeepsItsSales() {
+        Resource court = service.define(new DefineResourceCommand("Kort", List.of(), Duration.ZERO, RENTAL), ORHAN);
+        TimeRange sold = new TimeRange(NOW.plusSeconds(3600), NOW.plusSeconds(7200));
+        TimeRange open = new TimeRange(NOW.plusSeconds(7200), NOW.plusSeconds(10_800));
+        Money price = Money.of(BigDecimal.TEN, "TRY");
+        RangeHold soldHold =
+                new RangeHold(HoldId.newId(1), court.id(), ZEYNEP.userId(), sold, price, NOW.plusSeconds(600));
+        RangeHold openHold =
+                new RangeHold(HoldId.newId(2), court.id(), AYSE.userId(), open, price, NOW.plusSeconds(600));
+        occupancy.hold(soldHold, sold, NOW);
+        occupancy.hold(openHold, open, NOW);
+        occupancy.sell(new RangeSale(soldHold.id(), court.id(), ZEYNEP.userId(), sold, price, "x", NOW), NOW);
+
+        Resource closed = service.close(court.id(), ORHAN);
+
+        assertThat(closed.closedAt()).isEqualTo(NOW);
+        assertThat(service.get(court.id())).isEqualTo(closed);
+        assertThat(occupancy.findHold(court.id(), openHold.id(), NOW)).isEmpty();
+        assertThat(occupancy.findSale(soldHold.id())).isPresent();
+        assertThat(catalog.calls)
+                .containsExactly(
+                        "DEFINED " + court.id().value(), "CLOSED " + court.id().value());
+        assertRejected(() -> service.close(court.id(), ORHAN), Reason.CONFLICT, "INV-BUS-0023");
+    }
+
+    @Test
+    void onlyTheOwnerOrAnAdministratorCloses() {
+        Resource court = service.define(new DefineResourceCommand("Kort", List.of(), Duration.ZERO, RENTAL), ORHAN);
+
+        assertRejected(() -> service.close(court.id(), ZEYNEP), Reason.ACCESS_DENIED, "INV-BUS-0007");
+        assertThat(service.close(court.id(), Requester.administrator(AYSE.userId()))
+                        .isClosed())
+                .isTrue();
+        assertThat(catalog.calls).hasSize(2);
     }
 }

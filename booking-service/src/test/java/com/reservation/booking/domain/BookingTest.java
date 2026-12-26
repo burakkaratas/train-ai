@@ -55,6 +55,7 @@ class BookingTest {
                 null,
                 Contact.NONE,
                 null,
+                null,
                 2);
         assertThat(expired.statusAt(NOW)).isEqualTo(BookingStatus.EXPIRED);
     }
@@ -184,8 +185,65 @@ class BookingTest {
                         null,
                         Contact.NONE,
                         null,
+                        null,
                         0))
                 .isInstanceOf(SystemException.class);
+    }
+
+    /** İptal (ADR-0094): yalnızca onaylı rezervasyon; nedeni taşır, ödemesi kalır; ret onaya döndürür ve nedeni siler. */
+    @Test
+    void aConfirmedBookingIsCancelledWithItsReasonAndKeepsItsPayment() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
+        UUID payment = UUID.randomUUID();
+        Booking confirmed = booking.paying().confirmed(payment);
+
+        Booking cancelling = confirmed.cancelling(CancellationReason.CUSTOMER);
+        Booking cancelled = cancelling.cancelled();
+        Booking kept = cancelling.kept();
+
+        assertThat(cancelling.status()).isEqualTo(BookingStatus.CANCELLING);
+        assertThat(cancelling.cancellation()).isEqualTo(CancellationReason.CUSTOMER);
+        assertThat(cancelling.paymentId()).isEqualTo(payment);
+        assertThat(cancelling.version()).isEqualTo(confirmed.version() + 1);
+        assertThat(cancelled.status()).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(cancelled.cancellation()).isEqualTo(CancellationReason.CUSTOMER);
+        assertThat(cancelled.paymentId()).isEqualTo(payment);
+        assertThat(cancelled.statusAt(EXPIRES.plusSeconds(1))).isEqualTo(BookingStatus.CANCELLED);
+        assertThat(kept.status()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(kept.cancellation()).isNull();
+        assertThat(kept.paymentId()).isEqualTo(payment);
+        assertThat(kept).usingRecursiveComparison().ignoringFields("version").isEqualTo(confirmed);
+        assertThat(confirmed.cancellation()).isNull();
+        assertThat(booking.isOpen()).isTrue();
+        assertThat(cancelling.isOpen()).isFalse();
+    }
+
+    /** Onaylı olmayan rezervasyon iptal edilmez: 409 ({@code BKG-BUS-0008}); iptali süren de. */
+    @Test
+    void onlyAConfirmedBookingIsCancellable() {
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
+        UUID payment = UUID.randomUUID();
+        Booking confirmed = booking.paying().confirmed(payment);
+
+        confirmed.requireCancellable();
+
+        notCancellable(booking, BookingStatus.PENDING_PAYMENT);
+        notCancellable(booking.paying(), BookingStatus.PAYING);
+        notCancellable(booking.paying().failed(payment), BookingStatus.FAILED);
+        notCancellable(booking.expired(), BookingStatus.EXPIRED);
+        notCancellable(confirmed.cancelling(CancellationReason.EVENT_CANCELLED), BookingStatus.CANCELLING);
+        notCancellable(confirmed.cancelling(CancellationReason.RESOURCE_CLOSED).cancelled(), BookingStatus.CANCELLED);
+        assertThatThrownBy(booking::cancelled).isInstanceOf(SystemException.class);
+        assertThatThrownBy(() -> booking.cancelling(CancellationReason.CUSTOMER))
+                .isInstanceOf(SystemException.class);
+    }
+
+    private static void notCancellable(Booking booking, BookingStatus status) {
+        assertThatThrownBy(booking::requireCancellable).isInstanceOfSatisfying(BusinessException.class, e -> {
+            assertThat(e.code()).isEqualTo("BKG-BUS-0008");
+            assertThat(e.reason()).isEqualTo(BusinessException.Reason.CONFLICT);
+            assertThat(e.args()).containsExactly(booking.id().value(), status);
+        });
     }
 
     private static void notPayable(Booking booking, Instant at, BookingStatus status) {

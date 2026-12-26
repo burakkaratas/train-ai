@@ -61,7 +61,7 @@ class BookingEventEvolutionTest {
         Schema next = next(true);
         GenericRecord newer = readGeneric(write(event), CURRENT, next);
         newer.put("channel", "sms");
-        newer.put("type", new GenericData.EnumSymbol(next.getField("type").schema(), "CANCELLED"));
+        newer.put("type", new GenericData.EnumSymbol(next.getField("type").schema(), "TRANSFERRED"));
 
         BookingEvent read = readSpecific(writeGeneric(newer, next), next);
 
@@ -84,14 +84,14 @@ class BookingEventEvolutionTest {
                 .isEqualTo(SchemaCompatibilityType.COMPATIBLE);
     }
 
-    /** Bugünkü şema, bir alan ({@code channel}) ve bir tür ({@code CANCELLED}) eklenmiş hâliyle. */
+    /** Bugünkü şema, bir alan ({@code channel}) ve bir tür ({@code TRANSFERRED}; {@code CANCELLED} step-16.1'de gerçekten eklendi) eklenmiş hâliyle. */
     private static Schema next(boolean withDefault) {
         List<Schema.Field> fields = new ArrayList<>();
         for (Schema.Field field : CURRENT.getFields()) {
             if (field.name().equals("type")) {
                 Schema type = field.schema();
                 List<String> symbols = new ArrayList<>(type.getEnumSymbols());
-                symbols.add("CANCELLED");
+                symbols.add("TRANSFERRED");
                 fields.add(new Schema.Field(
                         field,
                         Schema.createEnum(

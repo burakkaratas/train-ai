@@ -26,8 +26,10 @@ import org.springframework.jdbc.core.namedparam.NamedParameterUtils;
  * ({@link JdbcBookingRepository}); plan {@code EXPLAIN (GENERIC_PLAN)}: sürücünün hazırlanmış sorguya geçtikten sonra
  * kullanabileceği, parametresiz plan.
  *
- * <p>Tabloya 100 bin satır yazılır (2000 müşteri) ve istatistikleri güncellenir: birkaç satırlık tabloda PostgreSQL
- * haklı olarak tabloyu tarar. Satırlar commit edilir; test bitince silinir.
+ * <p>Tabloya 100 bin satır yazılır (2000 müşteri; her onuncusu onaylı ve kendi etkinliğinde) ve istatistikleri güncellenir:
+ * birkaç satırlık tabloda PostgreSQL haklı olarak tabloyu tarar; onaylı satır yoksa iki kısmi indeks (V12) de boş olur
+ * ve planlayıcı aralarında rastgele seçer; onaylıların hepsi tek etkinlikteyse kimlik sırasındaki birincil anahtar daha
+ * ucuzdur. Satırlar commit edilir; test bitince silinir.
  */
 @SpringBootTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -35,8 +37,10 @@ class BookingQueryPlanIT {
 
     private static final int ROWS = 100_000;
 
-    /** Bu testin satırlarının işareti: silerken yalnızca onlar. */
+    /** Bu testin satırlarının işareti: silerken yalnızca onlar (onaylı satırların etkinlikleri aynı önekte). */
     private static final UUID EVENT = UUID.fromString("019b2a00-0000-7000-8000-00000000b002");
+
+    private static final String CONFIRMED_EVENTS = "019b2a00-0000-7000-8000-0001%";
 
     /** Sağlayıcı zorunlu (V6, ADR-0057); planı etkilemez. */
     private static final UUID PROVIDER = UUID.fromString("11111111-1111-4111-8111-111111111111");
@@ -55,9 +59,13 @@ class BookingQueryPlanIT {
         // uuidv7(): PostgreSQL 18'in UUIDv7 üreteci; kimlikler bu ayın partition'ına düşer.
         jdbc.update("""
                 insert into booking (id, customer_id, provider_id, kind, hold_id, event_id, price_amount,
-                                     price_currency, status, expires_at, created_at)
+                                     price_currency, status, payment_id, expires_at, created_at)
                 select uuidv7(), ('00000000-0000-4000-8000-' || lpad((g % 2000)::text, 12, '0'))::uuid, ?, 'SLOT',
-                       gen_random_uuid(), ?, 10, 'EUR', 'PENDING_PAYMENT', now(), now()
+                       gen_random_uuid(),
+                       case when g % 10 = 0 then ('019b2a00-0000-7000-8000-0001' || lpad(g::text, 8, '0'))::uuid
+                            else ? end,
+                       10, 'EUR', case when g % 10 = 0 then 'CONFIRMED' else 'PENDING_PAYMENT' end,
+                       case when g % 10 = 0 then gen_random_uuid() end, now(), now()
                   from generate_series(1, ?) g""", PROVIDER, EVENT, ROWS);
         jdbc.update(
                 "insert into booking_hold (hold_id, booking_id) select hold_id, id from booking where event_id = ?",
@@ -69,7 +77,7 @@ class BookingQueryPlanIT {
     @AfterAll
     void emptyTheTable() {
         jdbc.update("delete from booking_hold where booking_id in (select id from booking where event_id = ?)", EVENT);
-        jdbc.update("delete from booking where event_id = ?", EVENT);
+        jdbc.update("delete from booking where event_id = ? or event_id::text like ?", EVENT, CONFIRMED_EVENTS);
         ReservationPostgres.analyze(schema, "booking");
     }
 
@@ -164,11 +172,53 @@ class BookingQueryPlanIT {
     }
 
     private List<@Nullable String> partitionsWithoutTheExpiryIndex() {
+        return partitionsWithout(ExpiryDueIndexMigration.INDEX);
+    }
+
+    private List<@Nullable String> partitionsWithout(String index) {
         return jdbc.queryForList("""
                 select c.relname from pg_inherits p join pg_class c on c.oid = p.inhrelid
                 where p.inhparent = 'booking'::regclass
                   and not exists (select 1 from pg_inherits i join pg_index x on x.indexrelid = i.inhrelid
-                                  where i.inhparent = to_regclass(?) and x.indrelid = c.oid)""", String.class, ExpiryDueIndexMigration.INDEX);
+                                  where i.inhparent = to_regclass(?) and x.indrelid = c.oid)""", String.class, index);
+    }
+
+    /**
+     * Sağlayıcının iptali (ADR-0094): etkinliğin ya da kaynağın onaylı rezervasyonları dolu partition'ın kısmi indeksinden
+     * ({@code booking_confirmed_event_idx}, {@code booking_confirmed_resource_idx}; V12) okunur; tablodaki 100 bin
+     * {@code PENDING_PAYMENT} satır taranmaz. Boş partition'ların (gelecek aylar) planı tarama (istatistik yok, satır yok;
+     * {@link #theBookingOfAHoldIsReadFromOnePartition}). Kimlik sırası indeksten gelmez: bulunanlar (bir etkinliğin onaylı
+     * rezervasyonları) sıralanır, sayfalanır.
+     */
+    @Test
+    void theConfirmedBookingsOfATargetAreReadFromThePartialIndex() {
+        QueryPlan byEvent = generic(JdbcBookingRepository.FIND_CONFIRMED_BY_EVENT);
+        QueryPlan byResource = generic(JdbcBookingRepository.FIND_CONFIRMED_BY_RESOURCE);
+
+        assertThat(byEvent.text()).as("%s", byEvent).contains("Limit", "_event_id_idx", "Index Cond: (event_id = $1)");
+        assertThat(byResource.text())
+                .as("%s", byResource)
+                .contains("Limit", "_resource_id_idx", "Index Cond: (resource_id = $1)");
+        for (QueryPlan plan : List.of(byEvent, byResource)) {
+            assertThat(plan.text().lines().filter(line -> line.contains("Seq Scan")))
+                    .as("yalnızca boş partition'lar taranır: %s", plan)
+                    .allMatch(line -> line.contains("(cost=0.00..0.00"));
+        }
+    }
+
+    /** Göç V12 ({@link ConfirmedByTargetIndexMigration}): iki indeks de geçerli ve her partition'da bağlı. */
+    @Test
+    void theConfirmedIndexesAreValidAndAttachedOnEveryPartition() {
+        for (String index :
+                List.of(ConfirmedByTargetIndexMigration.EVENT_INDEX, ConfirmedByTargetIndexMigration.RESOURCE_INDEX)) {
+            assertThat(jdbc.queryForObject(
+                            "select indisvalid from pg_index where indexrelid = to_regclass(?)", Boolean.class, index))
+                    .as(index)
+                    .isTrue();
+            assertThat(partitionsWithout(index)).as(index).isEmpty();
+        }
+        assertThat(jdbc.queryForObject("select type from flyway_schema_history where version = '12'", String.class))
+                .isEqualTo("JDBC");
     }
 
     /**

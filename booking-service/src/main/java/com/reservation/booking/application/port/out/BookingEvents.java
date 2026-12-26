@@ -23,4 +23,12 @@ public interface BookingEvents {
      * @param requestKey payment'ın tekrarlanabilirlik anahtarı: aynı istek iki kez gelirse para bir kez alınır
      */
     void paymentRequested(Booking booking, String method, String requestKey, Instant occurredAt);
+
+    /**
+     * İptal reddedildi (ADR-0094): rezervasyon onaya döndü, olay {@code CANCEL_REJECTED} türünde (rezervasyonun
+     * durumundan türeyen {@code CONFIRMED} değil: müşteriye "iptal edilemedi" denir, okuma modeli onayı yeniden yazar).
+     *
+     * @param reason inventory'nin ret kodu
+     */
+    void cancellationRejected(Booking booking, String reason, Instant occurredAt);
 }

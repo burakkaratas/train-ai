@@ -1,0 +1,25 @@
+# inventory'nin booking için yayınladığı katalog olayı (ADR-0094): sağlayıcı kaynağı kapattı; booking kaynağın onaylı
+# aralık rezervasyonlarını iptale sokar. Olay yalnızca kaynağı taşır. Kimlikler CatalogEventsBase'de.
+description: Kaynak kapatılınca RESOURCE_CLOSED olayı
+label: booking_resource_closed
+input:
+  triggeredBy: resourceClosed()
+outputMessage:
+  sentTo: inventory.catalog
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-0000000000f6
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e4
+    type: RESOURCE_CLOSED
+    occurredAt: "2026-12-20T09:20:00Z"
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    resourceId: 0193f0a0-0000-7000-8000-0000000000f6
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/inventory/CatalogEvent.avsc

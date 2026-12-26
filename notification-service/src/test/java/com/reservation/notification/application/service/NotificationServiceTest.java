@@ -112,6 +112,7 @@ class NotificationServiceTest {
                 Currency.getInstance("TRY"),
                 NOW.plusSeconds(600),
                 email,
-                Locale.forLanguageTag("tr"));
+                Locale.forLanguageTag("tr"),
+                null);
     }
 }

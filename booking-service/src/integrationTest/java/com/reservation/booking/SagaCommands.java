@@ -54,6 +54,16 @@ class SagaCommands {
             send(booking, BookingCommandType.FAIL, payment, null);
         }
 
+        /** İptal saga'sı (ADR-0094): geri alındı ve iade edildi. */
+        void cancel(String booking, UUID payment) {
+            send(booking, BookingCommandType.CANCEL, payment, null);
+        }
+
+        /** İptal saga'sı: geri alma reddedildi, rezervasyon onaylı kalır. */
+        void keep(String booking, String reason) {
+            send(booking, BookingCommandType.KEEP, null, reason);
+        }
+
         private void send(String booking, BookingCommandType type, @Nullable UUID payment, @Nullable String reason) {
             BookingCommand command = BookingCommand.newBuilder()
                     .setEventId(UUID.randomUUID().toString())
