@@ -297,6 +297,8 @@ paths:
           headers:
             Idempotent-Replayed:
               description: '`true`'
+              schema:
+                type: string
               style: simple
         "201":
           content:
@@ -307,6 +309,8 @@ paths:
           headers:
             Location:
               description: Ödemenin adresi
+              schema:
+                type: string
               style: simple
         "400":
           content:

@@ -8,6 +8,7 @@ import com.reservation.inventory.domain.ResourceId;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -53,7 +54,8 @@ class ResourceController {
     @ApiResponse(
             responseCode = "201",
             description = "Tanımlandı",
-            headers = @Header(name = "Location", description = "Yeni kaynağın adresi"))
+            headers =
+                    @Header(name = "Location", description = "Yeni kaynağın adresi", schema = @Schema(type = "string")))
     @ApiResponse(
             responseCode = "400",
             description = "Gövde geçersiz (`PLT-VAL-0001`) ya da düzen kurallara uymuyor (`INV-VAL-0006` ..."

@@ -8,6 +8,7 @@ import com.reservation.platform.security.AuthenticatedService;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -51,7 +52,11 @@ class SlotHoldController {
     @ApiResponse(
             responseCode = "201",
             description = "Tutuldu",
-            headers = @Header(name = "Location", description = "Tutmanın adresi; bırakmak için DELETE"))
+            headers =
+                    @Header(
+                            name = "Location",
+                            description = "Tutmanın adresi; bırakmak için DELETE",
+                            schema = @Schema(type = "string")))
     @ApiResponse(
             responseCode = "400",
             description = "Gövde geçersiz (`PLT-VAL-0001`), slot sayısı 1-10 değil (`INV-VAL-0021`), aynı slot iki"

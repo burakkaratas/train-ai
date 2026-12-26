@@ -307,6 +307,8 @@ paths:
           headers:
             Location:
               description: Rezervasyonun adresi
+              schema:
+                type: string
               style: simple
         "400":
           content:
@@ -426,6 +428,8 @@ paths:
             ETag:
               description: Rezervasyonun sürümü (ADR-0028); iptal isteğinde If-Match
                 ile geri gönderilir
+              schema:
+                type: string
               style: simple
         "401":
           content:
@@ -499,9 +503,13 @@ paths:
             ETag:
               description: Rezervasyonun sürümü (ADR-0028); iptal isteğinde If-Match
                 ile geri gönderilir
+              schema:
+                type: string
               style: simple
             Location:
               description: Rezervasyonun adresi
+              schema:
+                type: string
               style: simple
         "400":
           content:
@@ -599,6 +607,8 @@ paths:
           headers:
             Location:
               description: Rezervasyonun adresi
+              schema:
+                type: string
               style: simple
         "400":
           content:

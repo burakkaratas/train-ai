@@ -12,6 +12,7 @@ import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -85,8 +86,8 @@ class EventController {
             responseCode = "201",
             description = "Oluşturuldu",
             headers = {
-                @Header(name = "Location", description = "Yeni etkinliğin adresi"),
-                @Header(name = "ETag", description = ETAG)
+                @Header(name = "Location", description = "Yeni etkinliğin adresi", schema = @Schema(type = "string")),
+                @Header(name = "ETag", description = ETAG, schema = @Schema(type = "string"))
             })
     @ApiResponse(
             responseCode = "400",
@@ -121,7 +122,10 @@ class EventController {
     @GetMapping(path = "/{id}", version = "1")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'SERVICE')")
     @Operation(operationId = "getEvent", summary = "Tek etkinliği döner")
-    @ApiResponse(responseCode = "200", description = "Etkinlik", headers = @Header(name = "ETag", description = ETAG))
+    @ApiResponse(
+            responseCode = "200",
+            description = "Etkinlik",
+            headers = @Header(name = "ETag", description = ETAG, schema = @Schema(type = "string")))
     @ApiResponse(
             responseCode = "404",
             description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`). İkisi ayırt edilmez: taslağın"
@@ -173,7 +177,10 @@ class EventController {
             operationId = "publishEvent",
             summary = "Taslağı yayınlar; etkinlik herkese görünür olur",
             description = "Etkinliğin slotları kaynağın düzeninden bu anda oluşur, hepsi AVAILABLE.")
-    @ApiResponse(responseCode = "200", description = "Yayınlandı", headers = @Header(name = "ETag", description = ETAG))
+    @ApiResponse(
+            responseCode = "200",
+            description = "Yayınlandı",
+            headers = @Header(name = "ETag", description = ETAG, schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)")
     @ApiResponse(
             responseCode = "409",
@@ -186,7 +193,10 @@ class EventController {
     @PostMapping(path = "/{id}/reschedule", version = "1")
     @PreAuthorize("hasRole('PROVIDER')")
     @Operation(operationId = "rescheduleEvent", summary = "Etkinliği yeni bir zamana erteler")
-    @ApiResponse(responseCode = "200", description = "Ertelendi", headers = @Header(name = "ETag", description = ETAG))
+    @ApiResponse(
+            responseCode = "200",
+            description = "Ertelendi",
+            headers = @Header(name = "ETag", description = ETAG, schema = @Schema(type = "string")))
     @ApiResponse(
             responseCode = "400",
             description = "Yeni zaman geçmişte (`INV-VAL-0004`) ya da gövde geçersiz (`PLT-VAL-0001`)")
@@ -208,7 +218,7 @@ class EventController {
     @ApiResponse(
             responseCode = "200",
             description = "İptal edildi",
-            headers = @Header(name = "ETag", description = ETAG))
+            headers = @Header(name = "ETag", description = ETAG, schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "404", description = "Etkinlik yok ya da başkasının taslağı (`INV-BUS-0001`)")
     @ApiResponse(responseCode = "409", description = "Etkinlik zaten iptal edilmiş (`INV-BUS-0003`)")
     ResponseEntity<EventResponse> cancel(@PathVariable UUID id, ExpectedVersion expected, AuthenticatedUser user) {

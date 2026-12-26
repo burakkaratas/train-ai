@@ -311,9 +311,13 @@ paths:
             ETag:
               description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
                 \ başlığına yazılır."
+              schema:
+                type: string
               style: simple
             Location:
               description: Yeni etkinliğin adresi
+              schema:
+                type: string
               style: simple
         "400":
           content:
@@ -386,6 +390,8 @@ paths:
           headers:
             Location:
               description: Tutmanın adresi; bırakmak için DELETE
+              schema:
+                type: string
               style: simple
         "400":
           content:
@@ -743,6 +749,8 @@ paths:
           headers:
             Location:
               description: Tutmanın adresi; bırakmak için DELETE
+              schema:
+                type: string
               style: simple
         "400":
           content:
@@ -1042,6 +1050,8 @@ paths:
             ETag:
               description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
                 \ başlığına yazılır."
+              schema:
+                type: string
               style: simple
         "401":
           content:
@@ -1103,6 +1113,8 @@ paths:
             ETag:
               description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
                 \ başlığına yazılır."
+              schema:
+                type: string
               style: simple
         "401":
           content:
@@ -1179,6 +1191,8 @@ paths:
             ETag:
               description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
                 \ başlığına yazılır."
+              schema:
+                type: string
               style: simple
         "401":
           content:
@@ -1259,6 +1273,8 @@ paths:
             ETag:
               description: "Etkinliğin sürümü, ör. `\"0\"`. Değiştiren komutun If-Match\
                 \ başlığına yazılır."
+              schema:
+                type: string
               style: simple
         "400":
           content:
@@ -1427,6 +1443,8 @@ paths:
           headers:
             Location:
               description: Yeni kaynağın adresi
+              schema:
+                type: string
               style: simple
         "400":
           content:
@@ -1653,6 +1671,8 @@ paths:
           headers:
             Location:
               description: Tutmanın adresi; bırakmak için DELETE
+              schema:
+                type: string
               style: simple
         "400":
           content:

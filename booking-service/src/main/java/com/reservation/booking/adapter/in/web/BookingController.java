@@ -14,6 +14,7 @@ import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -79,7 +80,8 @@ class BookingController {
     @ApiResponse(
             responseCode = "201",
             description = "Açıldı",
-            headers = @Header(name = "Location", description = "Rezervasyonun adresi"))
+            headers =
+                    @Header(name = "Location", description = "Rezervasyonun adresi", schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "200", description = "Bu tutmanın rezervasyonu zaten vardı (aynı gövde)")
     @ApiResponse(
             responseCode = "400",
@@ -125,7 +127,8 @@ class BookingController {
     @ApiResponse(
             responseCode = "202",
             description = "Ödeme istendi (PAYING); sonucu `Location`'daki rezervasyondan sorgulayın",
-            headers = @Header(name = "Location", description = "Rezervasyonun adresi"))
+            headers =
+                    @Header(name = "Location", description = "Rezervasyonun adresi", schema = @Schema(type = "string")))
     @ApiResponse(
             responseCode = "400",
             description = "Gövde geçersiz (`PLT-VAL-0001`), Idempotency-Key yok ya da geçersiz (`PLT-VAL-0011`)")
@@ -173,8 +176,8 @@ class BookingController {
             responseCode = "202",
             description = "İptal istendi (CANCELLING); sonucu `Location`'daki rezervasyondan sorgulayın",
             headers = {
-                @Header(name = "Location", description = "Rezervasyonun adresi"),
-                @Header(name = "ETag", description = ETAG)
+                @Header(name = "Location", description = "Rezervasyonun adresi", schema = @Schema(type = "string")),
+                @Header(name = "ETag", description = ETAG, schema = @Schema(type = "string"))
             })
     @ApiResponse(responseCode = "400", description = "Idempotency-Key yok ya da geçersiz (`PLT-VAL-0011`)")
     @ApiResponse(responseCode = "404", description = "Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)")
@@ -226,7 +229,7 @@ class BookingController {
     @ApiResponse(
             responseCode = "200",
             description = "Rezervasyon",
-            headers = @Header(name = "ETag", description = ETAG))
+            headers = @Header(name = "ETag", description = ETAG, schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "404", description = "Rezervasyon yok ya da başkasının (`BKG-BUS-0003`)")
     ResponseEntity<BookingResponse> get(@PathVariable UUID id, AuthenticatedUser user) {
         Booking booking = queries.get(new BookingId(id), user.id());

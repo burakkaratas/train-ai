@@ -10,6 +10,7 @@ import com.reservation.platform.security.AuthenticatedService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -65,11 +66,11 @@ class PaymentController {
     @ApiResponse(
             responseCode = "201",
             description = "Ödeme yapıldı: para alındı ya da reddedildi",
-            headers = @Header(name = "Location", description = "Ödemenin adresi"))
+            headers = @Header(name = "Location", description = "Ödemenin adresi", schema = @Schema(type = "string")))
     @ApiResponse(
             responseCode = "200",
             description = "Tekrarlanan istek: ilk isteğin ödemesi, güncel durumuyla",
-            headers = @Header(name = REPLAYED, description = "`true`"))
+            headers = @Header(name = REPLAYED, description = "`true`", schema = @Schema(type = "string")))
     @ApiResponse(
             responseCode = "400",
             description = "Gövde geçersiz (`PLT-VAL-0001`), para birimi ISO 4217'de yok (`PAY-VAL-0001`),"
