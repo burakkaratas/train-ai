@@ -148,4 +148,8 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
 21. **Sonar işi kökten `compileAll` koşar:** `web-bff:webInstall` pnpm bulamadı (`FAILED`), kalite kapısı düştü ve
     diğer işler atlandı. Node ve pnpm kurulumu o işe de eklendi; Gradle içinden pnpm çağıran her iş bunu ister.
 
+22. **Sonar kalite kapısı (yeni kodda güvenlik notu B):** `CookieCsrfTokenRepository.withHttpOnlyFalse()` S3330 ("HttpOnly
+    olmayan çerez"): tasarım gereği, `@SuppressWarnings("java:S3330")` ve gerekçe yorumu; `CardTitle` S6850 (başlık içeriği
+    görünmüyor): `children` zorunlu prop oldu.
+
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.

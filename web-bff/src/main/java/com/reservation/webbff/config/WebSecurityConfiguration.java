@@ -39,6 +39,10 @@ class WebSecurityConfiguration {
 
     static final String API = "/api/**";
 
+    // CSRF çerezi tasarım gereği HttpOnly değil (ADR-0095): tarayıcı uygulaması değeri okuyup X-XSRF-TOKEN başlığına
+    // koyar;
+    // kimlik ayrı, HttpOnly SESSION çerezinde. Sonar S3330 bunu "HttpOnly olmayan çerez" diye işaretler.
+    @SuppressWarnings("java:S3330")
     @Bean
     SecurityFilterChain webBffSecurityFilterChain(
             HttpSecurity http, ReservationLoginSecurity login, ProblemAuthenticationEntryPoint apiEntryPoint) {
