@@ -481,29 +481,6 @@ class BookingServiceTest {
 
             assertThat(bookings.rows.values()).allMatch(row -> row.status() == BookingStatus.EXPIRED);
         }
-
-        /** Önceki sürümün tetiği (geçiş, #77): aynı kural, tekrarlanabilir; bilinmeyen rezervasyon atlanır. */
-        @Test
-        void aLeftoverTriggerExpiresTheBookingOnce() {
-            clock.now = due;
-
-            service.expire(booking.id());
-            service.expire(booking.id());
-            service.expire(BookingId.newId(NOW.toEpochMilli()));
-
-            assertThat(stored().status()).isEqualTo(BookingStatus.EXPIRED);
-            assertThat(counted(kindOf(booking), "expired")).isEqualTo(1);
-        }
-
-        /** Önceki sürümün erken çalışan tetiği (düğümlerin saati): rezervasyon kapanmaz, tarama zamanında kapatır. */
-        @Test
-        void anEarlyLeftoverTriggerLeavesTheBookingOpen() {
-            clock.now = booking.expiresAt();
-
-            service.expire(booking.id());
-
-            assertThat(stored()).isEqualTo(booking);
-        }
     }
 
     private static void notFound(Runnable call, String code) {
@@ -715,7 +692,7 @@ class BookingServiceTest {
         service.refunded(failing.id(), UUID.randomUUID());
         Booking expiring = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
         clock.now = expiring.expiresAt().plus(EXPIRY.grace());
-        service.expire(expiring.id());
+        service.expireDue();
 
         assertThat(counted(kind, "created")).isEqualTo(3);
         assertThat(counted(kind, "confirmed")).isEqualTo(1);

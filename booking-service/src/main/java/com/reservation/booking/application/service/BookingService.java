@@ -209,11 +209,6 @@ class BookingService implements BookingCommands, BookingQueries, PaymentOutcomes
      * {@code PAYING}'e (sonucu saga yazar, ADR-0076; saga parayı alamazsa rezervasyon yeniden ödeme bekler, sonraki tur
      * onu kapatır) dokunulmaz.
      */
-    @Override
-    public void expire(BookingId id) {
-        expireOne(id);
-    }
-
     private boolean expireOne(BookingId id) {
         Optional<Booking> found = bookings.findById(id).filter(Booking::isOpen);
         if (found.isEmpty()) {

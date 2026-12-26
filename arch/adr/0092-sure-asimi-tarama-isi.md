@@ -75,8 +75,11 @@ kır ve gör).
 * Bu sürüm (genişlet): yeni kopya tetik kurmaz, tarar. Önceki sürümün işi (`booking-expiry`, `BookingExpiryJob`) ve
   `BookingCommands.expire(BookingId)` kalır: kalan tetikler ve geçiş sırasında eski kopyaların kurduğu tetikler
   çalışır, rezervasyonu aynı kuralla kapatır. İş tanımı silinseydi eski kopyalar tetik kuramaz, rezervasyon açamazdı.
-* Sonraki sürüm (daralt, #77): göç kalan tetikleri ve iş tanımını siler (V6'nın deseni), sınıf ve tek rezervasyonluk
-  use case kalkar.
+* Sonraki sürüm (daralt, #77, 2026-12-26): `V10__booking_expiry_triggers_removed.sql` kalan tetikleri
+  (`booking-expiry` grubu) ve iş tanımını siler (V6'nın deseni; taramanın `recurring` grubuna dokunmaz),
+  `BookingExpiryJob`, bean'i ve `BookingCommands.expire(BookingId)` kalkar. Göç `DataMigrationIT`'te var olan satırlarla
+  sınanır (Quartz tabloları platformun V3'ündeki tanımla testin içinde açılır: platformun göçleri servisinkilerden
+  sonra çalışır, boş veritabanında V10 boşa geçer). Kalan tetiğin rezervasyonu kaybolmaz: tarama onu zaten kapatır.
 
 ### Platform
 
@@ -97,7 +100,7 @@ başlatılır ya da `-var environment=dev`. Tetiklerin kalkması yük altındaki
 * İyi: kural tek sorguda ve tek use case'te; tetiğin "erken çalıştı, yeniden kur" dalı kalktı.
 * Kötü: rezervasyon en çok `interval` (10 s) geç kapanır.
 * Kötü: tarama tek kopyada; çok büyük birikimde bir tur uzar. Sayfalı ve indeksli: 200'lük sayfa birkaç milisaniye.
-* Kötü: geçiş iki sürüm sürer; eski iş ve use case #77'ye kadar durur.
+* Kötü: geçiş iki sürüm sürer; eski iş ve use case #77'ye kadar durdu (2026-12-26'da kalktı).
 
 ### AWS'de
 

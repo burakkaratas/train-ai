@@ -18,10 +18,11 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * {@code V6__booking_provider_required_contact.sql} (ADR-0057 daraltması, ADR-0072) var olan veriyle. Servisin şeması
- * zaten en son sürümde; bu test kendi boş PostgreSQL'ini açar, göçleri V5'e kadar çalıştırır (sağlayıcı boş olabilir),
- * step-08.1'deki biçimde rezervasyonlar ekler, sonra V6'yı çalıştırır. Yalnızca servisin göçleri ({@code db/migration});
- * platformun tabloları (Quartz) burada yok, V6'nın onları silen adımı boşa geçer.
+ * Daraltma göçleri var olan veriyle: {@code V6__booking_provider_required_contact.sql} (ADR-0057 daraltması, ADR-0072)
+ * ve {@code V10__booking_expiry_triggers_removed.sql} (ADR-0092 daraltması, #77). Servisin şeması zaten en son sürümde;
+ * bu test kendi boş PostgreSQL'ini açar, göçleri eski sürüme kadar çalıştırır, eski biçimde veri ekler, sonra göçü
+ * çalıştırır. Yalnızca servisin SQL göçleri ({@code db/migration}); platformun tabloları (Quartz) burada yok, V6 ve V10'un
+ * onları silen adımı boşa geçer. V10'un testi Quartz'ın üç tablosunu platformun V3'ündeki tanımla kendisi açar.
  */
 class DataMigrationIT {
 
@@ -91,6 +92,97 @@ class DataMigrationIT {
                         Integer.class))
                 .as("göç bir işlemde: yarım kalmaz")
                 .isZero();
+    }
+
+    /**
+     * V10: önceki sürümün rezervasyon başına tetikleri ve işi (booking-expiry) silinir; taramanın tekrarlayan tetiği ve
+     * işi (recurring/booking-expiry-scan) kalır. Tablolar platformun V3'ünün tanımıyla (yalnızca üçü, FK'lar dahil).
+     */
+    @Test
+    void leftoverExpiryTriggersAndTheirJobAreRemovedAndTheScanStays() {
+        // V9 bir Java göçü (ExpiryDueIndexMigration), yalnızca SQL konumuyla görünmez: V8'e kadar.
+        flyway("8").migrate();
+        createQuartzTables();
+        insertJob("booking-expiry", "booking", "com.reservation.booking.adapter.in.scheduling.BookingExpiryJob");
+        insertJob(
+                "booking-expiry-scan",
+                "recurring",
+                "com.reservation.booking.adapter.in.scheduling.BookingExpiryScanJob");
+        insertSimpleTrigger(UUID.randomUUID().toString(), "booking-expiry", "booking-expiry", "booking");
+        insertSimpleTrigger(UUID.randomUUID().toString(), "booking-expiry", "booking-expiry", "booking");
+        insertSimpleTrigger("booking-expiry-scan", "recurring", "booking-expiry-scan", "recurring");
+
+        flyway("latest").migrate();
+
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from qrtz_triggers where trigger_group = 'booking-expiry'", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from qrtz_simple_triggers where trigger_group = 'booking-expiry'",
+                        Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from qrtz_job_details where job_name = 'booking-expiry'", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from qrtz_triggers t join qrtz_simple_triggers s"
+                                + " using (sched_name, trigger_name, trigger_group)"
+                                + " where t.trigger_name = 'booking-expiry-scan' and t.job_name = 'booking-expiry-scan'",
+                        Integer.class))
+                .as("taramanın tetiği kalır")
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject(
+                        "select count(*) from qrtz_job_details where job_name = 'booking-expiry-scan'", Integer.class))
+                .isEqualTo(1);
+    }
+
+    private void createQuartzTables() {
+        jdbc.execute("""
+                create table qrtz_job_details (
+                  sched_name varchar(120) not null, job_name varchar(200) not null, job_group varchar(200) not null,
+                  description varchar(250), job_class_name varchar(250) not null, is_durable bool not null,
+                  is_nonconcurrent bool not null, is_update_data bool not null, requests_recovery bool not null,
+                  job_data bytea, primary key (sched_name, job_name, job_group))""");
+        jdbc.execute("""
+                create table qrtz_triggers (
+                  sched_name varchar(120) not null, trigger_name varchar(200) not null, trigger_group varchar(200) not null,
+                  job_name varchar(200) not null, job_group varchar(200) not null, description varchar(250),
+                  next_fire_time bigint, prev_fire_time bigint, priority integer, trigger_state varchar(16) not null,
+                  trigger_type varchar(8) not null, start_time bigint not null, end_time bigint, calendar_name varchar(200),
+                  misfire_instr smallint, job_data bytea, primary key (sched_name, trigger_name, trigger_group),
+                  foreign key (sched_name, job_name, job_group) references qrtz_job_details (sched_name, job_name, job_group))""");
+        jdbc.execute("""
+                create table qrtz_simple_triggers (
+                  sched_name varchar(120) not null, trigger_name varchar(200) not null, trigger_group varchar(200) not null,
+                  repeat_count bigint not null, repeat_interval bigint not null, times_triggered bigint not null,
+                  primary key (sched_name, trigger_name, trigger_group),
+                  foreign key (sched_name, trigger_name, trigger_group)
+                    references qrtz_triggers (sched_name, trigger_name, trigger_group))""");
+    }
+
+    private void insertJob(String name, String group, String className) {
+        jdbc.update(
+                "insert into qrtz_job_details (sched_name, job_name, job_group, job_class_name, is_durable,"
+                        + " is_nonconcurrent, is_update_data, requests_recovery)"
+                        + " values ('booking', ?, ?, ?, true, false, false, true)",
+                name,
+                group,
+                className);
+    }
+
+    private void insertSimpleTrigger(String name, String group, String jobName, String jobGroup) {
+        jdbc.update(
+                "insert into qrtz_triggers (sched_name, trigger_name, trigger_group, job_name, job_group, trigger_state,"
+                        + " trigger_type, start_time) values ('booking', ?, ?, ?, ?, 'WAITING', 'SIMPLE', 0)",
+                name,
+                group,
+                jobName,
+                jobGroup);
+        jdbc.update(
+                "insert into qrtz_simple_triggers (sched_name, trigger_name, trigger_group, repeat_count,"
+                        + " repeat_interval, times_triggered) values ('booking', ?, ?, 0, 0, 0)",
+                name,
+                group);
     }
 
     private Flyway flyway(String target) {

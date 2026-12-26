@@ -52,12 +52,6 @@ public interface BookingCommands {
     int expireDue();
 
     /**
-     * Tek rezervasyonun süre aşımı; {@link #expireDue}'nun kuralıyla. Geçiş için: önceki sürümün rezervasyon başına
-     * kurduğu tetikler (qrtz_triggers) bunu çağırır. Kapanmış, süresi dolmamış ve {@code PAYING} rezervasyona dokunmaz.
-     */
-    void expire(BookingId id);
-
-    /**
      * Açılan ya da bulunan rezervasyon.
      *
      * @param created {@code false}: rezervasyon önceki bir istekle açılmıştı

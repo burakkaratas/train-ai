@@ -116,7 +116,7 @@ class BookingExpiryIT {
                 .isAccepted();
     }
 
-    /** Rezervasyona bağlı tetik sayısı: önceki sürümün düzeni (rezervasyon başına bir tetik). */
+    /** Rezervasyona bağlı tetik sayısı: #65'ten önceki düzen (rezervasyon başına bir tetik, V10 kalanları sildi). */
     private long triggersOf(UUID booking) {
         return jdbc.sql("""
                         select count(*) from qrtz_triggers
@@ -183,17 +183,17 @@ class BookingExpiryIT {
     }
 
     /**
-     * Geçiş (genişlet, #77'de daralt): önceki sürümün kopyaları rezervasyon başına tetik kurar. Quartz tetiği ancak işin
-     * tanımı tabloda varsa kurar; tanım kalkmış olsaydı geçiş boyunca eski kopyalar rezervasyon açamazdı. Kalan tetiğin
-     * işi rezervasyonu aynı kuralla kapatır ({@code BookingExpiryJobTest}, {@code BookingServiceTest}).
+     * Geçiş bitti (#77): rezervasyon başına tetiklerin işi ({@code booking-expiry}) zamanlayıcıda yok. Spring Boot
+     * yalnızca bean olan işleri yazar; sınıf kalktı, tanımı da yazılmaz. Var olan veritabanında kalanı V10 siler
+     * ({@code DataMigrationIT}).
      */
     @Test
-    void theJobOfThePreviousVersionsTriggersStays() {
-        String job = jdbc.sql("""
-                        select job_class_name from qrtz_job_details
-                         where sched_name = 'booking' and job_group = 'booking' and job_name = 'booking-expiry'""").query(String.class).single();
+    void theJobOfThePreviousVersionsTriggersIsGone() {
+        long jobs = jdbc.sql("""
+                        select count(*) from qrtz_job_details
+                         where sched_name = 'booking' and job_group = 'booking' and job_name = 'booking-expiry'""").query(Long.class).single();
 
-        assertThat(job).isEqualTo("com.reservation.booking.adapter.in.scheduling.BookingExpiryJob");
+        assertThat(jobs).isZero();
     }
 
     private static int freePort() {

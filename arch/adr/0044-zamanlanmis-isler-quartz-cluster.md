@@ -200,3 +200,6 @@ Kır ve gör:
   taramaya geçti: tetiği kurmak ve silmek küme kilidini (`QRTZ_LOCKS`) her rezervasyonda alıyordu, step-11'in ölçümünde
   booking'in en pahalı sorgusuydu (#65). `booking.expiry.retry` kalktı, `interval` (10 s) ve `batch` (200) geldi.
   Tek seferlik tetik platformda duruyor; `ScheduledJobs`'un belgesi hangisinin ne zaman seçileceğini söylüyor.
+* **Güncelleme (2026-12-26, #77):** daraltma: `BookingExpiryJob` ve `BookingCommands.expire(BookingId)` kalktı, V10 kalan
+  `booking-expiry` tetiklerini ve iş tanımını siler (V6'nın deseni). Yukarıdaki 6. maddenin booking satırı tarihçedir;
+  bugünkü iş `BookingExpiryScanJob` (ADR-0092).
