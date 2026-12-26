@@ -145,4 +145,7 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
     çalıştırmayı iş açmadan düşürdü ("workflow file issue"), yerelde `js-yaml` aynı satırı gösterdi (`bad indentation of a
     mapping entry`). Tırnaklandı; CI YAML doğrulaması için `actionlint` adayı (step-17.6).
 
+21. **Sonar işi kökten `compileAll` koşar:** `web-bff:webInstall` pnpm bulamadı (`FAILED`), kalite kapısı düştü ve
+    diğer işler atlandı. Node ve pnpm kurulumu o işe de eklendi; Gradle içinden pnpm çağıran her iş bunu ister.
+
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.

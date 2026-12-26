@@ -123,7 +123,20 @@ jobs:
           key: gradle-home-v1-${{ runner.os }}-sonar-${{ hashFiles('**/*.gradle.kts', '**/gradle-wrapper.properties', '**/gradle.properties', 'infra/gradle/libs.versions.toml') }}
           restore-keys: gradle-home-v1-${{ runner.os }}-sonar-
 
-      # Kökteki composite build sekiz build'i tek komutla derler (ADR-0005).
+      # web-bff'in compileAll'u processResources üzerinden pnpm'i çağırır (ADR-0096): Node ve pnpm burada da kurulur.
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        if: ${{ env.SONAR_TOKEN != '' && steps.ctx.outputs.skip != 'true' }}
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ env.SONAR_TOKEN != '' && steps.ctx.outputs.skip != 'true' }}
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      # Kökteki composite build dokuz build'i tek komutla derler (ADR-0005).
       - name: Analizin girdileri (derleme)
         if: ${{ env.SONAR_TOKEN != '' && steps.ctx.outputs.skip != 'true' }}
         run: |
