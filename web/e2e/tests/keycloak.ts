@@ -12,8 +12,9 @@ export const USERS = {
 export async function login(page: Page, username: keyof typeof USERS, path = "/") {
   await page.goto(path);
   await expect(page).toHaveURL(/\/realms\/reservation\/protocol\/openid-connect\/auth/);
-  await page.getByLabel(/kullanıcı adı|username/i).fill(username);
-  await page.getByLabel(/^(parola|şifre|password)$/i).fill("test");
+  // getByLabel düzenli ifadeyi etiketin ham metniyle ("\n Şifre\n ") eşler, çapalar tutmaz; erişilebilir ad kırpılmıştır.
+  await page.getByRole("textbox", { name: /kullanıcı adı|username/i }).fill(username);
+  await page.getByRole("textbox", { name: /^(parola|şifre|password)$/i }).fill("test");
   await page.getByRole("button", { name: /giriş|sign in/i }).click();
   await expect(page).not.toHaveURL(/openid-connect/);
 }

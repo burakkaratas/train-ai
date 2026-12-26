@@ -161,4 +161,11 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
     girdi; CI'da `./gradlew compileAll` "Permission denied" (çıkış kodu 126) ile düştü. Yerelde Git Bash dosyayı çalıştırabildiği
     için fark edilmedi. `git update-index --chmod=+x web-bff/gradlew`; diğer sarmalayıcılar `100755` idi (`git ls-files -s`).
 
+25. **Playwright `getByLabel` ve çapalı düzenli ifade:** CI'da 12 tarayıcı testinin 11'i Keycloak formunda `getByLabel(/^(parola|şifre|password)$/i)`
+    beklerken 60 s'de düştü; sayfa anlık görüntüsünde alan `textbox "Şifre"` olarak duruyordu. İz dosyasından etiketin ham metni
+    `"\n Şifre\n "` çıktı: `getByLabel` düzenli ifadeyi kırpılmamış metinle eşler (`/^ Şifre $/` bile tutmaz, `/^\s*Şifre\s*$/` tutar;
+    düz dize `exact: true` kırpar). Yerel yeniden üretim: form parçası bir HTML'e kopyalandı, `getByRole("textbox", { name })` 1,
+    çapalı `getByLabel` 0 eşleşme. Yardımcı `getByRole("textbox")`a geçti (erişilebilir ad ARIA algoritmasıyla kırpılır).
+    Playwright yerelde compose'a karşı koşulmamıştı; ilk gerçek koşu CI'daydı.
+
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.
