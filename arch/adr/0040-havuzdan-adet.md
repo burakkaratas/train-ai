@@ -202,3 +202,6 @@ Kır ve gör:
 * PostgreSQL, danışma kilitleri: <https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS>
 * İlgili: ADR-0032 (slot tutması, Redis ve yedek), ADR-0033 (işlemsiz tutma), ADR-0034 (genel model), ADR-0037
   (aralık tutması, süresi geçen tutma).
+* **Güncelleme (2026-12-26, #79):** `SameQuantityHoldSimulation` ısınmadan sonra yarışın provasını yapar
+  (`loadtest.rehearsals`, ISINMA bölümüne aynı anda 500 istek); gecelik işte Redis kapalı adımın seyirci eşiği 700 ms'den
+  1000 ms'ye (runner'da 509-788 ms ölçüldü; gerekçe ADR-0033'ün notunda).

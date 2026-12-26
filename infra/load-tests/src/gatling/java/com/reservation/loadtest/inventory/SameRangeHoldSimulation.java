@@ -7,11 +7,13 @@ import static io.gatling.javaapi.core.CoreDsl.details;
 import static io.gatling.javaapi.core.CoreDsl.exec;
 import static io.gatling.javaapi.core.CoreDsl.global;
 import static io.gatling.javaapi.core.CoreDsl.jmesPath;
+import static io.gatling.javaapi.core.CoreDsl.nothingFor;
 import static io.gatling.javaapi.core.CoreDsl.scenario;
 import static io.gatling.javaapi.http.HttpDsl.http;
 import static io.gatling.javaapi.http.HttpDsl.status;
 
 import io.gatling.javaapi.core.ChainBuilder;
+import io.gatling.javaapi.core.OpenInjectionStep;
 import io.gatling.javaapi.core.ScenarioBuilder;
 import io.gatling.javaapi.core.Session;
 import io.gatling.javaapi.core.Simulation;
@@ -19,6 +21,8 @@ import io.gatling.javaapi.http.HttpProtocolBuilder;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -33,7 +37,8 @@ import org.jspecify.annotations.Nullable;
  *   <li><b>Hazırlık</b> (1 kullanıcı): token'lar, iki kiralanabilir oda (yarış ve ısınma için). Her koşu kendi odalarını
  *       kurar: önceki koşunun tutmaları sonucu bozmaz.
  *   <li><b>Isınma</b> (saniyede {@code loadtest.warmupRate} istek, {@code loadtest.warmupSeconds} saniye): ısınma
- *       odasında her istek ayrı bir saati tutar, hepsi 201. JIT ısınır; eşiklere girmez.
+ *       odasında her istek ayrı bir saati tutar, hepsi 201; sonra yarışın provası ({@code loadtest.rehearsals} kez aynı
+ *       anda {@code loadtest.users} istek, yine ayrı saatler, #79). JIT ısınır, ilk patlama yaşanır; eşiklere girmez.
  *   <li><b>Yarış</b> ({@code loadtest.users} kullanıcı, hepsi aynı anda): hepsi yarış odasının aynı iki saatini ister.
  *       Yanıt ya 201 ya da INV-BUS-0013 ile 409; başka her şey (5xx, kilitlenme, zaman aşımı) başarısızdır.
  *   <li><b>Kazanan</b>: 201 alan, odanın programında tutmayı ({@code HOLD}) görmelidir.
@@ -61,11 +66,15 @@ public final class SameRangeHoldSimulation extends Simulation {
             "incrementMinutes":30,"minMinutes":30,"maxMinutes":480}}""".formatted(name);
     }
 
+    /** Provalar arası bekleme: önceki patlamanın yanıtları dönsün. */
+    static final Duration REHEARSAL_PAUSE = Duration.ofSeconds(2);
+
     private final String baseUrl = System.getProperty("loadtest.baseUrl", SameSlotHoldSimulation.DEFAULT_BASE_URL);
     private final String tokenUrl = System.getProperty("loadtest.tokenUrl", SameSlotHoldSimulation.DEFAULT_TOKEN_URL);
     private final int users = Integer.getInteger("loadtest.users", DEFAULT_USERS);
     private final int warmupRate = Integer.getInteger("loadtest.warmupRate", 50);
     private final int warmupSeconds = Integer.getInteger("loadtest.warmupSeconds", 10);
+    private final int rehearsals = Integer.getInteger("loadtest.rehearsals", 3);
     private final int p95Millis = Integer.getInteger("loadtest.p95Millis", 1_500);
     private final int maxMillis = Integer.getInteger("loadtest.maxMillis", 3_000);
     private final int bystanders = Integer.getInteger("loadtest.bystanders", 50);
@@ -137,8 +146,7 @@ public final class SameRangeHoldSimulation extends Simulation {
 
     {
         setUp(setup.injectOpen(atOnceUsers(1))
-                        .andThen(warmUp.injectOpen(
-                                constantUsersPerSec(warmupRate).during(warmupSeconds)))
+                        .andThen(warmUp.injectOpen(warmUpSteps()))
                         .andThen(race.injectOpen(atOnceUsers(users)), bystander.injectOpen(atOnceUsers(bystanders))))
                 .protocols(protocol)
                 .assertions(
@@ -181,6 +189,22 @@ public final class SameRangeHoldSimulation extends Simulation {
                 .body(StringBody(roomBody("Yük Testi " + name)))
                 .asJson()
                 .check(status().is(201), jmesPath("id").saveAs(key)));
+    }
+
+    /**
+     * Isınma iki parça: akış (saniyede {@code warmupRate} istek, {@code warmupSeconds} s) ve yarışın provası ({@code rehearsals}
+     * kez aynı anda {@code users} istek ısınma hedefine, aralarında {@link #REHEARSAL_PAUSE}). Akış JIT'i ısıtır; prova
+     * yarışın anlık yükünü (Tomcat'in iş parçacıkları, havuzların bağlantıları, yığının büyümesi) ölçümden önce yaşatır:
+     * CI'da ilk simülasyonun tutma p95'i aynı işin dördüncüsünden 1,3-1,6 kat yüksek çıkıyordu (#79).
+     */
+    private List<OpenInjectionStep> warmUpSteps() {
+        List<OpenInjectionStep> steps = new ArrayList<>();
+        steps.add(constantUsersPerSec(warmupRate).during(warmupSeconds));
+        for (int i = 0; i < rehearsals; i++) {
+            steps.add(nothingFor(REHEARSAL_PAUSE));
+            steps.add(atOnceUsers(users));
+        }
+        return steps;
     }
 
     private static String saved(Session session, String key) {

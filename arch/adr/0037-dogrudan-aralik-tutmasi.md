@@ -206,3 +206,5 @@ Kır ve gör:
 * Spring Boot, görev yürütme ve zamanlama: <https://docs.spring.io/spring-boot/reference/features/task-execution-and-scheduling.html>
 * ShedLock (tek kopyada çalışan zamanlanmış iş): <https://github.com/lukas-krecan/ShedLock>
 * İlgili: ADR-0031 (kaynak değişmez), ADR-0032 (slot tutması), ADR-0034 (genel model), ADR-0036 (doluluk tablosu).
+* **Güncelleme (2026-12-26, #79):** `SameRangeHoldSimulation` ısınmadan sonra yarışın provasını yapar
+  (`loadtest.rehearsals`, ısınma odasında ayrı saatlere aynı anda 500 istek); gerekçe ve ölçüm ADR-0033'ün notunda.

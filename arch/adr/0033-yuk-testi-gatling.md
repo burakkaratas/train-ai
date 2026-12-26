@@ -281,3 +281,21 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
   devre kesici step-07'de servisler arası HTTP çağrılarına geldi; Redis için step-07.1 (#61).
 * **Güncelleme (2026-12-24, [ADR-0091](0091-uctan-uca-tazelik-ve-rapor-yuk-testi.md)):** gecelik iş okuma modelini de ölçüyor: `image` (altı servisin imajı) ve
   `read-model` (compose'da açılmış sistem, `freshness.sh` ve gateway üzerinden `ReportCacheSimulation`).
+* **Güncelleme (2026-12-26, #79):** gecelik yarış işi sınırdaki eşiklerle düşüyordu; hata yok. Runner'daki (ubuntu-24.04,
+  4 çekirdek, inventory `bootRun`) beş koşunun raporları (`load-test` artifact'ı, `index.html` tablosu):
+
+  | Koşu | Slot, Redis açık (1. sim) p95 | Slot, Redis kapalı (4. sim) p95 | Havuz, Redis kapalı seyirci p95 |
+  |---|---|---|---|
+  | 2026-12-22 10:29 | 1300 | 917 | 735 (kırdı) |
+  | 2026-12-23 10:23 | 1082 | 698 | 611 |
+  | 2026-12-24 18:37 | 1190 | 796 | 509 |
+  | 2026-12-25 10:47 | 1379 | 1013 | 788 (kırdı) |
+  | 2026-12-25 12:52 | 1649 (kırdı) | 1020 | 685 |
+
+  İki bulgu. (1) Aynı işin ilk simülasyonu dördüncüsünden 1,3-1,6 kat yavaş: 10 s'lik ısınma akışı (500 istek) JIT'i
+  ısıtıyor ama yarışın anlık yükünü (200 iş parçacığı, havuz bağlantıları, yığının büyümesi) ilk kez yarış yaşıyor.
+  Çözüm **prova**: her simülasyonda ısınma akışından sonra `loadtest.rehearsals` kez (varsayılan 3, 0 kapatır) aynı anda
+  `loadtest.users` istek ısınma hedefine, aralarında 2 s; eşiklere girmez. (2) Seyircinin p95'i 500 isteğin kuyruğundan
+  runner'da 345-788 ms; 700 ms yerel ölçümden (192-394 ms) konmuştu ve gürültünün içindeydi. Redis kapalı adımlarda eşik
+  1000 ms: park yeniden olursa okuma komut süresini (1 s) ve kuyruğu bekler, eşiğin üstüne çıkar (yerelde 1225 ms'ydi).
+  Tutma eşikleri değişmedi. Ölçüm: prova sonrası ilk simülasyonun p95'i aşağıda (#79).

@@ -7,11 +7,13 @@ import static io.gatling.javaapi.core.CoreDsl.details;
 import static io.gatling.javaapi.core.CoreDsl.exec;
 import static io.gatling.javaapi.core.CoreDsl.global;
 import static io.gatling.javaapi.core.CoreDsl.jmesPath;
+import static io.gatling.javaapi.core.CoreDsl.nothingFor;
 import static io.gatling.javaapi.core.CoreDsl.scenario;
 import static io.gatling.javaapi.http.HttpDsl.http;
 import static io.gatling.javaapi.http.HttpDsl.status;
 
 import io.gatling.javaapi.core.ChainBuilder;
+import io.gatling.javaapi.core.OpenInjectionStep;
 import io.gatling.javaapi.core.ScenarioBuilder;
 import io.gatling.javaapi.core.Session;
 import io.gatling.javaapi.core.Simulation;
@@ -19,6 +21,8 @@ import io.gatling.javaapi.http.HttpProtocolBuilder;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
@@ -33,7 +37,9 @@ import org.jspecify.annotations.Nullable;
  *       koşu kendi etkinliğini kurar: önceki koşunun tutuşu sonucu bozmaz.
  *   <li><b>Isınma</b> (saniyede {@code loadtest.warmupRate} istek, {@code loadtest.warmupSeconds} saniye): aynı
  *       istek ikinci slota. Yeni açılmış servisin JIT'i soğuktur; yarış soğuk sunucuda ölçülürse p95 yaklaşık 500 ms daha
- *       kötü çıkıyordu. Üretimde satış açıldığında servis çoktan ısınmıştır. Isınma istekleri eşiklere girmez.
+ *       kötü çıkıyordu. Üretimde satış açıldığında servis çoktan ısınmıştır. Ardından yarışın provası: {@code
+ *       loadtest.rehearsals} kez (varsayılan 3) aynı anda {@code loadtest.users} istek yine ikinci slota; yarışın anlık
+ *       yükünü (iş parçacıkları, havuz bağlantıları, yığın) ölçümden önce yaşatır (#79). Isınma istekleri eşiklere girmez.
  *   <li><b>Yarış</b> ({@code loadtest.users} kullanıcı, hepsi aynı anda): her biri aynı slotu tutmaya çalışır. Yanıt
  *       ya 201 ya da INV-BUS-0011 ile 409 olmalıdır; başka her şey (5xx, zaman aşımı, başka bir hata kodu) başarısızdır.
  *   <li><b>Kazanan</b>: 201 alan kullanıcı slotu bölüm listesinde HELD görmelidir.
@@ -52,7 +58,8 @@ import org.jspecify.annotations.Nullable;
  *   <li>{@code loadtest.baseUrl}: inventory-service, varsayılan {@value #DEFAULT_BASE_URL}
  *   <li>{@code loadtest.tokenUrl}: Keycloak token uç noktası, varsayılan {@value #DEFAULT_TOKEN_URL}
  *   <li>{@code loadtest.users}: aynı anda gelen istek sayısı, varsayılan {@value #DEFAULT_USERS}
- *   <li>{@code loadtest.warmupRate}, {@code loadtest.warmupSeconds}: ısınma, varsayılan saniyede 50 istek, 10 saniye
+ *   <li>{@code loadtest.warmupRate}, {@code loadtest.warmupSeconds}: ısınma, varsayılan saniyede 50 istek, 10 saniye;
+ *       {@code loadtest.rehearsals}: yarışın provası, varsayılan 3 (0 kapatır)
  *   <li>{@code loadtest.p95Millis}, {@code loadtest.maxMillis}: tutma isteğinin gecikme eşikleri
  *   <li>{@code loadtest.bystanders}, {@code loadtest.bystanderP95Millis}: seyirci sayısı ve gecikme eşiği
  * </ul>
@@ -68,11 +75,15 @@ public final class SameSlotHoldSimulation extends Simulation {
     static final String WINNER = "kazanan slotu HELD görür";
     static final String BYSTANDER = "seyirci etkinliği okur";
 
+    /** Provalar arası bekleme: önceki patlamanın yanıtları dönsün. */
+    static final Duration REHEARSAL_PAUSE = Duration.ofSeconds(2);
+
     private final String baseUrl = System.getProperty("loadtest.baseUrl", DEFAULT_BASE_URL);
     private final String tokenUrl = System.getProperty("loadtest.tokenUrl", DEFAULT_TOKEN_URL);
     private final int users = Integer.getInteger("loadtest.users", DEFAULT_USERS);
     private final int warmupRate = Integer.getInteger("loadtest.warmupRate", 50);
     private final int warmupSeconds = Integer.getInteger("loadtest.warmupSeconds", 10);
+    private final int rehearsals = Integer.getInteger("loadtest.rehearsals", 3);
     private final int p95Millis = Integer.getInteger("loadtest.p95Millis", 1_500);
     private final int maxMillis = Integer.getInteger("loadtest.maxMillis", 3_000);
     private final int bystanders = Integer.getInteger("loadtest.bystanders", 50);
@@ -151,8 +162,7 @@ public final class SameSlotHoldSimulation extends Simulation {
 
     {
         setUp(setup.injectOpen(atOnceUsers(1))
-                        .andThen(warmUp.injectOpen(
-                                constantUsersPerSec(warmupRate).during(warmupSeconds)))
+                        .andThen(warmUp.injectOpen(warmUpSteps()))
                         .andThen(race.injectOpen(atOnceUsers(users)), bystander.injectOpen(atOnceUsers(bystanders))))
                 .protocols(protocol)
                 .assertions(
@@ -191,6 +201,22 @@ public final class SameSlotHoldSimulation extends Simulation {
                 .check(status().in(201, 409).saveAs("status"))
                 .checkIf((response, session) -> response.status().code() == 409)
                 .then(jmesPath("errorCode").is("INV-BUS-0011")));
+    }
+
+    /**
+     * Isınma iki parça: akış (saniyede {@code warmupRate} istek, {@code warmupSeconds} s) ve yarışın provası ({@code rehearsals}
+     * kez aynı anda {@code users} istek ısınma hedefine, aralarında {@link #REHEARSAL_PAUSE}). Akış JIT'i ısıtır; prova
+     * yarışın anlık yükünü (Tomcat'in iş parçacıkları, havuzların bağlantıları, yığının büyümesi) ölçümden önce yaşatır:
+     * CI'da ilk simülasyonun tutma p95'i aynı işin dördüncüsünden 1,3-1,6 kat yüksek çıkıyordu (#79).
+     */
+    private List<OpenInjectionStep> warmUpSteps() {
+        List<OpenInjectionStep> steps = new ArrayList<>();
+        steps.add(constantUsersPerSec(warmupRate).during(warmupSeconds));
+        for (int i = 0; i < rehearsals; i++) {
+            steps.add(nothingFor(REHEARSAL_PAUSE));
+            steps.add(atOnceUsers(users));
+        }
+        return steps;
     }
 
     /** Önceki bir adımın saveAs ile yazdığı değer. O adımın denetimi tutmasaydı kullanıcı buraya gelmezdi. */

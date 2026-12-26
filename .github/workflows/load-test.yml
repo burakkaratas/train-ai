@@ -62,6 +62,8 @@ jobs:
           done
           echo "inventory-service 4 dakikada açılmadı"; tail -50 "$RUNNER_TEMP/inventory-service.log"; exit 1
 
+      # Her simülasyon ölçümden önce ısınır ve yarışın provasını yapar (loadtest.rehearsals, varsayılan 3): soğuk bootRun'da
+      # ilk simülasyonun tutma p95'i aynı işin dördüncüsünden 1,3-1,6 kat yüksek çıkıyordu (#79).
       - name: Redis açık
         working-directory: infra/load-tests
         run: ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation
@@ -80,14 +82,16 @@ jobs:
 
       # Tablo yedeği (ADR-0032): her istek Redis'in komut süresini (1 saniye) bekler, sonra tabloya yazar. Tutmanın eşikleri
       # bu yüzden gevşek; kural aynı: tek kazanan, sıfır hata. Seyircinin eşiği ise sıkı: Redis'i beklerken veritabanı
-      # bağlantısı tutulursa havuz park eder ve Redis'e hiç gitmeyen okuma da takılır (ADR-0033; önce 1225 ms, sonra 394 ms).
+      # bağlantısı tutulursa havuz park eder ve Redis'e hiç gitmeyen okuma da takılır (ADR-0033; yerelde önce 1225 ms,
+      # sonra 394 ms). Runner'da seyircinin p95'i 500 yarış isteğinin kuyruğundan 345-788 ms (#79, beş koşu); 700 ms
+      # gürültünün içindeydi. 1000 ms: park yeniden olursa okuma komut süresini (1 s) ve kuyruğu bekler, eşiğin üstüne çıkar.
       - name: Redis kapalı
         if: ${{ !cancelled() }}
         working-directory: infra/load-tests
         run: |
           docker compose -f ../compose.yaml stop redis
           ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation \
-            -Ploadtest.p95Millis=3000 -Ploadtest.maxMillis=5000 -Ploadtest.bystanderP95Millis=700
+            -Ploadtest.p95Millis=3000 -Ploadtest.maxMillis=5000 -Ploadtest.bystanderP95Millis=1000
 
       # Adet tutmanın tablo yedeği (ADR-0040): kural aynı, tam 20 kazanan. Eşik slottakinden gevşek: bütün istekler aynı
       # havuz satırının kilidinde sıraya girer (kilit, sayım, ekleme, onay); slotta tek bir koşullu UPDATE vardı. İlk
@@ -97,7 +101,7 @@ jobs:
         working-directory: infra/load-tests
         run: |
           ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameQuantityHoldSimulation \
-            -Ploadtest.p95Millis=4000 -Ploadtest.maxMillis=6000 -Ploadtest.bystanderP95Millis=700
+            -Ploadtest.p95Millis=4000 -Ploadtest.maxMillis=6000 -Ploadtest.bystanderP95Millis=1000
 
       - name: Raporlar
         if: ${{ !cancelled() }}
