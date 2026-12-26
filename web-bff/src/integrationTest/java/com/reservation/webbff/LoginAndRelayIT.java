@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -127,6 +129,34 @@ class LoginAndRelayIT {
             assertThat(token.path("azp").asString()).isEqualTo("reservation-web-bff");
             assertThat(token.path("aud").toString()).contains("reservation-api");
         });
+    }
+
+    /** Giriş sonrası kabuk ve ona bağlı karma adlı varlıklar jar'dan verilir (ADR-0096: SPA geri dönüşü dosyaları ezmez). */
+    @Test
+    void theShellAndItsHashedAssetsAreServedAfterLogin() {
+        var browser = browser().login("orhan");
+
+        assertServesShellAndAsset(browser, "/", "/assets/");
+        assertServesShellAndAsset(browser, "/provider/reports", "/provider/assets/");
+    }
+
+    private static void assertServesShellAndAsset(BrowserSession browser, String page, String assetPrefix) {
+        var shell = browser.get(page);
+        assertThat(shell.statusCode()).as("%s", page).isEqualTo(200);
+        assertThat(shell.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(type -> assertThat(type).startsWith("text/html"));
+        Matcher script = Pattern.compile("src=\"(" + Pattern.quote(assetPrefix) + "index-[^\"]+\\.js)\"")
+                .matcher(shell.body());
+        assertThat(script.find()).as("kabukta betik: %s", shell.body()).isTrue();
+
+        var asset = browser.get(script.group(1));
+        assertThat(asset.statusCode())
+                .as("%s başlıklar %s gövde %s", script.group(1), asset.headers().map(), asset.body())
+                .isEqualTo(200);
+        assertThat(asset.headers().firstValue("Content-Type"))
+                .hasValueSatisfying(type -> assertThat(type).contains("javascript"));
+        assertThat(asset.headers().firstValue("Cache-Control"))
+                .hasValueSatisfying(cache -> assertThat(cache).contains("immutable"));
     }
 
     @Test

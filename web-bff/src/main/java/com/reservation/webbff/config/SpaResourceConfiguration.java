@@ -29,12 +29,18 @@ class SpaResourceConfiguration implements WebMvcConfigurer {
     static final String STATIC_ROOT = "classpath:/static/";
     private static final String PROVIDER = "provider";
     private static final String INDEX = "index.html";
+    private static final CacheControl IMMUTABLE =
+            CacheControl.maxAge(Duration.ofDays(365)).immutable();
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        registry.addResourceHandler("/assets/**", "/provider/assets/**")
-                .addResourceLocations(STATIC_ROOT)
-                .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).immutable());
+        // İşleyiciye kalıbın ** kısmı gider (/assets/index-abc.js -> index-abc.js); konum kalıbın kökünü taşır.
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations(STATIC_ROOT + "assets/")
+                .setCacheControl(IMMUTABLE);
+        registry.addResourceHandler("/provider/assets/**")
+                .addResourceLocations(STATIC_ROOT + PROVIDER + "/assets/")
+                .setCacheControl(IMMUTABLE);
         registry.addResourceHandler("/**")
                 .addResourceLocations(STATIC_ROOT)
                 .setCacheControl(CacheControl.noCache())

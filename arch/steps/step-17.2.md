@@ -168,4 +168,12 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
     çapalı `getByLabel` 0 eşleşme. Yardımcı `getByRole("textbox")`a geçti (erişilebilir ad ARIA algoritmasıyla kırpılır).
     Playwright yerelde compose'a karşı koşulmamıştı; ilk gerçek koşu CI'daydı.
 
+26. **Varlıklar 404, kabuk 200:** Playwright girişi geçince sayfa boş kaldı; izde `/?continue` 200 ama `/assets/index-CmPPKpQJ.js`
+    404 (`PLT-VAL-0005`). Jar'da dosya vardı (`jar tf runner.jar`), `ClassPathResource.exists()` imajın JVM'inde de true idi
+    (AOT önbelleğiyle de denendi). Sebep eşleme: `addResourceHandler("/assets/**").addResourceLocations("classpath:/static/")`
+    işleyiciye kalıbın `**` kısmını (`index-….js`) verir, `static/index-….js` aranır. `/**` kalıbı tam yolu verdiği için
+    kabuk ve birim testi (resolver tam yolla çağrılmıştı) geçiyordu. Konumlar `static/assets/` ve `static/provider/assets/`
+    oldu; `LoginAndRelayIT` artık kabuğun `<script src>`'unu okuyup varlığı ister (200, javascript, immutable). Yerelde
+    aynı 404 IT ile üretildi, düzeltme sonrası 8/8.
+
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.
