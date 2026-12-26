@@ -29,7 +29,7 @@ on:
         type: boolean
         default: false
       node:
-        description: Build'i pnpm çalıştıran proje (web-bff, ADR-0096): Node ve pnpm kurulur, pnpm deposu önbellekten.
+        description: "Build'i pnpm çalıştıran proje (web-bff, ADR-0096): Node ve pnpm kurulur, pnpm deposu önbellekten."
         required: false
         type: boolean
         default: false

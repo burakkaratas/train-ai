@@ -141,4 +141,8 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
 19. **Dal kapsamı:** ilk build %73 (eşik 87): `SpaFallbackResolver.getResource`, `CsrfCookieFilter`, ad geri dönüşleri
     testsizdi; üç test eklendi, %96.
 
+20. **İş akışı dosyasında iki nokta:** `gradle-build.yml` girdisinin açıklaması tırnaksız ve içinde `: ` vardı; GitHub
+    çalıştırmayı iş açmadan düşürdü ("workflow file issue"), yerelde `js-yaml` aynı satırı gösterdi (`bad indentation of a
+    mapping entry`). Tırnaklandı; CI YAML doğrulaması için `actionlint` adayı (step-17.6).
+
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.
