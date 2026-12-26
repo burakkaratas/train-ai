@@ -23,5 +23,8 @@ dependencies:
 - name: backoffice-service
   repository: file://../../../backoffice-service/helm
   version: 0.1.0
-digest: sha256:501b35694883dbe05b935069f9911159d9eb90b107035c430758760ba7362ed0
-generated: "2026-12-24T15:23:36.8098614+03:00"
+- name: web-bff
+  repository: file://../../../web-bff/helm
+  version: 0.1.0
+digest: sha256:8c453359d05261a0639dc1d35ecb3ba175e7657791ed074305b54383faf0c8bc
+generated: "2026-12-26T17:34:09.6304742+03:00"

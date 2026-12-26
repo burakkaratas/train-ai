@@ -152,4 +152,9 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
     olmayan çerez"): tasarım gereği, `@SuppressWarnings("java:S3330")` ve gerekçe yorumu; `CardTitle` S6850 (başlık içeriği
     görünmüyor): `children` zorunlu prop oldu.
 
+23. **Umbrella chart'ın `Chart.lock`'u:** `Chart.yaml`'a `web-bff` bağımlılığı eklendi ama kilit güncellenmedi; `check-charts.sh`
+    "lock file is out of sync" ile düştü (yerelde yalnızca servis chart'ı lint edilmişti). `helm dependency update
+    infra/helm/reservation`; betik baştan sona yerelde koşuldu (163 kaynak geçerli). Biome: 123 karakterlik test satırı
+    (`lineWidth` 120) CI'da yakalandı; yerelde `biome ci`'ın çıkış kodu okunmamıştı.
+
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.

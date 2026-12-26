@@ -55,7 +55,9 @@ describe("createClients", () => {
     );
     const api = createClients({ baseUrl: "http://localhost", onUnauthorized: () => {}, cookies: () => "", fetch });
 
-    const { error, response } = await api.booking.POST("/api/v1/bookings", { body: { kind: "SLOT", eventId: "e1", holdId: "h1" } });
+    const { error, response } = await api.booking.POST("/api/v1/bookings", {
+      body: { kind: "SLOT", eventId: "e1", holdId: "h1" },
+    });
 
     expect(response.status).toBe(409);
     expect(isProblem(error)).toBe(true);
