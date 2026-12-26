@@ -182,7 +182,7 @@ Yerelde (2026-12-26, Node 26.15.0, pnpm 12.31.0, Gradle 9.9.4, JDK 25):
 | Kır ve gör: JDK `HttpRequest.Builder.headers()` boş diziyle | `IllegalArgumentException: wrong number, 0, of parameters`; `BrowserSession` başlık yoksa çağırmaz |
 | Kır ve gör: Playwright `getByLabel(/^…$/i)` Keycloak formunda | CI'da 11/12 test 60 s zaman aşımı; etiketin ham metni `"\n Şifre\n "`, düzenli ifade kırpılmadan eşleniyor; `getByRole("textbox", { name })` ile düzeltildi |
 | Kır ve gör: `/assets/**` işleyicisinin konumu `static/` | varlık 404 `PLT-VAL-0005` (işleyiciye `**` kısmı gider, `static/index-….js` aranır); konum `static/assets/`, IT kabuktaki `<script src>`'u ister: 200 | 
-| Kır ve gör: Playwright çerez taraması Keycloak'ın `KEYCLOAK_IDENTITY`'sini yakaladı | compose'da iki sunucu aynı `localhost` kavanozunu paylaşır; test uygulama kökeninin `Set-Cookie`'leriyle sınırlandı (`SESSION`, `XSRF-TOKEN`) |
+| Kır ve gör: Playwright çerez taraması Keycloak'ın `KEYCLOAK_IDENTITY`'sini yakaladı | compose'da iki sunucu aynı `localhost` kavanozunu paylaşır; test `context.cookies(uygulamaAdresi)` ile yol eşlemesine sınırlandı (`SESSION`, `XSRF-TOKEN`; Keycloak çerezleri `/realms/reservation/` yolunda) |
 
 CI (compose'da e2e, Playwright; kind'da smoke) kabul commit'inde. Sorulmadı, önerilen seçildi.
 

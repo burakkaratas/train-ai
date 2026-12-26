@@ -180,6 +180,9 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
     testi `context.cookies()`'teki her çerezi `eyJ` ile tarıyordu. Çerezler host başına tutulur, port bakılmaz: compose'da
     Keycloak (`localhost:8180`) ile uygulama (`localhost:8088`) aynı kavanozu paylaşır ve Keycloak'ın SSO çerezi imzalı bir
     token'dır. Test artık yalnızca uygulama kökeninin `Set-Cookie` ile verdiği çerezleri inceler (`SESSION`, `XSRF-TOKEN`),
-    `BrowserSession.appCookies()` ile aynı yaklaşım. Üretimde iki ayrı host olduğundan bu paylaşım yoktur.
+    `BrowserSession.appCookies()` ile aynı yaklaşım. Üretimde iki ayrı host olduğundan bu paylaşım yoktur. İlk deneme
+    `page.on("response")` + `response.headers()["set-cookie"]` idi: hiçbir ad toplanmadı (küme boş; Chromium'un temel
+    başlıklarında Set-Cookie yok), bunun yerine `context.cookies(uygulamaAdresi)`: Keycloak çerezleri `/realms/reservation/`
+    yolunda olduğundan yol eşlemesi onları dışarıda bırakır.
 
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.

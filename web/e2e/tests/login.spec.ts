@@ -13,22 +13,15 @@ test.describe("giriş ve oturum (ADR-0095)", () => {
 
   test("girişten sonra ad görünür; token tarayıcıya inmez", async ({ page, context }) => {
     // Çerezler host başına tutulur, port bakılmaz: compose'da Keycloak (localhost:8180) ile uygulama (localhost:8088) aynı
-    // çerez kavanozunu paylaşır. Keycloak'ın kendi SSO çerezleri (KEYCLOAK_IDENTITY imzalı bir token) uygulamanın değil;
-    // yalnızca uygulamanın kökeninden Set-Cookie ile gelen çerezler incelenir (BrowserSession.appCookies ile aynı yaklaşım).
-    const appOrigin = new URL(test.info().project.use.baseURL ?? "http://localhost:8088").origin;
-    const appCookieNames = new Set<string>();
-    page.on("response", (response) => {
-      if (new URL(response.url()).origin !== appOrigin) return;
-      for (const header of response.headers()["set-cookie"]?.split("\n") ?? []) {
-        appCookieNames.add(header.slice(0, header.indexOf("=")));
-      }
-    });
+    // kavanozu paylaşır; Keycloak'ın SSO çerezleri (KEYCLOAK_IDENTITY imzalı bir token) /realms/reservation/ yolundadır.
+    // Uygulamanın adresine giden çerezler istenir (yol eşlemesi): BrowserSession.appCookies ile aynı yaklaşım.
+    const appUrl = `${new URL(test.info().project.use.baseURL ?? "http://localhost:8088").origin}/`;
 
     await login(page, "ayse");
     await expect(page.getByTestId("user-name")).toHaveText(USERS.ayse.name);
 
     // Çerezler: oturum HttpOnly ve SameSite=Lax; JavaScript onu okuyamaz. Hiçbir çerez JWT taşımaz.
-    const cookies = (await context.cookies()).filter((cookie) => appCookieNames.has(cookie.name));
+    const cookies = await context.cookies(appUrl);
     expect(cookies.map((cookie) => cookie.name).sort(), "uygulamanın çerezleri").toEqual(["SESSION", "XSRF-TOKEN"]);
     const session = cookies.find((cookie) => cookie.name === "SESSION");
     expect(session, "SESSION çerezi").toBeDefined();
