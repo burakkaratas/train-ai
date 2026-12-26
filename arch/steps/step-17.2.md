@@ -157,4 +157,8 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
     infra/helm/reservation`; betik baştan sona yerelde koşuldu (163 kaynak geçerli). Biome: 123 karakterlik test satırı
     (`lineWidth` 120) CI'da yakalandı; yerelde `biome ci`'ın çıkış kodu okunmamıştı.
 
+24. **`web-bff/gradlew` çalıştırma iziniyle gelmedi:** sarmalayıcı Windows'ta `gradle wrapper` ile üretilince git'e `100644` olarak
+    girdi; CI'da `./gradlew compileAll` "Permission denied" (çıkış kodu 126) ile düştü. Yerelde Git Bash dosyayı çalıştırabildiği
+    için fark edilmedi. `git update-index --chmod=+x web-bff/gradlew`; diğer sarmalayıcılar `100755` idi (`git ls-files -s`).
+
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.
