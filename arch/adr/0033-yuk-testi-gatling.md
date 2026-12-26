@@ -298,4 +298,6 @@ açılış beklemez" yorumu yanlıştı; hiç denenmemişti.
   `loadtest.users` istek ısınma hedefine, aralarında 2 s; eşiklere girmez. (2) Seyircinin p95'i 500 isteğin kuyruğundan
   runner'da 345-788 ms; 700 ms yerel ölçümden (192-394 ms) konmuştu ve gürültünün içindeydi. Redis kapalı adımlarda eşik
   1000 ms: park yeniden olursa okuma komut süresini (1 s) ve kuyruğu bekler, eşiğin üstüne çıkar (yerelde 1225 ms'ydi).
-  Tutma eşikleri değişmedi. Ölçüm: prova sonrası ilk simülasyonun p95'i aşağıda (#79).
+  Tutma eşikleri değişmedi. Ölçüm (2c153a7, `workflow_dispatch` 2026-12-26 10:02): slot Redis açık (1. sim) p95 998 ms,
+  slot Redis kapalı (4. sim) 996 ms, oran 1,0 (önce 1,3-1,6); provanın kendi p95'i ilk simülasyonda 1225 ms, dördüncüde
+  838 ms: soğukluğu prova yaşadı. Havuz Redis kapalı seyirci p95 718 ms; eski 700 ms eşiği bu koşuda da kırılırdı.
