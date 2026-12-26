@@ -176,4 +176,10 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0096'nın Doğr
     oldu; `LoginAndRelayIT` artık kabuğun `<script src>`'unu okuyup varlığı ister (200, javascript, immutable). Yerelde
     aynı 404 IT ile üretildi, düzeltme sonrası 8/8.
 
+27. **`KEYCLOAK_IDENTITY` "JWT gibi görünüyor":** varlıklar düzelince 8 tarayıcı testinin 7'si geçti; "token tarayıcıya inmez"
+    testi `context.cookies()`'teki her çerezi `eyJ` ile tarıyordu. Çerezler host başına tutulur, port bakılmaz: compose'da
+    Keycloak (`localhost:8180`) ile uygulama (`localhost:8088`) aynı kavanozu paylaşır ve Keycloak'ın SSO çerezi imzalı bir
+    token'dır. Test artık yalnızca uygulama kökeninin `Set-Cookie` ile verdiği çerezleri inceler (`SESSION`, `XSRF-TOKEN`),
+    `BrowserSession.appCookies()` ile aynı yaklaşım. Üretimde iki ayrı host olduğundan bu paylaşım yoktur.
+
 CI'daki e2e (compose + Playwright: `document.cookie`, 401, 403, giriş/çıkış, axe) ve kind smoke sonucu kabul commit'inde.
