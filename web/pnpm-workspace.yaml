@@ -1,0 +1,20 @@
+# pnpm workspace (ADR-0095, ADR-0096): iki uygulama ve ortak paketler tek kilit dosyasında.
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Bekleme süresi (dakika): yayımlanalı 3 günden yeni bir paket sürümü kurulmaz, bir öncekine düşülür. Dependabot'un
+# cooldown'uyla aynı gerekçe (ADR-0021): ele geçirilmiş bir sürüm çoğu zaman ilk günlerde geri çekilir.
+minimumReleaseAge: 4320
+
+# Kurulumda paketlerin betikleri (postinstall) çalışmaz; çalışması gerekenler burada açıkça sayılır. Listede yok:
+# esbuild ve Rolldown yerel ikilileri isteğe bağlı bağımlılık olarak gelir, betik istemez.
+strictDepBuilds: true
+# İzinler (pnpm 12): kurulum betiği (build) ve paketin getirdiği ajan "skills" dosyaları paket paket onaylanır ya da
+# reddedilir; sorulmadan hiçbir paket betik çalıştıramaz, skills kuramaz. msw'nin postinstall'ı yalnızca bir mesaj yazar.
+permissions:
+  "@tanstack/react-router":
+    skills: false
+  msw:
+    build: false

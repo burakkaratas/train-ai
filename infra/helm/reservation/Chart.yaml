@@ -1,4 +1,4 @@
-# Yedi servisi tek kurulumda toplayan umbrella chart (ADR-0050). Servislerin chart'ları kendi klasörlerinde
+# Servisleri tek kurulumda toplayan umbrella chart (ADR-0050). Servislerin chart'ları kendi klasörlerinde
 # (<servis>/helm); ortam farkı bu klasördeki values-<ortam>.yaml dosyalarında.
 #
 #   (cd infra/terraform/kind && terraform apply)   cluster, giriş, altyapı ve servisler (varsayılan ortam: test)
@@ -8,7 +8,7 @@
 # Altyapı (PostgreSQL, Redis, Keycloak) burada değil: ayrı bir release (infra/helm/reservation-infra), önce kurulur.
 apiVersion: v2
 name: reservation
-description: Rezervasyon sisteminin yedi servisi
+description: Rezervasyon sisteminin servisleri
 type: application
 version: 0.1.0
 appVersion: "0.0.1-SNAPSHOT"
@@ -37,3 +37,6 @@ dependencies:
   - name: backoffice-service
     version: 0.1.0
     repository: file://../../../backoffice-service/helm
+  - name: web-bff
+    version: 0.1.0
+    repository: file://../../../web-bff/helm

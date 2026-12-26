@@ -343,6 +343,42 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "reservation-web-bff",
+      "name": "web-bff: tarayıcı uygulamalarının BFF'i",
+      "description": "Web uygulamalarının (müşteri, sağlayıcı) girişi, ADR-0095: Authorization Code + PKCE, gizli istemci; token web-bff oturumunda (Redis), tarayıcıda yalnızca HttpOnly çerez. Dönüş: 8088 (compose/bootRun), 8080 (kind).",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "reservation-web-bff",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8088/login/oauth2/code/reservation-user",
+        "http://localhost:8080/login/oauth2/code/reservation-user"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8088/##http://localhost:8080/"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [

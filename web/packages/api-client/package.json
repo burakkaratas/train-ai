@@ -1,0 +1,22 @@
+{
+  "name": "@reservation/api-client",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "openapi-typescript ../../../web-bff/src/main/openapi/openapi.yaml -o src/generated/web-bff.ts && openapi-typescript ../../../inventory-service/src/main/openapi/openapi.yaml -o src/generated/inventory.ts && openapi-typescript ../../../booking-service/src/main/openapi/openapi.yaml -o src/generated/booking.ts && openapi-typescript ../../../reporting-service/src/main/openapi/openapi.yaml -o src/generated/reporting.ts",
+    "typecheck": "pnpm --workspace-root exec tsc -p packages/api-client/tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.0"
+  }
+}

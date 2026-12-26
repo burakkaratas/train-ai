@@ -115,8 +115,9 @@ run "every_secret_is_write_only" {
       "api-gateway-secrets", "backoffice-service-secrets", "booking-service-secrets", "clickhouse-secrets",
       "inventory-service-secrets", "keycloak-secrets", "notification-service-secrets", "payment-service-secrets",
       "postgres-secrets", "redis-secrets", "registry-secrets", "reporting-service-secrets", "saga-service-secrets",
+      "web-bff-secrets",
     ])
-    error_message = "secrets.sh'nin yarattığı on üç Secret bekleniyor."
+    error_message = "secrets.tf'nin yarattığı on dört Secret bekleniyor."
   }
 
   assert {

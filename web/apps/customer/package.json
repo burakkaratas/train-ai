@@ -1,0 +1,37 @@
+{
+  "name": "@reservation/customer",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@reservation/api-client": "workspace:*",
+    "@reservation/i18n": "workspace:*",
+    "@reservation/ui": "workspace:*",
+    "@tanstack/react-query": "^5.108.0",
+    "@tanstack/react-router": "^1.165.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-i18next": "^18.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.0",
+    "@testing-library/jest-dom": "^6.6.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^27.0.0",
+    "msw": "^2.11.0",
+    "tailwindcss": "^4.3.0",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.0"
+  }
+}

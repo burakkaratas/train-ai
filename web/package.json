@@ -1,0 +1,23 @@
+{
+  "name": "@reservation/web",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "build": "pnpm --filter \"./apps/*\" run build",
+    "typecheck": "pnpm -r run typecheck",
+    "test": "pnpm -r run test",
+    "lint": "biome ci .",
+    "format": "biome format --write .",
+    "generate": "pnpm --filter @reservation/api-client run generate",
+    "e2e": "pnpm --filter @reservation/e2e run e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.0",
+    "typescript": "~7.1.2"
+  }
+}

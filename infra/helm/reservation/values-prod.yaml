@@ -48,3 +48,6 @@ saga-service:
   replicaCount: 2
 reporting-service:
   replicaCount: 2
+# İki kopya (ADR-0096): oturum Redis'te, kopyalar oturumu paylaşır; yapışkan oturum gerekmez (backoffice'ten farkı).
+web-bff:
+  replicaCount: 2

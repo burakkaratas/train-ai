@@ -53,3 +53,7 @@ saga-service:
 # belleği ClickHouse'a kalır.
 reporting-service:
   replicaCount: 1
+# Tek kopya (ADR-0096): oturum Redis'te, ikinci kopya çalışır (yapışkan oturum gerekmez) ama kind'ın belleği sınırlı;
+# çok kopya prod'da. Giriş yolu smoke'ta.
+web-bff:
+  replicaCount: 1

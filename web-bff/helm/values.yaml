@@ -1,0 +1,19 @@
+# web-bff değerleri (ADR-0095, ADR-0096). Ortam farkı (profil, adresler, kopya sayısı, imaj etiketi) burada değil,
+# umbrella chart'ın values-<ortam>.yaml dosyalarında.
+image:
+  repository: reservation/web-bff
+port: 8088
+# Veritabanı, Kafka yok. Redis oturumlar için (Spring Session), adresi global'den (global.redis.host). Secret'ta Keycloak
+# istemcisinin gizli anahtarı ve Redis parolası (web-bff-secrets).
+database: false
+redis: true
+env:
+  SERVICES_APIGATEWAY_URL: http://api-gateway:8080
+# Tarayıcı açar: Gateway'in "api" dinleyicisinde (8080) kök yol. Aynı dinleyicide api-gateway (/api, /v3/api-docs,
+# /swagger-ui) ve backoffice (/backoffice) daha uzun önekle eşleşir; gerisi (sayfalar, /assets, giriş yolları) buraya.
+route:
+  enabled: true
+  listener: api
+  pathPrefix: /
+  # Envoy'un istek başına süresi (ADR-0077): /api/v1 isteği arkada api-gateway'e gider (web-bff 15 s bekler).
+  timeout: 17s

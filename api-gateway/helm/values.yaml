@@ -10,10 +10,15 @@ env:
   SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
   SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
   SERVICES_REPORTINGSERVICE_URL: http://reporting-service:8086
-# Dışarıya açılan tek servis: Gateway'in "api" dinleyicisi (8080) buraya gelir.
+# Gateway'in "api" dinleyicisinde (8080) API, belgeler ve Swagger UI; sayfalar (/) web-bff'e, /backoffice backoffice'e
+# (en uzun önek kazanır; ADR-0096). Önekler açık: iki rota da "/" yazsaydı seçim belirsiz olurdu.
 route:
   enabled: true
   listener: api
+  pathPrefixes:
+    - /api
+    - /v3/api-docs
+    - /swagger-ui
   # Envoy'un istek başına süresi (ADR-0077, Gateway API timeouts.request). Gateway'in okuma süresinden (10 s) uzun: önce
   # gateway keser, istemci 502 PLT-API-0001 alır. Yol öneki başına ayrı süre: timeouts (önce eşleşen kural).
   timeout: 12s

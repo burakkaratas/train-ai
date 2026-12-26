@@ -1,0 +1,82 @@
+spring:
+  application:
+    name: web-bff
+  threads:
+    virtual:
+      enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          # ADR-0095: Keycloak'taki gizli istemci. Geri kalan ayarlar (akış, adresler) platform-starter'dan
+          # (LoginDefaultsEnvironmentPostProcessor); gizli anahtar üretimde
+          # SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATIONUSER_CLIENTSECRET ortamdan.
+          reservation-user:
+            client-id: reservation-web-bff
+  session:
+    # ADR-0096: oturum Redis'te (Spring Session); kopyalar oturumu paylaşır, yeniden başlayan kopya kullanıcıyı düşürmez.
+    # Anahtarlar web_bff:session:sessions:<id> (ACL kullanıcısının öneki, infra/redis/start.sh). Varsayılan depo
+    # (RedisSessionRepository): keyspace bildirimi ve ek yetki istemez. Serileştirme JDK (ADR-0095).
+    timeout: 30m
+    # Boot 4: spring.session.data.redis (eski spring.session.redis bağlanmaz; anahtarlar spring:session:* altına düşer).
+    data:
+      redis:
+        namespace: web_bff:session
+        flush-mode: on_save
+        repository-type: default
+  http:
+    clients:
+      # Proxy'nin api-gateway'e isteği (ADR-0049'daki gateway süresiyle aynı mantık): gateway 10 s bekler, biz ondan uzun.
+      # web-bff'in başka HTTP istemcisi yok (Keycloak'ın token ucu da bu ayarla, 15 s onun için bol).
+      read-timeout: 15s
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          # Proxy başlıkları (ADR-0077): api-gateway'deki ayarın aynısı. Envoy -> web-bff: Tomcat'in RemoteIpValve'ı
+          # (platform) X-Forwarded-* başlıklarını isteğe uygular; web-bff -> api-gateway: Spring Cloud Gateway başlıkları
+          # bu isteğin adresinden yeniden yazar, gateway (web-bff'i iç ağ sayar) onları okur, Location tarayıcının gördüğü
+          # adresle kurulur (localhost:8088 ya da kind'da localhost:8080).
+          trusted-proxies: 10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1
+          x-forwarded-request-headers-filter:
+            proto-append: false
+            host-append: false
+            port-append: false
+          forwarded-request-headers-filter:
+            enabled: false
+          routes:
+            # ADR-0095: API api-gateway'e, oturumdaki kullanıcının access token'ıyla (TokenRelay; süresi dolmuşsa
+            # refresh token'la yeniler). Gateway ve servisler token'ı yeniden doğrular (ADR-0013); Accept-Language aynen
+            # geçer (ADR-0017). web-bff'in kendi ucu (/api/me) bu desene girmez (/api/v1 değil).
+            - id: api-gateway
+              uri: ${services.api-gateway.url}
+              predicates:
+                - Path=/api/v1/**
+              filters:
+                - TokenRelay=
+                # Tarayıcının çerezleri (oturum, Keycloak) web-bff'de kalır; gateway yalnızca Bearer görür.
+                - RemoveRequestHeader=Cookie
+
+# api-gateway'in adresi. Ortamdan: SERVICES_APIGATEWAY_URL=http://api-gateway:8080
+services:
+  api-gateway:
+    url: http://localhost:8080
+
+server:
+  port: 8088
+  servlet:
+    session:
+      cookie:
+        # ADR-0095: oturum çerezi tarayıcı JavaScript'ine kapalı; başka siteden gelen üst düzey GET'te gönderilmez.
+        # Secure prod profilinde (application-prod.yaml); yerelde HTTP.
+        http-only: true
+        same-site: lax
+
+reservation:
+  security:
+    # ADR-0089, ADR-0095: tarayıcı girişi; resource server zinciri yok.
+    mode: login
+  # ADR-0029: web-bff'in Redis kullanıcısı ve öneki (yalnızca oturumlar). Alt çizgi: önek ACL kullanıcısının adıdır,
+  # tire kabul edilmez (RedisDefaultsEnvironmentPostProcessor).
+  redis:
+    namespace: web_bff

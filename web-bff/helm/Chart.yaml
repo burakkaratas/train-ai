@@ -1,0 +1,12 @@
+# web-bff Kubernetes chart'ı (ADR-0050, ADR-0095). Şablonlar ortak library chart'tan (infra/helm/reservation-lib); burada
+# yalnızca servise özgü değerler. Tek başına da kurulur, ama genelde umbrella chart'la (infra/helm/reservation) birlikte.
+apiVersion: v2
+name: web-bff
+description: Tarayıcı uygulamalarının BFF'i (giriş, oturum, token relay, statik dosyalar)
+type: application
+version: 0.1.0
+appVersion: "0.0.1-SNAPSHOT"
+dependencies:
+  - name: reservation-lib
+    version: 0.1.0
+    repository: file://../../infra/helm/reservation-lib

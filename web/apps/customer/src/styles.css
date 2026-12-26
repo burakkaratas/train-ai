@@ -1,0 +1,3 @@
+@import "@reservation/ui/theme.css";
+/* Tailwind yalnızca gördüğü sınıfları üretir: ortak paketin bileşenleri de taransın. */
+@source "../../../packages/ui/src";

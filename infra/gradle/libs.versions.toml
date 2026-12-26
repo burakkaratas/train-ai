@@ -189,6 +189,8 @@ spring-boot-starter-data-redis = { module = "org.springframework.boot:spring-boo
 # İstek sınırının IT'si (platform-starter RateLimiterIT, ADR-0077): starter'sız Spring Data Redis ve Lettuce; Boot'un Redis
 # auto-configuration'ı platformun öbür IT'lerine girmez. Sürümler Boot BOM'undan.
 spring-data-redis = { module = "org.springframework.data:spring-data-redis" }
+# HTTP oturumu Redis'te (ADR-0096): web-bff'in girişi ve token'ları; sürüm Spring Boot BOM'undan.
+spring-boot-starter-session-data-redis = { module = "org.springframework.boot:spring-boot-starter-session-data-redis" }
 lettuce-core = { module = "io.lettuce:lettuce-core" }
 # Zamanlanmış işler (ADR-0044): Quartz, JDBC JobStore ile cluster. Veritabanı olan dört serviste build-logic
 # reservation.persistence getirir; platform-starter yalnızca derler (iş tanımı yardımcıları, varsayılanlar).

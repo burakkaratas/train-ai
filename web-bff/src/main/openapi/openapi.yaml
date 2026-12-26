@@ -1,0 +1,146 @@
+openapi: 3.1.0
+info:
+  description: "Reservation platformu, web-bff API'si. Deneme için \"Authorize\" ile\
+    \ Keycloak'a giriş yapın (kullanıcılar: README)."
+  title: web-bff
+  version: dev
+servers:
+- url: /
+security:
+- keycloak:
+  - openid
+- bearer: []
+tags:
+- description: Giriş yapmış kullanıcı (web-bff'in kendi ucu)
+  name: Kimlik
+paths:
+  /api/me:
+    get:
+      description: "**Yetki:** geçerli token yeter, rol aranmaz"
+      operationId: me
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+          description: OK
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: "Giriş yapmış kullanıcının adı, etkin rolleri ve dili"
+      tags:
+      - Kimlik
+components:
+  schemas:
+    MeResponse:
+      type: object
+      description: Giriş yapmış kullanıcı
+      properties:
+        locale:
+          type:
+          - string
+          - "null"
+          description: Keycloak profilindeki dil (locale); yoksa yok
+          example: tr
+        name:
+          type: string
+          description: Görünen ad (Keycloak profili); yoksa kullanıcı adı
+          example: Ayşe Yılmaz
+        roles:
+          type: array
+          description: "Etkin roller, hiyerarşi açılmış (ADMIN sağlayıcı ve müşteri\
+            \ rollerini de taşır), alfabetik"
+          example:
+          - CUSTOMER
+          - PROVIDER
+          items:
+            type: string
+      required:
+      - name
+      - roles
+    ProblemDetail:
+      type: object
+      description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\
+        \ türünü HTTP durumu ve `errorCode` söyler. İstemci `detail` metnini değil\
+        \ `errorCode` değerini karşılaştırır."
+      properties:
+        detail:
+          type: string
+          description: "Kullanıcıya gösterilecek mesaj, hata kataloğundan, isteğin\
+            \ dilinde"
+          example: Bu işlem için yetkiniz yok.
+        errorCode:
+          type: string
+          description: "Hata kodu: SERVİS-TİP-NUMARA. Yayınlandıktan sonra anlamı\
+            \ değişmez; çevrilmez"
+          example: PLT-SEC-0002
+          pattern: "^[A-Z]{3}-(BUS|VAL|API|SYS|SEC)-[0-9]{4}$"
+        errors:
+          type: array
+          description: "Yalnızca PLT-VAL-0001'de: geçersiz alanların listesi"
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                description: Kısıtın hata kodu; çevrilmez
+                example: PLT-VAL-0110
+              field:
+                type: string
+                description: Alan ya da parametre adı
+              message:
+                type: string
+                description: "Alanın neden geçersiz olduğu, isteğin dilinde"
+            required:
+            - code
+            - field
+            - message
+        status:
+          type: integer
+          format: int32
+          description: HTTP durum kodu
+          example: 403
+        title:
+          type: string
+          description: "HTTP durumunun ifadesi, isteğin dilinde (Content-Language);\
+            \ aynı durumda değişmez"
+          example: Erişim reddedildi
+        traceId:
+          type: string
+          description: İsteğin izi (W3C Trace Context). Destek ekibi logdaki kaydı
+            bununla bulur
+          example: 4bf92f3577b34da6a3ce929d0e0e4736
+          pattern: "^[0-9a-f]{32}$"
+      required:
+      - detail
+      - errorCode
+      - status
+      - title
+  securitySchemes:
+    bearer:
+      bearerFormat: JWT
+      description: Başka yoldan alınmış access token (ör. step-01.13'teki Get-Token)
+      scheme: bearer
+      type: http
+    keycloak:
+      description: "Keycloak ile giriş: Authorization Code + PKCE"
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/auth
+          refreshUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/token
+          scopes:
+            openid: OpenID Connect girişi
+          tokenUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/token
+      type: oauth2

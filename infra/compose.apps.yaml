@@ -8,7 +8,7 @@
 # Servisler "test" profiliyle çalışır (ADR-0045): JSON log, API belgesi açık, parolalar ve servis istemcisinin gizli
 # anahtarı ortamdan, zorunlu. Buradaki değerler compose.yaml'daki yerel varsayılanlar; imajda sır yok.
 #
-# Dışarıya yalnızca gateway (8080) ve tarayıcının açtığı backoffice (8087) açılır: servisler birbirine compose ağının
+# Dışarıya yalnızca gateway (8080), tarayıcının açtığı backoffice (8087) ve web-bff (8088) açılır: servisler birbirine compose ağının
 # içinden ulaşır. bootRun'la açılan servislerle aynı anda çalışmaz (aynı port).
 
 x-logging: &logging
@@ -227,6 +227,35 @@ services:
       - "8087:8087"
     depends_on:
       keycloak:
+        condition: service_healthy
+      api-gateway:
+        condition: service_healthy
+
+  # Tarayıcı uygulamalarının BFF'i (ADR-0095, ADR-0096): giriş Keycloak'la, oturum Redis'te (kendi kullanıcısı), /api/v1
+  # kullanıcının token'ıyla gateway'e; React uygulamaları jar'dan (/ müşteri, /provider sağlayıcı).
+  web-bff:
+    <<: *service
+    image: reservation/web-bff:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      SPRING_PROFILES_ACTIVE: test
+      THC_PATH: /actuator/health
+      THC_PORT: "8088"
+      RESERVATION_KEYCLOAK_INTERNALURI: http://keycloak:8080/realms/reservation
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_USER_CLIENT_SECRET: ${WEB_BFF_CLIENT_SECRET:-reservation-web-bff}
+      SERVICES_APIGATEWAY_URL: http://api-gateway:8080
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${WEB_BFF_REDIS_PASSWORD:-web_bff}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      PYROSCOPE_SERVER_ADDRESS: http://lgtm:4040
+      BPL_JVM_THREAD_COUNT: "50"
+      JAVA_TOOL_OPTIONS: "-XX:+UseZGC"
+      BPL_JVM_HEAD_ROOM: "20"
+    ports:
+      - "8088:8088"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       api-gateway:
         condition: service_healthy

@@ -5,7 +5,7 @@
 set -euo pipefail
 
 threshold=7.0
-projects=(infra/architecture-rules platform-starter api-gateway inventory-service booking-service payment-service notification-service saga-service reporting-service backoffice-service)
+projects=(infra/architecture-rules platform-starter api-gateway inventory-service booking-service payment-service notification-service saga-service reporting-service backoffice-service web-bff)
 
 echo "### Bilinen açıklar"
 echo

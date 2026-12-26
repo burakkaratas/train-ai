@@ -24,6 +24,7 @@ updates:
       - "/saga-service"
       - "/reporting-service"
       - "/backoffice-service"
+      - "/web-bff"
       - "/infra/load-tests"
       - "/infra/e2e-tests"
       # build-logic'in kendi kilidi (eklentiler ve geçişlileri, ADR-0058). Dependabot lock dosyasını dizin dizin
@@ -53,6 +54,25 @@ updates:
         patterns: ["org.springframework*"]
         update-types: [minor, patch]
       minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # Ön yüz (ADR-0095): web/ pnpm workspace'i, tek kilit dosyası (pnpm-lock.yaml). Küçük sürümler ve yamalar toplu; React,
+  # TanStack ve Vite gibi büyük sürümler tek tek. pnpm'in kendi bekleme süresi de var (pnpm-workspace.yaml minimumReleaseAge).
+  - package-ecosystem: npm
+    directory: "/web"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Istanbul
+    cooldown:
+      default-days: 3
+      semver-major-days: 7
+    commit-message:
+      prefix: deps
+    groups:
+      web-minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
 

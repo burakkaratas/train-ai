@@ -1,0 +1,25 @@
+{
+  "app": {
+    "customer": "Rezervasyon",
+    "provider": "Sağlayıcı paneli",
+    "language": "Dil",
+    "logout": "Çıkış",
+    "loading": "Yükleniyor…"
+  },
+  "home": {
+    "greeting": "Merhaba, {{name}}",
+    "roles": "Roller: {{roles}}",
+    "customerIntro": "Etkinlikler, kaynaklar ve rezervasyonların burada olacak (step-17.3).",
+    "providerIntro": "Raporlar, etkinlikler ve kaynaklar burada olacak (step-17.5)."
+  },
+  "forbidden": {
+    "title": "Bu alan sağlayıcılar için",
+    "detail": "Hesabında sağlayıcı rolü yok ({{roles}}). Müşteri uygulamasına geçebilirsin.",
+    "toCustomer": "Müşteri uygulamasına git"
+  },
+  "error": {
+    "title": "Bir şeyler ters gitti",
+    "traceId": "Hata bildirirken bu kodu ver: {{traceId}}",
+    "retry": "Yeniden dene"
+  }
+}

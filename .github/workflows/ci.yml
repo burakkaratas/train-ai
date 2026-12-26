@@ -192,7 +192,7 @@ jobs:
       # Bir servis kırılınca diğerleri durdurulmaz: hepsinin durumu tek koşuda görülür.
       fail-fast: false
       matrix:
-        project: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service, backoffice-service]
+        project: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service, backoffice-service, web-bff]
     uses: ./.github/workflows/gradle-build.yml
     with:
       project: ${{ matrix.project }}
@@ -200,6 +200,8 @@ jobs:
       java: true
       # Servisler arası HTTP sözleşme testi (ADR-0048).
       contract: true
+      # web-bff'in jar'ı React uygulamalarını taşır (ADR-0096): Gradle pnpm'i çağırır, Node ve pnpm runner'a kurulur.
+      node: ${{ matrix.project == 'web-bff' }}
 
   # Simülasyonlar derlenir ve denetlenir (Spotless, Checkstyle, Error Prone); yük testinin kendisi load-test.yml'da
   # (ADR-0033). Servislerden sonra: istek attığı API'ler önce geçsin.
@@ -219,6 +221,55 @@ jobs:
     with:
       project: e2e-tests
       dir: infra/e2e-tests
+
+  # Ön yüz (ADR-0095, ADR-0096): web/ pnpm workspace'i. Her denetim kendi adımında: biçim ve lint (Biome), tip (tsc),
+  # birim ve bileşen testleri (Vitest), derleme (Vite) ve üretilen tiplerin sapması: servislerin openapi.yaml'larından
+  # tipler yeniden üretilir, commit'tekiyle aynı olmalı (oasdiff'in yanına ikinci güvence). Java'ya bağlı değil: sonar'dan
+  # sonra build'lerle paralel. Tarayıcı testleri (Playwright) e2e işinde, imajlarla açılmış sistemde.
+  web:
+    name: web (Biome, tsc, Vitest, Vite)
+    needs: sonar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      # Kilit dosyasının dışına çıkılmaz; pnpm'in bekleme süresi ve izin listesi de burada denetlenir (pnpm-workspace.yaml).
+      - name: Bağımlılıklar
+        run: pnpm install --frozen-lockfile
+
+      - name: Üretilen tipler (openapi-typescript) commit'tekiyle aynı mı
+        run: |
+          pnpm run generate
+          git diff --exit-code -- packages/api-client/src/generated \
+            || { echo "::error::web/packages/api-client/src/generated eski: 'cd web && pnpm generate' çalıştırıp commit'leyin"; exit 1; }
+
+      - name: Biçim ve lint (Biome)
+        run: pnpm run lint
+
+      - name: Tipler (tsc)
+        run: pnpm run typecheck
+
+      - name: Testler (Vitest)
+        run: pnpm run test
+
+      - name: Derleme (Vite)
+        run: pnpm run build
 
   # --- Konteyner imajı, Trivy, smoke, kurulum kodu, kind (ADR-0049, ADR-0050, ADR-0054) ---
   #
@@ -247,7 +298,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service, backoffice-service]
+        service: [api-gateway, inventory-service, booking-service, payment-service, notification-service, saga-service, reporting-service, backoffice-service, web-bff]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -257,6 +308,19 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+
+      # web-bff (ADR-0096): bootBuildImage da processResources üzerinden pnpm'i çağırır (gradle-build.yml'deki gibi).
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        if: ${{ matrix.service == 'web-bff' }}
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ matrix.service == 'web-bff' }}
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
@@ -527,6 +591,27 @@ jobs:
         working-directory: infra/e2e-tests
         run: ./gradlew e2eTest
 
+      # Tarayıcı testleri (ADR-0095, ADR-0096): aynı sistemde web-bff (8088) üzerinden Keycloak girişi; token tarayıcıda yok,
+      # CSRF, 401, dil, çıkış, sağlayıcı paneli ve axe. Playwright yalnızca Chromium'u kurar (~1 dk).
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Tarayıcı testleri (Playwright)
+        working-directory: web
+        env:
+          WEB_URL: http://localhost:8088
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @reservation/e2e run e2e:install
+          pnpm run e2e
+
       - name: Loglar
         if: ${{ failure() }}
         run: docker compose -f infra/compose.yaml -f infra/compose.apps.yaml logs --no-color > "$RUNNER_TEMP/compose.log"
@@ -538,6 +623,8 @@ jobs:
           path: |
             infra/e2e-tests/build/reports/tests/e2eTest/
             infra/e2e-tests/build/test-results/e2eTest/
+            web/e2e/playwright-report/
+            web/e2e/test-results/
             ${{ runner.temp }}/compose.log
           if-no-files-found: ignore
           retention-days: 7
@@ -661,12 +748,13 @@ jobs:
       # profil, e-posta ve ADMIN panosu denetimleri için port-forward (ADR-0056, ADR-0062, ADR-0063, ADR-0072, ADR-0090).
       - name: Smoke test
         # kind'da log toplayıcı yok (Collector DaemonSet'i step-05.10'un values'una, ADR-0059): Loki denetimi atlanır.
-        # reporting-service (step-14.13, ADR-0086) ve backoffice-service (step-14.11, ADR-0089) kind'da da: metrik gönderen
-        # sekiz servis. Backoffice Envoy'un api dinleyicisinde, /backoffice önekiyle.
+        # reporting-service (step-14.13, ADR-0086), backoffice-service (step-14.11, ADR-0089) ve web-bff (step-17.2, ADR-0096)
+        # kind'da da: metrik gönderen dokuz servis. Backoffice Envoy'un api dinleyicisinde /backoffice önekiyle, web-bff kök yolda.
         env:
           LOKI_URL: ""
-          METRIC_SERVICES: "8"
+          METRIC_SERVICES: "9"
           BACKOFFICE_URL: http://localhost:8080/backoffice
+          WEB_URL: http://localhost:8080
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &

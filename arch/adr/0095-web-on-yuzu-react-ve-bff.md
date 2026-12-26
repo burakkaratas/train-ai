@@ -298,3 +298,10 @@ tarayıcıda yok, CSRF, 401 → giriş, Redis'te oturum, kind'da rota.
 * Gradle Node eklentisi: <https://github.com/node-gradle/gradle-node-plugin>
 * İlgili: ADR-0013 (güvenlik zinciri), ADR-0016/0017 (hata, i18n), ADR-0027 (idempotency), ADR-0028 (ETag), ADR-0074
   (202 + sorgu), ADR-0077 (gateway), ADR-0089 (backoffice BFF), ADR-0093 (uçtan uca testler).
+* **Güncelleme (2026-12-26, [ADR-0096](0096-web-bff-ve-on-yuz-calisma-alani.md), step-17.2):** uygulamada değişenler:
+  Gradle Node eklentisi yerine düz `Exec` görevleri (eklenti 2024'ten beri yayınlanmıyor); Node 26 LTS (24 değil);
+  Redis ad alanı `web_bff` (platform kuralında tire yok), Spring Session anahtarları `web_bff:session:*`; 401'de SPA
+  sayfayı yeniler, dönüş saved request ile (`?continue=` yok); `TokenRelay`'in yanına `RemoveRequestHeader=Cookie`
+  (çerezler gateway'e gitmesin); giriş noktası açık `DelegatingAuthenticationEntryPoint` (`HttpStatusEntryPoint` değil,
+  platformun sorun gövdeli 401'i); rol kapısı web-bff'te yok, sağlayıcı paneli kendi 403 ekranını gösterir; çıkış HTML
+  form POST'u; ilk derleme çıktısı uygulama başına 430 kB JS (137 kB gzip), bütçe step-17.6.

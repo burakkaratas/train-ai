@@ -21,9 +21,11 @@
 # LOKI_URL boşsa log denetimi atlanır (kind: log toplayıcı yok).
 # Metrik: Prometheus (PROMETHEUS_URL) her servisin kaynağını görüyor mu (target_info, OTLP ile itilir; ADR-0062), ödeme
 # sayacı ve gateway'in istek histogramı var mı, etiket adlarında kimlik yok mu. PROMETHEUS_URL boşsa atlanır. Servis sayısı
-# METRIC_SERVICES (sekiz: reporting-service ve backoffice-service dahil; compose'da ve kind'da, step-14.13, step-14.11).
+# METRIC_SERVICES (dokuz: reporting-service, backoffice-service ve web-bff dahil; compose'da ve kind'da, step-14.13, step-14.11, step-17.2).
 # Backoffice (ADR-0089): girişsiz istek Keycloak'ın giriş sayfasına varır (BACKOFFICE_URL; compose'da 8087, kind'da Envoy'un
 # 8080'i). BACKOFFICE_URL boşsa atlanır.
+# web-bff (ADR-0095): girişsiz sayfa Keycloak'a (PKCE, reservation-web-bff), girişsiz /api/me 401 ProblemDetail, yönlendirme yok
+# (WEB_URL; compose'da 8088, kind'da Envoy'un 8080'i, kök yol). WEB_URL boşsa atlanır.
 # ADMIN panoları (ADR-0090): Grafana'nın API'si (GRAFANA_URL, yerel yönetici GRAFANA_AUTH): yönetim panosu açılıyor, her
 # ClickHouse panelinin sorgusu hatasız, akışın rezervasyonu grafana_ro ile okuma modelinde. GRAFANA_URL boşsa atlanır.
 set -euo pipefail
@@ -33,8 +35,9 @@ TEMPO_URL="${TEMPO_URL-http://localhost:3200}"
 LOKI_URL="${LOKI_URL-http://localhost:3100}"
 PROMETHEUS_URL="${PROMETHEUS_URL-http://localhost:9090}"
 PYROSCOPE_URL="${PYROSCOPE_URL-http://localhost:4040}"
-METRIC_SERVICES="${METRIC_SERVICES:-8}"
+METRIC_SERVICES="${METRIC_SERVICES:-9}"
 BACKOFFICE_URL="${BACKOFFICE_URL-http://localhost:8087/backoffice}"
+WEB_URL="${WEB_URL-http://localhost:8088}"
 MAILPIT_URL="${MAILPIT_URL-http://localhost:8025}"
 GRAFANA_URL="${GRAFANA_URL-http://localhost:3000}"
 GRAFANA_AUTH="${GRAFANA_AUTH:-admin:admin}"
@@ -228,6 +231,29 @@ if [[ -n "$BACKOFFICE_URL" ]]; then
   [[ "$status" == "200" ]] && grep -q 'login-actions/authenticate' "$RESPONSE" \
     || fail "Keycloak'ın giriş sayfası açılmadı: durum $status"
   echo "  ok  girişsiz istek Keycloak'ın giriş sayfasına (PKCE, reservation-backoffice)"
+fi
+
+# web-bff (ADR-0095, ADR-0096): sayfa isteği girişe (Keycloak, PKCE, reservation-web-bff) yönlenir; XHR'nin aldığı 401 ise
+# yönlendirmesiz ProblemDetail. Çerezde token yok: Set-Cookie yalnızca oturum (HttpOnly) ve XSRF belirteci olabilir.
+if [[ -n "$WEB_URL" ]]; then
+  echo "web-bff ($WEB_URL)"
+  JAR="$(mktemp)"
+  status="$(curl -sS -o /dev/null -D "$HEADERS" -w '%{http_code}' -c "$JAR" "$WEB_URL/")"
+  login="$(sed -n 's/^[Ll]ocation: *//p' "$HEADERS" | tr -d '\r')"
+  [[ "$login" == /* ]] && login="$(sed -E 's#^(https?://[^/]+).*#\1#' <<< "$WEB_URL")$login"
+  [[ "$status" == "302" && "$login" == *"/oauth2/authorization/reservation-user" ]] \
+    || fail "GET $WEB_URL/: durum $status, yönlendirme '$login' (giriş yolu bekleniyordu)"
+  status="$(curl -sS -o /dev/null -D "$HEADERS" -w '%{http_code}' -b "$JAR" -c "$JAR" "$login")"
+  authorize="$(sed -n 's/^[Ll]ocation: *//p' "$HEADERS" | tr -d '\r')"
+  rm -f "$JAR"
+  [[ "$status" == "302" && "$authorize" == *"client_id=reservation-web-bff"* && "$authorize" == *"code_challenge_method=S256"* ]] \
+    || fail "giriş yolu: durum $status, yönlendirme '$authorize' (Keycloak, istemci reservation-web-bff, PKCE bekleniyordu)"
+  status="$(curl -sS -o "$RESPONSE" -D "$HEADERS" -w '%{http_code}' -H "Accept: application/json" "$WEB_URL/api/me")"
+  [[ "$status" == "401" ]] && ! grep -qi '^location:' "$HEADERS" && grep -qi '^content-type: *application/problem+json' "$HEADERS" \
+    || fail "GET $WEB_URL/api/me girişsiz: durum $status (401 ProblemDetail, yönlendirmesiz bekleniyordu)"
+  ! grep -i '^set-cookie:' "$HEADERS" | grep -qiv 'set-cookie: *\(SESSION\|XSRF-TOKEN\)=' \
+    || fail "web-bff tarayıcıya oturum ve XSRF dışında çerez yazıyor: $(grep -i '^set-cookie:' "$HEADERS")"
+  echo "  ok  girişsiz sayfa Keycloak'a (PKCE, reservation-web-bff); girişsiz /api/me 401 ProblemDetail, yönlendirme yok"
 fi
 
 # Bildirim (ADR-0072): booking olayı Kafka'ya yazar, notification-service okuyup Mailpit'e gönderir. Konu ayse'nin

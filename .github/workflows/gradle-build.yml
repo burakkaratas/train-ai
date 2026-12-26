@@ -28,6 +28,11 @@ on:
         required: false
         type: boolean
         default: false
+      node:
+        description: Build'i pnpm çalıştıran proje (web-bff, ADR-0096): Node ve pnpm kurulur, pnpm deposu önbellekten.
+        required: false
+        type: boolean
+        default: false
 
 # En az yetki: kodu okumak yeter.
 permissions:
@@ -61,6 +66,20 @@ jobs:
           # Varsayılan "enhanced" sağlayıcı kapalı kaynaklı bir kütüphane. "basic" ise bütün işlere aynı anahtarı veriyor:
           # anahtarı bir iş kaydediyor, öbür altısı boş başlıyor, Maven Central 429 dönüyordu.
           cache-provider: external
+
+      # web-bff (ADR-0096): processResources pnpm'i çağırır (web/ derlenir, jar'a girer). pnpm sürümü web/package.json'daki
+      # packageManager alanından; Node sürümü web/.node-version'dan; pnpm deposu kilit dosyasına göre önbellekte.
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        if: ${{ inputs.node }}
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ inputs.node }}
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
 
       # Önbellek proje başına: her proje kendi bağımlılıklarını saklar. Build dosyaları değişince tam anahtar tutmaz;
       # aynı projenin en yeni önbelleği (restore-keys) geri yüklenir ve yalnızca değişen bağımlılıklar indirilir.

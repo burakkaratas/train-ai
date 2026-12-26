@@ -1,0 +1,25 @@
+{
+  "app": {
+    "customer": "Reservation",
+    "provider": "Provider panel",
+    "language": "Language",
+    "logout": "Sign out",
+    "loading": "Loading…"
+  },
+  "home": {
+    "greeting": "Hello, {{name}}",
+    "roles": "Roles: {{roles}}",
+    "customerIntro": "Events, resources and your bookings will live here (step-17.3).",
+    "providerIntro": "Reports, events and resources will live here (step-17.5)."
+  },
+  "forbidden": {
+    "title": "This area is for providers",
+    "detail": "Your account has no provider role ({{roles}}). You can switch to the customer app.",
+    "toCustomer": "Go to the customer app"
+  },
+  "error": {
+    "title": "Something went wrong",
+    "traceId": "Quote this code when reporting the error: {{traceId}}",
+    "retry": "Try again"
+  }
+}

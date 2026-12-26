@@ -8,9 +8,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -51,6 +57,9 @@ public final class BrowserSession {
 
     private final HttpClient http;
     private final Map<String, String> cookies = new LinkedHashMap<>();
+    private final List<String> setCookies = new ArrayList<>();
+    private final Set<String> appCookieNames = new LinkedHashSet<>();
+    private final List<String> appSetCookies = new ArrayList<>();
     private final String app;
     private final String registeredApp;
 
@@ -99,14 +108,64 @@ public final class BrowserSession {
         return this;
     }
 
-    /** Uygulamaya {@code GET}; yol uygulamanın köküne göre ya da tam adres. */
-    public HttpResponse<String> get(String path) {
-        return send(HttpRequest.newBuilder(uri(path)).GET());
+    /** Uygulamaya {@code GET}; yol uygulamanın köküne göre ya da tam adres. Ek başlıklar ad, değer çiftleri halinde. */
+    public HttpResponse<String> get(String path, String... headers) {
+        return send(withHeaders(HttpRequest.newBuilder(uri(path)).GET(), headers));
     }
 
     /** Uygulamaya gövdesiz {@code POST} (ör. çıkış). */
     public HttpResponse<String> post(String path) {
         return send(HttpRequest.newBuilder(uri(path)).POST(HttpRequest.BodyPublishers.noBody()));
+    }
+
+    /** Uygulamaya gövdeli {@code POST}; ek başlıklar ad, değer çiftleri halinde ({@code Content-Type} de buradan). */
+    public HttpResponse<String> post(String path, String body, String... headers) {
+        return send(withHeaders(
+                HttpRequest.newBuilder(uri(path)).POST(HttpRequest.BodyPublishers.ofString(body)), headers));
+    }
+
+    /** JDK istemcisi boş başlık dizisini kabul etmez ("wrong number, 0, of parameters"); başlık yoksa dokunulmaz. */
+    private static HttpRequest.Builder withHeaders(HttpRequest.Builder builder, String... headers) {
+        return headers.length == 0 ? builder : builder.headers(headers);
+    }
+
+    /** Tarayıcının elindeki çerezin değeri; yoksa boş. */
+    public Optional<String> cookie(String name) {
+        return Optional.ofNullable(cookies.get(name));
+    }
+
+    /** Tarayıcının elindeki çerezlerin adları (silinenler düşmüş). */
+    public Set<String> cookieNames() {
+        return Set.copyOf(cookies.keySet());
+    }
+
+    /** Tarayıcının elindeki çerezlerin değerleri. */
+    public Collection<String> cookieValues() {
+        return List.copyOf(cookies.values());
+    }
+
+    /** Uygulamadan ve Keycloak'tan gelen bütün {@code Set-Cookie} başlıkları, sırasıyla (bayraklar için). */
+    public List<String> setCookieHeaders() {
+        return List.copyOf(setCookies);
+    }
+
+    /**
+     * Yalnızca uygulamanın koyduğu ve hâlâ elde olan çerezler (ad, değer). Keycloak'ınkiler ayrı tutulur: ikisi de
+     * {@code localhost}'ta, tarayıcı port ayırt etmez; uygulamanın tarayıcıya ne bıraktığı ancak böyle görülür.
+     */
+    public Map<String, String> appCookies() {
+        Map<String, String> result = new LinkedHashMap<>();
+        cookies.forEach((name, value) -> {
+            if (appCookieNames.contains(name)) {
+                result.put(name, value);
+            }
+        });
+        return Map.copyOf(result);
+    }
+
+    /** Yalnızca uygulamanın gönderdiği {@code Set-Cookie} başlıkları, sırasıyla (bayraklar için). */
+    public List<String> appSetCookieHeaders() {
+        return List.copyOf(appSetCookies);
     }
 
     /** Yönlendirmenin hedefi; yönlendirme değilse hata. */
@@ -131,7 +190,12 @@ public final class BrowserSession {
         }
         try {
             HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
-            response.headers().allValues("Set-Cookie").forEach(this::remember);
+            List<String> set = response.headers().allValues("Set-Cookie");
+            set.forEach(this::remember);
+            if (response.uri().toString().startsWith(app)) {
+                appSetCookies.addAll(set);
+                set.forEach(header -> appCookieNames.add(header.substring(0, header.indexOf('='))));
+            }
             return response;
         } catch (IOException failure) {
             throw new IllegalStateException(failure);
@@ -143,6 +207,7 @@ public final class BrowserSession {
 
     /** {@code ad=değer; Path=...; Max-Age=0}: silinen çerez (boş değer ya da süresi sıfır) unutulur. */
     private void remember(String setCookie) {
+        setCookies.add(setCookie);
         String[] parts = setCookie.split(";", -1);
         int equals = parts[0].indexOf('=');
         String name = parts[0].substring(0, equals).strip();

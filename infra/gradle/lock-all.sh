@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 
 builds=(
   api-gateway inventory-service booking-service payment-service notification-service saga-service reporting-service
-  backoffice-service platform-starter infra/architecture-rules infra/load-tests infra/e2e-tests
+  backoffice-service web-bff platform-starter infra/architecture-rules infra/load-tests infra/e2e-tests
 )
 
 echo "build-logic"
