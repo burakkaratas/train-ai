@@ -165,7 +165,8 @@ class ResourceControllerWebTest {
         assertThat(mvc.get().with(customer()).uri("/api/v1/resources?limit=0"))
                 .hasStatus(400)
                 .bodyJson()
-                .hasPathSatisfying("$.errorCode", v -> assertThat(v).isEqualTo("PLT-VAL-0001"));
+                .extractingPath("$.errorCode")
+                .isEqualTo("PLT-VAL-0001");
         verifyNoInteractions(queries);
     }
 
