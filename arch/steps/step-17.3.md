@@ -90,7 +90,7 @@ Ekran okuyucuyla (NVDA/VoiceOver) etkinlik sayfasında Tab ile haritaya gel, ok 
 
 ## Kır ve gör
 
-Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0097'nin Doğrulama tablosunda:
+Hepsi bu adımda gerçekten koşuldu (2026-12-26 ve 27); sonuçlar ADR-0097'nin Doğrulama tablosunda:
 
 1. **`div role="grid"/"row"/"gridcell"` ile harita:** Biome `useSemanticElements` ve `useFocusableInteractive` 12
    hata ("`<table>`, `<tr>`, `<td>` kullan"). `<table role="grid">`: `noNoninteractiveElementToInteractiveRole`;
@@ -102,12 +102,12 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0097'nin Doğru
 3. **`useServer` adlı test yardımcısı:** Biome `useHookAtTopLevel` ("use" ile başlayan her şey hook sayılır);
    `installServer`.
 4. **48 adım düğmesinde rol sorgusu:** `getByRole("button", { name: /^10:00 – / })` her çağrıda 48 erişilebilir ad
-   hesaplar; zaman aralığı testi 5 s'de düştü. `button[data-index="20"]` seçicisiyle test 0,5 s.
+   hesaplar; zaman aralığı testi 5 s'de düştü. `button[data-index="20"]` seçicisiyle test 0,9 s.
 5. **Testing Library'nin 1 s `findBy*` süresi:** dosyanın ilk (soğuk) testi kimlik → etkinlik → kaynak → harita zincirini
-   1,5 s'de tamamladı, `findByRole("table")` düştü; `configure({ asyncUtilTimeout: 5000 })` ve Vitest `testTimeout`
+   1 s içinde tamamlayamadı, `findByRole("table")` düştü; `configure({ asyncUtilTimeout: 5000 })` ve Vitest `testTimeout`
    20 s.
-6. **`useResource(event.data?.resourceId ?? "")`:** etkinlik yüklenmeden `GET /api/v1/resources/` (boş kimlik) gitti;
-   msw "bilinmeyen istek" hatası. `enabled: id !== ""`.
+6. **`useResource`'tan `enabled: id !== ""` kaldırıldı:** `event.test.tsx` 6/6 yine geçti, yani testler bunu yakalamıyor.
+   Koruma, etkinlik yüklenmeden boş kimlikle istek atmamak için önlem olarak kaldı.
 7. **`Resource & { rental: NonNullable<Resource["rental"]> }`:** `rental?: … | null` kesişimle daralmıyor
    (`undefined` atanamaz, TS2322); `rental` ayrı prop olarak geçildi.
 8. **`ResourceServiceTest` sayfa sırası:** sabit saatle üretilen UUID v7'ler aynı milisaniyede rastgele sıralı; "ilk
@@ -138,4 +138,7 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0097'nin Doğru
     rozeti `bg-secondary` zeminde beyaz metin: axe 1,04. `Badge` kendi `text-secondary-foreground`'ını taşır. Yerel
     Vitest'te renk yok, bu ancak tarayıcıda axe ile görülür (ADR-0095'in "axe CI'da" kararının gerekçesi).
 
-**CI sonucu:** kabul commit'inde (compose e2e: Java e2e + Playwright 11 test; kind smoke).
+**CI sonucu:** `b8b4db7` (koşu 52066780913) tümüyle yeşil: compose e2e'de Java (53 s) ve Playwright 11/11 (18,4 s; yarış,
+adet, zaman aralığı, keşfet ve axe dahil), smoke, kind, Sonar kapısı. Yeşile kadar 4 koşu düştü: Sonar S5845, üç
+Playwright hatası, Biome biçimi, rozet kontrastı. Gerçek ekran okuyucuyla deneme yapılmadı; erişilebilir adlar ve axe
+doğrulandı.

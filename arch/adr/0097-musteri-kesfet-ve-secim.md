@@ -1,6 +1,6 @@
 ---
-status: "proposed"
-date: 2026-12-26
+status: "accepted"
+date: 2026-12-27
 decision-makers: [proje ekibi]
 ---
 
@@ -148,7 +148,7 @@ Yerelde (2026-12-26, Node 26.15.0, pnpm 12.31.0, Gradle 9.9.4, JDK 25):
 |---|---|
 | inventory-service `./gradlew build` (Spotless, Checkstyle, Error Prone/NullAway, ArchUnit, birim, entegrasyon, kapsam, PIT) | 249 birim, 31 ArchUnit, 22 sözleşme testi yeşil; 295 entegrasyon testinin 294'ü geçti, `SecurityBaselineIT.warmupRunsBeforeReadiness` yerelde HEAD'de de düşüyor (kır ve gör 12; CI'da kind yok, geçer); Spotless/Checkstyle/Error Prone/NullAway temiz |
 | `ResourceServiceTest` 6/6, `ResourceControllerWebTest` 10/10 (yeni liste testleri dahil), `ResourceApiIT` 2/2 (gerçek PostgreSQL ve Keycloak) | Geçti |
-| `updateOpenApi` → `openapi.yaml` +78 satır (`listResources`, `ResourcePageResponse`); `pnpm generate` → `inventory.ts` +63; `openapi-breaking.sh` (oasdiff v1.45.0, eski sözleşmeler HEAD'den) | Kırıcı değişiklik yok (6 servis) |
+| `updateOpenApi` → `openapi.yaml` +78 satır (`listResources`, `ResourcePageResponse`); `pnpm generate` → `inventory.ts` +63; `openapi-breaking.sh` (oasdiff v1.45.0, eski sözleşmeler HEAD'den) | Hiçbir serviste kırıcı değişiklik yok |
 | `web/`: `biome ci` 92 dosya, `tsc` 6 paket, Vitest müşteri 22 test / 6 dosya (13,8 s), workspace toplam 37, `vite build` | Hepsi yeşil; müşteri 467 kB JS (147,6 kB gzip) + 14,8 kB CSS; sağlayıcı 435 kB |
 | Vitest: iki müşteri aynı yeri ister (msw: ilk `POST /holds` 409 `INV-BUS-0011`, sonraki `GET /slots` yer `HELD`) | Uyarı "Seçimin tazelendi: A sırası 1 numaralı yer az önce tutuldu.", `data-error-code=INV-BUS-0011`; yer `tutulmuş` ve `aria-disabled`; seçim "Henüz yer seçmedin." |
 | Vitest: klavye — `ArrowRight`, `ArrowDown`, `End`, `Home`, `ArrowUp` | Odak A2 → B2 → B3 → B1 → A1; tabloda tek `tabIndex=0` |
@@ -156,9 +156,9 @@ Yerelde (2026-12-26, Node 26.15.0, pnpm 12.31.0, Gradle 9.9.4, JDK 25):
 | Kır ve gör: `div role="grid"/"row"/"gridcell"` | Biome `useSemanticElements` + `useFocusableInteractive` 12 hata; `<table role="grid">` → `noNoninteractiveElementToInteractiveRole`, `td aria-selected` → `useAriaPropsSupportedByRole`; düz `table`/`th`/`td` + `button aria-pressed` ile temiz |
 | Kır ve gör: msw'de özel işleyici ortak işleyicilerden sonra | İlk eşleşen kazanır: 409 testinde tazelenen harita gelmedi, program testinde `cell(14)` kapanmadı (5 s zaman aşımı); özel işleyiciler öne alındı |
 | Kır ve gör: test yardımcısının adı `useServer` | Biome `useHookAtTopLevel` ("hook" sanıldı); `installServer` |
-| Kır ve gör: 48 adım düğmesinde `getByRole("button", {name: /^10:00/})` | Her sorgu 48 erişilebilir ad hesaplar: test 5 s'de zaman aşımı; `button[data-index]` seçicisi ile 0,5 s |
-| Kır ve gör: Testing Library varsayılan 1 s `findBy*` | Dosyanın ilk (soğuk) testi haritayı 1,5 s'de buldu, düştü; `asyncUtilTimeout: 5000`, `testTimeout: 20 s` |
-| Kır ve gör: `useResource(event.data?.resourceId ?? "")` | Etkinlik yüklenmeden `GET /api/v1/resources/` (boş kimlik) gitti, msw bilinmeyen istek; `enabled: id !== ""` |
+| Kır ve gör: 48 adım düğmesinde `getByRole("button", {name: /^10:00/})` | Her sorgu 48 erişilebilir ad hesaplar: test 5 s'de zaman aşımı; `button[data-index]` seçicisi ile 0,9 s |
+| Kır ve gör: Testing Library varsayılan 1 s `findBy*` | Dosyanın ilk (soğuk) testi haritayı 1 s içinde bulamadı, düştü; `asyncUtilTimeout: 5000`, `testTimeout: 20 s` |
+| Kır ve gör: `useResource(event.data?.resourceId ?? "")` | `enabled: id !== ""` kaldırılınca `event.test.tsx` 6/6 yine geçti: testler bunu yakalamıyor. Koruma, etkinlik yüklenmeden boş kimlikle istek atmamak için önlem olarak kalır |
 | Kır ve gör: `Resource & { rental: NonNullable<…> }` daraltması | `rental?: … \| null` kesişimle daralmaz (`undefined` atanamaz); `rental` ayrı prop |
 | Kır ve gör: `ResourceServiceTest` sayfa sırası | Sabit saatle UUID v7 aynı milisaniyede rastgele sıralı: test sıraya değil kümeye bakar |
 | Kır ve gör: `ResourceApiIT` üç açık kaynak varsaydı | Taze veritabanında iki açık (biri kapalı): `limit=1` ile imleç doğrulanır |
@@ -169,7 +169,9 @@ Yerelde (2026-12-26, Node 26.15.0, pnpm 12.31.0, Gradle 9.9.4, JDK 25):
 | Kır ve gör: yarış testinde `outcomes.sort()` sonra indeks | Yerinde sıralama kazananı kaybeden yaptı; ilk koşu düştü, retry geçti; sıralamadan önce okunur |
 | Kır ve gör: iptal rozeti `text-destructive` 12 px `bg-secondary` üstünde | axe 4,37 < 4,5 (CI'da iptal edilmiş etkinlikler listede); `text-red-800`/`bg-red-50` |
 | Kır ve gör: `Badge` metin rengi belirtmiyordu | Seçili bölüm düğmesinin içinde beyaz metin açık zeminde (axe 1,04); `text-secondary-foreground` |
-| Playwright `discover.spec.ts` 1, `hold.spec.ts` 3 (compose, CI e2e işi) | CI sonucu kabul commit'inde |
+| Playwright `discover.spec.ts` 1, `hold.spec.ts` 3 (compose, CI e2e işi) | 4/4 geçti (`b8b4db7`); yarış 7,0 s, adet 3,0 s, zaman aralığı 5,0 s, keşfet ve axe 6,8 s |
+| CI `b8b4db7` (koşu 52066780913) | Tüm işler yeşil: inventory entegrasyon testleri (`warmupRunsBeforeReadiness` dahil), dokuz imaj, compose e2e (Java 53 s, Playwright 11/11 18,4 s), smoke, kind, Sonar kapısı; yeşile kadar 4 koşu düştü (kır ve gör 13-17 ve Biome biçimi) |
+| Ekran okuyucu | Yerlerin adı, durumu, fiyatı erişilebilir adla (`getByRole`) ve axe ile doğrulandı; gerçek ekran okuyucuyla (NVDA, VoiceOver) denenmedi |
 
 ## Seçeneklerin Artı ve Eksileri
 
