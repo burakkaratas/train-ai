@@ -168,6 +168,7 @@ Yerelde (2026-12-26, Node 26.15.0, pnpm 12.31.0, Gradle 9.9.4, JDK 25):
 | Kır ve gör: Playwright'ta rakamlardan oluşan `q` | TanStack Router `q=%22…%22` (JSON tırnak); testte harf önekli metin |
 | Kır ve gör: yarış testinde `outcomes.sort()` sonra indeks | Yerinde sıralama kazananı kaybeden yaptı; ilk koşu düştü, retry geçti; sıralamadan önce okunur |
 | Kır ve gör: iptal rozeti `text-destructive` 12 px `bg-secondary` üstünde | axe 4,37 < 4,5 (CI'da iptal edilmiş etkinlikler listede); `text-red-800`/`bg-red-50` |
+| Kır ve gör: `Badge` metin rengi belirtmiyordu | Seçili bölüm düğmesinin içinde beyaz metin açık zeminde (axe 1,04); `text-secondary-foreground` |
 | Playwright `discover.spec.ts` 1, `hold.spec.ts` 3 (compose, CI e2e işi) | CI sonucu kabul commit'inde |
 
 ## Seçeneklerin Artı ve Eksileri

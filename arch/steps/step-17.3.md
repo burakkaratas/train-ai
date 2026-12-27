@@ -134,5 +134,8 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0097'nin Doğru
     4,37 < 4,5 (CI'da Java e2e iptal edilmiş etkinlikler bıraktığı için keşfette göründü; yerelde iptal edilmiş etkinlik
     yoktu). Rozet koyu kırmızı metin ve açık zemin (`text-red-800`/`bg-red-50`, 12:1) oldu. oklch tema rengini elle
     sRGB'ye çevirince 4,83 çıkmıştı: tarayıcının gamut kırpması farklı, ölçüme axe'in hex değeriyle güvenilir.
+17. **Rozet metin rengini miras alıyor:** seçili bölüm düğmesi (`bg-primary text-primary-foreground`) içindeki "Yer seçimli"
+    rozeti `bg-secondary` zeminde beyaz metin: axe 1,04. `Badge` kendi `text-secondary-foreground`'ını taşır. Yerel
+    Vitest'te renk yok, bu ancak tarayıcıda axe ile görülür (ADR-0095'in "axe CI'da" kararının gerekçesi).
 
 **CI sonucu:** kabul commit'inde (compose e2e: Java e2e + Playwright 11 test; kind smoke).
