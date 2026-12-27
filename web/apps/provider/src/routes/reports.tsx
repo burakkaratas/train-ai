@@ -59,7 +59,7 @@ function RevenueSection({ range }: { range: DayRange }) {
   if (revenue.isError) {
     return <ProblemAlert problem={revenue.error} />;
   }
-  const currencies = [...new Set(revenue.data.days.map((day) => day.currency))].sort();
+  const currencies = [...new Set(revenue.data.days.map((day) => day.currency))].sort((a, b) => a.localeCompare(b));
   return (
     <section
       aria-label={t("report.revenueSection")}

@@ -80,3 +80,6 @@ Hepsi bu adımda koşuldu (2026-12-27):
 
 Deneyin kendisi de yanıltabilir: arka uç betiği ilk koşuda `gradlew.bat`'ı bulamadı, üç deney de "çıkış 1" verdi ama hiçbir
 test koşmamıştı. Yalnızca çıkış koduna değil, düşen testin adına ve iletisine bakılır.
+
+**CI'da bulunan:** Sonar S2871: `[...currencies].sort()` karşılaştırma fonksiyonu olmadan; kalite kapısı düştü, kalan işler
+atlandı. `localeCompare` ile.
