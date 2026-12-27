@@ -95,3 +95,5 @@ yoksa hemen yeniden okuma eklendi.
 
 Ekran görüntüsünde bulunan: 380 px genişlikte iki yeni bağlantı üst çubuğu taşırıyordu; `AppShell` artık alt satıra iner.
 axe bunu söylemez, taşma erişilebilirlik ihlali sayılmaz.
+
+**CI sonucu:** `08ec9bf` (koşu 52141522030) yeşil: Playwright 17/17, smoke, kind, Sonar kapısı.

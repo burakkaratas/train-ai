@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-27
 decision-makers: [proje ekibi]
 ---
@@ -101,6 +101,8 @@ Yerelde (2026-12-27, Node 26, JDK 25):
 | `vite build` | Müşteri 474 → 491 kB JS (155 kB gzip) |
 | Tarayıcıda sahte API ile (Chromium): liste, ödeme, iptal onayı, süresi dolmuş; 1000 ve 380 px | axe her ekranda 0; 380 px'te üst çubuk taşıyordu, düzeltildi |
 | Kır ve gör | 13 deney; 12'si ilk koşuda yakalandı, biri eksik bir testi gösterdi, test eklenince o da yakalandı ([step-17.4](../steps/step-17.4.md)) |
+| Playwright `booking.spec.ts` (compose, CI e2e işi) | 3/3: ret → onay → iptal ve iade 13,3 s, kaybolan yanıt (`Idempotent-Replayed: true`, aynı anahtar) 5,0 s, çevrimdışı 4,1 s |
+| CI `08ec9bf` (koşu 52141522030) | Yeşil: bütün servislerin entegrasyon testleri, imajlar, compose e2e (Playwright 17/17, 38,3 s), smoke, kind, Sonar kapısı |
 
 ## Seçeneklerin Artı ve Eksileri
 
