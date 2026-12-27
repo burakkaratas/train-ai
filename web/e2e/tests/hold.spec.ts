@@ -33,7 +33,7 @@ test.describe("tutma: üç ayırma türü ve yarış (ADR-0097)", () => {
       rival.getByRole("button", { name: "Tut" }).click(),
     ]);
 
-    // Tam olarak biri kazanır (INV-BUS-0011 ADR-0021: slot kilidi); kaybeden sunucunun ayrıntısını ve tazelenen haritayı görür.
+    // Tam olarak biri kazanır (INV-BUS-0011, ADR-0032: slot kilidi); kaybeden sunucunun ayrıntısını ve tazelenen haritayı görür.
     const outcomes = await Promise.all(
       [page, rival].map(async (p) => {
         const summary = p.getByTestId("hold-summary");
@@ -42,8 +42,10 @@ test.describe("tutma: üç ayırma türü ve yarış (ADR-0097)", () => {
         return (await summary.isVisible()) ? "won" : "lost";
       }),
     );
-    expect(outcomes.sort()).toEqual(["lost", "won"]);
-    const loser = outcomes[0] === "lost" ? page : rival;
+    // sort() yerinde sıralar: kazananı sıralamadan ÖNCE oku (ilk CI koşusunda kaybeden diye kazanana bakıldı).
+    const [pageOutcome] = outcomes;
+    expect([...outcomes].sort()).toEqual(["lost", "won"]);
+    const loser = pageOutcome === "lost" ? page : rival;
     const winner = loser === page ? rival : page;
     await expect(loser.getByTestId("problem")).toHaveAttribute("data-error-code", "INV-BUS-0011");
     await expect(loser.getByTestId("problem")).toContainText("Seçimin tazelendi:");

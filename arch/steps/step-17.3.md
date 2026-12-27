@@ -121,5 +121,18 @@ Hepsi bu adımda gerçekten koşuldu (2026-12-26); sonuçlar ADR-0097'nin Doğru
     `docker pause` edilir; ama kind de `127.0.0.1:8180`'i eşlediğinden ısınmanın (`ReadinessWarmup`) `localhost:8180`'e
     attığı token isteği duraklatılmış düğüme gidip 30 s asılı kaldı, kesildi: `warmupRunsBeforeReadiness` 0 istek gördü.
     Değişiklik olmadan (HEAD) da aynı sonuç; 294/295 geçti. CI'da kind bu işte yok, test orada geçer.
+13. **Sonar S5845:** `hasPathSatisfying("$.errorCode", v -> assertThat(v).isEqualTo("PLT-VAL-0001"))` "farklı türleri
+    karşılaştırma" sayıldı (`v` bir assert nesnesi), kalite kapısı düştü ve Sonar zincirin başında olduğu için CI'ın
+    kalan tüm işleri atlandı; `extractingPath("$.errorCode").isEqualTo(...)`.
+14. **Rakamlardan oluşan arama metni URL'de:** `?q=1798346631163` beklenirken TanStack Router `q=%221798346631163%22`
+    yazdı: değer JSON olarak serileştirilir, sayı gibi görünen metin tırnaklanır (türü korunsun diye). Uygulama doğru
+    çalışır (geri okununca metin); Playwright testi harf önekli metin kullanır.
+15. **`outcomes.sort()` yerinde sıralar:** yarış testinde kazanan/kaybeden sıralanmış diziden okundu, "kaybeden" hep ilk
+    sayfa oldu; ilk koşuda ilk sayfa kazanınca test kazananın ekranında uyarı aradı (snapshot: "Tutuldu" özeti var,
+    uyarı yok). Sonuç sıralamadan önce okunur; retry'da şans eseri geçmişti.
+16. **axe renk kontrastı:** "İptal edildi" rozeti `text-destructive` (#e7000b) `bg-secondary` (#f5f5f5) üstünde 12 px:
+    4,37 < 4,5 (CI'da Java e2e iptal edilmiş etkinlikler bıraktığı için keşfette göründü; yerelde iptal edilmiş etkinlik
+    yoktu). Rozet koyu kırmızı metin ve açık zemin (`text-red-800`/`bg-red-50`, 12:1) oldu. oklch tema rengini elle
+    sRGB'ye çevirince 4,83 çıkmıştı: tarayıcının gamut kırpması farklı, ölçüme axe'in hex değeriyle güvenilir.
 
 **CI sonucu:** kabul commit'inde (compose e2e: Java e2e + Playwright 11 test; kind smoke).

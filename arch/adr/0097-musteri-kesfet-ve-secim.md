@@ -164,6 +164,10 @@ Yerelde (2026-12-26, Node 26.15.0, pnpm 12.31.0, Gradle 9.9.4, JDK 25):
 | Kır ve gör: `ResourceApiIT` üç açık kaynak varsaydı | Taze veritabanında iki açık (biri kapalı): `limit=1` ile imleç doğrulanır |
 | Kır ve gör: inventory entegrasyon testleri kind düğümleri `docker pause` ile dururken | `SecurityBaselineIT.warmupRunsBeforeReadiness` 0 istek: kind `127.0.0.1:8180`'i eşler, duraklatılmış düğüme giden ısınma token isteği (`localhost:8180`) 30 s asılı kalıp kesilir ("Warmup abandoned"); değişiklik olmadan (HEAD) da aynı; ortam bulgusu, CI'da yok |
 | Kır ve gör: yeni web testleri bir Javadoc ile `@Test`'i arasına girdi | `-Werror` dangling doc comment; blok Javadoc'un üstüne alındı |
+| Kır ve gör: Sonar S5845 (`assertThat(v).isEqualTo(String)` `hasPathSatisfying` içinde) | Kalite kapısı düştü, CI'ın kalan işleri atlandı; `extractingPath` |
+| Kır ve gör: Playwright'ta rakamlardan oluşan `q` | TanStack Router `q=%22…%22` (JSON tırnak); testte harf önekli metin |
+| Kır ve gör: yarış testinde `outcomes.sort()` sonra indeks | Yerinde sıralama kazananı kaybeden yaptı; ilk koşu düştü, retry geçti; sıralamadan önce okunur |
+| Kır ve gör: iptal rozeti `text-destructive` 12 px `bg-secondary` üstünde | axe 4,37 < 4,5 (CI'da iptal edilmiş etkinlikler listede); `text-red-800`/`bg-red-50` |
 | Playwright `discover.spec.ts` 1, `hold.spec.ts` 3 (compose, CI e2e işi) | CI sonucu kabul commit'inde |
 
 ## Seçeneklerin Artı ve Eksileri

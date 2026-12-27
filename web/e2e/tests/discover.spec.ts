@@ -7,13 +7,14 @@ test.describe("keşfet ve etkinlik (ADR-0097)", () => {
   test("yayımlanan etkinlik ve kiralık kaynak keşfette; süzgeç URL'de; yer haritası erişilebilir", async ({ page }) => {
     await login(page, "orhan");
     const seed = await Seed.forLoggedIn(page);
-    const stamp = Date.now();
+    // Rakamlardan oluşan bir arama metnini TanStack Router URL'de JSON olarak tırnaklar (q=%22123%22); harf önekiyle.
+    const stamp = `k${Date.now()}`;
     const hall = await seed.hall(`Salon ${stamp}`);
     await seed.publishedEvent(`Caz Gecesi ${stamp}`, hall);
     await seed.room(`Oda ${stamp}`);
 
     await page.goto("/");
-    await page.getByLabel("Ara").fill(String(stamp));
+    await page.getByLabel("Ara").fill(stamp);
     await expect(page).toHaveURL(new RegExp(`q=${stamp}`));
     const eventCard = page.getByTestId("event-card").filter({ hasText: `Caz Gecesi ${stamp}` });
     await expect(eventCard).toBeVisible();
