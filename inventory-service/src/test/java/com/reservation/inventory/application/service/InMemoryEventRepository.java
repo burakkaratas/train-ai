@@ -3,6 +3,7 @@ package com.reservation.inventory.application.service;
 import com.reservation.inventory.application.port.out.EventRepository;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
 import java.util.List;
 import java.util.Optional;
@@ -79,6 +80,15 @@ class InMemoryEventRepository implements EventRepository {
         var tail = after == null ? events : events.tailMap(after.value(), false);
         return tail.values().stream()
                 .filter(event -> event.isVisibleTo(viewer))
+                .limit(limit)
+                .toList();
+    }
+
+    @Override
+    public List<Event> findOwnedBefore(@Nullable EventId before, int limit, ProviderId owner) {
+        var head = before == null ? events : events.headMap(before.value(), false);
+        return head.descendingMap().values().stream()
+                .filter(event -> event.providerId().equals(owner))
                 .limit(limit)
                 .toList();
     }

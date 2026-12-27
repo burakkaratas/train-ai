@@ -1,8 +1,8 @@
+import { formatCountdown, formatMoney } from "@reservation/i18n";
 import { Alert, Button, Card, CardDescription, CardTitle } from "@reservation/ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ActiveHold } from "../inventory.ts";
-import { formatCountdown, formatMoney } from "../lib/format.ts";
 
 export interface HoldSummaryProps {
   hold: ActiveHold;

@@ -16,3 +16,8 @@ export async function fetchMe(): Promise<Me> {
 export function useMe() {
   return useQuery({ queryKey: ["me"], queryFn: fetchMe, staleTime: 5 * 60_000 });
 }
+
+/** Sağlayıcı ya da yönetici (hiyerarşi `/api/me`'de açılmış: ADMIN her ikisini taşır). */
+export function isProvider(roles: readonly string[]): boolean {
+  return roles.includes("PROVIDER");
+}

@@ -267,6 +267,40 @@ class EventServiceTest {
         assertThat(service.list(null, 2, ORHAN).items()).hasSize(2);
     }
 
+    /** ADR-0098: kendi etkinlikleri her durumda; başkasının yayındaki etkinliği ve yöneticiye başkasınınki yok. */
+    @Test
+    void ownedListHasOnlyTheRequestersEventsInEveryStatus() {
+        EventId draft = create("Taslak", ORHAN).id();
+        EventId published = create("Yayında", ORHAN).id();
+        service.publish(published, ANY, ORHAN);
+        EventId cancelled = create("İptal", ORHAN).id();
+        service.cancel(cancelled, ANY, ORHAN);
+        EventId zeyneps = create("Zeynep", ZEYNEP).id();
+        service.publish(zeyneps, ANY, ZEYNEP);
+
+        assertThat(service.listOwned(null, 10, ORHAN).items())
+                .extracting(Event::id)
+                .containsExactlyInAnyOrder(draft, published, cancelled);
+        assertThat(service.listOwned(null, 10, Requester.administrator(AYSE.userId()))
+                        .items())
+                .isEmpty();
+    }
+
+    @Test
+    void ownedListIsPagedBackwardsWithACursor() {
+        for (int i = 1; i <= 3; i++) {
+            create("Etkinlik " + i, ORHAN);
+        }
+
+        EventPage first = service.listOwned(null, 2, ORHAN);
+        EventPage last = service.listOwned(first.next(), 2, ORHAN);
+
+        assertThat(first.items()).hasSize(2);
+        assertThat(first.next()).isEqualTo(first.items().getLast().id());
+        assertThat(last.items()).hasSize(1).doesNotContainAnyElementsOf(first.items());
+        assertThat(last.next()).isNull();
+    }
+
     /** ADR-0031: slotlar yayınlanınca kaynağın düzeninden oluşur, bölüm bölüm okunur. */
     @Test
     void publishingCreatesTheSlotsFromTheResource() {

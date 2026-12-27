@@ -85,7 +85,7 @@ export interface paths {
         };
         /**
          * Etkinlikleri sayfa sayfa listeler
-         * @description Kullanıcının görebildiği etkinlikler: yayınlanmış ve iptal edilmiş olanlar ile kendi taslakları. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+         * @description Kullanıcının görebildiği etkinlikler: yayınlanmış ve iptal edilmiş olanlar ile kendi taslakları, eskiden yeniye. mine=true: yalnızca kullanıcının kendi etkinlikleri, taslaklar ve iptal edilenler dahil, yeniden eskiye (ADR-0098); sahip token'dan gelir. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
          *
          *     **Yetki:** CUSTOMER, PROVIDER, ADMIN
          */
@@ -403,7 +403,7 @@ export interface paths {
         };
         /**
          * Açık kaynakları sayfa sayfa listeler
-         * @description Müşterinin keşfet ekranı için (ADR-0097): kapatılmamış kaynaklar kimliğe göre; rentable=true yalnızca doğrudan kiralanabilenleri (kiralama koşulu olanları) verir. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+         * @description Müşterinin keşfet ekranı için (ADR-0097): kapatılmamış kaynaklar kimliğe göre; rentable=true yalnızca doğrudan kiralanabilenleri (kiralama koşulu olanları) verir. mine=true: yalnızca kullanıcının kendi kaynakları, kapatılmışlar dahil, yeniden eskiye (ADR-0098); sahip token'dan gelir. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
          *
          *     **Yetki:** CUSTOMER, PROVIDER, ADMIN
          */
@@ -1173,6 +1173,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 after?: string | null;
+                /** @description true: yalnızca token'daki kullanıcının kendi etkinlikleri, yeniden eskiye */
+                mine?: boolean;
             };
             header?: never;
             path?: never;
@@ -2344,6 +2346,8 @@ export interface operations {
                 limit?: number;
                 after?: string | null;
                 rentable?: boolean;
+                /** @description true: yalnızca token'daki kullanıcının kendi kaynakları, yeniden eskiye */
+                mine?: boolean;
             };
             header?: never;
             path?: never;

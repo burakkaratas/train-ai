@@ -101,12 +101,20 @@ class ResourceService implements ResourceCommands, ResourceQueries {
         return occupancy.within(id, new TimeRange(from, to), clock.instant());
     }
 
-    /** Kaynak ya da 404. Etkinlik oluştururken de kullanılır. */
     @Override
     @Transactional(readOnly = true)
     public ResourcePage list(@Nullable ResourceId after, int limit, boolean rentableOnly) {
         // Bir fazla oku (limit+1): sonraki sayfa var mı, ayrı COUNT sorgusu olmadan anlaşılır (EventService ile aynı).
-        List<Resource> found = resources.findOpenAfter(after, limit + 1, rentableOnly);
+        return page(resources.findOpenAfter(after, limit + 1, rentableOnly), limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ResourcePage listOwned(@Nullable ResourceId before, int limit, boolean rentableOnly, Requester requester) {
+        return page(resources.findOwnedBefore(before, limit + 1, rentableOnly, requester.asProvider()), limit);
+    }
+
+    private static ResourcePage page(List<Resource> found, int limit) {
         if (found.size() <= limit) {
             return new ResourcePage(found, null);
         }
@@ -114,6 +122,7 @@ class ResourceService implements ResourceCommands, ResourceQueries {
         return new ResourcePage(List.copyOf(page), page.getLast().id());
     }
 
+    /** Kaynak ya da 404. Etkinlik oluştururken de kullanılır. */
     static Resource find(ResourceRepository resources, ResourceId id) {
         return resources
                 .findById(id)

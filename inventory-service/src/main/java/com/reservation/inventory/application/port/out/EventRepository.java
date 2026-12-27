@@ -2,6 +2,7 @@ package com.reservation.inventory.application.port.out;
 
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
 import java.util.List;
 import java.util.Optional;
@@ -43,4 +44,10 @@ public interface EventRepository {
      * boşaltırdı. SQL karşılığı: {@code WHERE id > :after AND (status <> 'DRAFT' OR provider_id = :me)}.
      */
     List<Event> findAfter(@Nullable EventId after, int limit, Requester viewer);
+
+    /**
+     * {@code owner}'ın {@code before}'dan küçük kimlikli en fazla {@code limit} etkinliği, her durumda, kimliğe göre azalan
+     * sırada (yeniden eskiye; ADR-0098).
+     */
+    List<Event> findOwnedBefore(@Nullable EventId before, int limit, ProviderId owner);
 }

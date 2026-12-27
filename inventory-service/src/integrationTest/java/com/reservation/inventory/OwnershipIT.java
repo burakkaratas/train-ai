@@ -1,8 +1,11 @@
 package com.reservation.inventory;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.reservation.platform.test.ReservationKeycloak;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Rol ve sahiplik, gerçek kullanıcılarla (ADR-0014). Realm dosyasından: ayse CUSTOMER, orhan ve zeynep PROVIDER,
@@ -105,6 +109,48 @@ class OwnershipIT {
         status("POST", "/cancel", "ayse", 403); // rol yetmez: CUSTOMER
         status("POST", "/cancel", "zeynep", 403); // rol yeter, sahiplik yetmez
         status("POST", "/cancel", "ada", 200); // yönetici sahiplikten muaf
+    }
+
+    /**
+     * ADR-0098: sağlayıcı paneli. Kapsam token'dan: iki sağlayıcı birbirinin etkinliğini ve kaynağını görmez, istekte
+     * başkasının kimliği verilse de. Kendi taslağı ve kapatılmış kaynağı görünür.
+     */
+    @Test
+    void mineListsOnlyTheRequestersOwnEventsAndResources() {
+        String zeynepsEvent = TestEvents.create(client, ReservationKeycloak.accessToken("zeynep"));
+        UUID closed = TestEvents.resource(client, ReservationKeycloak.accessToken("orhan"));
+        client.post()
+                .uri("/api/v1/resources/{id}/close", closed)
+                .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken("orhan")))
+                .exchange()
+                .expectStatus()
+                .isOk();
+
+        assertThat(mine("events", "orhan")).contains(eventId).doesNotContain(zeynepsEvent);
+        assertThat(mine("events", "zeynep")).contains(zeynepsEvent).doesNotContain(eventId);
+        assertThat(mine("events", "ada")).doesNotContain(eventId, zeynepsEvent);
+        // En yeni önce: kapatılan kaynak en son tanımlandı.
+        assertThat(mine("resources", "orhan"))
+                .startsWith(closed.toString())
+                .contains(orhansResource.toString())
+                .hasSizeGreaterThan(1);
+        assertThat(mine("resources", "zeynep")).doesNotContain(orhansResource.toString(), closed.toString());
+    }
+
+    private List<String> mine(String path, String username) {
+        JsonNode page = client.get()
+                .uri("/api/v1/" + path + "?mine=true&limit=100&providerId=11111111-1111-4111-8111-111111111111")
+                .headers(headers -> headers.setBearerAuth(ReservationKeycloak.accessToken(username)))
+                .exchange()
+                .expectStatus()
+                .isOk()
+                .returnResult(JsonNode.class)
+                .getResponseBody();
+        assertThat(page).isNotNull();
+        return page.path("items")
+                .valueStream()
+                .map(item -> item.path("id").asString())
+                .toList();
     }
 
     private void status(String method, String suffix, String username, int expected) {

@@ -1,6 +1,7 @@
 package com.reservation.inventory.adapter.out.persistence;
 
 import com.reservation.inventory.application.port.out.ResourceRepository;
+import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import java.time.Instant;
@@ -38,10 +39,6 @@ class JpaResourceRepository implements ResourceRepository {
         return entities.findById(id.value()).map(ResourceEntity::toDomain);
     }
 
-    /**
-     * Kaynağın tek değişen sütunu düz SQL ile (ADR-0094): entity {@code @Immutable} kalır. Yalnızca açık kaynak kapanır;
-     * aynı anda gelen ikinci kapatma 0 satır görür.
-     */
     @Override
     @Transactional(readOnly = true)
     public List<Resource> findOpenAfter(@Nullable ResourceId after, int limit, boolean rentableOnly) {
@@ -51,6 +48,20 @@ class JpaResourceRepository implements ResourceRepository {
         return found.stream().map(ResourceEntity::toDomain).toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Resource> findOwnedBefore(
+            @Nullable ResourceId before, int limit, boolean rentableOnly, ProviderId owner) {
+        List<ResourceEntity> found = before == null
+                ? entities.findOwned(owner.value(), rentableOnly, Limit.of(limit))
+                : entities.findOwnedBefore(owner.value(), before.value(), rentableOnly, Limit.of(limit));
+        return found.stream().map(ResourceEntity::toDomain).toList();
+    }
+
+    /**
+     * Kaynağın tek değişen sütunu düz SQL ile (ADR-0094): entity {@code @Immutable} kalır. Yalnızca açık kaynak kapanır;
+     * aynı anda gelen ikinci kapatma 0 satır görür.
+     */
     @Override
     public boolean close(Resource closed) {
         Instant closedAt = closed.closedAt();

@@ -1,8 +1,8 @@
+import { formatDateTime, formatMoney } from "@reservation/i18n";
 import { Badge, Button, Card, CardDescription, CardTitle } from "@reservation/ui";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { type Event, lowestPrice, type Resource, resourceKinds } from "../inventory.ts";
-import { formatDateTime, formatMoney } from "../lib/format.ts";
 
 /** Keşfet listesinde bir etkinlik: ad, zaman, kaynağın bölüm türleri, en düşük fiyat, iptal rozeti. */
 export function EventCard({ event, resource }: { event: Event; resource: Resource | undefined }) {

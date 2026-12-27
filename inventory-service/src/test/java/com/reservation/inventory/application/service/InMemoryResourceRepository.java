@@ -1,6 +1,7 @@
 package com.reservation.inventory.application.service;
 
 import com.reservation.inventory.application.port.out.ResourceRepository;
+import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import java.util.List;
@@ -44,6 +45,17 @@ class InMemoryResourceRepository implements ResourceRepository {
         var tail = after == null ? resources : resources.tailMap(after.value(), false);
         return tail.values().stream()
                 .filter(resource -> !resource.isClosed())
+                .filter(resource -> !rentableOnly || resource.rental() != null)
+                .limit(limit)
+                .toList();
+    }
+
+    @Override
+    public List<Resource> findOwnedBefore(
+            @Nullable ResourceId before, int limit, boolean rentableOnly, ProviderId owner) {
+        var head = before == null ? resources : resources.headMap(before.value(), false);
+        return head.descendingMap().values().stream()
+                .filter(resource -> resource.ownerId().equals(owner))
                 .filter(resource -> !rentableOnly || resource.rental() != null)
                 .limit(limit)
                 .toList();

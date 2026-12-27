@@ -15,6 +15,9 @@
   --color-muted-foreground: oklch(0.556 0 0);
   --color-destructive: oklch(0.577 0.245 27.325);
   --color-destructive-foreground: oklch(0.985 0 0);
+  /* Grafik (ADR-0098): tek dizi, tek renk; iz aynı rengin en açık basamağı. */
+  --color-chart: #257de0;
+  --color-chart-track: #cce3fd;
   --color-border: oklch(0.922 0 0);
   --color-ring: oklch(0.708 0 0);
   --radius-sm: 0.25rem;

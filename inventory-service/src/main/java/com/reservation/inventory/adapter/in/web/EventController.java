@@ -11,6 +11,7 @@ import com.reservation.inventory.domain.SectionCode;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -140,15 +141,23 @@ class EventController {
             operationId = "listEvents",
             summary = "Etkinlikleri sayfa sayfa listeler",
             description = "Kullanıcının görebildiği etkinlikler: yayınlanmış ve iptal edilmiş olanlar ile kendi"
-                    + " taslakları. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.")
+                    + " taslakları, eskiden yeniye. mine=true: yalnızca kullanıcının kendi etkinlikleri, taslaklar ve iptal"
+                    + " edilenler dahil, yeniden eskiye (ADR-0098); sahip token'dan gelir. Sonraki sayfa için yanıttaki"
+                    + " next değeri after olarak gönderilir.")
     @ApiResponse(responseCode = "200", description = "Bir sayfa etkinlik")
     @ApiResponse(responseCode = "400", description = "limit 1 ile 100 arasında değil (`PLT-VAL-0001`)")
     EventPageResponse list(
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
             @RequestParam(required = false) @Nullable UUID after,
+            @Parameter(description = "true: yalnızca token'daki kullanıcının kendi etkinlikleri, yeniden eskiye")
+                    @RequestParam(defaultValue = "false")
+                    boolean mine,
             AuthenticatedUser user) {
-        var page = queries.list(after == null ? null : new EventId(after), limit, requester(user));
-        return EventPageResponse.from(page);
+        var cursor = after == null ? null : new EventId(after);
+        return EventPageResponse.from(
+                mine
+                        ? queries.listOwned(cursor, limit, requester(user))
+                        : queries.list(cursor, limit, requester(user)));
     }
 
     @GetMapping(path = "/{id}/sections/{section}/slots", version = "1")

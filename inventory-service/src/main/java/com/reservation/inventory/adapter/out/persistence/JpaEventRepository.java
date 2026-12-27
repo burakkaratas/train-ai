@@ -3,6 +3,7 @@ package com.reservation.inventory.adapter.out.persistence;
 import com.reservation.inventory.application.port.out.EventRepository;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
 import java.util.List;
 import java.util.Optional;
@@ -72,6 +73,15 @@ class JpaEventRepository implements EventRepository {
         List<EventEntity> found = after == null
                 ? entities.findVisible(viewer.userId(), viewer.admin(), Limit.of(limit))
                 : entities.findVisibleAfter(after.value(), viewer.userId(), viewer.admin(), Limit.of(limit));
+        return found.stream().map(EventEntity::toDomain).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Event> findOwnedBefore(@Nullable EventId before, int limit, ProviderId owner) {
+        List<EventEntity> found = before == null
+                ? entities.findOwned(owner.value(), Limit.of(limit))
+                : entities.findOwnedBefore(owner.value(), before.value(), Limit.of(limit));
         return found.stream().map(EventEntity::toDomain).toList();
     }
 }

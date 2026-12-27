@@ -1,5 +1,6 @@
 package com.reservation.inventory.application.port.out;
 
+import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import java.util.List;
@@ -24,4 +25,10 @@ public interface ResourceRepository {
      * Müşterinin keşfet ekranı için (ADR-0097): kaynaklar gizli değildir, sahibine bakılmaz.
      */
     List<Resource> findOpenAfter(@Nullable ResourceId after, int limit, boolean rentableOnly);
+
+    /**
+     * {@code owner}'ın {@code before}'dan küçük kimlikli kaynakları, kapatılmışlar dahil, kimliğe göre azalan sırada
+     * (yeniden eskiye; ADR-0098).
+     */
+    List<Resource> findOwnedBefore(@Nullable ResourceId before, int limit, boolean rentableOnly, ProviderId owner);
 }

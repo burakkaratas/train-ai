@@ -5,8 +5,11 @@ import static com.reservation.inventory.adapter.in.web.EventControllerWebTest.cu
 import static com.reservation.inventory.adapter.in.web.EventControllerWebTest.provider;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -158,6 +161,20 @@ class ResourceControllerWebTest {
                 .hasStatus(200)
                 .bodyJson()
                 .isLenientlyEqualTo("{\"items\":[]}");
+    }
+
+    /** ADR-0098: sahip token'dan. */
+    @Test
+    void mineListsTheResourcesOfTheTokensUser() {
+        given(queries.listOwned(null, 20, false, Requester.user(ORHAN_ID)))
+                .willReturn(new ResourcePage(List.of(RESOURCE), null));
+
+        assertThat(mvc.get().with(provider()).uri("/api/v1/resources?mine=true"))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.items[0].name")
+                .isEqualTo("Ankara Arena");
+        then(queries).should(never()).list(any(), anyInt(), anyBoolean());
     }
 
     @Test

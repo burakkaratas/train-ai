@@ -1,10 +1,10 @@
 import type { Problem } from "@reservation/api-client";
-import { Button, Card, CardDescription, CardTitle, Input } from "@reservation/ui";
+import { dayStart, formatMoney, formatTime, localDay } from "@reservation/i18n";
+import { Button, Card, CardDescription, CardTitle, Input, ProblemAlert } from "@reservation/ui";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HoldSummary } from "../components/hold-summary.tsx";
-import { ProblemAlert } from "../components/problem-alert.tsx";
 import { TimeRangeGrid } from "../components/time-range-grid.tsx";
 import {
   type ActiveHold,
@@ -15,7 +15,6 @@ import {
   useResource,
   useSchedule,
 } from "../inventory.ts";
-import { dayStart, formatMoney, formatTime, localDay } from "../lib/format.ts";
 import { cellsOf, checkRange, type Occupied } from "../lib/range.ts";
 
 const route = getRouteApi("/resources/$resourceId");

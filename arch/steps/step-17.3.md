@@ -4,7 +4,7 @@
 tür süzgeci URL'de), etkinlik sayfası (yer seçimli bölümde sıra × yer haritası, ayakta bölümde adet), kaynak sayfası
 (adımlara hizalı zaman aralığı), tutma ve 409'da tazelenen seçim; inventory'ye kaynak listesi ucu.
 **ADR:** [ADR-0097](../adr/0097-musteri-kesfet-ve-secim.md). **Issue:** #70.
-**Önceki:** [step-17.2](step-17.2.md). **Sonraki:** step-17.4 (#71, müşteri: ödeme ve durum).
+**Önceki:** [step-17.2](step-17.2.md). **Sonraki:** [step-17.5](step-17.5.md) (#72, sağlayıcı paneli; step-17.4'ten önce yapıldı).
 
 ## Bu adımda ne yaptık?
 

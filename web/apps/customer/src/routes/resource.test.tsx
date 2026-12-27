@@ -1,7 +1,7 @@
+import { dayStart } from "@reservation/i18n";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { dayStart } from "../lib/format.ts";
 import { discoverHandlers, installServer, origin, problem, ROOM_ID, renderAt, server } from "../test-utils.tsx";
 
 installServer();

@@ -1,9 +1,9 @@
-import { Button, Card, CardDescription, CardTitle } from "@reservation/ui";
+import { localDay } from "@reservation/i18n";
+import { Button, Card, CardDescription, CardTitle, ProblemAlert } from "@reservation/ui";
 import { getRouteApi } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { DiscoverFilters } from "../components/discover-filters.tsx";
 import { EventCard } from "../components/event-card.tsx";
-import { ProblemAlert } from "../components/problem-alert.tsx";
 import { ResourceCard } from "../components/resource-card.tsx";
 import {
   type Event,
@@ -14,7 +14,6 @@ import {
   useRentableResources,
   useResources,
 } from "../inventory.ts";
-import { localDay } from "../lib/format.ts";
 import { useMe } from "../me.ts";
 import type { DiscoverSearch } from "../search.ts";
 

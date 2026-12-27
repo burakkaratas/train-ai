@@ -7,6 +7,7 @@ import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.platform.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -110,24 +111,33 @@ class ResourceController {
         return ScheduleResponse.from(id, from, to, queries.schedule(new ResourceId(id), from, to));
     }
 
-    /** SERVICE da okur (ADR-0057): booking, sağlayıcısı yazılmamış eski kiralamaları kaynağın sahibiyle doldurur. */
     @GetMapping(version = "1")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(
             operationId = "listResources",
             summary = "Açık kaynakları sayfa sayfa listeler",
             description = "Müşterinin keşfet ekranı için (ADR-0097): kapatılmamış kaynaklar kimliğe göre; rentable=true"
-                    + " yalnızca doğrudan kiralanabilenleri (kiralama koşulu olanları) verir. Sonraki sayfa için yanıttaki"
-                    + " next değeri after olarak gönderilir.")
+                    + " yalnızca doğrudan kiralanabilenleri (kiralama koşulu olanları) verir. mine=true: yalnızca"
+                    + " kullanıcının kendi kaynakları, kapatılmışlar dahil, yeniden eskiye (ADR-0098); sahip token'dan"
+                    + " gelir. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.")
     @ApiResponse(responseCode = "200", description = "Bir sayfa kaynak")
     @ApiResponse(responseCode = "400", description = "limit 1 ile 100 arasında değil (`PLT-VAL-0001`)")
     ResourcePageResponse list(
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
             @RequestParam(required = false) @Nullable UUID after,
-            @RequestParam(defaultValue = "false") boolean rentable) {
-        return ResourcePageResponse.from(queries.list(after == null ? null : new ResourceId(after), limit, rentable));
+            @RequestParam(defaultValue = "false") boolean rentable,
+            @Parameter(description = "true: yalnızca token'daki kullanıcının kendi kaynakları, yeniden eskiye")
+                    @RequestParam(defaultValue = "false")
+                    boolean mine,
+            AuthenticatedUser user) {
+        var cursor = after == null ? null : new ResourceId(after);
+        return ResourcePageResponse.from(
+                mine
+                        ? queries.listOwned(cursor, limit, rentable, new Requester(user.id(), user.isAdmin()))
+                        : queries.list(cursor, limit, rentable));
     }
 
+    /** SERVICE da okur (ADR-0057): booking, sağlayıcısı yazılmamış eski kiralamaları kaynağın sahibiyle doldurur. */
     @GetMapping(path = "/{id}", version = "1")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'SERVICE')")
     @Operation(operationId = "getResource", summary = "Kaynağın oturma planını döner")

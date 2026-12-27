@@ -35,3 +35,23 @@ export function formatCountdown(expiresAt: string, now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
 }
+
+/** Raporun günü (`YYYY-MM-DD`, UTC, ADR-0078) → kısa tarih; saat dilimi kaydırmasın diye UTC'de biçimlenir. */
+export function formatUtcDay(day: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** `asOf` anı: tarih ve saniyesiyle saat, UTC (ADR-0078: "veri hh:mm:ss UTC itibarıyla"). */
+export function formatUtcInstant(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium", timeZone: "UTC" }).format(
+    new Date(iso),
+  );
+}
+
+export function formatPercent(ratio: number, locale: string): string {
+  return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(ratio);
+}
+
+export function formatCount(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale).format(value);
+}

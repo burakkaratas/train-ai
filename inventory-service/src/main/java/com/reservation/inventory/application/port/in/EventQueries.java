@@ -29,6 +29,14 @@ public interface EventQueries {
     EventPage list(@Nullable EventId after, int limit, Requester requester);
 
     /**
+     * Kullanıcının kendi etkinlikleri, taslaklar ve iptal edilenler dahil, yeniden eskiye (ADR-0098, sağlayıcı paneli).
+     * Sahip istekten değil {@code requester}'dan gelir; yönetici de burada yalnızca kendi etkinliklerini görür.
+     *
+     * @param before önceki sayfanın {@link EventPage#next()} değeri; ilk sayfa için {@code null}
+     */
+    EventPage listOwned(@Nullable EventId before, int limit, Requester requester);
+
+    /**
      * Görebildiği etkinliğin bir bölümündeki slotlar (ADR-0031). Etkinlik görünmüyorsa 404 ({@code INV-BUS-0001});
      * taslaksa slotları henüz yok, 409 ({@code INV-BUS-0008}). Kaynakta olmayan bölüm 400 ({@code INV-VAL-0013}).
      */

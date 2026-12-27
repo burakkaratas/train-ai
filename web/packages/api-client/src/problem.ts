@@ -11,8 +11,8 @@ export interface Problem {
   instance?: string;
   errorCode?: string;
   traceId?: string;
-  /** Doğrulama hataları: alan → mesaj (`PLT-VAL-*`). */
-  errors?: Record<string, string>;
+  /** Yalnızca `PLT-VAL-0001`: geçersiz alanlar, mesajı kullanıcının dilinde. */
+  errors?: { field: string; code: string; message: string }[];
 }
 
 export function isProblem(value: unknown): value is Problem {

@@ -1,7 +1,7 @@
+import { formatMoney } from "@reservation/i18n";
 import { cn } from "@reservation/ui";
 import { useTranslation } from "react-i18next";
 import type { Price, Slot } from "../inventory.ts";
-import { formatMoney } from "../lib/format.ts";
 import { useRovingGrid } from "./use-roving-grid.ts";
 
 export interface SeatMapProps {

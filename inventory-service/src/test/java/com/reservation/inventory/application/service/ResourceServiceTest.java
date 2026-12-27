@@ -91,6 +91,26 @@ class ResourceServiceTest {
         assertThat(service.list(null, 10, false).items()).hasSize(2);
     }
 
+    /** ADR-0098: kendi kaynakları, kapatılmış olan da; başkasınınki yok. */
+    @Test
+    void ownedListKeepsClosedResourcesAndSkipsForeignOnes() {
+        Resource hall = define("Salon", null);
+        Resource court = define("Kort", RENTAL);
+        Resource closed = service.close(define("Kapalı", null).id(), ORHAN);
+        Resource zeyneps =
+                service.define(new DefineResourceCommand("Zeynep", List.of(), Duration.ZERO, RENTAL), ZEYNEP);
+
+        assertThat(service.listOwned(null, 10, false, ORHAN).items()).containsExactlyInAnyOrder(hall, court, closed);
+        assertThat(service.listOwned(null, 10, true, ORHAN).items()).containsExactly(court);
+        assertThat(service.listOwned(null, 10, false, ZEYNEP).items()).containsExactly(zeyneps);
+
+        ResourcePage first = service.listOwned(null, 2, false, ORHAN);
+        ResourcePage last = service.listOwned(first.next(), 2, false, ORHAN);
+        assertThat(first.items()).hasSize(2);
+        assertThat(last.items()).hasSize(1).doesNotContainAnyElementsOf(first.items());
+        assertThat(last.next()).isNull();
+    }
+
     private Resource define(String name, @Nullable RentalTerms rental) {
         List<Section> sections =
                 rental == null ? List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 10)))) : List.of();

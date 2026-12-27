@@ -3,6 +3,7 @@ package com.reservation.inventory.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.inventory.domain.Event;
+import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.platform.test.QueryPlan;
 import com.reservation.platform.test.ReservationPostgres;
@@ -108,6 +109,24 @@ class EventQueryPlanIT {
         assertThat(plan.text())
                 .as("%s", plan)
                 .contains("Index Scan using event_pkey", "Index Cond: (id > $1)")
+                .doesNotContain("Seq Scan", "Sort");
+    }
+
+    /** Sağlayıcının kendi listesi (ADR-0098): (provider_id, id) indeksi sondan okunur, sıralama yok, LIMIT'te durur. */
+    @Test
+    void ownedPagesReadTheOwnerIndexBackwards() {
+        List<Event> first = repository.findOwnedBefore(null, PAGE, new ProviderId(ORHAN));
+        assertThat(first).hasSize(PAGE);
+        SqlStatements sql = SqlStatements.recording(entityManagerFactory);
+
+        assertThat(repository.findOwnedBefore(first.getLast().id(), PAGE, new ProviderId(ORHAN)))
+                .hasSize(PAGE)
+                .doesNotContainAnyElementsOf(first);
+
+        QueryPlan plan = QueryPlan.generic(schema, sql.statements().getFirst());
+        assertThat(plan.text())
+                .as("%s", plan)
+                .contains("Limit", "Index Scan Backward using event_provider_id_id_idx")
                 .doesNotContain("Seq Scan", "Sort");
     }
 }

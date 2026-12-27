@@ -1,57 +1,33 @@
-import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
-import { HttpResponse, http } from "msw";
-import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { queryClient } from "./api.ts";
-import { App } from "./app.tsx";
+import { screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { installServer, inventoryHandlers, me, ORHAN, renderAt, reportHandlers, server } from "./test-utils.tsx";
 
-const server = setupServer();
-
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => {
-  server.resetHandlers();
-  queryClient.clear();
-});
-afterAll(() => server.close());
-
-const origin = window.location.origin;
-// Yol uygulamanın tabanı (vite base → BASE_URL): üretimde /provider/, testte Vite'in verdiği değer.
-const history = () => createMemoryHistory({ initialEntries: [import.meta.env.BASE_URL] });
+installServer();
 
 describe("sağlayıcı paneli", () => {
-  it("sağlayıcı panelini görür", async () => {
-    server.use(
-      http.get(`${origin}/api/me`, () =>
-        HttpResponse.json({ name: "Orhan Demir", roles: ["CUSTOMER", "PROVIDER"], locale: "tr" }),
-      ),
-    );
-
-    render(<App history={history()} />);
+  it("sağlayıcı raporları ve menüyü görür", async () => {
+    server.use(ORHAN, ...inventoryHandlers(), ...reportHandlers());
+    renderAt("/");
 
     expect(await screen.findByText("Merhaba, Orhan Demir")).toBeInTheDocument();
-    expect(screen.getByText("Roller: CUSTOMER, PROVIDER")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Raporlar" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Etkinlikler" })).toBeInTheDocument();
+    expect(await screen.findByText("Bu dönemde ödeme yok.")).toBeInTheDocument();
   });
 
-  it("müşteri 403 ekranı görür, müşteri uygulamasına bağlantı alır", async () => {
-    server.use(
-      http.get(`${origin}/api/me`, () => HttpResponse.json({ name: "Ayşe Yılmaz", roles: ["CUSTOMER"], locale: "tr" })),
-    );
-
-    render(<App history={history()} />);
+  // Yalnızca kimlik işleyicisi var: başka bir istek gitseydi msw (onUnhandledRequest: error) hata verirdi.
+  it("müşteri her sayfada 403 ekranı görür, müşteri uygulamasına bağlantı alır", async () => {
+    server.use(me("Ayşe Yılmaz", ["CUSTOMER"]));
+    renderAt("/events");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Bu alan sağlayıcılar için");
     expect(screen.getByRole("link", { name: "Müşteri uygulamasına git" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("link", { name: "Etkinlikler" })).not.toBeInTheDocument();
   });
 
   it("yönetici de girer (hiyerarşi sunucuda açılmış)", async () => {
-    server.use(
-      http.get(`${origin}/api/me`, () =>
-        HttpResponse.json({ name: "Ada Aydın", roles: ["ADMIN", "CUSTOMER", "PROVIDER"], locale: "en" }),
-      ),
-    );
-
-    render(<App history={history()} />);
+    server.use(me("Ada Aydın", ["ADMIN", "CUSTOMER", "PROVIDER"], "en"), ...inventoryHandlers(), ...reportHandlers());
+    renderAt("/");
 
     expect(await screen.findByText("Hello, Ada Aydın")).toBeInTheDocument();
   });

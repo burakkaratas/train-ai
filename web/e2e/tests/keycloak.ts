@@ -5,6 +5,7 @@ export const USERS = {
   ayse: { name: "Ayşe Yılmaz", roles: ["CUSTOMER"] },
   john: { name: "John Smith", roles: ["CUSTOMER"] },
   orhan: { name: "Orhan Demir", roles: ["CUSTOMER", "PROVIDER"] },
+  zeynep: { name: "Zeynep Kaya", roles: ["CUSTOMER", "PROVIDER"] },
   ada: { name: "Ada Aydın", roles: ["ADMIN", "CUSTOMER", "PROVIDER"] },
 } as const;
 

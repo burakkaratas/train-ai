@@ -2,15 +2,18 @@ package com.reservation.inventory.adapter.in.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import com.reservation.inventory.application.port.in.EventCommands;
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
 import com.reservation.inventory.application.port.in.EventQueries;
+import com.reservation.inventory.application.port.in.EventQueries.EventPage;
 import com.reservation.inventory.application.port.in.EventQueries.SectionSlots;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
@@ -274,6 +277,23 @@ class EventControllerWebTest {
 
         assertThat(mvc.post().with(provider()).uri("/api/v1/events/{id}/cancel", ID))
                 .hasStatus(404);
+    }
+
+    /** ADR-0098: sahip token'dan; istekteki providerId okunmaz. */
+    @Test
+    void mineListsTheEventsOfTheTokensUser() {
+        given(queries.listOwned(ID, 5, Requester.user(ORHAN_ID))).willReturn(new EventPage(List.of(EVENT), null));
+
+        assertThat(mvc.get()
+                        .with(provider())
+                        .uri(
+                                "/api/v1/events?mine=true&limit=5&after={after}&providerId=22222222-2222-4222-8222-222222222222",
+                                ID))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.items[0].status")
+                .isEqualTo("DRAFT");
+        then(queries).should(never()).list(any(), anyInt(), any());
     }
 
     @Test

@@ -21,4 +21,16 @@ interface ResourceJpaRepository extends JpaRepository<ResourceEntity, UUID> {
             where r.id > :after and r.closedAt is null and (:rentableOnly = false or r.rental.hourlyAmount is not null)
             order by r.id""")
     List<ResourceEntity> findOpenAfter(UUID after, boolean rentableOnly, Limit limit);
+
+    @Query("""
+            select r from ResourceEntity r
+            where r.ownerId = :owner and (:rentableOnly = false or r.rental.hourlyAmount is not null)
+            order by r.id desc""")
+    List<ResourceEntity> findOwned(UUID owner, boolean rentableOnly, Limit limit);
+
+    @Query("""
+            select r from ResourceEntity r
+            where r.ownerId = :owner and r.id < :before and (:rentableOnly = false or r.rental.hourlyAmount is not null)
+            order by r.id desc""")
+    List<ResourceEntity> findOwnedBefore(UUID owner, UUID before, boolean rentableOnly, Limit limit);
 }

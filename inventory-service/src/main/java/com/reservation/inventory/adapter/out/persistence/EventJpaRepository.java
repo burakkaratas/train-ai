@@ -40,4 +40,10 @@ interface EventJpaRepository extends JpaRepository<EventEntity, UUID> {
               and (e.status <> com.reservation.inventory.domain.EventStatus.DRAFT or e.providerId = :viewer or :admin = true)
             order by e.id""")
     List<EventEntity> findVisibleAfter(UUID after, UUID viewer, boolean admin, Limit limit);
+
+    @Query("select e from EventEntity e where e.providerId = :owner order by e.id desc")
+    List<EventEntity> findOwned(UUID owner, Limit limit);
+
+    @Query("select e from EventEntity e where e.providerId = :owner and e.id < :before order by e.id desc")
+    List<EventEntity> findOwnedBefore(UUID owner, UUID before, Limit limit);
 }

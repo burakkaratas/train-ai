@@ -169,7 +169,16 @@ class EventService implements EventCommands, EventQueries {
     @Transactional(readOnly = true)
     public EventPage list(@Nullable EventId after, int limit, Requester requester) {
         // Bir fazla oku: limit+1. eleman varsa sonraki sayfa da var demektir (ayrı bir COUNT sorgusu gerekmez).
-        List<Event> found = events.findAfter(after, limit + 1, requester);
+        return page(events.findAfter(after, limit + 1, requester), limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public EventPage listOwned(@Nullable EventId before, int limit, Requester requester) {
+        return page(events.findOwnedBefore(before, limit + 1, requester.asProvider()), limit);
+    }
+
+    private static EventPage page(List<Event> found, int limit) {
         if (found.size() <= limit) {
             return new EventPage(found, null);
         }

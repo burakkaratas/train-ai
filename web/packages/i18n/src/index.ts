@@ -3,6 +3,8 @@ import { initReactI18next } from "react-i18next";
 import en from "./locales/en.json" with { type: "json" };
 import tr from "./locales/tr.json" with { type: "json" };
 
+export * from "./format.ts";
+
 /** Desteklenen diller; sunucuyla aynı (ADR-0017: `messages_tr`, `messages_en`). İlki varsayılan. */
 export const supportedLocales = ["tr", "en"] as const;
 export type Locale = (typeof supportedLocales)[number];

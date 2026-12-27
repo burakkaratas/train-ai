@@ -1,8 +1,8 @@
+import { formatMoney } from "@reservation/i18n";
 import { Badge, Button, Card, CardDescription, CardTitle } from "@reservation/ui";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import type { Resource } from "../inventory.ts";
-import { formatMoney } from "../lib/format.ts";
 
 /** Keşfet listesinde doğrudan kiralanabilen bir kaynak: saatlik fiyat ve adım kuralları. */
 export function ResourceCard({ resource }: { resource: Resource }) {

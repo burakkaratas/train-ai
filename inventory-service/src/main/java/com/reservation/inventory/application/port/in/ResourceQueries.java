@@ -1,6 +1,7 @@
 package com.reservation.inventory.application.port.in;
 
 import com.reservation.inventory.domain.Occupation;
+import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import java.time.Instant;
@@ -28,6 +29,12 @@ public interface ResourceQueries {
      * {@code rentableOnly} yalnızca doğrudan kiralanabilenler. Kapatılmış kaynaklar listede yer almaz.
      */
     ResourcePage list(@Nullable ResourceId after, int limit, boolean rentableOnly);
+
+    /**
+     * Kullanıcının kendi kaynakları, kapatılmışlar dahil, yeniden eskiye (ADR-0098, sağlayıcı paneli). Sahip istekten
+     * değil {@code requester}'dan gelir. {@code before} önceki sayfanın {@code next}'i.
+     */
+    ResourcePage listOwned(@Nullable ResourceId before, int limit, boolean rentableOnly, Requester requester);
 
     record ResourcePage(List<Resource> items, @Nullable ResourceId next) {}
 }

@@ -1,6 +1,6 @@
+import { formatDay, formatTime } from "@reservation/i18n";
 import { cn } from "@reservation/ui";
 import { useTranslation } from "react-i18next";
-import { formatDay, formatTime } from "../lib/format.ts";
 import { type Cell, isOccupied, type Occupied } from "../lib/range.ts";
 import { useRovingGrid } from "./use-roving-grid.ts";
 

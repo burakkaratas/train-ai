@@ -1,10 +1,10 @@
 import type { Problem } from "@reservation/api-client";
-import { Alert, Badge, Button, Card, CardDescription, CardTitle } from "@reservation/ui";
+import { formatDateTime, formatMoney } from "@reservation/i18n";
+import { Alert, Badge, Button, Card, CardDescription, CardTitle, ProblemAlert } from "@reservation/ui";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HoldSummary } from "../components/hold-summary.tsx";
-import { ProblemAlert } from "../components/problem-alert.tsx";
 import { QuantityPicker } from "../components/quantity-picker.tsx";
 import { SeatMap } from "../components/seat-map.tsx";
 import {
@@ -24,7 +24,6 @@ import {
   useResource,
   useSectionSlots,
 } from "../inventory.ts";
-import { formatDateTime, formatMoney } from "../lib/format.ts";
 
 const route = getRouteApi("/events/$eventId");
 

@@ -1,4 +1,4 @@
-import { dayStart } from "./format.ts";
+import { dayStart } from "@reservation/i18n";
 
 /** Bir günün kiralama adımları: `[start, end)`, hepsi aynı uzunlukta (kaynağın `incrementMinutes`'ı). */
 export interface Cell {
