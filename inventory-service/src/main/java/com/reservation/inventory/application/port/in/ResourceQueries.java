@@ -5,6 +5,7 @@ import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import java.time.Instant;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /** Giriş portu: kaynağı okumak. Kaynağı ve programını herkes görür (oturma planı, seanslar). */
 public interface ResourceQueries {
@@ -21,4 +22,12 @@ public interface ResourceQueries {
      * {@code ValidationException("INV-VAL-0026")} (400); kaynak yoksa 404.
      */
     List<Occupation> schedule(ResourceId id, Instant from, Instant to);
+
+    /**
+     * Açık kaynaklar sayfa sayfa (ADR-0097, müşterinin keşfet ekranı): {@code after} önceki sayfanın {@code next}'i,
+     * {@code rentableOnly} yalnızca doğrudan kiralanabilenler. Kapatılmış kaynaklar listede yer almaz.
+     */
+    ResourcePage list(@Nullable ResourceId after, int limit, boolean rentableOnly);
+
+    record ResourcePage(List<Resource> items, @Nullable ResourceId next) {}
 }

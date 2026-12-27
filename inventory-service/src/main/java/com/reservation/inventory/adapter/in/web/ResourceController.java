@@ -12,9 +12,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import java.net.URI;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -108,6 +111,23 @@ class ResourceController {
     }
 
     /** SERVICE da okur (ADR-0057): booking, sağlayıcısı yazılmamış eski kiralamaları kaynağın sahibiyle doldurur. */
+    @GetMapping(version = "1")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    @Operation(
+            operationId = "listResources",
+            summary = "Açık kaynakları sayfa sayfa listeler",
+            description = "Müşterinin keşfet ekranı için (ADR-0097): kapatılmamış kaynaklar kimliğe göre; rentable=true"
+                    + " yalnızca doğrudan kiralanabilenleri (kiralama koşulu olanları) verir. Sonraki sayfa için yanıttaki"
+                    + " next değeri after olarak gönderilir.")
+    @ApiResponse(responseCode = "200", description = "Bir sayfa kaynak")
+    @ApiResponse(responseCode = "400", description = "limit 1 ile 100 arasında değil (`PLT-VAL-0001`)")
+    ResourcePageResponse list(
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
+            @RequestParam(required = false) @Nullable UUID after,
+            @RequestParam(defaultValue = "false") boolean rentable) {
+        return ResourcePageResponse.from(queries.list(after == null ? null : new ResourceId(after), limit, rentable));
+    }
+
     @GetMapping(path = "/{id}", version = "1")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'SERVICE')")
     @Operation(operationId = "getResource", summary = "Kaynağın oturma planını döner")

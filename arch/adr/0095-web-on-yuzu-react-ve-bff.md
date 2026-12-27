@@ -184,6 +184,7 @@ Test ve kalite: **Vitest + Testing Library, Playwright + axe, Biome** (seçildi)
 |---|---|---|
 | step-17.2 (#69) | `web/` workspace, `web-bff` (giriş kipi, Redis oturumu, `TokenRelay`, CSRF, `/api/me`, çıkış, statik sunum), Keycloak istemcisi, Gradle Node derlemesi, CI `web` işi, compose, Helm, kind rotası, `packages/api-client` tip üretimi ve sapma denetimi, `packages/i18n` | Token tarayıcıda yok (Playwright: `document.cookie`), CSRF kır ve gör (başlıksız POST 403), 401 → giriş |
 | step-17.3 (#70) | Müşteri: keşfet (etkinlik ve kaynak listesi, süzgeçler URL'de), üç ayırma türü (yer haritası, adet, zaman aralığı), tutma ve 409 | Aynı yere iki tarayıcı, ekran okuyucu (axe) |
+| | *Güncelleme (step-17.3, [ADR-0097](0097-musteri-kesfet-ve-secim.md)):* kaynak listesi için inventory'ye `GET /api/v1/resources` eklendi; süzgeçler istemcide (yüklenmiş sayfalarda) ve URL'de; etkinliğin türü kaynağının bölümlerinden; yer haritası ARIA `grid` değil düz `table` + `button aria-pressed` | |
 | step-17.4 (#71) | Müşteri: ödeme (geri sayım, `Idempotency-Key`, 202 + sorgu), rezervasyonlarım (keyset sayfalama, ADR-0025), iptal (`If-Match`, 202 + sorgu, 409) | Çift tıklama tek ödeme; uçtan uca ödeme ve iptal |
 | step-17.5 (#72) | Sağlayıcı paneli: raporlar (`asOf`, ipucu, tablo; ADR-0078), etkinlik ve kaynak taslağı, yayınla, ertele, iptal, kaynağı kapat | İki sağlayıcı birbirini görmez (404) |
 | step-17.6 (#73) | Playwright compose ve kind'da (CI), axe, JS bütçesi, Web Vitals, Helm değerleri, AWS notu | axe 0, bütçe kır ve gör |

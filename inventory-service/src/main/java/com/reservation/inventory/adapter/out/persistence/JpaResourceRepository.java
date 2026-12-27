@@ -5,7 +5,10 @@ import com.reservation.inventory.domain.Resource;
 import com.reservation.inventory.domain.ResourceId;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
+import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +42,15 @@ class JpaResourceRepository implements ResourceRepository {
      * Kaynağın tek değişen sütunu düz SQL ile (ADR-0094): entity {@code @Immutable} kalır. Yalnızca açık kaynak kapanır;
      * aynı anda gelen ikinci kapatma 0 satır görür.
      */
+    @Override
+    @Transactional(readOnly = true)
+    public List<Resource> findOpenAfter(@Nullable ResourceId after, int limit, boolean rentableOnly) {
+        List<ResourceEntity> found = after == null
+                ? entities.findOpen(rentableOnly, Limit.of(limit))
+                : entities.findOpenAfter(after.value(), rentableOnly, Limit.of(limit));
+        return found.stream().map(ResourceEntity::toDomain).toList();
+    }
+
     @Override
     public boolean close(Resource closed) {
         Instant closedAt = closed.closedAt();

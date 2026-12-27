@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import com.reservation.inventory.application.port.in.ResourceCommands;
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
 import com.reservation.inventory.application.port.in.ResourceQueries;
+import com.reservation.inventory.application.port.in.ResourceQueries.ResourcePage;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.Occupation;
 import com.reservation.inventory.domain.ProviderId;
@@ -137,6 +138,35 @@ class ResourceControllerWebTest {
         then(commands)
                 .should()
                 .define(new DefineResourceCommand("Arena", SECTIONS, Duration.ZERO, null), Requester.user(ORHAN_ID));
+    }
+
+    /** Keşfet (ADR-0097): müşteri açık kaynakları sayfa sayfa listeler; rentable=true servise iletilir. */
+    @Test
+    void listReturnsAPageWithACursor() {
+        given(queries.list(null, 20, false)).willReturn(new ResourcePage(List.of(RESOURCE), ID));
+
+        assertThat(mvc.get().with(customer()).uri("/api/v1/resources"))
+                .hasStatus(200)
+                .bodyJson()
+                .isLenientlyEqualTo("""
+                        {"items":[{"id":"019b1c3e-0000-7000-8000-000000000001","name":"Ankara Arena","slots":42}],
+                         "next":"019b1c3e-0000-7000-8000-000000000001"}
+                        """);
+
+        given(queries.list(ID, 5, true)).willReturn(new ResourcePage(List.of(), null));
+        assertThat(mvc.get().with(customer()).uri("/api/v1/resources?limit=5&after={after}&rentable=true", ID))
+                .hasStatus(200)
+                .bodyJson()
+                .isLenientlyEqualTo("{\"items\":[]}");
+    }
+
+    @Test
+    void listRejectsALimitOutOfRange() {
+        assertThat(mvc.get().with(customer()).uri("/api/v1/resources?limit=0"))
+                .hasStatus(400)
+                .bodyJson()
+                .hasPathSatisfying("$.errorCode", v -> assertThat(v).isEqualTo("PLT-VAL-0001"));
+        verifyNoInteractions(queries);
     }
 
     /** Program (ADR-0036, ADR-0037): türü, etkinlikse kimliği ve adı, kendi aralığı ve kaynağın yeniden boşaldığı an. */

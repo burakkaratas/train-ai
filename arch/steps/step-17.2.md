@@ -4,7 +4,7 @@
 `web-bff` servisi: Keycloak girişi, oturum Redis'te, `TokenRelay`, CSRF, `/api/me`, çıkış, statik sunum; Gradle içinden
 pnpm; CI, compose, Helm, kind rotası, tip üretimi ve sapma denetimi.
 **ADR:** [ADR-0096](../adr/0096-web-bff-ve-on-yuz-calisma-alani.md) (ADR-0095'e güncelleme notu). **Issue:** #69.
-**Önceki:** [step-17.1](step-17.1.md). **Sonraki:** step-17.3 (#70, müşteri: keşfet ve tutma).
+**Önceki:** [step-17.1](step-17.1.md). **Sonraki:** [step-17.3](step-17.3.md) (#70, müşteri: keşfet ve tutma).
 
 ## Bu adımda ne yaptık?
 

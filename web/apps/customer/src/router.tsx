@@ -3,7 +3,10 @@ import { createRootRoute, createRoute, createRouter, Outlet, type RouterHistory 
 import { useTranslation } from "react-i18next";
 import { AccountActions } from "./components/account-actions.tsx";
 import { useMe } from "./me.ts";
-import { Home } from "./routes/home.tsx";
+import { Discover } from "./routes/discover.tsx";
+import { EventPage } from "./routes/event.tsx";
+import { ResourcePage } from "./routes/resource.tsx";
+import { validateDiscoverSearch, validateEventSearch, validateResourceSearch } from "./search.ts";
 
 function Layout() {
   const { t } = useTranslation();
@@ -16,8 +19,25 @@ function Layout() {
 }
 
 const rootRoute = createRootRoute({ component: Layout });
-const indexRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
-const routeTree = rootRoute.addChildren([indexRoute]);
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/",
+  validateSearch: validateDiscoverSearch,
+  component: Discover,
+});
+const eventRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/events/$eventId",
+  validateSearch: validateEventSearch,
+  component: EventPage,
+});
+const resourceRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/resources/$resourceId",
+  validateSearch: validateResourceSearch,
+  component: ResourcePage,
+});
+const routeTree = rootRoute.addChildren([indexRoute, eventRoute, resourceRoute]);
 
 /** Tarayıcıda varsayılan geçmiş; testte `createMemoryHistory`. */
 export function createAppRouter(history?: RouterHistory) {

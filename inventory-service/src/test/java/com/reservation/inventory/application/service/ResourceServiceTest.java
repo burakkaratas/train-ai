@@ -8,6 +8,7 @@ import static com.reservation.inventory.application.service.EventServiceTest.ass
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
+import com.reservation.inventory.application.port.in.ResourceQueries.ResourcePage;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.RangeHold;
@@ -27,6 +28,7 @@ import java.time.Duration;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /** Kaynak use case'leri: tanımla ve oku (ADR-0031), kapat (ADR-0094). */
@@ -56,6 +58,43 @@ class ResourceServiceTest {
         assertThat(defined.id().value().version()).isEqualTo(7);
         assertThat(defined.turnover()).isEqualTo(Duration.ofMinutes(45));
         assertThat(catalog.calls).containsExactly("DEFINED " + defined.id().value());
+    }
+
+    /** Keşfet (ADR-0097): açık kaynaklar imleçle sayfa sayfa; bir fazla okuma son sayfada imleç vermez. */
+    @Test
+    void listIsPagedWithCursorAndSkipsClosedResources() {
+        Resource first = define("Kaynak 1", null);
+        Resource second = define("Kaynak 2", null);
+        Resource third = define("Kaynak 3", null);
+        Resource closed = define("Kapalı", null);
+        service.close(closed.id(), ORHAN);
+
+        ResourcePage page = service.list(null, 2, false);
+        ResourcePage last = service.list(page.next(), 2, false);
+
+        // Sıra değil küme: sabit saatte kimlikler aynı milisaniyede üretilir, UUID v7 sırayı rastgele bitlere bırakır.
+        assertThat(page.items()).hasSize(2);
+        assertThat(page.next()).isEqualTo(page.items().getLast().id());
+        assertThat(last.items()).hasSize(1);
+        assertThat(last.next()).isNull();
+        assertThat(List.of(page.items(), last.items()).stream().flatMap(List::stream))
+                .containsExactlyInAnyOrder(first, second, third)
+                .doesNotContain(closed);
+    }
+
+    @Test
+    void listCanBeLimitedToDirectlyRentableResources() {
+        define("Salon", null);
+        Resource court = define("Kort", RENTAL);
+
+        assertThat(service.list(null, 10, true).items()).containsExactly(court);
+        assertThat(service.list(null, 10, false).items()).hasSize(2);
+    }
+
+    private Resource define(String name, @Nullable RentalTerms rental) {
+        List<Section> sections =
+                rental == null ? List.of(new Section(new SectionCode("A"), List.of(new SlotRow("1", 10)))) : List.of();
+        return service.define(new DefineResourceCommand(name, sections, Duration.ZERO, rental), ORHAN);
     }
 
     @Test

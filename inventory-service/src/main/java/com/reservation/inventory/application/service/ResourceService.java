@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -101,6 +102,18 @@ class ResourceService implements ResourceCommands, ResourceQueries {
     }
 
     /** Kaynak ya da 404. Etkinlik oluştururken de kullanılır. */
+    @Override
+    @Transactional(readOnly = true)
+    public ResourcePage list(@Nullable ResourceId after, int limit, boolean rentableOnly) {
+        // Bir fazla oku (limit+1): sonraki sayfa var mı, ayrı COUNT sorgusu olmadan anlaşılır (EventService ile aynı).
+        List<Resource> found = resources.findOpenAfter(after, limit + 1, rentableOnly);
+        if (found.size() <= limit) {
+            return new ResourcePage(found, null);
+        }
+        List<Resource> page = found.subList(0, limit);
+        return new ResourcePage(List.copyOf(page), page.getLast().id());
+    }
+
     static Resource find(ResourceRepository resources, ResourceId id) {
         return resources
                 .findById(id)

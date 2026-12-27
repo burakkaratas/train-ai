@@ -401,7 +401,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Açık kaynakları sayfa sayfa listeler
+         * @description Müşterinin keşfet ekranı için (ADR-0097): kapatılmamış kaynaklar kimliğe göre; rentable=true yalnızca doğrudan kiralanabilenleri (kiralama koşulu olanları) verir. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+         *
+         *     **Yetki:** CUSTOMER, PROVIDER, ADMIN
+         */
+        get: operations["listResources"];
         put?: never;
         /**
          * Kaynak tanımlar
@@ -842,6 +848,11 @@ export interface components {
         RescheduleEventRequest: {
             /** Format: date-time */
             startsAt: string;
+        };
+        ResourcePageResponse: {
+            items: components["schemas"]["ResourceResponse"][];
+            /** Format: uuid */
+            next?: string | null;
         };
         ResourceResponse: {
             /** Format: int32 */
@@ -2305,6 +2316,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ThreadInfo"];
+                };
+            };
+            /** @description Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`) ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    listResources: {
+        parameters: {
+            query?: {
+                limit?: number;
+                after?: string | null;
+                rentable?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bir sayfa kaynak */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourcePageResponse"];
+                };
+            };
+            /** @description limit 1 ile 100 arasında değil (`PLT-VAL-0001`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
             /** @description Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer */
