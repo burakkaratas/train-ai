@@ -92,6 +92,9 @@ describe("raporlar", () => {
 
     await waitFor(() => expect(queries).toHaveLength(2));
     expect(history.location.search).toBe("?days=7");
+    // Yalnızca seçilen dönem işaretli: "Son 30 gün"ün boş araması 7 günün alt kümesi, tam eşleme gerekir.
+    const periods = within(screen.getByRole("navigation", { name: "Dönem" })).getAllByRole("link");
+    expect(periods.map((link) => link.getAttribute("aria-current"))).toEqual(["page", null, null]);
     expect(Object.fromEntries(queries[1] ?? [])).toEqual(lastDays(7, new Date()));
   });
 

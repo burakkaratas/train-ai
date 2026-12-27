@@ -83,3 +83,11 @@ test koşmamıştı. Yalnızca çıkış koduna değil, düşen testin adına ve
 
 **CI'da bulunan:** Sonar S2871: `[...currencies].sort()` karşılaştırma fonksiyonu olmadan; kalite kapısı düştü, kalan işler
 atlandı. `localeCompare` ile.
+
+İkinci koşuda (`53191e8`) Playwright iki hata buldu; Vitest ve yerel axe görmemişti:
+
+* **Kırmızı düğmenin fare üzerindeki rengi:** "Yayınla"ya basınca yerine "Etkinliği iptal et" geldi, fare üstünde kaldı;
+  `bg-destructive/90` açık zeminle karışınca kontrast 4,3 (axe, sınır 4,5). `hover:bg-red-700`: koyulaşır.
+* **İki dönem birden seçili:** TanStack `Link` etkin bağlantıya `aria-current="page"`'i kendisi yazar (elle verilen `"true"`
+  ezildi) ve aramayı alt küme olarak karşılaştırır: "Son 30 gün"ün boş araması `?days=7`'nin de alt kümesi. Vitest'e
+  eklenen denetim önce `['page', 'page', null]` ile düştü; `activeOptions={{ exact: true }}` ile yalnızca seçilen işaretli.

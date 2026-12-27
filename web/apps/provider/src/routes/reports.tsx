@@ -32,11 +32,7 @@ export function Reports() {
         <nav aria-label={t("report.period")} className="flex gap-1">
           {PERIODS.map((period) => (
             <Button key={period} asChild size="sm" variant={period === days ? "default" : "outline"}>
-              <Link
-                to="/"
-                search={period === DEFAULT_PERIOD ? {} : { days: period }}
-                aria-current={period === days ? "true" : undefined}
-              >
+              <Link to="/" search={period === DEFAULT_PERIOD ? {} : { days: period }} activeOptions={{ exact: true }}>
                 {t("report.lastDays", { count: period })}
               </Link>
             </Button>

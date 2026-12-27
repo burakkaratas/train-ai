@@ -117,6 +117,7 @@ test.describe("sağlayıcı paneli: yönetim ve kapsam (ADR-0098)", () => {
     await expectNoViolations(page);
     await page.getByRole("link", { name: "Son 7 gün" }).click();
     await expect(page).toHaveURL(/\/provider\/?\?days=7$/);
-    await expect(page.getByRole("link", { name: "Son 7 gün" })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("link", { name: "Son 7 gün" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Son 30 gün" })).not.toHaveAttribute("aria-current");
   });
 });
