@@ -298,6 +298,13 @@ class BookingApiIT {
         assertThat(second.items()).extracting(Booking::id).containsExactly(placed.get(2));
         assertThat(second.next()).isNull();
 
+        // Yeniden eskiye (ADR-0099): aynı imleç, ters sıra.
+        Page newest = list(zeynep, "?limit=2&newestFirst=true");
+        assertThat(newest.items()).extracting(Booking::id).containsExactly(placed.get(2), placed.get(1));
+        Page oldest = list(zeynep, "?limit=2&newestFirst=true&after=" + newest.next());
+        assertThat(oldest.items()).extracting(Booking::id).containsExactly(placed.get(0));
+        assertThat(oldest.next()).isNull();
+
         expectError(get(john, placed.getFirst()), 404, "BKG-BUS-0003");
         assertThat(list(john, "?limit=100").items()).extracting(Booking::id).doesNotContainAnyElementsOf(placed);
         expectError(
@@ -307,6 +314,55 @@ class BookingApiIT {
                         .exchange(),
                 400,
                 "PLT-VAL-0001");
+    }
+
+    /** İçerik (ADR-0099) teklifle gelir, saklanır ve her türde kendi alanıyla okunur; eski teklifte boş kalır. */
+    @Test
+    void whatWasBookedIsKeptWithTheBooking() {
+        Instant from = Instant.parse("2027-01-10T10:00:00Z");
+        Instant to = Instant.parse("2027-01-10T12:00:00Z");
+        UUID slots = inventory.held(
+                ayseId, "1.00", expiresAt, List.of(new FakeInventory.Slot("A", "1", 3)), null, null, null);
+        UUID quantity = inventory.held(ayseId, "1.00", expiresAt, null, 3, null, null);
+        UUID range = inventory.held(ayseId, "1.00", expiresAt, null, null, from, to);
+
+        String slotBooking = placedId(slot(slots));
+        String quantityBooking =
+                placedId(Map.of("kind", "QUANTITY", "holdId", quantity, "eventId", event, "section", "SAHA"));
+        String rangeBooking = placedId(Map.of("kind", "RANGE", "holdId", range, "resourceId", UUID.randomUUID()));
+        String unknown = placedId(slot(inventory.held(ayseId, "1.00", expiresAt)));
+
+        get(ayse, slotBooking)
+                .expectBody()
+                .jsonPath("$.slots[0].section")
+                .isEqualTo("A")
+                .jsonPath("$.slots[0].row")
+                .isEqualTo("1")
+                .jsonPath("$.slots[0].number")
+                .isEqualTo(3);
+        get(ayse, quantityBooking).expectBody().jsonPath("$.quantity").isEqualTo(3);
+        get(ayse, rangeBooking)
+                .expectBody()
+                .jsonPath("$.from")
+                .isEqualTo(from.toString())
+                .jsonPath("$.to")
+                .isEqualTo(to.toString());
+        get(ayse, unknown)
+                .expectStatus()
+                .isOk()
+                .expectBody()
+                .jsonPath("$.slots")
+                .isEmpty();
+    }
+
+    private String placedId(Map<String, Object> body) {
+        Booking booking = place(ayse, body)
+                .expectStatus()
+                .isCreated()
+                .returnResult(Booking.class)
+                .getResponseBody();
+        assertThat(booking).isNotNull();
+        return booking.id();
     }
 
     /** Tutmanın süresi dolunca rezervasyon EXPIRED görünür; satır değişmez, durum okurken hesaplanır. */

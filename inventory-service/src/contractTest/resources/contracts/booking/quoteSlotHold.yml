@@ -19,6 +19,10 @@ response:
       amount: 250.00
       currency: TRY
     expiresAt: "2026-12-14T10:10:00Z"
+    slots:
+      - section: A
+        row: "1"
+        number: 3
 ---
 name: quoteSlotHoldNotFound
 description: Tutma yok, süresi doldu, satıldı ya da tutan başkası; booking "tutmanız yok" der (BKG-BUS-0001).

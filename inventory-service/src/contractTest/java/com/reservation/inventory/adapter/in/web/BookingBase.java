@@ -6,17 +6,20 @@ import com.reservation.inventory.application.port.in.QuantityHoldCommands;
 import com.reservation.inventory.application.port.in.RangeHoldCommands;
 import com.reservation.inventory.application.port.in.SlotHoldCommands;
 import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.ProviderId;
 import com.reservation.inventory.domain.ResourceId;
 import com.reservation.inventory.domain.SectionCode;
+import com.reservation.inventory.domain.TimeRange;
 import com.reservation.platform.contract.AbstractProducerContractBase;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -60,6 +63,10 @@ abstract class BookingBase extends AbstractProducerContractBase {
     static final Money QUANTITY_PRICE = Money.of(new BigDecimal("900.00"), "TRY");
     static final Money RANGE_PRICE = Money.of(new BigDecimal("1200.00"), "TRY");
 
+    static final HeldItems SLOT_ITEMS = new HeldItems.Slots(List.of(new HeldItems.SlotPosition(SECTION, "1", 3)));
+    static final HeldItems RANGE_ITEMS = new HeldItems.Range(
+            new TimeRange(Instant.parse("2026-12-20T10:00:00Z"), Instant.parse("2026-12-20T13:00:00Z")));
+
     @MockitoBean
     SlotHoldCommands slots;
 
@@ -77,19 +84,20 @@ abstract class BookingBase extends AbstractProducerContractBase {
     @BeforeEach
     void quotes() {
         given(slots.quote(EVENT, SLOT_HOLD, HOLDER))
-                .willReturn(new HoldQuote(SLOT_HOLD, HOLDER, PROVIDER, SLOT_PRICE, EXPIRES));
+                .willReturn(new HoldQuote(SLOT_HOLD, HOLDER, PROVIDER, SLOT_PRICE, EXPIRES, SLOT_ITEMS));
         given(slots.quote(EVENT, MISSING_SLOT_HOLD, HOLDER))
                 .willThrow(new BusinessException(Reason.NOT_FOUND, "INV-BUS-0012", MISSING_SLOT_HOLD.value()));
         given(slots.quote(CANCELLED_EVENT, CANCELLED_EVENT_SLOT_HOLD, HOLDER))
                 .willThrow(new BusinessException(Reason.CONFLICT, "INV-BUS-0019", "CANCELLED"));
 
         given(quantities.quote(EVENT, SECTION, QUANTITY_HOLD, HOLDER))
-                .willReturn(new HoldQuote(QUANTITY_HOLD, HOLDER, PROVIDER, QUANTITY_PRICE, EXPIRES));
+                .willReturn(new HoldQuote(
+                        QUANTITY_HOLD, HOLDER, PROVIDER, QUANTITY_PRICE, EXPIRES, new HeldItems.Quantity(3)));
         given(quantities.quote(MISSING_EVENT, SECTION, MISSING_EVENT_QUANTITY_HOLD, HOLDER))
                 .willThrow(new BusinessException(Reason.NOT_FOUND, "INV-BUS-0001", MISSING_EVENT.value()));
 
         given(ranges.quote(RESOURCE, RANGE_HOLD, HOLDER))
-                .willReturn(new HoldQuote(RANGE_HOLD, HOLDER, PROVIDER, RANGE_PRICE, EXPIRES));
+                .willReturn(new HoldQuote(RANGE_HOLD, HOLDER, PROVIDER, RANGE_PRICE, EXPIRES, RANGE_ITEMS));
         given(ranges.quote(MISSING_RESOURCE, MISSING_RESOURCE_RANGE_HOLD, HOLDER))
                 .willThrow(new BusinessException(Reason.NOT_FOUND, "INV-BUS-0006", MISSING_RESOURCE.value()));
     }

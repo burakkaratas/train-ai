@@ -100,7 +100,7 @@ describe("etkinlik: yer seçimli bölüm", () => {
     expect(within(summary).getByText("2 yer")).toBeInTheDocument();
     expect(within(summary).getByText(/Toplam: .*1\.500,00/)).toBeInTheDocument();
     expect(within(summary).getByText(/Süre: 09:5\d/)).toBeInTheDocument();
-    expect(within(summary).getByRole("button", { name: "Ödemeye geç (step-17.4)" })).toBeDisabled();
+    expect(within(summary).getByRole("button", { name: "Ödemeye geç" })).toBeEnabled();
 
     fireEvent.click(within(summary).getByRole("button", { name: "Bırak" }));
     await waitFor(() => expect(screen.queryByTestId("hold-summary")).not.toBeInTheDocument());

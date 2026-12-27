@@ -18,6 +18,8 @@ response:
       amount: 1200.00
       currency: TRY
     expiresAt: "2026-12-14T10:10:00Z"
+    from: "2026-12-20T10:00:00Z"
+    to: "2026-12-20T13:00:00Z"
 ---
 name: quoteRangeHoldResourceNotFound
 description: Kaynak yok; booking "tutmanız yok" der (BKG-BUS-0001).

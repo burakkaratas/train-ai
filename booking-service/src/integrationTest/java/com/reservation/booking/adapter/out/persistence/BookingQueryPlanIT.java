@@ -106,6 +106,17 @@ class BookingQueryPlanIT {
                 .doesNotContain("Seq Scan", "Sort", "Filter");
     }
 
+    /** Yeniden eskiye (ADR-0099): aynı indeks ve partition'lar sondan okunur; yeni indeks gerekmez. */
+    @Test
+    void theNewestFirstPagesReadTheSameIndexBackwards() {
+        assertThat(generic(JdbcBookingRepository.LIST_NEWEST_FIRST).text())
+                .contains("Limit", "Append", "Index Scan Backward", "Index Cond: (customer_id = $1)")
+                .doesNotContain("Seq Scan", "Sort");
+        assertThat(generic(JdbcBookingRepository.LIST_NEWEST_BEFORE).text())
+                .contains("Index Scan Backward", "Index Cond: ((customer_id = $1) AND (id < $2))")
+                .doesNotContain("Seq Scan", "Sort", "Filter");
+    }
+
     /**
      * Süre aşımı taraması (#65): her partition'ın kısmi indeksinden ({@code booking_expiry_due_idx}, V9) bitiş
      * sırasıyla okunur, partition'lar birleştirilir ({@code Merge Append}); tablo taranmaz, ayrıca sıralanmaz.

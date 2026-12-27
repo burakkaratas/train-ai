@@ -243,14 +243,17 @@ class BookingController {
     @Operation(
             operationId = "listBookings",
             summary = "Kendi rezervasyonlarını sayfa sayfa listeler",
-            description = "Eskiden yeniye. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.")
+            description = "Eskiden yeniye; `newestFirst=true` ile yeniden eskiye. Sonraki sayfa için yanıttaki next"
+                    + " değeri after olarak, aynı sırayla gönderilir.")
     @ApiResponse(responseCode = "200", description = "Bir sayfa rezervasyon")
     @ApiResponse(responseCode = "400", description = "limit 1 ile 100 arasında değil (`PLT-VAL-0001`)")
     BookingPageResponse list(
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
             @RequestParam(required = false) @Nullable UUID after,
+            @Parameter(description = "Yeniden eskiye sırala (ADR-0099)") @RequestParam(defaultValue = "false")
+                    boolean newestFirst,
             AuthenticatedUser user) {
-        var page = queries.list(after == null ? null : new BookingId(after), limit, user.id());
+        var page = queries.list(after == null ? null : new BookingId(after), limit, newestFirst, user.id());
         return BookingPageResponse.from(page, clock.instant());
     }
 }

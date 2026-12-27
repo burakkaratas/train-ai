@@ -15,8 +15,11 @@ public interface BookingQueries {
     /** Rezervasyon yoksa ya da başkasınınsa 404 ({@code BKG-BUS-0003}). */
     Booking get(BookingId id, UUID customerId);
 
-    /** Müşterinin rezervasyonları, eskiden yeniye; {@code after}'dan sonrakiler. */
-    BookingPage list(@Nullable BookingId after, int limit, UUID customerId);
+    /**
+     * Müşterinin rezervasyonları, eskiden yeniye ya da ({@code newestFirst}, ADR-0099) yeniden eskiye; verilen sırada
+     * {@code after}'dan sonrakiler.
+     */
+    BookingPage list(@Nullable BookingId after, int limit, boolean newestFirst, UUID customerId);
 
     /**
      * Günün (UTC) açılan rezervasyonları, durum ve para birimi başına sayı ve tutar toplamı (ADR-0087): okuma modelinin

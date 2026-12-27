@@ -689,6 +689,11 @@ export interface components {
         HoldQuoteResponse: {
             /** Format: date-time */
             expiresAt: string;
+            /**
+             * Format: date-time
+             * @description Aralığın başı: yalnızca aralık tutmasında
+             */
+            from?: string | null;
             /** Format: uuid */
             holdId: string;
             /** Format: uuid */
@@ -699,6 +704,19 @@ export interface components {
              * @description Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın sahibi. booking rezervasyona, payment ödemeye yazar.
              */
             providerId: string;
+            /**
+             * Format: int32
+             * @description Tutulan adet: yalnızca adet tutmasında
+             * @example 3
+             */
+            quantity?: number | null;
+            /** @description Tutulan yerler (ADR-0099): yalnızca slot tutmasında */
+            slots?: components["schemas"]["SlotPositionResponse"][] | null;
+            /**
+             * Format: date-time
+             * @description Aralığın sonu (hariç): yalnızca aralık tutmasında
+             */
+            to?: string | null;
         };
         HoldRangeRequest: {
             /**
@@ -926,6 +944,17 @@ export interface components {
             /** Format: uuid */
             id: string;
             slotIds: string[];
+        };
+        SlotPositionResponse: {
+            /**
+             * Format: int32
+             * @example 3
+             */
+            number: number;
+            /** @example 1 */
+            row: string;
+            /** @example A */
+            section: string;
         };
         SlotResponse: {
             /** Format: uuid */

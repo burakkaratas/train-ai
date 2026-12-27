@@ -4,6 +4,7 @@ import com.reservation.platform.security.AuthenticatedService;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -45,7 +46,19 @@ class FakeInventory {
     /** Sahte teklifte sağlayıcı (ADR-0057): her tutmada aynı. */
     static final UUID PROVIDER = UUID.fromString("11111111-1111-4111-8111-111111111111");
 
-    record Quote(UUID holdId, UUID holderId, UUID providerId, Price price, Instant expiresAt) {}
+    /** Bir yer (ADR-0099). */
+    record Slot(String section, String row, int number) {}
+
+    record Quote(
+            UUID holdId,
+            UUID holderId,
+            UUID providerId,
+            Price price,
+            Instant expiresAt,
+            @Nullable List<Slot> slots,
+            @Nullable Integer quantity,
+            @Nullable Instant from,
+            @Nullable Instant to) {}
 
     /** Bir tutmanın sahte yanıtı: teklif ya da hata. */
     record Answer(
@@ -59,12 +72,33 @@ class FakeInventory {
         private final Map<UUID, String> paths = new ConcurrentHashMap<>();
         private final Map<UUID, String> callers = new ConcurrentHashMap<>();
 
+        /** İçeriği olmayan teklif: eski inventory sürümünün yanıtı. */
         UUID held(UUID holder, String amount, Instant expiresAt) {
+            return held(holder, amount, expiresAt, null, null, null, null);
+        }
+
+        UUID held(
+                UUID holder,
+                String amount,
+                Instant expiresAt,
+                @Nullable List<Slot> slots,
+                @Nullable Integer quantity,
+                @Nullable Instant from,
+                @Nullable Instant to) {
             UUID hold = UUID.randomUUID();
             answers.put(
                     hold,
                     new Answer(
-                            new Quote(hold, holder, PROVIDER, new Price(new BigDecimal(amount), "TRY"), expiresAt),
+                            new Quote(
+                                    hold,
+                                    holder,
+                                    PROVIDER,
+                                    new Price(new BigDecimal(amount), "TRY"),
+                                    expiresAt,
+                                    slots,
+                                    quantity,
+                                    from,
+                                    to),
                             200,
                             null,
                             false));

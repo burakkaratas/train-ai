@@ -91,8 +91,6 @@
     "price": "Total: {{price}}",
     "release": "Release",
     "releasing": "Releasing…",
-    "released": "Released; the seats are available again.",
-    "checkout": "Proceed to payment (step-17.4)",
     "slots": "{{count}} seats",
     "quantity": "{{count}} tickets, section {{section}}",
     "range": "{{start}} – {{end}}"
@@ -197,5 +195,75 @@
     "maxMinutes": "Longest (min)",
     "remove": "Remove",
     "define": "Define resource"
+  },
+  "booking": {
+    "discover": "Discover",
+    "mine": "My bookings",
+    "checkout": "Proceed to payment",
+    "checkingOut": "Creating the booking…",
+    "back": "Back to my bookings",
+    "empty": "You have no bookings yet.",
+    "more": "Load more",
+    "details": "Details",
+    "untitled": "Booking",
+    "total": "Amount: {{price}}",
+    "placedAt": "Placed: {{at}}",
+    "startsAt": "Starts: {{at}}",
+    "items": {
+      "slots": "Section {{section}}, row {{row}}: {{numbers}}",
+      "quantity": "{{count}} tickets, section {{section}}",
+      "range": "{{start}} – {{end}}"
+    },
+    "status": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "PAYING": "Waiting for the payment result",
+      "CONFIRMED": "Confirmed",
+      "FAILED": "Could not be sold",
+      "EXPIRED": "Expired",
+      "CANCELLING": "Cancelling",
+      "CANCELLED": "Cancelled"
+    },
+    "note": {
+      "PENDING_PAYMENT": "It is held for you until the time runs out. Payment makes it final.",
+      "PAYING": "Your payment is being processed. You can close this page; the result will be in My bookings.",
+      "CONFIRMED": "Your payment was received and your booking is final.",
+      "FAILED": "It could not be sold; your payment was refunded.",
+      "EXPIRED": "The time ran out and it was released. No payment was taken.",
+      "CANCELLING": "The cancellation is being processed. You can close this page; the result will be in My bookings.",
+      "CANCELLED": "Your booking was cancelled and your payment refunded."
+    },
+    "cancelledBy": {
+      "CUSTOMER": "You cancelled it.",
+      "EVENT_CANCELLED": "The provider cancelled the event.",
+      "RESOURCE_CLOSED": "The provider closed the resource."
+    },
+    "slow": "This is taking longer than expected. The page updates itself when the result arrives.",
+    "chooseAgain": "Choose again",
+    "method": "Payment method",
+    "testNotice": "Test payment: no card details are asked and no money is taken.",
+    "methods": {
+      "card": "Card that is approved",
+      "card-declined": "Card that is declined",
+      "card-insufficient": "Card with insufficient funds"
+    },
+    "pay": "Pay {{price}}",
+    "paying": "Sending…",
+    "failure": {
+      "CARD_DECLINED": "The card was declined and no payment was taken. Try another method.",
+      "INSUFFICIENT_FUNDS": "The card has insufficient funds and no payment was taken. Try another method.",
+      "provider-unreachable": "The payment provider could not be reached and no payment was taken. Try again shortly.",
+      "other": "No payment was taken ({{reason}}). Try another method."
+    },
+    "offline": "You are offline. The request will be sent when you reconnect.",
+    "retrying": "No response yet, trying again…",
+    "network": "The server could not be reached. Trying again will not repeat the operation.",
+    "cancel": "Cancel the booking",
+    "cancelUntil": "You can cancel until {{at}}.",
+    "cancelClosed": "It has started and can no longer be cancelled.",
+    "cancelTitle": "Cancel this booking?",
+    "cancelBody": "It will be released and {{price}} refunded. This cannot be undone.",
+    "cancelConfirm": "Cancel and refund",
+    "cancelKeep": "Keep it",
+    "cancelRefused": "The cancellation was not accepted and your booking is still valid. The event or range may have started."
   }
 }

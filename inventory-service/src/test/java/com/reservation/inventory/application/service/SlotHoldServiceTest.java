@@ -16,6 +16,7 @@ import com.reservation.inventory.application.port.out.SlotHoldStore;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
+import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.Money;
@@ -440,7 +441,12 @@ class SlotHoldServiceTest {
                             AYSE.userId(),
                             ORHAN.asProvider(),
                             Money.of(new BigDecimal("200"), "TRY"),
-                            hold.expiresAt()));
+                            hold.expiresAt(),
+                            HeldItems.of(hold, slotsOfA())));
+            assertThat(quote.items())
+                    .isEqualTo(new HeldItems.Slots(slotsOfA().subList(0, 2).stream()
+                            .map(slot -> new HeldItems.SlotPosition(slot.section(), slot.row(), slot.number()))
+                            .toList()));
             assertThat(statuses().subList(0, 2)).containsExactly(SlotStatus.HELD, SlotStatus.HELD);
             assertThat(eventSlots.findSale(hold.id())).isEmpty();
         }

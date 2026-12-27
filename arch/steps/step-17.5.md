@@ -4,7 +4,7 @@
 iptal) ve kaynak (üç ayırma türü, kapat) ekranları; inventory'de `mine=true` ile kendi listesi.
 **ADR:** [ADR-0098](../adr/0098-saglayici-paneli.md). **Issue:** #72.
 **Önceki:** [step-17.3](step-17.3.md); step-17.4 (#71, müşteri ödemesi) sonraya kaldı, bu adım ona bağlı değil.
-**Sonraki:** step-17.4 (#71).
+**Sonraki:** [step-17.4](step-17.4.md) (#71).
 
 ## Bu adımda ne yaptık?
 

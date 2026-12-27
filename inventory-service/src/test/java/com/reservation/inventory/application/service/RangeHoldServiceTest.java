@@ -13,6 +13,7 @@ import com.reservation.inventory.application.port.in.EventCommands.CreateEventCo
 import com.reservation.inventory.application.port.in.ResourceCommands.DefineResourceCommand;
 import com.reservation.inventory.application.service.SlotHoldServiceTest.MovableClock;
 import com.reservation.inventory.domain.Event;
+import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.Money;
@@ -282,7 +283,13 @@ class RangeHoldServiceTest {
         RangeHold expiring = service.hold(room.id(), at(18, 19), AYSE);
 
         assertThat(service.quote(room.id(), hold.id(), AYSE.userId()))
-                .isEqualTo(new HoldQuote(hold.id(), AYSE.userId(), ORHAN.asProvider(), hold.price(), hold.expiresAt()));
+                .isEqualTo(new HoldQuote(
+                        hold.id(),
+                        AYSE.userId(),
+                        ORHAN.asProvider(),
+                        hold.price(),
+                        hold.expiresAt(),
+                        new HeldItems.Range(at(14, 16))));
         assertThat(occupancy.findSale(hold.id())).isEmpty();
         assertRejected(() -> service.quote(room.id(), hold.id(), ZEYNEP.userId()), Reason.NOT_FOUND, "INV-BUS-0012");
         assertRejected(

@@ -1,6 +1,7 @@
 import { type InventoryPaths, type Problem, toProblem } from "@reservation/api-client";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api.ts";
+import { unwrap } from "./lib/unwrap.ts";
 
 type Ok<
   Path extends keyof InventoryPaths,
@@ -29,18 +30,10 @@ export type Price = Event["prices"][number]["price"];
 /** Bir seferde tutulabilecek en çok yer (sunucu kuralı INV-VAL-0021 / INV-VAL-0032). */
 export const MAX_PER_HOLD = 10;
 
-async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
-  const { data, error, response } = await call;
-  if (data === undefined) {
-    throw toProblem(error, response.status);
-  }
-  return data;
-}
-
 async function expectNoContent(call: Promise<{ error?: unknown; response: Response }>): Promise<void> {
   const { error, response } = await call;
   if (!response.ok) {
-    throw toProblem(error, response.status);
+    throw toProblem(error, response.status, response.headers);
   }
 }
 
@@ -96,6 +89,7 @@ export function useEvent(id: string) {
   return useQuery({
     queryKey: ["event", id],
     queryFn: () => unwrap(api.inventory.GET("/api/v1/events/{id}", { params: { path: { id } } })),
+    enabled: id !== "",
   });
 }
 

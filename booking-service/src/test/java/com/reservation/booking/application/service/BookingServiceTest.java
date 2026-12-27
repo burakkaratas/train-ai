@@ -190,13 +190,17 @@ class BookingServiceTest {
         placed.sort(Comparator.comparing(booking -> booking.id().value()));
         service.place(inventory.held(JOHN), JOHN, CONTACT);
 
-        BookingPage first = service.list(null, 2, AYSE);
+        BookingPage first = service.list(null, 2, false, AYSE);
         assertThat(first.items()).containsExactlyElementsOf(placed.subList(0, 2));
         assertThat(first.next()).isEqualTo(placed.get(1).id());
-        BookingPage last = service.list(first.next(), 2, AYSE);
+        BookingPage last = service.list(first.next(), 2, false, AYSE);
         assertThat(last.items()).containsExactly(placed.get(2));
         assertThat(last.next()).isNull();
-        assertThat(service.list(null, 3, AYSE).next()).isNull();
+        assertThat(service.list(null, 3, false, AYSE).next()).isNull();
+
+        BookingPage newest = service.list(null, 2, true, AYSE);
+        assertThat(newest.items()).containsExactly(placed.get(2), placed.get(1));
+        assertThat(service.list(newest.next(), 2, true, AYSE).items()).containsExactly(placed.get(0));
     }
 
     @Nested
@@ -762,11 +766,16 @@ class BookingServiceTest {
         }
 
         @Override
-        public List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit) {
+        public List<Booking> listByCustomer(
+                UUID customerId, @Nullable BookingId after, int limit, boolean newestFirst) {
+            Comparator<Booking> order =
+                    Comparator.comparing(booking -> booking.id().value());
+            Comparator<Booking> wanted = newestFirst ? order.reversed() : order;
             return rows.values().stream()
                     .filter(booking -> booking.customerId().equals(customerId))
-                    .filter(booking -> after == null || booking.id().value().compareTo(after.value()) > 0)
-                    .sorted(Comparator.comparing(booking -> booking.id().value()))
+                    .filter(booking -> after == null
+                            || Integer.signum(booking.id().value().compareTo(after.value())) == (newestFirst ? -1 : 1))
+                    .sorted(wanted)
                     .limit(limit)
                     .toList();
         }

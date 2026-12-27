@@ -28,6 +28,7 @@ import org.jspecify.annotations.Nullable;
  *     ({@code CANCELLED}) rezervasyonda; ret rezervasyonu onaya döndürünce silinir
  * @param version rezervasyonun sürümü (ADR-0082): açılınca 1, her durum değişikliğinde bir artar. Güncelleme bir
  *     önceki sürümle koşullu; olay sürümü taşır, okuma modeli son durumu bununla seçer
+ * @param items ne rezerve edildi (ADR-0099): yerler, adet ya da aralık; step-17.4'ten önce açılmış rezervasyonda yok
  */
 public record Booking(
         BookingId id,
@@ -42,7 +43,8 @@ public record Booking(
         Contact contact,
         @Nullable String paymentFailure,
         @Nullable CancellationReason cancellation,
-        long version) {
+        long version,
+        @Nullable HeldItems items) {
 
     /** Ödeme sağlayıcısına ulaşılamadı, para alınmadı (saga'nın nedensiz REOPEN komutu); yeniden ödenebilir. */
     public static final String PROVIDER_UNREACHABLE = "provider-unreachable";
@@ -87,7 +89,8 @@ public record Booking(
                 contact,
                 null,
                 null,
-                FIRST_VERSION);
+                FIRST_VERSION,
+                quote.items());
     }
 
     /**
@@ -216,7 +219,8 @@ public record Booking(
                 contact,
                 failure,
                 reason,
-                version + 1);
+                version + 1,
+                items);
     }
 
     /** Bu müşterinin bu tutma için açtığı rezervasyon mu: tekrarlanan istek ancak öyleyse aynı rezervasyonu alır. */

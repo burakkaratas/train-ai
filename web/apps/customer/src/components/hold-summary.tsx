@@ -1,8 +1,12 @@
-import { formatCountdown, formatMoney } from "@reservation/i18n";
-import { Alert, Button, Card, CardDescription, CardTitle } from "@reservation/ui";
-import { useEffect, useState } from "react";
+import { formatMoney } from "@reservation/i18n";
+import { Button, Card, CardDescription, CardTitle } from "@reservation/ui";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePlaceBooking } from "../bookings.ts";
 import type { ActiveHold } from "../inventory.ts";
+import { Countdown } from "./countdown.tsx";
+import { RequestState } from "./request-state.tsx";
 
 export interface HoldSummaryProps {
   hold: ActiveHold;
@@ -10,15 +14,19 @@ export interface HoldSummaryProps {
   releasing: boolean;
 }
 
-/** Tutma özeti: ne tutuldu, kaç dakika kaldı (saniyede bir, `aria-live`), toplam; bırakma ve ödeme (step-17.4) adımı. */
+/**
+ * Tutma özeti: ne tutuldu, kaç dakika kaldı, toplam. "Ödemeye geç" tutmayı rezervasyona çevirir ve onun sayfasına
+ * gider: bundan sonrası sunucuda durur, sayfa yenilense de kaybolmaz (ADR-0099).
+ */
 export function HoldSummary({ hold, onRelease, releasing }: HoldSummaryProps) {
   const { t, i18n } = useTranslation();
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  const expired = new Date(hold.expiresAt) <= now;
+  const navigate = useNavigate();
+  const place = usePlaceBooking();
+  const [expired, setExpired] = useState(false);
+  const checkout = () =>
+    place.mutate(hold.location, {
+      onSuccess: (booking) => navigate({ to: "/bookings/$bookingId", params: { bookingId: booking.id } }),
+    });
 
   return (
     <Card data-testid="hold-summary" className="mt-6">
@@ -27,23 +35,16 @@ export function HoldSummary({ hold, onRelease, releasing }: HoldSummaryProps) {
       <CardDescription>
         {t("hold.price", { price: formatMoney(hold.price.amount, hold.price.currency, i18n.language) })}
       </CardDescription>
-      {expired ? (
-        <Alert tone="info" className="mt-3">
-          {t("hold.expired")}
-        </Alert>
-      ) : (
-        <p className="mt-3 text-sm tabular-nums" aria-live="polite">
-          {t("hold.expiresIn", { time: formatCountdown(hold.expiresAt, now) })}
-        </p>
-      )}
+      <Countdown key={hold.expiresAt} expiresAt={hold.expiresAt} onExpire={() => setExpired(true)} />
       <div className="mt-4 flex gap-3">
-        <Button type="button" variant="outline" onClick={onRelease} disabled={releasing || expired}>
+        <Button type="button" variant="outline" onClick={onRelease} disabled={releasing || expired || place.isPending}>
           {releasing ? t("hold.releasing") : t("hold.release")}
         </Button>
-        <Button type="button" disabled title={t("hold.checkout")}>
-          {t("hold.checkout")}
+        <Button type="button" onClick={checkout} disabled={releasing || expired || place.isPending}>
+          {place.isPending ? t("booking.checkingOut") : t("booking.checkout")}
         </Button>
       </div>
+      <RequestState request={place} />
     </Card>
   );
 }

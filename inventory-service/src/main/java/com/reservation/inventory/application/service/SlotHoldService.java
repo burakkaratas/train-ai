@@ -12,9 +12,9 @@ import com.reservation.inventory.application.port.out.SlotHoldStore.Unavailable;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
+import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
-import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
@@ -169,8 +169,14 @@ class SlotHoldService implements SlotHoldCommands {
                 .filter(found -> found.holderId().equals(holderId))
                 .orElseThrow(() -> notFound(id));
         event.requireSellable();
-        Money price = SlotSale.priceOf(hold, event, eventSlots.findByIds(eventId, hold.slots(), now));
-        return new HoldQuote(hold.id(), hold.holderId(), event.providerId(), price, hold.expiresAt());
+        List<EventSlot> found = eventSlots.findByIds(eventId, hold.slots(), now);
+        return new HoldQuote(
+                hold.id(),
+                hold.holderId(),
+                event.providerId(),
+                SlotSale.priceOf(hold, event, found),
+                hold.expiresAt(),
+                HeldItems.of(hold, found));
     }
 
     /**

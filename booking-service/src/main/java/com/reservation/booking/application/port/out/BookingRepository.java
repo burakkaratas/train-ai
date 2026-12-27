@@ -47,7 +47,7 @@ public interface BookingRepository {
     List<BookingId> findConfirmedByResource(UUID resourceId, int limit);
 
     /** Müşterinin rezervasyonları, kimlik sırasıyla, {@code after}'dan sonra; en çok {@code limit} tane. */
-    List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit);
+    List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit, boolean newestFirst);
 
     /**
      * {@code [from, to)} aralığında açılan rezervasyonların durum ve para birimi başına sayısı ve tutar toplamı

@@ -2,6 +2,7 @@ package com.reservation.booking.adapter.out.inventory;
 
 import com.reservation.booking.application.port.out.InventoryHolds;
 import com.reservation.booking.domain.Booking;
+import com.reservation.booking.domain.HeldItems;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -10,6 +11,8 @@ import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.RemoteError;
 import com.reservation.platform.error.ReservationException;
+import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -59,7 +62,25 @@ class HttpInventoryHolds implements InventoryHolds {
                 quote.holderId(),
                 quote.providerId(),
                 Money.of(quote.price().amount(), quote.price().currency()),
-                quote.expiresAt());
+                quote.expiresAt(),
+                items(quote));
+    }
+
+    /** İçerik yanıttaki dolu alandan; eski inventory sürümü hiçbirini vermez. */
+    private static @Nullable HeldItems items(InventoryClient.Quote quote) {
+        List<InventoryClient.Slot> slots = quote.slots();
+        if (slots != null) {
+            return new HeldItems.Slots(slots.stream()
+                    .map(slot -> new HeldItems.SlotPosition(slot.section(), slot.row(), slot.number()))
+                    .toList());
+        }
+        Integer quantity = quote.quantity();
+        if (quantity != null) {
+            return new HeldItems.Quantity(quantity);
+        }
+        Instant from = quote.from();
+        Instant to = quote.to();
+        return from != null && to != null ? new HeldItems.Range(from, to) : null;
     }
 
     private static ReservationException translate(ApiCallException failed, HoldRef hold) {

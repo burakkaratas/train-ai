@@ -85,7 +85,7 @@ export interface paths {
         };
         /**
          * Kendi rezervasyonlarını sayfa sayfa listeler
-         * @description Eskiden yeniye. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+         * @description Eskiden yeniye; `newestFirst=true` ile yeniden eskiye. Sonraki sayfa için yanıttaki next değeri after olarak, aynı sırayla gönderilir.
          *
          *     **Yetki:** CUSTOMER, PROVIDER, ADMIN
          */
@@ -410,6 +410,12 @@ export interface components {
              * @description Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda doldurulana kadar yok.
              */
             providerId?: string | null;
+            /**
+             * Format: int32
+             * @description Rezerve edilen adet. step-17.4'ten önce açılmış rezervasyonda yok (ADR-0099)
+             * @example 3
+             */
+            quantity?: number | null;
             section: string;
             /** @enum {string} */
             status: "PENDING_PAYMENT" | "PAYING" | "CONFIRMED" | "FAILED" | "EXPIRED" | "CANCELLING" | "CANCELLED";
@@ -425,6 +431,11 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             expiresAt: string;
+            /**
+             * Format: date-time
+             * @description Aralığın başı. step-17.4'ten önce açılmış rezervasyonda yok (ADR-0099)
+             */
+            from?: string | null;
             /** Format: uuid */
             holdId: string;
             /** Format: uuid */
@@ -451,6 +462,11 @@ export interface components {
             resourceId: string;
             /** @enum {string} */
             status: "PENDING_PAYMENT" | "PAYING" | "CONFIRMED" | "FAILED" | "EXPIRED" | "CANCELLING" | "CANCELLED";
+            /**
+             * Format: date-time
+             * @description Aralığın sonu (hariç). step-17.4'ten önce açılmış rezervasyonda yok (ADR-0099)
+             */
+            to?: string | null;
         };
         /** @description Slot tutmasının rezervasyonu */
         SlotBookingResponse: {
@@ -487,8 +503,21 @@ export interface components {
              * @description Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağlayıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda doldurulana kadar yok.
              */
             providerId?: string | null;
+            /** @description Rezerve edilen yerler. step-17.4'ten önce açılmış rezervasyonda yok (ADR-0099) */
+            slots?: components["schemas"]["SlotPositionResponse"][] | null;
             /** @enum {string} */
             status: "PENDING_PAYMENT" | "PAYING" | "CONFIRMED" | "FAILED" | "EXPIRED" | "CANCELLING" | "CANCELLED";
+        };
+        SlotPositionResponse: {
+            /**
+             * Format: int32
+             * @example 3
+             */
+            number: number;
+            /** @example 1 */
+            row: string;
+            /** @example A */
+            section: string;
         };
         Total: {
             /** @example 31500 */
@@ -718,6 +747,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 after?: string | null;
+                /** @description Yeniden eskiye sırala (ADR-0099) */
+                newestFirst?: boolean;
             };
             header?: never;
             path?: never;

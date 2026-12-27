@@ -8,6 +8,7 @@ import com.reservation.platform.error.SystemException;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -56,7 +57,8 @@ class BookingTest {
                 Contact.NONE,
                 null,
                 null,
-                2);
+                2,
+                null);
         assertThat(expired.statusAt(NOW)).isEqualTo(BookingStatus.EXPIRED);
     }
 
@@ -169,6 +171,17 @@ class BookingTest {
         assertThat(booking.paying().failed(payment).version()).isEqualTo(3);
     }
 
+    /** İçerik (ADR-0099) teklifle gelir ve her durum değişikliğinde kalır. */
+    @Test
+    void theItemsOfTheQuoteAreKeptThroughEveryChange() {
+        HeldItems items = new HeldItems.Slots(List.of(new HeldItems.SlotPosition("A", "1", 3)));
+
+        Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES, items));
+
+        assertThat(booking.items()).isEqualTo(items);
+        assertThat(booking.paying().confirmed(UUID.randomUUID()).items()).isEqualTo(items);
+    }
+
     @Test
     void aVersionStartsAtOne() {
         Booking booking = open(new HoldQuote(HOLD.holdId(), CUSTOMER, PROVIDER, PRICE, EXPIRES));
@@ -186,7 +199,8 @@ class BookingTest {
                         Contact.NONE,
                         null,
                         null,
-                        0))
+                        0,
+                        null))
                 .isInstanceOf(SystemException.class);
     }
 

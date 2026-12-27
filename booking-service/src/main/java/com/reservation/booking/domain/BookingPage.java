@@ -4,7 +4,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Bir sayfa rezervasyon, eskiden yeniye.
+ * Bir sayfa rezervasyon, istenen sırayla.
  *
  * @param next sonraki sayfa için {@code after}; son sayfada {@code null}
  */

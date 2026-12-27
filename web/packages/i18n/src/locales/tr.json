@@ -91,8 +91,6 @@
     "price": "Toplam: {{price}}",
     "release": "Bırak",
     "releasing": "Bırakılıyor…",
-    "released": "Bırakıldı; yerler yeniden boşta.",
-    "checkout": "Ödemeye geç (step-17.4)",
     "slots": "{{count}} yer",
     "quantity": "{{count}} adet, {{section}} bölümü",
     "range": "{{start}} – {{end}}"
@@ -197,5 +195,75 @@
     "maxMinutes": "En uzun (dk)",
     "remove": "Çıkar",
     "define": "Kaynağı tanımla"
+  },
+  "booking": {
+    "discover": "Keşfet",
+    "mine": "Rezervasyonlarım",
+    "checkout": "Ödemeye geç",
+    "checkingOut": "Rezervasyon açılıyor…",
+    "back": "Rezervasyonlarıma dön",
+    "empty": "Henüz rezervasyonun yok.",
+    "more": "Daha fazla",
+    "details": "Ayrıntı",
+    "untitled": "Rezervasyon",
+    "total": "Tutar: {{price}}",
+    "placedAt": "Açılış: {{at}}",
+    "startsAt": "Başlangıç: {{at}}",
+    "items": {
+      "slots": "Bölüm {{section}}, sıra {{row}}: {{numbers}}",
+      "quantity": "{{count}} adet, {{section}} bölümü",
+      "range": "{{start}} – {{end}}"
+    },
+    "status": {
+      "PENDING_PAYMENT": "Ödeme bekliyor",
+      "PAYING": "Ödeme sonucu bekleniyor",
+      "CONFIRMED": "Onaylandı",
+      "FAILED": "Satılamadı",
+      "EXPIRED": "Süresi doldu",
+      "CANCELLING": "İptal ediliyor",
+      "CANCELLED": "İptal edildi"
+    },
+    "note": {
+      "PENDING_PAYMENT": "Yerin süre dolana kadar sende. Ödeme alınınca kesinleşir.",
+      "PAYING": "Ödemen işleniyor. Sayfayı kapatabilirsin; sonuç Rezervasyonlarım'da görünür.",
+      "CONFIRMED": "Ödemen alındı, rezervasyonun kesinleşti.",
+      "FAILED": "Yer satılamadı; alınan ödeme iade edildi.",
+      "EXPIRED": "Süre dolduğu için yer bırakıldı. Ödeme alınmadı.",
+      "CANCELLING": "İptal işleniyor. Sayfayı kapatabilirsin; sonuç Rezervasyonlarım'da görünür.",
+      "CANCELLED": "Rezervasyonun iptal edildi, ödemen iade edildi."
+    },
+    "cancelledBy": {
+      "CUSTOMER": "Sen iptal ettin.",
+      "EVENT_CANCELLED": "Sağlayıcı etkinliği iptal etti.",
+      "RESOURCE_CLOSED": "Sağlayıcı kaynağı kapattı."
+    },
+    "slow": "Beklenenden uzun sürüyor. Sonuç gelince bu sayfa kendiliğinden yenilenir.",
+    "chooseAgain": "Yeniden seç",
+    "method": "Ödeme yöntemi",
+    "testNotice": "Deneme ödemesi: kart bilgisi istenmez, para çekilmez.",
+    "methods": {
+      "card": "Onaylanan kart",
+      "card-declined": "Reddedilen kart",
+      "card-insufficient": "Bakiyesi yetersiz kart"
+    },
+    "pay": "{{price}} öde",
+    "paying": "Gönderiliyor…",
+    "failure": {
+      "CARD_DECLINED": "Kart reddedildi, ödeme alınmadı. Başka bir yöntemle yeniden dene.",
+      "INSUFFICIENT_FUNDS": "Kartın bakiyesi yetersiz, ödeme alınmadı. Başka bir yöntemle yeniden dene.",
+      "provider-unreachable": "Ödeme sağlayıcısına ulaşılamadı, ödeme alınmadı. Biraz sonra yeniden dene.",
+      "other": "Ödeme alınmadı ({{reason}}). Başka bir yöntemle yeniden dene."
+    },
+    "offline": "Bağlantı yok. Bağlanınca istek kendiliğinden gönderilir.",
+    "retrying": "Yanıt alınamadı, yeniden deneniyor…",
+    "network": "Sunucuya ulaşılamadı. Yeniden denersen işlem ikinci kez yapılmaz.",
+    "cancel": "Rezervasyonu iptal et",
+    "cancelUntil": "{{at}} anına kadar iptal edebilirsin.",
+    "cancelClosed": "Başladığı için artık iptal edilemez.",
+    "cancelTitle": "Rezervasyon iptal edilsin mi?",
+    "cancelBody": "Yerin bırakılır ve {{price}} iade edilir. Bu işlem geri alınamaz.",
+    "cancelConfirm": "İptal et ve iade al",
+    "cancelKeep": "Vazgeç",
+    "cancelRefused": "İptal kabul edilmedi, rezervasyonun geçerli. Etkinlik ya da aralık başlamış olabilir."
   }
 }

@@ -2259,6 +2259,12 @@ components:
         expiresAt:
           type: string
           format: date-time
+        from:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "Aralığın başı: yalnızca aralık tutmasında"
         holdId:
           type: string
           format: uuid
@@ -2273,6 +2279,26 @@ components:
           description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
             layıcısı, aralıkta kaynağın sahibi. booking rezervasyona, payment ödemeye\
             \ yazar."
+        quantity:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Tutulan adet: yalnızca adet tutmasında"
+          example: 3
+        slots:
+          type:
+          - array
+          - "null"
+          description: "Tutulan yerler (ADR-0099): yalnızca slot tutmasında"
+          items:
+            $ref: "#/components/schemas/SlotPositionResponse"
+        to:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "Aralığın sonu (hariç): yalnızca aralık tutmasında"
       required:
       - expiresAt
       - holdId
@@ -2751,6 +2777,23 @@ components:
       - expiresAt
       - id
       - slotIds
+    SlotPositionResponse:
+      type: object
+      properties:
+        number:
+          type: integer
+          format: int32
+          example: 3
+        row:
+          type: string
+          example: "1"
+        section:
+          type: string
+          example: A
+      required:
+      - number
+      - row
+      - section
     SlotResponse:
       type: object
       properties:

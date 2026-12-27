@@ -1,8 +1,10 @@
 import { AppShell } from "@reservation/ui";
-import { createRootRoute, createRoute, createRouter, Outlet, type RouterHistory } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Link, Outlet, type RouterHistory } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AccountActions } from "./components/account-actions.tsx";
 import { useMe } from "./me.ts";
+import { BookingPage } from "./routes/booking.tsx";
+import { BookingsPage } from "./routes/bookings.tsx";
 import { Discover } from "./routes/discover.tsx";
 import { EventPage } from "./routes/event.tsx";
 import { ResourcePage } from "./routes/resource.tsx";
@@ -12,7 +14,20 @@ function Layout() {
   const { t } = useTranslation();
   const me = useMe();
   return (
-    <AppShell title={t("app.customer")} actions={me.data ? <AccountActions name={me.data.name} /> : null}>
+    <AppShell
+      title={t("app.customer")}
+      actions={
+        <>
+          <Link to="/" search={{}} activeOptions={{ exact: true }} className="underline">
+            {t("booking.discover")}
+          </Link>
+          <Link to="/bookings" activeOptions={{ exact: true }} className="underline">
+            {t("booking.mine")}
+          </Link>
+          {me.data ? <AccountActions name={me.data.name} /> : null}
+        </>
+      }
+    >
       <Outlet />
     </AppShell>
   );
@@ -37,7 +52,13 @@ const resourceRoute = createRoute({
   validateSearch: validateResourceSearch,
   component: ResourcePage,
 });
-const routeTree = rootRoute.addChildren([indexRoute, eventRoute, resourceRoute]);
+const bookingsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/bookings", component: BookingsPage });
+const bookingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/bookings/$bookingId",
+  component: BookingPage,
+});
+const routeTree = rootRoute.addChildren([indexRoute, eventRoute, resourceRoute, bookingsRoute, bookingRoute]);
 
 /** Tarayıcıda varsayılan geçmiş; testte `createMemoryHistory`. */
 export function createAppRouter(history?: RouterHistory) {

@@ -14,8 +14,10 @@ import java.util.UUID;
  *     booking rezervasyona, payment ödemeye yazar; raporlamanın kapsamı ({@code provider_id = sub}) servisler arası
  *     birleştirme olmadan kurulur
  * @param expiresAt bu andan sonra tutma düşer; rezervasyon da ödemeyi bu ana kadar bekler
+ * @param items tutmanın içeriği (ADR-0099): yerler, adet ya da aralık; rezervasyonda gösterilir
  */
-public record HoldQuote(HoldId holdId, UUID holderId, ProviderId providerId, Money price, Instant expiresAt) {
+public record HoldQuote(
+        HoldId holdId, UUID holderId, ProviderId providerId, Money price, Instant expiresAt, HeldItems items) {
 
     public HoldQuote {
         Objects.requireNonNull(holdId, "holdId");
@@ -23,5 +25,6 @@ public record HoldQuote(HoldId holdId, UUID holderId, ProviderId providerId, Mon
         Objects.requireNonNull(providerId, "providerId");
         Objects.requireNonNull(price, "price");
         Objects.requireNonNull(expiresAt, "expiresAt");
+        Objects.requireNonNull(items, "items");
     }
 }

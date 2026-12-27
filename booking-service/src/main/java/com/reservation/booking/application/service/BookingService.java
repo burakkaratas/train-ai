@@ -345,8 +345,8 @@ class BookingService
     }
 
     @Override
-    public BookingPage list(@Nullable BookingId after, int limit, UUID customerId) {
-        List<Booking> found = bookings.listByCustomer(customerId, after, limit + 1);
+    public BookingPage list(@Nullable BookingId after, int limit, boolean newestFirst, UUID customerId) {
+        List<Booking> found = bookings.listByCustomer(customerId, after, limit + 1, newestFirst);
         if (found.size() <= limit) {
             return new BookingPage(found, null);
         }

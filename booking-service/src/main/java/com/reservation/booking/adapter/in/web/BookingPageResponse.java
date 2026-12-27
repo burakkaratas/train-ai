@@ -8,7 +8,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Bir sayfa rezervasyon, eskiden yeniye.
+ * Bir sayfa rezervasyon, istenen sırayla.
  *
  * @param next sonraki sayfa için {@code after} değeri; son sayfada {@code null}
  */

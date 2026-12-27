@@ -3,7 +3,9 @@ package com.reservation.booking.adapter.out.inventory;
 import com.reservation.platform.client.ServiceClients;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.client.annotation.ClientRegistrationId;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,7 +35,18 @@ interface InventoryClient {
     Quote rangeHold(@PathVariable UUID resourceId, @PathVariable UUID holdId, @RequestParam UUID holderId);
 
     /** inventory'nin {@code HoldQuoteResponse}'u; yalnızca booking'in kullandığı alanlar. */
-    record Quote(UUID holdId, UUID holderId, UUID providerId, Price price, Instant expiresAt) {}
+    record Quote(
+            UUID holdId,
+            UUID holderId,
+            UUID providerId,
+            Price price,
+            Instant expiresAt,
+            @Nullable List<Slot> slots,
+            @Nullable Integer quantity,
+            @Nullable Instant from,
+            @Nullable Instant to) {}
+
+    record Slot(String section, String row, int number) {}
 
     record Price(BigDecimal amount, String currency) {}
 }

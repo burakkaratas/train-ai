@@ -17,6 +17,7 @@ import com.reservation.inventory.application.port.out.QuantityHoldStore;
 import com.reservation.inventory.application.service.SlotHoldServiceTest.MovableClock;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
+import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.Money;
@@ -395,7 +396,8 @@ class QuantityHoldServiceTest {
                             AYSE.userId(),
                             ORHAN.asProvider(),
                             Money.of(new BigDecimal("200"), "TRY"),
-                            hold.expiresAt()));
+                            hold.expiresAt(),
+                            new HeldItems.Quantity(2)));
             assertThat(available()).isEqualTo(3);
             assertThat(pools.findSale(hold.id())).isEmpty();
         }

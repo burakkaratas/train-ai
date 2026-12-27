@@ -223,7 +223,7 @@ paths:
   /api/v1/bookings:
     get:
       description: |-
-        Eskiden yeniye. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+        Eskiden yeniye; `newestFirst=true` ile yeniden eskiye. Sonraki sayfa için yanıttaki next değeri after olarak, aynı sırayla gönderilir.
 
         **Yetki:** CUSTOMER, PROVIDER, ADMIN
       operationId: listBookings
@@ -245,6 +245,13 @@ paths:
           - string
           - "null"
           format: uuid
+      - description: Yeniden eskiye sırala (ADR-0099)
+        in: query
+        name: newestFirst
+        required: false
+        schema:
+          type: boolean
+          default: false
       responses:
         "200":
           content:
@@ -1032,6 +1039,14 @@ components:
           description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
             layıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda\
             \ doldurulana kadar yok."
+        quantity:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Rezerve edilen adet. step-17.4'ten önce açılmış rezervasyonda
+            yok (ADR-0099)
+          example: 3
         section:
           type: string
         status:
@@ -1075,6 +1090,13 @@ components:
         expiresAt:
           type: string
           format: date-time
+        from:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Aralığın başı. step-17.4'ten önce açılmış rezervasyonda yok
+            (ADR-0099)
         holdId:
           type: string
           format: uuid
@@ -1123,6 +1145,13 @@ components:
           - EXPIRED
           - CANCELLING
           - CANCELLED
+        to:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Aralığın sonu (hariç). step-17.4'ten önce açılmış rezervasyonda
+            yok (ADR-0099)
       required:
       - createdAt
       - expiresAt
@@ -1191,6 +1220,14 @@ components:
           description: "Satan sağlayıcı (ADR-0057): slot ve adette etkinliğin sağ\
             layıcısı, aralıkta kaynağın sahibi. step-05.15'ten önce açılmış rezervasyonda\
             \ doldurulana kadar yok."
+        slots:
+          type:
+          - array
+          - "null"
+          description: Rezerve edilen yerler. step-17.4'ten önce açılmış rezervasyonda
+            yok (ADR-0099)
+          items:
+            $ref: "#/components/schemas/SlotPositionResponse"
         status:
           type: string
           enum:
@@ -1210,6 +1247,23 @@ components:
       - kind
       - price
       - status
+    SlotPositionResponse:
+      type: object
+      properties:
+        number:
+          type: integer
+          format: int32
+          example: 3
+        row:
+          type: string
+          example: "1"
+        section:
+          type: string
+          example: A
+      required:
+      - number
+      - row
+      - section
     Total:
       type: object
       properties:

@@ -12,6 +12,7 @@ import com.reservation.inventory.application.port.out.QuantityHoldStore.Unavaila
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventStatus;
+import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.Pool;
@@ -176,7 +177,12 @@ class QuantityHoldService implements QuantityHoldCommands {
                 .orElseThrow(() -> notFound(id));
         event.requireSellable();
         return new HoldQuote(
-                hold.id(), hold.holderId(), event.providerId(), QuantitySale.priceOf(hold, event), hold.expiresAt());
+                hold.id(),
+                hold.holderId(),
+                event.providerId(),
+                QuantitySale.priceOf(hold, event),
+                hold.expiresAt(),
+                new HeldItems.Quantity(hold.quantity()));
     }
 
     /**

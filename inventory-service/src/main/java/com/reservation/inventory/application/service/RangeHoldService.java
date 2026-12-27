@@ -3,6 +3,7 @@ package com.reservation.inventory.application.service;
 import com.reservation.inventory.application.port.in.RangeHoldCommands;
 import com.reservation.inventory.application.port.out.ResourceOccupancy;
 import com.reservation.inventory.application.port.out.ResourceRepository;
+import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
 import com.reservation.inventory.domain.RangeHold;
@@ -125,7 +126,13 @@ class RangeHoldService implements RangeHoldCommands {
                 .findHold(resourceId, id, now)
                 .filter(found -> found.holderId().equals(holderId))
                 .orElseThrow(() -> notFound(id));
-        return new HoldQuote(hold.id(), hold.holderId(), resource.ownerId(), hold.price(), hold.expiresAt());
+        return new HoldQuote(
+                hold.id(),
+                hold.holderId(),
+                resource.ownerId(),
+                hold.price(),
+                hold.expiresAt(),
+                new HeldItems.Range(hold.range()));
     }
 
     /** Satış bu kaynağın ve bu müşterinin değilse "yok": başkasının satışı sızmaz. */

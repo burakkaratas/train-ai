@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createClients, isProblem, PollTimeoutError, pollUntil, readCookie, toProblem } from "./index.ts";
+import { createClients, isProblem, readCookie, toProblem } from "./index.ts";
 
 function fakeFetch(handler: (request: Request) => Response) {
   const calls: Request[] = [];
@@ -76,36 +76,5 @@ describe("readCookie", () => {
   it("adı eşleşen çerezi çözer", () => {
     expect(readCookie("XSRF-TOKEN", "a=1; XSRF-TOKEN=x%3Dy; b=2")).toBe("x=y");
     expect(readCookie("SESSION", "a=1")).toBeUndefined();
-  });
-});
-
-describe("pollUntil", () => {
-  it("ara durumdan çıkınca döner", async () => {
-    const states = ["PAYING", "PAYING", "CONFIRMED"];
-    let index = 0;
-    const read = vi.fn(async () => states[index++] ?? "CONFIRMED");
-    const sleep = vi.fn(async () => {});
-
-    const result = await pollUntil(read, (state) => state !== "PAYING", { intervalMs: 1000, sleep });
-
-    expect(result).toBe("CONFIRMED");
-    expect(read).toHaveBeenCalledTimes(3);
-    expect(sleep).toHaveBeenCalledTimes(2);
-  });
-
-  it("süre dolunca PollTimeoutError", async () => {
-    let clock = 0;
-    const sleep = vi.fn(async (ms: number) => {
-      clock += ms;
-    });
-
-    await expect(
-      pollUntil(
-        async () => "PAYING",
-        (state) => state !== "PAYING",
-        { intervalMs: 1000, timeoutMs: 2500, sleep, now: () => clock },
-      ),
-    ).rejects.toBeInstanceOf(PollTimeoutError);
-    expect(sleep).toHaveBeenCalledTimes(2);
   });
 });

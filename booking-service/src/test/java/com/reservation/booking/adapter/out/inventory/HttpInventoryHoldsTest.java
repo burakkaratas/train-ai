@@ -3,6 +3,7 @@ package com.reservation.booking.adapter.out.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.reservation.booking.domain.HeldItems;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -45,6 +46,24 @@ class HttpInventoryHoldsTest {
                         "slot " + EVENT + " " + hold + " " + HOLDER,
                         "quantity " + EVENT + " SAHA " + hold + " " + HOLDER,
                         "range " + resource + " " + hold + " " + HOLDER);
+    }
+
+    /** İçerik (ADR-0099) dolu alandan; eski inventory sürümünün yanıtında yok, teklif yine geçerli. */
+    @Test
+    void theItemsComeFromTheFieldOfTheKind() {
+        assertThat(itemsQuoted()).isNull();
+        client.from = EXPIRES;
+        assertThat(itemsQuoted()).isNull();
+        client.to = EXPIRES.plusSeconds(60);
+        assertThat(itemsQuoted()).isEqualTo(new HeldItems.Range(EXPIRES, EXPIRES.plusSeconds(60)));
+        client.quantity = 3;
+        assertThat(itemsQuoted()).isEqualTo(new HeldItems.Quantity(3));
+        client.slots = List.of(new InventoryClient.Slot("A", "1", 3));
+        assertThat(itemsQuoted()).isEqualTo(new HeldItems.Slots(List.of(new HeldItems.SlotPosition("A", "1", 3))));
+    }
+
+    private @Nullable HeldItems itemsQuoted() {
+        return holds.quote(new HoldRef.Slot(EVENT, UUID.randomUUID()), HOLDER).items();
     }
 
     @Test
@@ -96,6 +115,18 @@ class HttpInventoryHoldsTest {
         @Nullable
         ApiCallException failure;
 
+        @Nullable
+        List<Slot> slots;
+
+        @Nullable
+        Integer quantity;
+
+        @Nullable
+        Instant from;
+
+        @Nullable
+        Instant to;
+
         @Override
         public Quote slotHold(UUID eventId, UUID holdId, UUID holderId) {
             return answer("slot " + eventId + " " + holdId + " " + holderId, holdId, holderId);
@@ -117,7 +148,16 @@ class HttpInventoryHoldsTest {
             if (thrown != null) {
                 throw thrown;
             }
-            return new Quote(holdId, holderId, PROVIDER, new Price(new BigDecimal("750.00"), "TRY"), EXPIRES);
+            return new Quote(
+                    holdId,
+                    holderId,
+                    PROVIDER,
+                    new Price(new BigDecimal("750.00"), "TRY"),
+                    EXPIRES,
+                    slots,
+                    quantity,
+                    from,
+                    to);
         }
     }
 }

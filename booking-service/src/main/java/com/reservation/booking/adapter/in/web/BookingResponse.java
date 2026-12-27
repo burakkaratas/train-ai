@@ -7,11 +7,13 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.CancellationReason;
+import com.reservation.booking.domain.HeldItems;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
 import io.swagger.v3.oas.annotations.media.DiscriminatorMapping;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -52,6 +54,10 @@ sealed interface BookingResponse {
                     + " provider-unreachable. Yalnızca PENDING_PAYMENT rezervasyonda; yeni bir yöntemle ve yeni bir anahtarla"
                     + " yeniden ödenir";
 
+    String ITEMS = "step-17.4'ten önce açılmış rezervasyonda yok (ADR-0099)";
+    String SLOTS = "Rezerve edilen yerler. " + ITEMS;
+    String QUANTITY = "Rezerve edilen adet. " + ITEMS;
+
     UUID id();
 
     @JsonProperty("kind")
@@ -75,7 +81,8 @@ sealed interface BookingResponse {
                         booking.createdAt(),
                         booking.paymentId(),
                         booking.paymentFailure(),
-                        booking.cancellation());
+                        booking.cancellation(),
+                        booking.items() instanceof HeldItems.Slots held ? SlotPositionResponse.from(held) : null);
             case HoldRef.Quantity quantity ->
                 new QuantityBookingResponse(
                         id,
@@ -89,7 +96,8 @@ sealed interface BookingResponse {
                         booking.createdAt(),
                         booking.paymentId(),
                         booking.paymentFailure(),
-                        booking.cancellation());
+                        booking.cancellation(),
+                        booking.items() instanceof HeldItems.Quantity held ? held.quantity() : null);
             case HoldRef.Range range ->
                 new RangeBookingResponse(
                         id,
@@ -102,8 +110,23 @@ sealed interface BookingResponse {
                         booking.createdAt(),
                         booking.paymentId(),
                         booking.paymentFailure(),
-                        booking.cancellation());
+                        booking.cancellation(),
+                        booking.items() instanceof HeldItems.Range held ? held.from() : null,
+                        booking.items() instanceof HeldItems.Range held ? held.to() : null);
         };
+    }
+
+    /** Bir yer: bölüm, sıra, numara. */
+    record SlotPositionResponse(
+            @Schema(example = "A") String section,
+            @Schema(example = "1") String row,
+            @Schema(example = "3") int number) {
+
+        static List<SlotPositionResponse> from(HeldItems.Slots held) {
+            return held.positions().stream()
+                    .map(slot -> new SlotPositionResponse(slot.section(), slot.row(), slot.number()))
+                    .toList();
+        }
     }
 
     @Schema(description = "Slot tutmasının rezervasyonu")
@@ -118,7 +141,8 @@ sealed interface BookingResponse {
             Instant createdAt,
             @Schema(description = PAYMENT) @Nullable UUID paymentId,
             @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure,
-            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason)
+            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason,
+            @Schema(description = SLOTS) @Nullable List<SlotPositionResponse> slots)
             implements BookingResponse {
 
         @Override
@@ -141,7 +165,10 @@ sealed interface BookingResponse {
             Instant createdAt,
             @Schema(description = PAYMENT) @Nullable UUID paymentId,
             @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure,
-            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason)
+            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason,
+
+            @Schema(description = QUANTITY, example = "3") @Nullable
+            Integer quantity)
             implements BookingResponse {
 
         @Override
@@ -163,7 +190,13 @@ sealed interface BookingResponse {
             Instant createdAt,
             @Schema(description = PAYMENT) @Nullable UUID paymentId,
             @Schema(description = PAYMENT_FAILURE) @Nullable String paymentFailure,
-            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason)
+            @Schema(description = CANCELLATION) @Nullable CancellationReason cancellationReason,
+
+            @Schema(description = "Aralığın başı. " + ITEMS) @Nullable
+            Instant from,
+
+            @Schema(description = "Aralığın sonu (hariç). " + ITEMS) @Nullable
+            Instant to)
             implements BookingResponse {
 
         @Override

@@ -3,6 +3,7 @@ package com.reservation.booking.adapter.out.inventory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.reservation.booking.domain.HeldItems;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -10,6 +11,7 @@ import com.reservation.platform.contract.ServiceClientContractTest;
 import com.reservation.platform.error.BusinessException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -49,9 +51,15 @@ class InventoryContractTest {
 
     @Test
     void theQuoteOfEachKindIsRead() {
-        assertQuote(new HoldRef.Slot(EVENT, id("20")), "250.00");
-        assertQuote(new HoldRef.Quantity(EVENT, "A", id("40")), "900.00");
-        assertQuote(new HoldRef.Range(RESOURCE, id("50")), "1200.00");
+        assertQuote(
+                new HoldRef.Slot(EVENT, id("20")),
+                "250.00",
+                new HeldItems.Slots(List.of(new HeldItems.SlotPosition("A", "1", 3))));
+        assertQuote(new HoldRef.Quantity(EVENT, "A", id("40")), "900.00", new HeldItems.Quantity(3));
+        assertQuote(
+                new HoldRef.Range(RESOURCE, id("50")),
+                "1200.00",
+                new HeldItems.Range(Instant.parse("2026-12-20T10:00:00Z"), Instant.parse("2026-12-20T13:00:00Z")));
     }
 
     @Test
@@ -67,13 +75,13 @@ class InventoryContractTest {
         assertBookingCode(() -> inventory.quote(new HoldRef.Slot(CANCELLED_EVENT, id("28")), HOLDER), "BKG-BUS-0002");
     }
 
-    private void assertQuote(HoldRef hold, String amount) {
+    private void assertQuote(HoldRef hold, String amount, HeldItems items) {
         assertThat(inventory.quote(hold, HOLDER))
                 .usingRecursiveComparison()
                 // Stub tutarı sayı olarak yazar (250.0); ölçek değil değer karşılaştırılır.
                 .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
                 .isEqualTo(new HoldQuote(
-                        hold.holdId(), HOLDER, PROVIDER, Money.of(new BigDecimal(amount), "TRY"), EXPIRES));
+                        hold.holdId(), HOLDER, PROVIDER, Money.of(new BigDecimal(amount), "TRY"), EXPIRES, items));
     }
 
     private static void assertBookingCode(ThrowingCallable call, String code) {

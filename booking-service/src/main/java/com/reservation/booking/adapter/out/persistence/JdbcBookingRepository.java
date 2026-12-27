@@ -6,6 +6,7 @@ import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.CancellationReason;
 import com.reservation.booking.domain.Contact;
+import com.reservation.booking.domain.HeldItems;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -22,6 +23,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link BookingRepository} portunun PostgreSQL gerçekleştirimi: {@code booking} tablosu, düz SQL ile (ADR-0046).
@@ -43,7 +45,7 @@ class JdbcBookingRepository implements BookingRepository {
     private static final String COLUMNS = """
             id, customer_id, provider_id, kind, hold_id, event_id, section, resource_id, price_amount, price_currency,
             status, expires_at, created_at, payment_id, contact_email, contact_locale, payment_failure,
-            cancellation_reason, version""";
+            cancellation_reason, version, items""";
 
     /** Tutmanın rezervasyonu: kimlik koruma tablosundan, rezervasyon kimlikle (tek partition). */
     static final String FIND_BY_HOLD = "select " + COLUMNS
@@ -78,6 +80,14 @@ class JdbcBookingRepository implements BookingRepository {
     static final String LIST_AFTER = "select " + COLUMNS
             + " from booking where customer_id = :customer and id > :after order by id limit :limit";
 
+    /** Müşterinin en yeni rezervasyonları (ADR-0099); aynı indeks sondan okunur. */
+    static final String LIST_NEWEST_FIRST =
+            "select " + COLUMNS + " from booking where customer_id = :customer order by id desc limit :limit";
+
+    /** Yeniden eskiye sonraki sayfa: imleçten öncekiler. */
+    static final String LIST_NEWEST_BEFORE = "select " + COLUMNS
+            + " from booking where customer_id = :customer and id < :after order by id desc limit :limit";
+
     /**
      * Aralıkta açılan rezervasyonların toplamları (ADR-0087). Süzgeç kimlikte: partition anahtarı o, sorgu yalnızca
      * aralığın aylarını okur; açılış anı kimliğin zamanıyla aynı milisaniye (BookingId.newId, Booking.open).
@@ -90,9 +100,11 @@ class JdbcBookingRepository implements BookingRepository {
             order by status, price_currency""";
 
     private final JdbcClient jdbc;
+    private final JsonMapper json;
 
-    JdbcBookingRepository(JdbcClient jdbc) {
+    JdbcBookingRepository(JdbcClient jdbc, JsonMapper json) {
         this.jdbc = jdbc;
+        this.json = json;
     }
 
     @Override
@@ -112,7 +124,7 @@ class JdbcBookingRepository implements BookingRepository {
                                cast(:section as varchar), cast(:resource as uuid), :amount, :currency, :status,
                                :expiresAt, :createdAt, cast(:payment as uuid), cast(:email as varchar),
                                cast(:locale as varchar), cast(:failure as varchar), cast(:cancellation as varchar),
-                               :version
+                               :version, cast(:items as jsonb)
                           from claimed""")
                         .param("id", booking.id().value())
                         .param("customer", booking.customerId())
@@ -133,6 +145,7 @@ class JdbcBookingRepository implements BookingRepository {
                         .param("failure", booking.paymentFailure())
                         .param("cancellation", reason(booking))
                         .param("version", booking.version())
+                        .param("items", items(booking))
                         .update()
                 == 1;
     }
@@ -160,7 +173,7 @@ class JdbcBookingRepository implements BookingRepository {
     public Optional<Booking> findById(BookingId id) {
         return jdbc.sql("select " + COLUMNS + " from booking where id = :id")
                 .param("id", id.value())
-                .query(JdbcBookingRepository::booking)
+                .query(this::booking)
                 .optional();
     }
 
@@ -194,10 +207,7 @@ class JdbcBookingRepository implements BookingRepository {
 
     @Override
     public Optional<Booking> findByHold(UUID holdId) {
-        return jdbc.sql(FIND_BY_HOLD)
-                .param("hold", holdId)
-                .query(JdbcBookingRepository::booking)
-                .optional();
+        return jdbc.sql(FIND_BY_HOLD).param("hold", holdId).query(this::booking).optional();
     }
 
     @Override
@@ -222,16 +232,22 @@ class JdbcBookingRepository implements BookingRepository {
     }
 
     @Override
-    public List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit) {
+    public List<Booking> listByCustomer(UUID customerId, @Nullable BookingId after, int limit, boolean newestFirst) {
         // İlk sayfa ve sonraki sayfalar iki ayrı sorgu (ADR-0025, ADR-0052). Tek sorgu "after boşsa ya da id > after"
         // derdi. Sürücü birkaç çalıştırmadan sonra hazırlanmış sorguya geçer; PostgreSQL o zaman genel planı
         // seçebilir. Genel planda "id > ?" indeks koşulu değil süzgeçtir: her sayfa müşterinin ilk satırından okunur,
         // önceki sayfalar atılır (BookingQueryPlanIT).
-        return jdbc.sql(after == null ? LIST_FIRST : LIST_AFTER)
+        String sql;
+        if (newestFirst) {
+            sql = after == null ? LIST_NEWEST_FIRST : LIST_NEWEST_BEFORE;
+        } else {
+            sql = after == null ? LIST_FIRST : LIST_AFTER;
+        }
+        return jdbc.sql(sql)
                 .param("customer", customerId)
                 .param("after", after == null ? null : after.value())
                 .param("limit", limit)
-                .query(JdbcBookingRepository::booking)
+                .query(this::booking)
                 .list();
     }
 
@@ -251,7 +267,7 @@ class JdbcBookingRepository implements BookingRepository {
         return hold instanceof HoldRef.Range range ? range.resourceId() : null;
     }
 
-    private static Booking booking(ResultSet rs, int row) throws SQLException {
+    private Booking booking(ResultSet rs, int row) throws SQLException {
         UUID holdId = Objects.requireNonNull(rs.getObject("hold_id", UUID.class));
         return new Booking(
                 new BookingId(Objects.requireNonNull(rs.getObject("id", UUID.class))),
@@ -273,7 +289,19 @@ class JdbcBookingRepository implements BookingRepository {
                 new Contact(rs.getString("contact_email"), rs.getString("contact_locale")),
                 rs.getString("payment_failure"),
                 reason(rs.getString("cancellation_reason")),
-                rs.getLong("version"));
+                rs.getLong("version"),
+                items(rs.getString("items")));
+    }
+
+    private @Nullable String items(Booking booking) {
+        HeldItems items = booking.items();
+        return items == null ? null : json.writeValueAsString(HeldItemsJson.from(items));
+    }
+
+    private @Nullable HeldItems items(@Nullable String column) {
+        return column == null
+                ? null
+                : json.readValue(column, HeldItemsJson.class).toDomain();
     }
 
     private static @Nullable String reason(Booking booking) {
