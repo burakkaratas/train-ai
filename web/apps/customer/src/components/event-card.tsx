@@ -20,9 +20,7 @@ export function EventCard({ event, resource }: { event: Event; resource: Resourc
       </CardDescription>
       <div className="flex flex-wrap items-center gap-2">
         {event.status === "CANCELLED" ? (
-          <Badge className="border-red-300 bg-red-50 text-red-800">
-            {t("discover.cancelled")}
-          </Badge>
+          <Badge className="border-red-300 bg-red-50 text-red-800">{t("discover.cancelled")}</Badge>
         ) : null}
         {kinds.map((kind) => (
           <Badge key={kind}>{kind === "slot" ? t("discover.kindSlot") : t("discover.kindQuantity")}</Badge>
