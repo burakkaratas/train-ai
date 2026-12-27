@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-27
 decision-makers: [proje ekibi]
 ---
@@ -95,7 +95,8 @@ Yerelde (2026-12-27, Node 26.15.0, pnpm 12.31.0, JDK 25):
 | `vite build` | Sağlayıcı 435 → 482 kB JS (151 kB gzip), müşteri 474 kB (150 kB gzip) |
 | Tarayıcıda sahte API ile (Chromium, `vite dev`): raporlar (30 ve 90 gün), 400 px genişlik, liste, detay, onay penceresi, kaynak formu | axe her ekranda 0; onay penceresinde ilk odak "Vazgeç"; dar ekranda doluluk çubukları kayboluyordu, sütunlar daraltıldı |
 | Kır ve gör | 9/9 yakalandı ([step-17.5](../steps/step-17.5.md)) |
-| Playwright `provider-manage.spec.ts` (compose) | Yerelde koşulmadı; CI'ın e2e işinde |
+| Playwright `provider-manage.spec.ts` (compose, CI e2e işi) | 3/3: yönetim akışı 6,3 s, iki sağlayıcı 5,4 s, raporlar 2,7 s. İlk koşusunda iki hata buldu: kırmızı düğmenin fare üstündeki rengi (axe 4,3 < 4,5) ve iki dönemin birden `aria-current` taşıması |
+| CI `2294ae5` (koşu 52125307933) | Yeşil: inventory entegrasyon testleri, imajlar, compose e2e (Playwright 14/14, 32,6 s), smoke, kind, Sonar kapısı; öncesinde 2 koşu düştü (Sonar S2871, Playwright) |
 
 ## Seçeneklerin Artı ve Eksileri
 

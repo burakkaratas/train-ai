@@ -91,3 +91,5 @@ atlandı. `localeCompare` ile.
 * **İki dönem birden seçili:** TanStack `Link` etkin bağlantıya `aria-current="page"`'i kendisi yazar (elle verilen `"true"`
   ezildi) ve aramayı alt küme olarak karşılaştırır: "Son 30 gün"ün boş araması `?days=7`'nin de alt kümesi. Vitest'e
   eklenen denetim önce `['page', 'page', null]` ile düştü; `activeOptions={{ exact: true }}` ile yalnızca seçilen işaretli.
+
+**CI sonucu:** `2294ae5` (koşu 52125307933) yeşil: Playwright 14/14, smoke, kind, Sonar kapısı.
