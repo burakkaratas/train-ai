@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-28
 decision-makers: [proje ekibi]
 ---
@@ -119,6 +119,7 @@ Sorulmadı, önerilen seçildi.
   gateway'den geçmediği için istek sınırı (ADR-0077) onu kapsamaz.
 * Kötü, çünkü kaynak haritası yayımlanmıyor: hatanın yığını küçültülmüş dosyanın satırını gösterir.
 * Kötü, çünkü `kubernetes` işi uzar.
+* İzlenen: müşterinin ortanca LCP'si CI'da bir koşuda 2,6 s, sonrakinde 3,0 s; sınıra (3,2 s) payı dar.
 * İzlenen: INP laboratuvarda ölçülemez, gerçek değer yalnızca panoda.
 
 ## Seçeneklerin Artıları ve Eksileri
@@ -141,7 +142,7 @@ Sorulmadı, önerilen seçildi.
 | Vitest | `telemetry` 5, müşteri 40 (+3), sağlayıcı 22 (+1), diğerleri değişmedi |
 | Yerel tarayıcı | sahte arka uçla: 12 ekran axe 0 ve 320 px, klavye akışı, Lighthouse |
 | Bulunan ve düzeltilen | sıkıştırma, sayfa başlığı, belge dili, odak, 320 px'te taşan zaman ızgarası (629 px) |
-| CI | (koşudan sonra) |
+| CI `4b375d9` (koşu 52301746169) | Yeşil: Playwright 20/20 compose'da ve kind'da, Lighthouse, smoke, kesinti testi, Sonar kapısı. Ortanca LCP müşteri 3,0 s, sağlayıcı 2,6 s; CLS altı koşuda da 0 |
 
 ## Daha Fazla Bilgi
 

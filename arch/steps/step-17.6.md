@@ -99,4 +99,5 @@ anda geliyordu.
 (`disableStorageReset`) HTTP önbelleğini de bırakıyor, JS ikinci koşudan sonra diskten geliyordu. Önbellek artık her koşudan önce
 boşaltılıyor. CLS de yalnızca ortanca koşudan okunuyordu; müşterinin üç koşudan birindeki 0,344'ü geçti. Artık en kötü koşu.
 
-**CI sonucu:** (koşudan sonra)
+**CI sonucu:** `4b375d9` (koşu 52301746169) yeşil: Playwright 20/20 compose'da ve kind'da, Lighthouse (ortanca LCP 3,0 s ve 2,6 s, CLS 0),
+smoke, kesinti testi, Sonar kapısı.
