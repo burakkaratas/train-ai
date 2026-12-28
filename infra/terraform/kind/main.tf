@@ -3,9 +3,9 @@
 # Node imajı digest'iyle sabit (kind'ın önerisi): aynı etiket her zaman aynı imaj. Sürümler:
 # https://github.com/kubernetes-sigs/kind/releases (v0.33.0, sağlayıcının kullandığı kind).
 #
-# Dışarıya iki port açılır, compose'daki adreslerin aynısı: 8080 gateway servisi, 8180 Keycloak. İkisi de Envoy
-# Gateway'in Service'ine (sabit NodePort'lar, infra/helm/reservation-kind-gateway) gider. Yalnızca 127.0.0.1: ağdaki
-# başka makine erişemez. compose'daki Keycloak (8180) ya da gateway (8080) çalışırken cluster açılmaz.
+# Dışarıya üç port açılır, compose'daki adreslerin aynısı: 8080 gateway servisi, 8088 web uygulamaları (web-bff, ADR-0100),
+# 8180 Keycloak. Üçü de Envoy Gateway'in Service'ine (sabit NodePort'lar, infra/helm/reservation-kind-gateway) gider. Yalnızca 127.0.0.1: ağdaki
+# başka makine erişemez. compose'daki Keycloak (8180), gateway (8080) ya da web-bff (8088) çalışırken cluster açılmaz.
 #
 # State'e kubeconfig ve istemci anahtarı yazılır; sağlayıcı onları hassas işaretlemez. State bu yüzden yerelde kalır
 # ve cluster'la birlikte silinir (ADR-0054).
@@ -29,6 +29,12 @@ resource "kind_cluster" "this" {
       extra_port_mappings {
         container_port = 30080
         host_port      = 8080
+        listen_address = "127.0.0.1"
+        protocol       = "TCP"
+      }
+      extra_port_mappings {
+        container_port = 30088
+        host_port      = 8088
         listen_address = "127.0.0.1"
         protocol       = "TCP"
       }

@@ -47,10 +47,9 @@ test.describe("gözlemlenebilirlik (ADR-0100)", () => {
       });
     });
     expect((await reported).status()).toBe(204);
-    // Sayfadan ayrılmak onu gizler: ölçümler o anda, keepalive ile gider.
-    const left = page.waitForRequest((sent) => sent.url().endsWith("/api/telemetry"));
+    // Sayfadan ayrılmak onu gizler: ölçümler o anda, keepalive ile gider. Playwright kapanan sayfanın isteğini bildirmeyebilir;
+    // vardığını Prometheus söyler.
     await page.goto("about:blank");
-    expect((await left).postDataJSON().vitals.map((vital: { name: string }) => vital.name)).toContain("LCP");
 
     await expect.poll(() => sum(request, errors), EXPORT).toBeGreaterThan(before.errors);
     await expect.poll(() => sum(request, vitals), EXPORT).toBeGreaterThan(before.vitals);

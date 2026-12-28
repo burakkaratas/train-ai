@@ -229,3 +229,5 @@ CI `fcb0af7` yeşil (koşu 51982656637): compose e2e'de Java e2e ve Playwright 7
   <https://openapi-ts.dev/introduction>
 * İlgili: ADR-0095 (karar), ADR-0089 (giriş kipi, `BrowserSession`), ADR-0029 (Redis ACL), ADR-0046 (Helm), ADR-0093
   (uçtan uca testler), ADR-0077 (gateway rotası).
+* Güncelleme (step-17.6, ADR-0100): kind'da web-bff artık Gateway'in kendi `web` dinleyicisinde (8088). 8080'i paylaşırken sayfanın
+  `/api` istekleri api-gateway'e gidiyor ve 401 alıyordu.

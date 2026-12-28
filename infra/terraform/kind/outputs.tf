@@ -3,6 +3,11 @@ output "gateway_url" {
   value       = "http://localhost:8080"
 }
 
+output "web_url" {
+  description = "Web uygulamaları (web-bff), Envoy Gateway üzerinden: / müşteri, /provider/ sağlayıcı."
+  value       = "http://localhost:8088"
+}
+
 output "keycloak_url" {
   description = "Keycloak; token'ların iss değeri de bu adres."
   value       = "http://localhost:8180"

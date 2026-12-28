@@ -16,7 +16,8 @@ axe (step-17.2…17.5). Eksik olanlar ve taramada bulunanlar:
   JS iniyordu (gzip ile 153 kB).
 * axe'ın WCAG 2.2 kuralı (hedef boyutu) varsayılanda kapalı; hiç koşmamış. Sekme başlığı hiçbir sayfada değişmiyor, `<html lang>`
   arayüz İngilizceyken de `tr`, sayfa değişince klavye odağı kayboluyordu. axe bu üçünü söylemedi.
-* Tarayıcı testleri yalnızca compose'da; Envoy'un arkasında ve iki kopyayla hiç koşmadı.
+* Tarayıcı testleri yalnızca compose'da; Envoy'un arkasında hiç koşmadı. CI'daki ilk koşu
+  sebebini gösterdi: web uygulaması kind'da step-17.2'den beri çalışmıyordu (aşağıda).
 * Tarayıcıda ne olduğu (yavaşlık, JavaScript hatası) sunucudan görünmüyor.
 
 ## Karar Etkenleri
@@ -34,6 +35,9 @@ JS bütçesi: **`index.html`'in yüklediği dosyaları ölçen 40 satırlık bet
 İlk yükü küçültmek: **gzip** (seçildi); rota başına kod bölme; derlemede brotli dosyaları üretmek.
 
 Lighthouse kapısı: **ortanca LCP ve CLS** (seçildi); performans puanı; Lighthouse CI sunucusu.
+
+Web uygulamasının kind'daki yeri: **Gateway'de kendi dinleyicisi, 8088** (seçildi); `/api`'yi çereze bakıp yönlendirmek; ayrı host
+adı (`app.localhost`).
 
 Tarayıcı ölçümleri: **`web-vitals` + web-bff'te bir uç** (seçildi); OpenTelemetry'nin tarayıcı SDK'sı; dış hizmet (ör. Sentry).
 
@@ -58,7 +62,7 @@ Sorulmadı, önerilen seçildi.
   erişilebilirlik puanı 100. Performans puanı rapora yazılır, kapı değildir.
 * Puan işlemci süresine (TBT) bağlı ve makineden makineye oynar. Ölçüm: sıkıştırılmamış sürüm müşteri uygulamasında ortanca 85 puan
   aldı, sıkıştırılmış olan 84. LCP ikisini ayırdı: 3,8 s ve 2,6 s.
-* Yalnızca compose'da koşar; kind'da iki kopyalı sistem aynı makineyi paylaşır.
+* Yalnızca compose'da koşar; kind'da bütün küme aynı makineyi paylaşır.
 
 ### Erişilebilirlik
 
@@ -88,8 +92,18 @@ Sorulmadı, önerilen seçildi.
 * `web`: JS bütçesi. `e2e` (compose): Playwright, ardından Lighthouse. `kubernetes` (kind): aynı Playwright testleri Envoy'un arkasında,
   smoke ile kesinti testi arasında.
 
+### Web'in kendi dinleyicisi (kind)
+
+* Web uygulaması ve API 8080'i paylaşıyordu. Envoy en uzun öneki seçtiği için sayfanın `/api` isteği web-bff'e değil doğrudan
+  api-gateway'e gidiyordu; o oturum çerezini tanımaz, yanıt 401. Smoke görmedi: girişsiz `/api/me`'ye iki servis de 401 verir.
+* Artık Gateway'de `web` dinleyicisi var: 8088, compose'daki adres. Keycloak'ın dönüş adresi zaten kayıtlıydı. 8080'de `/` artık
+  sayfa vermez.
+* Smoke `/api/me` yanıtında `XSRF-TOKEN` çerezini arar: onu yalnızca web-bff yazar.
+* Bedel: port eşlemesi kümenin kuruluşunda belirlenir, var olan yerel küme sonraki `terraform apply`'da yeniden kurulur.
+
 ### AWS'de
 
+* Web uygulaması ve API ayrı host adları alır; aynı host'ta `/api` iki sahipli olur.
 * Statik dosyalar CloudFront'a taşınırsa sıkıştırma da orada (gzip ve brotli); web-bff'in ayarı zararsız kalır. ALB yanıtı sıkıştırmaz.
 * `/api/telemetry` web-bff'e gider; CloudFront'ta önbelleğe alınmaz.
 
@@ -111,6 +125,9 @@ Sorulmadı, önerilen seçildi.
 * **Brotli dosyaları:** ~%15 daha küçük olurdu; derlemeye ve kaynak çözücüye ek parça ister. CloudFront bunu bedavaya yapacak.
 * **OpenTelemetry tarayıcı SDK'sı:** tarayıcıda başlayan iz verir. Tarayıcı desteği deneysel; Collector'ı ya da bir vekili dışarı açmak
   ister; ilk yükü büyütür.
+* **Çereze bakan yönlendirme:** adres değişmezdi; ama kural `Cookie` başlığında düzenli ifade ister ve girişsiz istek yine yanlış
+  servise gider.
+* **`app.localhost`:** üretime en yakın olanı. Her işletim sistemi ve araç bu adı çözmez, Keycloak'a yeni dönüş adresi ister.
 * **Dış hizmet:** hata gruplama ve kaynak haritası hazır gelir; kullanıcı verisi dışarı çıkar, hesap ve ücret ister.
 
 ## Doğrulama

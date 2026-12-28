@@ -25,7 +25,7 @@
 # Backoffice (ADR-0089): girişsiz istek Keycloak'ın giriş sayfasına varır (BACKOFFICE_URL; compose'da 8087, kind'da Envoy'un
 # 8080'i). BACKOFFICE_URL boşsa atlanır.
 # web-bff (ADR-0095): girişsiz sayfa Keycloak'a (PKCE, reservation-web-bff), girişsiz /api/me 401 ProblemDetail, yönlendirme yok
-# (WEB_URL; compose'da 8088, kind'da Envoy'un 8080'i, kök yol). WEB_URL boşsa atlanır.
+# (WEB_URL; compose'da ve kind'da 8088). WEB_URL boşsa atlanır.
 # ADMIN panoları (ADR-0090): Grafana'nın API'si (GRAFANA_URL, yerel yönetici GRAFANA_AUTH): yönetim panosu açılıyor, her
 # ClickHouse panelinin sorgusu hatasız, akışın rezervasyonu grafana_ro ile okuma modelinde. GRAFANA_URL boşsa atlanır.
 set -euo pipefail
@@ -251,6 +251,9 @@ if [[ -n "$WEB_URL" ]]; then
   status="$(curl -sS -o "$RESPONSE" -D "$HEADERS" -w '%{http_code}' -H "Accept: application/json" "$WEB_URL/api/me")"
   [[ "$status" == "401" ]] && ! grep -qi '^location:' "$HEADERS" && grep -qi '^content-type: *application/problem+json' "$HEADERS" \
     || fail "GET $WEB_URL/api/me girişsiz: durum $status (401 ProblemDetail, yönlendirmesiz bekleniyordu)"
+  # 401'i api-gateway de verir; XSRF-TOKEN çerezini yalnızca web-bff yazar (yanlış yönlendirmeyi yakalar, ADR-0100).
+  grep -qi '^set-cookie: *XSRF-TOKEN=' "$HEADERS" \
+    || fail "GET $WEB_URL/api/me yanıtı web-bff'ten değil (XSRF-TOKEN çerezi yok): /api başka bir servise yönleniyor"
   ! grep -i '^set-cookie:' "$HEADERS" | grep -qiv 'set-cookie: *\(SESSION\|XSRF-TOKEN\)=' \
     || fail "web-bff tarayıcıya oturum ve XSRF dışında çerez yazıyor: $(grep -i '^set-cookie:' "$HEADERS")"
   echo "  ok  girişsiz sayfa Keycloak'a (PKCE, reservation-web-bff); girişsiz /api/me 401 ProblemDetail, yönlendirme yok"

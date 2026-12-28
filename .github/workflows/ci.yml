@@ -777,12 +777,13 @@ jobs:
       - name: Smoke test
         # kind'da log toplayıcı yok (Collector DaemonSet'i step-05.10'un values'una, ADR-0059): Loki denetimi atlanır.
         # reporting-service (step-14.13, ADR-0086), backoffice-service (step-14.11, ADR-0089) ve web-bff (step-17.2, ADR-0096)
-        # kind'da da: metrik gönderen dokuz servis. Backoffice Envoy'un api dinleyicisinde /backoffice önekiyle, web-bff kök yolda.
+        # kind'da da: metrik gönderen dokuz servis. Backoffice Envoy'un api dinleyicisinde /backoffice önekiyle,
+        # web-bff kendi dinleyicisinde (8088).
         env:
           LOKI_URL: ""
           METRIC_SERVICES: "9"
           BACKOFFICE_URL: http://localhost:8080/backoffice
-          WEB_URL: http://localhost:8080
+          WEB_URL: http://localhost:8088
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &
@@ -793,8 +794,8 @@ jobs:
           for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && curl -sf http://localhost:9090/-/ready > /dev/null && curl -sf http://localhost:4040/ready > /dev/null && curl -sf http://localhost:8025/readyz > /dev/null && curl -sf http://localhost:3000/api/health > /dev/null && break; sleep 1; done
           infra/smoke/smoke.sh
 
-      # Aynı tarayıcı testleri Envoy'un arkasında ve iki kopyayla (ADR-0100): oturum kopyalar arasında Redis'ten paylaşılır,
-      # iz ve ölçüm denetimi için Tempo ve Prometheus'a port-forward.
+      # Aynı tarayıcı testleri Envoy'un arkasında, servislerin iki kopyasıyla (ADR-0100). İz ve ölçüm denetimi için
+      # Tempo ve Prometheus'a port-forward.
       - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
         with:
           package_json_file: web/package.json
@@ -808,7 +809,7 @@ jobs:
       - name: Tarayıcı testleri (Playwright, kind)
         working-directory: web
         env:
-          WEB_URL: http://localhost:8080
+          WEB_URL: http://localhost:8088
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &

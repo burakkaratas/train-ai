@@ -42,8 +42,8 @@ run "ports_listen_only_on_localhost" {
   }
 
   assert {
-    condition     = join(",", sort([for mapping in kind_cluster.this.kind_config[0].node[0].extra_port_mappings : tostring(mapping.host_port)])) == "8080,8180"
-    error_message = "Dışarıya yalnızca gateway (8080) ve Keycloak (8180) açılır."
+    condition     = join(",", sort([for mapping in kind_cluster.this.kind_config[0].node[0].extra_port_mappings : tostring(mapping.host_port)])) == "8080,8088,8180"
+    error_message = "Dışarıya yalnızca gateway (8080), web uygulamaları (8088) ve Keycloak (8180) açılır."
   }
 }
 

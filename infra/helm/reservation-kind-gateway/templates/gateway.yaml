@@ -3,7 +3,7 @@
 #
 # kind'da LoadBalancer tipi Service'e dışarıdan IP verilmez; Envoy'un Service'i NodePort olur ve portları sabittir.
 # Cluster'ın port eşlemesi (infra/terraform/kind/main.tf) onları host'a bağlar: 30080 -> localhost:8080,
-# 30180 -> localhost:8180.
+# 30088 -> localhost:8088, 30180 -> localhost:8180.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: EnvoyProxy
 metadata:
@@ -28,6 +28,8 @@ spec:
               ports:
                 - port: 8080
                   nodePort: 30080
+                - port: 8088
+                  nodePort: 30088
                 - port: 8180
                   nodePort: 30180
 ---
@@ -43,8 +45,9 @@ spec:
     name: kind-node-ports
     namespace: envoy-gateway-system
 ---
-# İki dinleyici, compose'daki iki adres: "api" gateway servisine, "keycloak" Keycloak'a. Rotalar yalnızca aynı
-# namespace'ten bağlanır.
+# Üç dinleyici, compose'daki üç adres: "api" gateway servisine, "web" web-bff'e, "keycloak" Keycloak'a. Rotalar yalnızca
+# aynı namespace'ten bağlanır. Web'in ayrı dinleyicisi var (ADR-0100): tarayıcının /api isteği oturum çerezi taşır, web-bff'e
+# gitmeli; aynı dinleyicide /api api-gateway'indir ve çerezi tanımadığı için 401 döner.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -56,6 +59,12 @@ spec:
     - name: api
       protocol: HTTP
       port: 8080
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: web
+      protocol: HTTP
+      port: 8088
       allowedRoutes:
         namespaces:
           from: Same
@@ -86,3 +95,21 @@ spec:
       set:
         - name: X-Forwarded-Port
           value: "8080"
+---
+# Aynı kural web dinleyicisine: giriş dönüş adresi ve Location localhost:8088 ile kurulur.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: web-forwarded-port
+  namespace: reservation
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: reservation
+      sectionName: web
+  headers:
+    earlyRequestHeaders:
+      set:
+        - name: X-Forwarded-Port
+          value: "8088"

@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Tarayıcı testleri (ADR-0095, ADR-0096): imajlarla açılmış sisteme karşı (compose: web-bff 8088; kind: Envoy 8080).
+// Tarayıcı testleri (ADR-0095, ADR-0096): imajlarla açılmış sisteme karşı (8088: compose'da web-bff, kind'da Envoy).
 //   docker compose -f infra/compose.yaml -f infra/compose.apps.yaml up -d --wait
 //   cd web && pnpm e2e            (WEB_URL ile başka adres)
 export default defineConfig({

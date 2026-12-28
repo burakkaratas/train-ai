@@ -18,6 +18,7 @@ yapılmıştı. Yalnızca eksikler eklendi:
    `lighthouse.spec.ts`; ortak `accessible.ts`.
 6. **CI:** `web` işinde bütçe, `e2e` işinde Lighthouse, `kubernetes` işinde aynı Playwright testleri.
 7. **Grafana:** "Reservation: ön yüz" panosu.
+8. **kind:** web uygulamasının kendi dinleyicisi (`web`, 8088); smoke yanıtın web-bff'ten geldiğini denetler.
 
 ## Öğrenilecekler
 
@@ -49,6 +50,13 @@ gerçek kullanıcının cihazı. Tıklamanın gecikmesi (INP) yalnızca sahada �
 
 Ölçüm adı kapalı kümeden (`enum`), metinler sınırlı, adres yerine rota kalıbı. Serbest bir ad kabul edilseydi her yeni değer
 Prometheus'ta yeni bir seri açardı.
+
+### Yeşil denetim doğru soruyu mu soruyor?
+
+Web uygulaması kind'da step-17.2'den beri çalışmıyordu ve smoke yeşildi. Envoy 8080'de en uzun öneki seçer; sayfanın `/api` isteği
+web-bff yerine api-gateway'e gidiyordu. Smoke girişsiz `/api/me`'nin 401 verdiğine bakıyordu, ama 401'i iki servis de verir.
+Tarayıcı testleri kind'da ilk kez koşunca girişli her istek 401 aldı. Yanıtın durumuna bakmak yetmez, **kimden geldiğine** de bak:
+smoke artık yalnızca web-bff'in yazdığı `XSRF-TOKEN` çerezini arıyor.
 
 ## Kendin dene
 

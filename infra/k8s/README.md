@@ -28,7 +28,7 @@ for s in api-gateway inventory-service booking-service payment-service notificat
   (cd $s && ./gradlew bootBuildImage)
 done
 
-# 2. compose açıksa durdur: aynı portları (8080, 8180) kullanır
+# 2. compose açıksa durdur: aynı portları (8080, 8088, 8180) kullanır
 docker compose -f infra/compose.yaml -f infra/compose.apps.yaml stop
 
 # 3. Chart bağımlılıkları (chart'lar değişince yeniden; zararsız, her seferinde de olur)
@@ -52,6 +52,7 @@ Açıldıktan sonra:
 | Adres | Ne |
 |---|---|
 | <http://localhost:8080> | API gateway (`/api/v1/...`) |
+| <http://localhost:8088> | Web uygulamaları: `/` müşteri, `/provider/` sağlayıcı (web-bff) |
 | <http://localhost:8180> | Keycloak; yönetim konsolu `admin` / `admin` |
 
 Test kullanıcıları compose'dakiyle aynı: `orhan` (PROVIDER) ve `ayse` (CUSTOMER), parola `test`, istemci
@@ -147,6 +148,7 @@ Bilgisayar
 └── Docker (Windows'ta WSL 2 sanal makinesi)
     ├── reservation-control-plane   API server, etcd, scheduler; dışarıya açılan portlar burada
     │     127.0.0.1:8080 -> 30080 (Envoy, gateway dinleyicisi)
+    │     127.0.0.1:8088 -> 30088 (Envoy, web dinleyicisi)
     │     127.0.0.1:8180 -> 30180 (Envoy, Keycloak dinleyicisi)
     ├── reservation-worker          pod'lar
     └── reservation-worker2         pod'lar
@@ -192,7 +194,9 @@ curl localhost:8080/api/v1/events
   -> inventory-service pod'u            -> postgres:5432, redis:6379, keycloak:8080 (anahtarlar)
 ```
 
-Keycloak için aynı yol `8180` → `30180` → dinleyici `keycloak` → HTTPRoute `keycloak` ile.
+Keycloak için aynı yol `8180` → `30180` → dinleyici `keycloak` → HTTPRoute `keycloak` ile; web uygulamaları için `8088` →
+`30088` → dinleyici `web` → HTTPRoute `web-bff` ile. Web'in dinleyicisi ayrı, çünkü sayfanın `/api` isteği web-bff'e gitmeli:
+`8080`'de `/api` api-gateway'indir ve oturum çerezini tanımaz (ADR-0100).
 
 Token'ın `iss` değeri dış adres: `http://localhost:8180/realms/reservation`. Servisler Keycloak'a cluster içinden
 (`http://keycloak:8080/realms/reservation`) ulaşır; bu adres `RESERVATION_KEYCLOAK_INTERNALURI` ile verilir, platform
@@ -238,7 +242,7 @@ farkı uygular. Hiçbir şey değişmediyse plan `No changes` der. Sırayı kayn
 
 | Kaynak | Dosya | Ne yapar |
 |---|---|---|
-| `kind_cluster.this` | `main.tf` | bir kontrol, iki işçi düğümü; 8080 ve 8180 yalnızca `127.0.0.1`'de; node imajı digest'iyle sabit |
+| `kind_cluster.this` | `main.tf` | bir kontrol, iki işçi düğümü; 8080, 8088 ve 8180 yalnızca `127.0.0.1`'de; node imajı digest'iyle sabit |
 | `kind_load.external` | `images.tf` | Envoy, PostgreSQL, Redis, Keycloak, Collector ve LGTM imajları; altyapınınkiler `reservation-infra/values.yaml`'dan okunur |
 | `helm_release.envoy_gateway`, `kind_gateway` | `releases.tf` | `oci://docker.io/envoyproxy/gateway-helm` v1.10.1 (Gateway API CRD'leri dahil), sonra `infra/helm/reservation-kind-gateway`: GatewayClass, EnvoyProxy (sabit NodePort'lar), Gateway; Gateway `Programmed` olana kadar beklenir |
 | `kubernetes_secret_v1.this` | `secrets.tf` | `reservation` namespace'i, altyapının ve servislerin sekiz Secret'ı |
@@ -636,7 +640,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8180/realms/reservatio
 | Belirti | Neden | Çözüm |
 |---|---|---|
 | `kind_cluster.this` oluşturulurken düşer; kubelet günlüğünde "kubelet is configured to not run on a host using cgroup v1" | Docker cgroup v1'de | [cgroup v2](#cgroup-v2-windowsta-önemli) |
-| `kind_cluster.this` düşer: `address already in use` / `port is already allocated` (8080, 8180) | compose'daki gateway ya da Keycloak açık | `docker compose -f infra/compose.yaml -f infra/compose.apps.yaml stop` |
+| `kind_cluster.this` düşer: `address already in use` / `port is already allocated` (8080, 8088, 8180) | compose'daki gateway, web-bff ya da Keycloak açık | `docker compose -f infra/compose.yaml -f infra/compose.apps.yaml stop` |
 | Envoy kurulumu `failed pre-install: … certgen not ready` ile düşer | imaj düğümün içinden zamanında inmedi (yavaş ağ) | Terraform dış imajları zaten önceden yükler; yine olursa `docker pull` ile host'a çek, `terraform apply`'ı yeniden çalıştır |
 | `helm_release.services` düşer: `error calling include: template: no template "reservation-lib.service"` | umbrella'nın paketlerinde library chart yok (servislerin bağımlılıkları umbrella'dan önce paketlenmemiş) | `infra/helm/build-dependencies.sh`, sonra `terraform apply` |
 | `terraform plan`: `Found in Chart.yaml, but missing in charts/ directory` | chart bağımlılıkları paketlenmemiş | `infra/helm/build-dependencies.sh` |

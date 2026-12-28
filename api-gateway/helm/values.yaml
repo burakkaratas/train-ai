@@ -10,8 +10,8 @@ env:
   SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
   SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
   SERVICES_REPORTINGSERVICE_URL: http://reporting-service:8086
-# Gateway'in "api" dinleyicisinde (8080) API, belgeler ve Swagger UI; sayfalar (/) web-bff'e, /backoffice backoffice'e
-# (en uzun önek kazanır; ADR-0096). Önekler açık: iki rota da "/" yazsaydı seçim belirsiz olurdu.
+# Gateway'in "api" dinleyicisinde (8080) API, belgeler ve Swagger UI; /backoffice backoffice'e (en uzun önek kazanır;
+# ADR-0096). Web uygulamaları kendi dinleyicisinde (web, 8088; ADR-0100).
 route:
   enabled: true
   listener: api

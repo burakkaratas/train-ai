@@ -9,11 +9,11 @@ database: false
 redis: true
 env:
   SERVICES_APIGATEWAY_URL: http://api-gateway:8080
-# Tarayıcı açar: Gateway'in "api" dinleyicisinde (8080) kök yol. Aynı dinleyicide api-gateway (/api, /v3/api-docs,
-# /swagger-ui) ve backoffice (/backoffice) daha uzun önekle eşleşir; gerisi (sayfalar, /assets, giriş yolları) buraya.
+# Tarayıcı açar: Gateway'in kendi dinleyicisi "web" (kind'da 8088, compose'daki adres; üretimde ayrı alan adı). "api" dinleyicisi
+# paylaşılmaz (ADR-0100): orada /api api-gateway'indir, sayfanın çerezli istekleri web-bff'e hiç gelmez ve 401 alırdı.
 route:
   enabled: true
-  listener: api
+  listener: web
   pathPrefix: /
   # Envoy'un istek başına süresi (ADR-0077): /api/v1 isteği arkada api-gateway'e gider (web-bff 15 s bekler).
   timeout: 17s
