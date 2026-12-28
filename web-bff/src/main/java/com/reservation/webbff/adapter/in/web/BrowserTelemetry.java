@@ -38,13 +38,13 @@ class BrowserTelemetry {
             List.of(0.05, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 1.8, 2.5, 3.0, 4.0, 6.0, 10.0, 30.0);
     private static final List<Double> SHIFTS = List.of(0.01, 0.05, 0.1, 0.15, 0.25, 0.5, 1.0);
 
-    private final DoubleHistogram duration;
+    private final DoubleHistogram vitalSeconds;
     private final DoubleHistogram layoutShift;
-    private final LongCounter errors;
+    private final LongCounter errorCount;
 
     BrowserTelemetry(OpenTelemetry openTelemetry) {
         Meter meter = openTelemetry.getMeter(BrowserTelemetry.class.getPackageName());
-        this.duration = meter.histogramBuilder(DURATION)
+        this.vitalSeconds = meter.histogramBuilder(DURATION)
                 .setDescription("Web Vitals süreleri: LCP, INP, FCP, TTFB (tarayıcıda ölçülen)")
                 .setUnit("s")
                 .setExplicitBucketBoundariesAdvice(SECONDS)
@@ -54,7 +54,7 @@ class BrowserTelemetry {
                 .setUnit("1")
                 .setExplicitBucketBoundariesAdvice(SHIFTS)
                 .build();
-        this.errors = meter.counterBuilder(ERRORS)
+        this.errorCount = meter.counterBuilder(ERRORS)
                 .setDescription("Tarayıcıda yakalanmamış JavaScript hataları")
                 .setUnit("{error}")
                 .build();
@@ -70,12 +70,12 @@ class BrowserTelemetry {
         if (vital.name() == VitalName.CLS) {
             layoutShift.record(vital.value(), Attributes.of(APP, app));
         } else {
-            duration.record(vital.value() / MILLIS_PER_SECOND, Attributes.of(APP, app, VITAL, lower(vital.name())));
+            vitalSeconds.record(vital.value() / MILLIS_PER_SECOND, Attributes.of(APP, app, VITAL, lower(vital.name())));
         }
     }
 
     private void record(String app, BrowserError error) {
-        errors.add(1, Attributes.of(APP, app));
+        errorCount.add(1, Attributes.of(APP, app));
         LOG.atWarn()
                 .addKeyValue("event.action", "web.error")
                 .addKeyValue("web.app", app)
