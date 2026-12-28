@@ -21,7 +21,8 @@ const route = getRouteApi("/");
 
 /**
  * Keşfet: yayımlanmış etkinlikler ve doğrudan kiralanabilen kaynaklar. Süzgeçler istemcide uygulanır; liste
- * anahtar kümeli sayfalarla iner (ADR-0025), "Daha fazla" bir sonraki sayfayı ister.
+ * anahtar kümeli sayfalarla iner (ADR-0025), "Daha fazla" bir sonraki sayfayı ister. İki liste birlikte görünür (ADR-0100):
+ * önce kaynaklar gelseydi, etkinlikler onları aşağı iterdi (CLS).
  */
 export function Discover() {
   const { t } = useTranslation();
@@ -65,7 +66,7 @@ export function Discover() {
         {loading ? <p>{t("app.loading")}</p> : null}
         {empty ? <p data-testid="discover-empty">{t("discover.empty")}</p> : null}
 
-        {showEvents && visibleEvents.length > 0 ? (
+        {!loading && showEvents && visibleEvents.length > 0 ? (
           <section aria-labelledby="discover-events" className="flex flex-col gap-3">
             <h3 id="discover-events" className="text-lg font-medium">
               {t("discover.events")}
@@ -88,7 +89,7 @@ export function Discover() {
           </section>
         ) : null}
 
-        {visibleResources.length > 0 ? (
+        {!loading && visibleResources.length > 0 ? (
           <section aria-labelledby="discover-resources" className="flex flex-col gap-3">
             <h3 id="discover-resources" className="text-lg font-medium">
               {t("discover.resources")}

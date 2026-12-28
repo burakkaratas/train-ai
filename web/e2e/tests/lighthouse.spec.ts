@@ -10,13 +10,16 @@ const RUNS = 3;
  * ayıramadı, LCP ayırdı (2,6 s → 3,8 s; ADR-0100).
  */
 const MAX_LCP_MS = 3_200;
-/** Web Vitals'ın "iyi" sınırı. */
+/**
+ * Web Vitals'ın "iyi" sınırı; en kötü koşuya bakılır. Kayma makinenin hızına değil yanıtların geliş sırasına bağlı: ortanca,
+ * üç koşudan birinde görülen 0,34'ü gizlemişti.
+ */
 const MAX_CLS = 0.1;
 
 /**
  * Lighthouse (ADR-0100), girişli sayfada: Playwright kalıcı profille girer, Lighthouse aynı tarayıcıya hata ayıklama
  * portundan bağlanır; çerezler kalsın diye depolama sıfırlanmaz. O ayar HTTP önbelleğini de bırakır, bu yüzden önbellek her
- * koşudan önce elle boşaltılır: ölçülen ilk ziyaret olmalı. Puan koşudan koşuya oynar: üç koşunun ortancası alınır.
+ * koşudan önce elle boşaltılır: ölçülen ilk ziyaret olmalı. LCP koşudan koşuya oynar: üç koşunun ortancası alınır.
  */
 for (const [app, path] of [
   ["müşteri", "/"],
@@ -62,7 +65,7 @@ for (const [app, path] of [
       );
       console.log(`Lighthouse ${app}: ${lines.join(" | ")}`);
       expect(median?.lcp, "ortanca LCP (ms)").toBeLessThanOrEqual(MAX_LCP_MS);
-      expect(median?.cls, "CLS").toBeLessThanOrEqual(MAX_CLS);
+      expect(Math.max(...runs.map((run) => run.cls)), "en kötü CLS").toBeLessThanOrEqual(MAX_CLS);
       expect(median?.accessibility, "erişilebilirlik puanı").toBe(100);
     } finally {
       await context.close();

@@ -75,6 +75,41 @@ describe("raporlar", () => {
     expect(await screen.findByTestId("rental-occupancy")).toHaveTextContent("72 saat");
   });
 
+  it("bölümler yukarıdan aşağı görünür: gelir gelmeden huni ve doluluk çizilmez, istekleri yine de gider (CLS)", async () => {
+    let releaseRevenue = () => {};
+    const revenue = new Promise<void>((resolve) => {
+      releaseRevenue = resolve;
+    });
+    const asked: string[] = [];
+    server.events.on("response:mocked", ({ request }) => {
+      asked.push(new URL(request.url).pathname);
+    });
+    server.use(
+      http.get(`${origin}/api/v1/reports/revenue`, async () => {
+        await revenue;
+        return HttpResponse.json(REVENUE);
+      }),
+      ORHAN,
+      ...inventoryHandlers({ events: [PUBLISHED], resources: [ROOM] }),
+      ...reportHandlers({ funnel: FUNNEL }),
+    );
+    renderAt("/");
+
+    await waitFor(() => {
+      expect(asked).toContain("/api/v1/reports/funnel");
+      expect(asked.some((path) => path.includes("/occupancy/events/"))).toBe(true);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText("Yükleniyor…")).toBeInTheDocument();
+    expect(screen.queryByTestId("funnel")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("occupancy")).not.toBeInTheDocument();
+
+    releaseRevenue();
+    expect(await screen.findByTestId("funnel")).toBeInTheDocument();
+    expect(await screen.findByTestId("rental-occupancy")).toBeInTheDocument();
+    server.events.removeAllListeners();
+  });
+
   it("dönem URL'de; istek dönemi taşır, sağlayıcı kimliğini taşımaz", async () => {
     const queries: URLSearchParams[] = [];
     server.use(

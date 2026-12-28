@@ -1,6 +1,16 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
-import { discoverHandlers, EVENT, EVENT_TOMORROW, installServer, ROOM, renderAt, server } from "../test-utils.tsx";
+import {
+  discoverHandlers,
+  EVENT,
+  EVENT_TOMORROW,
+  installServer,
+  origin,
+  ROOM,
+  renderAt,
+  server,
+} from "../test-utils.tsx";
 
 installServer();
 
@@ -23,6 +33,34 @@ describe("keşfet", () => {
     const resource = screen.getByTestId("resource-card");
     expect(within(resource).getByRole("heading")).toHaveTextContent(ROOM.name);
     expect(within(resource).getByText("Zaman aralığı")).toBeInTheDocument();
+  });
+
+  it("iki liste birlikte görünür: etkinlikler gelmeden kaynaklar çizilmez (CLS)", async () => {
+    let releaseEvents = () => {};
+    const events = new Promise<void>((resolve) => {
+      releaseEvents = resolve;
+    });
+    let resourcesAnswered = false;
+    server.events.on("response:mocked", ({ request }) => {
+      resourcesAnswered ||= new URL(request.url).pathname === "/api/v1/resources";
+    });
+    server.use(
+      http.get(`${origin}/api/v1/events`, async () => {
+        await events;
+        return HttpResponse.json({ items: [EVENT], next: null });
+      }),
+      ...discoverHandlers(),
+    );
+    renderAt("/");
+
+    await waitFor(() => expect(resourcesAnswered).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId("resource-card")).not.toBeInTheDocument();
+
+    releaseEvents();
+    expect(await screen.findByTestId("resource-card")).toBeInTheDocument();
+    expect(screen.getByTestId("event-card")).toBeInTheDocument();
+    server.events.removeAllListeners();
   });
 
   it("süzgeçler: metin, tarih ve tür; zaman aralığı türü yalnızca kaynakları bırakır", async () => {

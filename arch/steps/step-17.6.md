@@ -18,7 +18,8 @@ yapılmıştı. Yalnızca eksikler eklendi:
    `lighthouse.spec.ts`; ortak `accessible.ts`.
 6. **CI:** `web` işinde bütçe, `e2e` işinde Lighthouse, `kubernetes` işinde aynı Playwright testleri.
 7. **Grafana:** "Reservation: ön yüz" panosu.
-8. **kind:** web uygulamasının kendi dinleyicisi (`web`, 8088); smoke yanıtın web-bff'ten geldiğini denetler.
+8. **Kayma:** Raporlar ve Keşfet'te bölümler yanıt sırasıyla değil, yukarıdan aşağı görünür.
+9. **kind:** web uygulamasının kendi dinleyicisi (`web`, 8088); smoke yanıtın web-bff'ten geldiğini denetler.
 
 ## Öğrenilecekler
 
@@ -88,9 +89,14 @@ Hepsi bu adımda koşuldu (2026-12-28), tarayıcı deneyleri sahte arka uçla:
    ihlal saymaya başladı, deney yeniden koşuldu ve düştü (`target-size`).
 9. **Sıkıştırmaya JSON eklensin:** `If-Match` bozulur sanıyorduk, **bozulmadı**. Tomcat güçlü `ETag`'li yanıtı hiç sıkıştırmıyor; ADR'deki
    gerekçe düzeltildi.
+10. **Raporlar ve Keşfet yanıt geldikçe çizilsin:** `reports.test.tsx` ve `discover.test.tsx` düştü.
+
+**CI'ın bulduğu:** ilk ekran yüklenirken kayıyordu. Yerelde yanıtlar ters sırayla geciktirilince CLS sağlayıcıda 0,495, müşteride
+0,176 oldu; düzeltmeden sonra denenen altı düzenin hepsinde 0. Sahte arka uç bunu daha önce göstermemişti: bütün yanıtlar aynı
+anda geliyordu.
 
 **Denetimin kendi hatası:** Lighthouse ilk hâliyle sıkıştırılmamış sürümü de geçiriyordu. Girişi koruyan ayar
 (`disableStorageReset`) HTTP önbelleğini de bırakıyor, JS ikinci koşudan sonra diskten geliyordu. Önbellek artık her koşudan önce
-boşaltılıyor.
+boşaltılıyor. CLS de yalnızca ortanca koşudan okunuyordu; müşterinin üç koşudan birindeki 0,344'ü geçti. Artık en kötü koşu.
 
 **CI sonucu:** (koşudan sonra)

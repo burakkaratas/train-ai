@@ -16,13 +16,18 @@ const route = getRouteApi("/");
 /** Doluluk bölümünde en çok kaç etkinlik ve kaynak: her biri ayrı bir istek. Ötekilerinki kendi sayfasında. */
 const OCCUPANCY_LIMIT = 5;
 
-/** Raporlar (ADR-0078, ADR-0098): dönem URL'de (`?days=`), bütün bölümler aynı döneme bakar. */
+/**
+ * Raporlar (ADR-0078, ADR-0098): dönem URL'de (`?days=`), bütün bölümler aynı döneme bakar. İstekler birlikte gider ama
+ * bölümler yukarıdan aşağı sırayla görünür (ADR-0100): alttaki önce çizilseydi, üsttekinin yanıtı onu aşağı iterdi (CLS).
+ */
 export function Reports() {
   const { t } = useTranslation();
   usePageTitle(t("app.provider"), t("report.title"));
   const me = useMe();
   const { days = DEFAULT_PERIOD } = route.useSearch();
   const range = lastDays(days, new Date());
+  const revenueShown = !useRevenue(range).isPending;
+  const funnelShown = !useFunnel(range).isPending && revenueShown;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -41,8 +46,8 @@ export function Reports() {
         </nav>
       </div>
       <RevenueSection range={range} />
-      <FunnelSection range={range} />
-      <OccupancySection range={range} />
+      <FunnelSection range={range} shown={revenueShown} />
+      <OccupancySection range={range} shown={funnelShown} />
     </div>
   );
 }
@@ -90,9 +95,12 @@ const FUNNEL_ORDER = [
   "CANCELLED",
 ] as const satisfies readonly FunnelStatus[];
 
-function FunnelSection({ range }: { range: DayRange }) {
+function FunnelSection({ range, shown }: { range: DayRange; shown: boolean }) {
   const { t, i18n } = useTranslation();
   const funnel = useFunnel(range);
+  if (!shown) {
+    return null;
+  }
   if (funnel.isPending) {
     return <p>{t("app.loading")}</p>;
   }
@@ -136,7 +144,7 @@ function FunnelSection({ range }: { range: DayRange }) {
   );
 }
 
-function OccupancySection({ range }: { range: DayRange }) {
+function OccupancySection({ range, shown }: { range: DayRange; shown: boolean }) {
   const { t, i18n } = useTranslation();
   const events = useOwnEvents();
   const rentals = useOwnResources({ rentable: true });
@@ -149,12 +157,19 @@ function OccupancySection({ range }: { range: DayRange }) {
     rentable.map((resource) => resource.id),
     range,
   );
+  if (!shown) {
+    return null;
+  }
   if (events.isPending || rentals.isPending) {
     return <p>{t("app.loading")}</p>;
   }
   if (events.isError || rentals.isError) {
     return <ProblemAlert problem={events.error ?? rentals.error} />;
   }
+  // Kartın içi de sırayla: ilk bekleyen etkinliğe kadar. Kiralık kaynaklar en altta, hepsi birlikte.
+  const waiting = eventReports.findIndex((report) => report.isPending);
+  const ready = waiting === -1 ? published : published.slice(0, waiting);
+  const rentalsReady = waiting === -1 && resourceReports.every((report) => !report.isPending);
   const rentalRows = rentable.flatMap((resource, index) => {
     const report = resourceReports[index]?.data;
     return report
@@ -176,7 +191,7 @@ function OccupancySection({ range }: { range: DayRange }) {
         <CardDescription>{t("report.occupancyHint", { count: OCCUPANCY_LIMIT })}</CardDescription>
       </div>
       {published.length === 0 && rentable.length === 0 ? <p className="text-sm">{t("report.noOccupancy")}</p> : null}
-      {published.map((event, index) => {
+      {ready.map((event, index) => {
         const report = eventReports[index];
         return (
           <div key={event.id} data-testid="event-occupancy">
@@ -191,7 +206,7 @@ function OccupancySection({ range }: { range: DayRange }) {
           </div>
         );
       })}
-      {rentalRows.length > 0 ? (
+      {rentalsReady && rentalRows.length > 0 ? (
         <div data-testid="rental-occupancy">
           <h3 className="mb-1 text-sm font-medium">{t("report.rentals")}</h3>
           <BarTable

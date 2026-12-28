@@ -18,7 +18,8 @@ export function EventCard({ event, resource }: { event: Event; resource: Resourc
           end: formatDateTime(event.endsAt, i18n.language),
         })}
       </CardDescription>
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Kaynak ayrı istekle gelir; satırın yeri baştan ayrılır, kart sonradan uzamaz (ADR-0100). */}
+      <div className="flex min-h-5.5 flex-wrap items-center gap-2">
         {event.status === "CANCELLED" ? (
           <Badge className="border-red-300 bg-red-50 text-red-800">{t("discover.cancelled")}</Badge>
         ) : null}

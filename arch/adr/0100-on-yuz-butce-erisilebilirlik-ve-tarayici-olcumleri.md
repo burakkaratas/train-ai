@@ -34,7 +34,7 @@ JS bütçesi: **`index.html`'in yüklediği dosyaları ölçen 40 satırlık bet
 
 İlk yükü küçültmek: **gzip** (seçildi); rota başına kod bölme; derlemede brotli dosyaları üretmek.
 
-Lighthouse kapısı: **ortanca LCP ve CLS** (seçildi); performans puanı; Lighthouse CI sunucusu.
+Lighthouse kapısı: **ortanca LCP ve en kötü CLS** (seçildi); performans puanı; Lighthouse CI sunucusu.
 
 Web uygulamasının kind'daki yeri: **Gateway'de kendi dinleyicisi, 8088** (seçildi); `/api`'yi çereze bakıp yönlendirmek; ayrı host
 adı (`app.localhost`).
@@ -58,10 +58,13 @@ Sorulmadı, önerilen seçildi.
 
 ### Lighthouse
 
-* Girişli ilk ekran, telefon, yavaş 4G ve 4 kat yavaş işlemci benzetimi; üç koşunun ortancası. LCP en çok 3,2 s, CLS en çok 0,1,
+* Girişli ilk ekran, telefon, yavaş 4G ve 4 kat yavaş işlemci benzetimi; üç koşu. Ortanca LCP en çok 3,2 s, en kötü CLS en çok 0,1,
   erişilebilirlik puanı 100. Performans puanı rapora yazılır, kapı değildir.
 * Puan işlemci süresine (TBT) bağlı ve makineden makineye oynar. Ölçüm: sıkıştırılmamış sürüm müşteri uygulamasında ortanca 85 puan
   aldı, sıkıştırılmış olan 84. LCP ikisini ayırdı: 3,8 s ve 2,6 s.
+* CI'daki ilk koşu ekranların kaydığını gösterdi: CLS sağlayıcıda 0,24, müşteride üç koşunun birinde 0,34. Bölümler ayrı isteklerle
+  geliyor, üstteki geç gelince alttakini itiyordu. Artık istekler yine birlikte gider, bölümler yukarıdan aşağı sırayla görünür.
+  Bedel: hızlı gelen alt bölüm üsttekini bekler.
 * Yalnızca compose'da koşar; kind'da bütün küme aynı makineyi paylaşır.
 
 ### Erişilebilirlik
@@ -135,7 +138,7 @@ Sorulmadı, önerilen seçildi.
 | Denetim | Sonuç |
 |---|---|
 | web-bff | `check` yeşil: gzip'li betik, gzip istenirken bozulmayan güçlü `ETag`, telemetri ucu (CSRF'siz 403, sınır dışı 400), kovalar |
-| Vitest | `telemetry` 5, müşteri 39 (+2), diğerleri değişmedi |
+| Vitest | `telemetry` 5, müşteri 40 (+3), sağlayıcı 22 (+1), diğerleri değişmedi |
 | Yerel tarayıcı | sahte arka uçla: 12 ekran axe 0 ve 320 px, klavye akışı, Lighthouse |
 | Bulunan ve düzeltilen | sıkıştırma, sayfa başlığı, belge dili, odak, 320 px'te taşan zaman ızgarası (629 px) |
 | CI | (koşudan sonra) |
