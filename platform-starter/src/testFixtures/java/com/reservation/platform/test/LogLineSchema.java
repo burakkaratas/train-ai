@@ -37,6 +37,13 @@ public final class LogLineSchema {
             "e-posta", Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"),
             "Bearer token", Pattern.compile("Bearer [A-Za-z0-9._~+/=-]{20,}"));
 
+    /**
+     * UUID, kalıplara bakılmadan satırdan çıkarılır: yalnızca rakamlardan oluşan parçaları kart numarasına benzeyebilir
+     * ({@code 46689155-9762-4915-bea4-...}, Kafka'nın rastgele üye kimliği).
+     */
+    private static final Pattern UUID =
+            Pattern.compile("\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b");
+
     private LogLineSchema() {}
 
     /** Şema ihlalleri, okunur metin olarak; boşsa satır geçerli. */
@@ -53,8 +60,9 @@ public final class LogLineSchema {
 
     /** Satırın metninde geçen yasak değer kalıplarının adları. */
     public static List<String> sensitiveValues(String line) {
+        String text = UUID.matcher(line).replaceAll("uuid");
         return FORBIDDEN_VALUES.entrySet().stream()
-                .filter(entry -> entry.getValue().matcher(line).find())
+                .filter(entry -> entry.getValue().matcher(text).find())
                 .map(Map.Entry::getKey)
                 .toList();
     }
