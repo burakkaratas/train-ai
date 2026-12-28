@@ -24,10 +24,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Web Vitals ölçümlerini ve yakalanmamış hataları kaydeder
+         * @description **Yetki:** geçerli token yeter, rol aranmaz
+         */
+        post: operations["recordTelemetry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Yakalanmamış JavaScript hatası */
+        BrowserError: {
+            /**
+             * @description Hatanın mesajı
+             * @example x is not a function
+             */
+            message: string;
+            /**
+             * @description Rota kalıbı, kimliksiz
+             * @example /bookings/$bookingId
+             */
+            page: string;
+            /** @description Çağrı yığınının başı */
+            stack?: string | null;
+            /**
+             * @description Hatanın türü
+             * @example TypeError
+             */
+            type: string;
+        };
         /** @description Giriş yapmış kullanıcı */
         MeResponse: {
             /**
@@ -90,6 +130,33 @@ export interface components {
              */
             traceId?: string;
         };
+        /** @description Tarayıcıdaki ölçümler ve yakalanmamış hatalar */
+        TelemetryRequest: {
+            /**
+             * @description Ölçümü gönderen uygulama
+             * @enum {string}
+             */
+            app: "CUSTOMER" | "PROVIDER";
+            /** @description Yakalanmamış JavaScript hataları */
+            errors: components["schemas"]["BrowserError"][];
+            /** @description Web Vitals; sayfa gizlenirken bir kez gönderilir */
+            vitals: components["schemas"]["Vital"][];
+        };
+        /** @description Tek ölçüm */
+        Vital: {
+            /**
+             * @description Ölçümün adı
+             * @example LCP
+             * @enum {string}
+             */
+            name: "CLS" | "FCP" | "INP" | "LCP" | "TTFB";
+            /**
+             * Format: double
+             * @description Süreler milisaniye, CLS birimsiz
+             * @example 1240.5
+             */
+            value: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -116,6 +183,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeResponse"];
                 };
+            };
+            /** @description Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`) ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    recordTelemetry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelemetryRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer */
             401: {

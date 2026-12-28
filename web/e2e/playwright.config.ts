@@ -14,5 +14,9 @@ export default defineConfig({
     locale: "tr-TR",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", testIgnore: /lighthouse/, use: { ...devices["Desktop Chrome"] } },
+    // Ayrı koşar (pnpm e2e:lighthouse): kendi tarayıcısını açar, yanında başka test koşarsa puanı düşer.
+    { name: "lighthouse", testMatch: /lighthouse/ },
+  ],
 });

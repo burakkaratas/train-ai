@@ -64,6 +64,11 @@ services:
 
 server:
   port: 8088
+  # ADR-0100: iki uygulamanın JS'i ve CSS'i gzip ile gider (~490 kB yerine ~155 kB). API'nin JSON'u listede yok:
+  # yanıtlar küçük (sayfa başına 20 satır), konu ilk yük.
+  compression:
+    enabled: true
+    mime-types: text/html,text/css,text/javascript,application/javascript,image/svg+xml
   servlet:
     session:
       cookie:

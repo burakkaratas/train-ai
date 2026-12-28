@@ -1,5 +1,5 @@
 import { localDay } from "@reservation/i18n";
-import { Button, Card, CardDescription, CardTitle, ProblemAlert } from "@reservation/ui";
+import { Button, Card, CardDescription, CardTitle, ProblemAlert, usePageTitle } from "@reservation/ui";
 import { getRouteApi } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { DiscoverFilters } from "../components/discover-filters.tsx";
@@ -25,6 +25,7 @@ const route = getRouteApi("/");
  */
 export function Discover() {
   const { t } = useTranslation();
+  usePageTitle(t("app.customer"), t("discover.title"));
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();

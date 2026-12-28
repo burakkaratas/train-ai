@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./accessible.ts";
 import { login } from "./keycloak.ts";
 import { Seed } from "./seed.ts";
 
@@ -49,7 +49,6 @@ test.describe("keşfet ve etkinlik (ADR-0097)", () => {
     await expect(map.getByRole("button", { name: /^Sıra 2, yer 2, / })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("selection")).toHaveText("Seçilen yerler: 1 / 10");
 
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+    await expectAccessible(page);
   });
 });

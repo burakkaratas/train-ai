@@ -1,5 +1,14 @@
 import { formatCount, formatDateTime, formatMoney } from "@reservation/i18n";
-import { Badge, Button, Card, CardDescription, CardTitle, ConfirmDialog, ProblemAlert } from "@reservation/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardTitle,
+  ConfirmDialog,
+  ProblemAlert,
+  usePageTitle,
+} from "@reservation/ui";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -11,6 +20,7 @@ export function ResourcePage() {
   const { t } = useTranslation();
   const { resourceId } = route.useParams();
   const resource = useResource(resourceId);
+  usePageTitle(t("app.provider"), resource.data?.name);
   if (resource.isPending) {
     return <p>{t("app.loading")}</p>;
   }

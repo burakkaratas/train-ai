@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./accessible.ts";
 import { login } from "./keycloak.ts";
 import { Seed } from "./seed.ts";
 
@@ -8,11 +8,6 @@ function localInput(days: number, time: string): string {
   const date = new Date(Date.now() + days * 24 * 60 * 60_000);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${time}`;
-}
-
-async function expectNoViolations(page: Page) {
-  const result = await new AxeBuilder({ page }).analyze();
-  expect(result.violations).toEqual([]);
 }
 
 test.describe("sağlayıcı paneli: yönetim ve kapsam (ADR-0098)", () => {
@@ -26,7 +21,7 @@ test.describe("sağlayıcı paneli: yönetim ve kapsam (ADR-0098)", () => {
     await page.getByLabel("Bölüm kodu").nth(1).fill("SAHA");
     await page.getByRole("button", { name: "Zaman aralığıyla kiralama ekle" }).click();
     await page.getByLabel(/^Saatlik ücret/).fill("400");
-    await expectNoViolations(page);
+    await expectAccessible(page);
     await page.getByRole("button", { name: "Kaynağı tanımla" }).click();
     await expect(page.getByRole("heading", { name: `Salon ${stamp}` })).toBeVisible();
 
@@ -50,7 +45,7 @@ test.describe("sağlayıcı paneli: yönetim ve kapsam (ADR-0098)", () => {
 
     await page.getByRole("button", { name: "Yayınla" }).click();
     await expect(status).toHaveText("Yayında");
-    await expectNoViolations(page);
+    await expectAccessible(page);
 
     await page.getByLabel(/^Yeni başlangıç/).fill(localInput(11, "18:30"));
     await page.getByRole("button", { name: "Ertele" }).click();
@@ -61,7 +56,7 @@ test.describe("sağlayıcı paneli: yönetim ve kapsam (ADR-0098)", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("ücretleri iade edilir");
     await expect(dialog.getByRole("button", { name: "Vazgeç" })).toBeFocused();
-    await expectNoViolations(page);
+    await expectAccessible(page);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(status).toHaveText("Yayında");
@@ -114,7 +109,7 @@ test.describe("sağlayıcı paneli: yönetim ve kapsam (ADR-0098)", () => {
     await expect(page.getByTestId("funnel")).toBeVisible();
     await expect(page.getByTestId("occupancy")).toBeVisible();
     await expect(page.getByTestId("as-of").first()).toContainText(/UTC itibarıyla|henüz veri gelmedi/);
-    await expectNoViolations(page);
+    await expectAccessible(page);
     await page.getByRole("link", { name: "Son 7 gün" }).click();
     await expect(page).toHaveURL(/\/provider\/?\?days=7$/);
     await expect(page.getByRole("link", { name: "Son 7 gün" })).toHaveAttribute("aria-current", "page");

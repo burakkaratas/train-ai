@@ -1,5 +1,5 @@
 import { formatDateTime, formatMoney } from "@reservation/i18n";
-import { Badge, Button, Card, CardDescription, ProblemAlert } from "@reservation/ui";
+import { Badge, Button, Card, CardDescription, ProblemAlert, usePageTitle } from "@reservation/ui";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { type Booking, useBookings, useBookingTarget } from "../bookings.ts";
@@ -8,6 +8,7 @@ import { describeItems } from "../lib/booking-items.ts";
 /** Rezervasyonlarım: yeniden eskiye, sayfa sayfa. Sonucu bekleyen varsa liste kendiliğinden yenilenir. */
 export function BookingsPage() {
   const { t } = useTranslation();
+  usePageTitle(t("app.customer"), t("booking.mine"));
   const bookings = useBookings();
   if (bookings.isPending) {
     return <p>{t("app.loading")}</p>;

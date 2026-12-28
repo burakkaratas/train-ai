@@ -13,6 +13,7 @@
   "dependencies": {
     "@reservation/api-client": "workspace:*",
     "@reservation/i18n": "workspace:*",
+    "@reservation/telemetry": "workspace:*",
     "@reservation/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.0",
     "@tanstack/react-router": "^1.165.0",

@@ -9,4 +9,5 @@ export { Input } from "./components/input.tsx";
 export { LanguageSwitch, type LanguageSwitchProps } from "./components/language-switch.tsx";
 export { LogoutForm, type LogoutFormProps } from "./components/logout-form.tsx";
 export { ProblemAlert } from "./components/problem-alert.tsx";
+export { usePageTitle } from "./lib/use-page-title.ts";
 export { cn } from "./lib/utils.ts";

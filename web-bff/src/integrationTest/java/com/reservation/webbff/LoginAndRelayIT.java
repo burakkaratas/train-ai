@@ -157,6 +157,51 @@ class LoginAndRelayIT {
                 .hasValueSatisfying(type -> assertThat(type).contains("javascript"));
         assertThat(asset.headers().firstValue("Cache-Control"))
                 .hasValueSatisfying(cache -> assertThat(cache).contains("immutable"));
+        assertThat(shell.headers().firstValue("Cache-Control"))
+                .as("kabuk her açılışta sorulur: yeni sürüm hemen görünür")
+                .hasValueSatisfying(cache -> assertThat(cache).contains("no-cache"));
+        assertThat(browser.get(script.group(1), "Accept-Encoding", "gzip")
+                        .headers()
+                        .firstValue("Content-Encoding"))
+                .as("betik sıkıştırılmış gider (ADR-0100)")
+                .contains("gzip");
+    }
+
+    /** Tarayıcı her isteğinde gzip ister; iptalin If-Match'i (ADR-0074) güçlü ETag'i bozulmadan bulmalı (ADR-0100). */
+    @Test
+    void strongEtagsPassThroughUntouchedWhenTheBrowserAsksForGzip() {
+        var response = browser().login("ayse").get("/api/v1/bookings", "Accept-Encoding", "gzip");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Content-Encoding")).isEmpty();
+        assertThat(response.headers().firstValue("ETag")).contains(RecordingGateway.ETAG);
+    }
+
+    /** Tarayıcının ölçümleri (ADR-0100): oturum ve CSRF ister, gateway'e gitmez, sınır dışı gövde 400. */
+    @Test
+    void telemetryNeedsTheSessionAndTheCsrfHeaderAndIsValidated() {
+        String body = """
+                {"app": "CUSTOMER", "vitals": [{"name": "LCP", "value": 1240.5}],
+                 "errors": [{"type": "TypeError", "message": "x", "page": "/bookings/$bookingId"}]}""";
+        var browser = browser().login("ayse");
+        browser.get("/");
+        String csrf = browser.cookie("XSRF-TOKEN").orElseThrow();
+
+        assertThat(browser.post("/api/telemetry", body, "Content-Type", "application/json")
+                        .statusCode())
+                .isEqualTo(403);
+        assertThat(telemetry(browser, csrf, body)).isEqualTo(204);
+        assertThat(telemetry(browser, csrf, body.replace("LCP", "FID"))).isEqualTo(400);
+        assertThat(telemetry(browser, csrf, body.replace("1240.5", "-1"))).isEqualTo(400);
+        assertThat(telemetry(browser, csrf, body.replace("$bookingId", "42?q=1")))
+                .as("rota kalıbı beklenir, adres değil")
+                .isEqualTo(400);
+        assertThat(GATEWAY.received()).isEmpty();
+    }
+
+    private static int telemetry(BrowserSession browser, String csrf, String body) {
+        return browser.post("/api/telemetry", body, "Content-Type", "application/json", "X-XSRF-TOKEN", csrf)
+                .statusCode();
     }
 
     @Test

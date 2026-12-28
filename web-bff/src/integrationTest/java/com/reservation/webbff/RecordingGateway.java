@@ -29,6 +29,13 @@ final class RecordingGateway {
         }
     }
 
+    /** Güçlü ETag: booking'in rezervasyon sürümü gibi (ADR-0074). */
+    static final String ETAG = "\"7\"";
+
+    /** Tomcat 2 kB'tan küçük yanıtı zaten sıkıştırmaz: sıkıştırma kuralı ancak büyük gövdeyle denenir (ADR-0100). */
+    private static final byte[] BODY =
+            ("{\"items\":[],\"next\":null,\"padding\":\"" + "x".repeat(4096) + "\"}").getBytes(StandardCharsets.UTF_8);
+
     private final HttpServer server;
     private final List<Received> received = new CopyOnWriteArrayList<>();
 
@@ -46,11 +53,11 @@ final class RecordingGateway {
                         .forEach((name, values) -> headers.put(name.toLowerCase(Locale.ROOT), List.copyOf(values)));
                 gateway.received.add(new Received(
                         exchange.getRequestMethod(), exchange.getRequestURI().getPath(), Map.copyOf(headers)));
-                byte[] body = "{\"items\":[],\"next\":null}".getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
-                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseHeaders().add("ETag", ETAG);
+                exchange.sendResponseHeaders(200, BODY.length);
                 try (OutputStream out = exchange.getResponseBody()) {
-                    out.write(body);
+                    out.write(BODY);
                 }
             });
             server.start();

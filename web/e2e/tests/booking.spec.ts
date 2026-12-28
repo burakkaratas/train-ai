@@ -1,5 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { expectAccessible } from "./accessible.ts";
 import { login } from "./keycloak.ts";
 import { Seed } from "./seed.ts";
 
@@ -11,11 +11,6 @@ const pay = (page: Page) => page.getByRole("button", { name: /öde$/ });
 
 async function expectStatus(page: Page, status: string) {
   await expect(detail(page)).toHaveAttribute("data-status", status, SAGA);
-}
-
-async function expectNoViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze();
-  expect(violations.map(({ id, nodes }) => ({ id, nodes: nodes.map((node) => node.html) }))).toEqual([]);
 }
 
 /** Yeni etkinlikte 1. sıranın 1. yerini tutar ve ödeme sayfasına geçer. */
@@ -38,7 +33,7 @@ test.describe("ödeme, rezervasyon durumu ve iptal (ADR-0099)", () => {
     await login(page, "orhan");
     const event = await holdAndCheckout(page, "Ödeme");
     await expect(page.getByRole("timer")).toHaveText(/Süre: \d\d:\d\d/);
-    await expectNoViolations(page);
+    await expectAccessible(page);
 
     // Ret: nedeni görünür, yer süre dolana kadar müşteride kalır; başkası alamaz.
     await page.getByLabel("Reddedilen kart").check();
@@ -63,7 +58,7 @@ test.describe("ödeme, rezervasyon durumu ve iptal (ADR-0099)", () => {
     await expect(page.getByTestId("booking").first()).toHaveAttribute("data-booking-id", id ?? "");
     await expect(row).toContainText("Onaylandı");
     await expect(row).toContainText("Bölüm A, sıra 1: 1");
-    await expectNoViolations(page);
+    await expectAccessible(page);
 
     await row.getByRole("link").click();
     await page.getByRole("button", { name: "Rezervasyonu iptal et" }).click();

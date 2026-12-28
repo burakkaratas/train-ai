@@ -5,17 +5,16 @@ import { useMemo } from "react";
 import { I18nextProvider } from "react-i18next";
 import { queryClient } from "./api.ts";
 import { useMe } from "./me.ts";
-import { createAppRouter } from "./router.tsx";
+import { type AppRouter, createAppRouter } from "./router.tsx";
 
 /**
  * Önce kimlik (ADR-0095): dil kullanıcının Keycloak `locale`'inden, yoksa tarayıcıdan. 401 gelirse api-client sayfayı
  * yeniden yükler ve web-bff girişe yönlendirir; bu bileşen o sırada yükleniyor görünür.
  */
-function Boot({ history }: { history?: RouterHistory }) {
+function Boot({ router }: { router: AppRouter }) {
   const me = useMe();
   const locale = resolveLocale([me.data?.locale, ...navigator.languages]);
   const i18n = useMemo(() => createI18n(locale), [locale]);
-  const router = useMemo(() => createAppRouter(history), [history]);
   if (me.isPending) {
     return <p lang={locale}>…</p>;
   }
@@ -33,10 +32,11 @@ function Boot({ history }: { history?: RouterHistory }) {
   );
 }
 
-export function App({ history }: { history?: RouterHistory }) {
+export function App({ history, router }: { history?: RouterHistory; router?: AppRouter }) {
+  const active = useMemo(() => router ?? createAppRouter(history), [router, history]);
   return (
     <QueryClientProvider client={queryClient}>
-      <Boot history={history} />
+      <Boot router={active} />
     </QueryClientProvider>
   );
 }

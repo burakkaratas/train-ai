@@ -1,4 +1,14 @@
-import { Button, Card, CardDescription, CardTitle, Field, Input, NativeSelect, ProblemAlert } from "@reservation/ui";
+import {
+  Button,
+  Card,
+  CardDescription,
+  CardTitle,
+  Field,
+  Input,
+  NativeSelect,
+  ProblemAlert,
+  usePageTitle,
+} from "@reservation/ui";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +20,7 @@ const EMPTY: EventDraft = { name: "", resourceId: "", startsAt: "", endsAt: "", 
 /** Taslak etkinlik: kaynak seçilince her bölümü için bir fiyat alanı çıkar (ADR-0031: her bölümün fiyatı olmalı). */
 export function NewEvent() {
   const { t } = useTranslation();
+  usePageTitle(t("app.provider"), t("manage.newEvent"));
   const navigate = useNavigate();
   const resources = useOwnResources({ limit: 100 });
   const create = useCreateEvent();

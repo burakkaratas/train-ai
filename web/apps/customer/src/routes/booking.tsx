@@ -1,5 +1,15 @@
 import { formatDateTime, formatMoney, localDay } from "@reservation/i18n";
-import { Alert, Badge, Button, Card, CardDescription, CardTitle, ConfirmDialog, ProblemAlert } from "@reservation/ui";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardTitle,
+  ConfirmDialog,
+  ProblemAlert,
+  usePageTitle,
+} from "@reservation/ui";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -48,6 +58,7 @@ function BookingDetail({ current, onExpire }: { current: VersionedBooking; onExp
   const { t, i18n } = useTranslation();
   const { booking, etag } = current;
   const target = useBookingTarget(booking);
+  usePageTitle(t("app.customer"), target.name ?? t("booking.untitled"));
   const price = formatMoney(booking.price.amount, booking.price.currency, i18n.language);
   const slow = useSlow(booking.status);
 

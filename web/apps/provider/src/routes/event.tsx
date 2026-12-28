@@ -1,5 +1,15 @@
 import { formatCount, formatDateTime, formatMoney } from "@reservation/i18n";
-import { Button, Card, CardDescription, CardTitle, ConfirmDialog, Field, Input, ProblemAlert } from "@reservation/ui";
+import {
+  Button,
+  Card,
+  CardDescription,
+  CardTitle,
+  ConfirmDialog,
+  Field,
+  Input,
+  ProblemAlert,
+  usePageTitle,
+} from "@reservation/ui";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -15,6 +25,7 @@ export function EventPage() {
   const { t } = useTranslation();
   const { eventId } = route.useParams();
   const event = useEvent(eventId);
+  usePageTitle(t("app.provider"), event.data?.name);
   if (event.isPending) {
     return <p>{t("app.loading")}</p>;
   }

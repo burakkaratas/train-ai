@@ -1,5 +1,13 @@
 import { AppShell } from "@reservation/ui";
-import { createRootRoute, createRoute, createRouter, Link, Outlet, type RouterHistory } from "@tanstack/react-router";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Link,
+  Outlet,
+  type RouterHistory,
+  useLocation,
+} from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AccountActions } from "./components/account-actions.tsx";
 import { validateReportSearch } from "./lib/period.ts";
@@ -17,8 +25,9 @@ import { Resources } from "./routes/resources.tsx";
 function Layout() {
   const { t } = useTranslation();
   const me = useMe();
+  const path = useLocation({ select: (location) => location.pathname });
   return (
-    <AppShell title={t("app.provider")} actions={me.data ? <AccountActions name={me.data.name} /> : null}>
+    <AppShell title={t("app.provider")} path={path} actions={me.data ? <AccountActions name={me.data.name} /> : null}>
       {me.data && !isProvider(me.data.roles) ? (
         <Forbidden roles={me.data.roles} />
       ) : (
@@ -70,8 +79,10 @@ export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, history, basepath: import.meta.env.BASE_URL });
 }
 
+export type AppRouter = ReturnType<typeof createAppRouter>;
+
 declare module "@tanstack/react-router" {
   interface Register {
-    router: ReturnType<typeof createAppRouter>;
+    router: AppRouter;
   }
 }

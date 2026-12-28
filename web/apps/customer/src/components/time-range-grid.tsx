@@ -31,61 +31,64 @@ export function TimeRangeGrid({ day, cells, occupied, now, selection, onPick }: 
   const grid = useRovingGrid(rows.map((row) => row.length));
 
   return (
-    <table
-      aria-label={t("range.grid", { day: formatDay(day, i18n.language) })}
-      className="border-separate border-spacing-1"
-      onKeyDown={grid.onKeyDown}
-    >
-      <tbody>
-        {rows.map((row, rowIndex) => (
-          <tr key={row[0]?.start.toISOString() ?? rowIndex}>
-            <th scope="row" className="w-14 text-left text-xs font-normal text-muted-foreground">
-              {row[0] ? formatTime(row[0].start, i18n.language) : ""}
-            </th>
-            {row.map((cell, colIndex) => {
-              const index = rowIndex * perRow + colIndex;
-              const past = cell.end <= now;
-              const taken = isOccupied(cell, occupied);
-              const blocked = past || taken;
-              const pressed = selection !== null && index >= selection.start && index <= selection.end;
-              const status = taken ? t("range.occupied") : past ? t("range.past") : t("range.free");
-              return (
-                <td key={cell.start.toISOString()} className="p-0">
-                  <button
-                    type="button"
-                    ref={grid.register(rowIndex, colIndex)}
-                    tabIndex={grid.tabIndex(rowIndex, colIndex)}
-                    aria-pressed={pressed}
-                    aria-disabled={blocked || undefined}
-                    aria-label={t("range.cell", {
-                      start: formatTime(cell.start, i18n.language),
-                      end: formatTime(cell.end, i18n.language),
-                      status,
-                    })}
-                    data-index={index}
-                    data-status={taken ? "OCCUPIED" : past ? "PAST" : "FREE"}
-                    onFocus={() => grid.setFocused(rowIndex, colIndex)}
-                    onClick={() => {
-                      if (!blocked) {
-                        onPick(index);
-                      }
-                    }}
-                    className={cn(
-                      "h-8 w-16 rounded-md border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      !blocked && !pressed && "border-border bg-background hover:bg-secondary",
-                      pressed && "border-primary bg-primary text-primary-foreground",
-                      taken && "border-dashed bg-muted text-muted-foreground",
-                      past && !taken && "bg-muted text-muted-foreground opacity-60",
-                    )}
-                  >
-                    {formatTime(cell.start, i18n.language)}
-                  </button>
-                </td>
-              );
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    // Dar ekranda sayfa değil tablo kayar (WCAG 1.4.10); boşluk, odak halkası kesilmesin diye.
+    <div className="-m-1 overflow-x-auto p-1">
+      <table
+        aria-label={t("range.grid", { day: formatDay(day, i18n.language) })}
+        className="border-separate border-spacing-1"
+        onKeyDown={grid.onKeyDown}
+      >
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr key={row[0]?.start.toISOString() ?? rowIndex}>
+              <th scope="row" className="w-14 text-left text-xs font-normal text-muted-foreground">
+                {row[0] ? formatTime(row[0].start, i18n.language) : ""}
+              </th>
+              {row.map((cell, colIndex) => {
+                const index = rowIndex * perRow + colIndex;
+                const past = cell.end <= now;
+                const taken = isOccupied(cell, occupied);
+                const blocked = past || taken;
+                const pressed = selection !== null && index >= selection.start && index <= selection.end;
+                const status = taken ? t("range.occupied") : past ? t("range.past") : t("range.free");
+                return (
+                  <td key={cell.start.toISOString()} className="p-0">
+                    <button
+                      type="button"
+                      ref={grid.register(rowIndex, colIndex)}
+                      tabIndex={grid.tabIndex(rowIndex, colIndex)}
+                      aria-pressed={pressed}
+                      aria-disabled={blocked || undefined}
+                      aria-label={t("range.cell", {
+                        start: formatTime(cell.start, i18n.language),
+                        end: formatTime(cell.end, i18n.language),
+                        status,
+                      })}
+                      data-index={index}
+                      data-status={taken ? "OCCUPIED" : past ? "PAST" : "FREE"}
+                      onFocus={() => grid.setFocused(rowIndex, colIndex)}
+                      onClick={() => {
+                        if (!blocked) {
+                          onPick(index);
+                        }
+                      }}
+                      className={cn(
+                        "h-8 w-16 rounded-md border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        !blocked && !pressed && "border-border bg-background hover:bg-secondary",
+                        pressed && "border-primary bg-primary text-primary-foreground",
+                        taken && "border-dashed bg-muted text-muted-foreground",
+                        past && !taken && "bg-muted text-muted-foreground opacity-60",
+                      )}
+                    >
+                      {formatTime(cell.start, i18n.language)}
+                    </button>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

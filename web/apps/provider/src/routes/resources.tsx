@@ -1,5 +1,5 @@
 import { formatCount } from "@reservation/i18n";
-import { Badge, Button, Card, ProblemAlert } from "@reservation/ui";
+import { Badge, Button, Card, ProblemAlert, usePageTitle } from "@reservation/ui";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useOwnResources } from "../inventory.ts";
@@ -7,6 +7,7 @@ import { useOwnResources } from "../inventory.ts";
 /** Sağlayıcının kendi kaynakları, yeniden eskiye; kapatılmışlar dahil. */
 export function Resources() {
   const { t, i18n } = useTranslation();
+  usePageTitle(t("app.provider"), t("manage.resources"));
   const resources = useOwnResources();
   const items = resources.data?.pages.flatMap((page) => page.items) ?? [];
   return (

@@ -284,6 +284,10 @@ jobs:
       - name: Derleme (Vite)
         run: pnpm run build
 
+      # İlk yükte inen JavaScript (gzip); aşılırsa iş düşer (ADR-0100).
+      - name: JS bütçesi
+        run: pnpm run budget
+
   # --- Konteyner imajı, Trivy, smoke, kurulum kodu, kind (ADR-0049, ADR-0050, ADR-0054) ---
   #
   #   image (servis)  bootBuildImage -> Trivy imaj taraması (kritik açık düşürür) -> imaj artifact'e
@@ -625,6 +629,17 @@ jobs:
           pnpm --filter @reservation/e2e run e2e:install
           pnpm run e2e
 
+      # Girişli ilk ekranlar, ilk ziyaret, yavaş 4G benzetimi: ortanca LCP ve CLS (ADR-0100). Yalnızca burada: kind'da
+      # iki kopyalı sistem aynı makineyi paylaşır, süre onu ölçerdi.
+      - name: Lighthouse
+        working-directory: web
+        env:
+          WEB_URL: http://localhost:8088
+        run: |
+          set -o pipefail # tee düşen testi gizlemesin
+          pnpm --filter @reservation/e2e run e2e:lighthouse | tee "$RUNNER_TEMP/lighthouse.txt"
+          grep '^Lighthouse' "$RUNNER_TEMP/lighthouse.txt" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Loglar
         if: ${{ failure() }}
         run: docker compose -f infra/compose.yaml -f infra/compose.apps.yaml logs --no-color > "$RUNNER_TEMP/compose.log"
@@ -701,7 +716,7 @@ jobs:
     name: kubernetes (kind)
     needs: [image, config, terraform]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -778,6 +793,30 @@ jobs:
           for _ in $(seq 1 30); do curl -sf http://localhost:3200/ready > /dev/null && curl -sf http://localhost:9090/-/ready > /dev/null && curl -sf http://localhost:4040/ready > /dev/null && curl -sf http://localhost:8025/readyz > /dev/null && curl -sf http://localhost:3000/api/health > /dev/null && break; sleep 1; done
           infra/smoke/smoke.sh
 
+      # Aynı tarayıcı testleri Envoy'un arkasında ve iki kopyayla (ADR-0100): oturum kopyalar arasında Redis'ten paylaşılır,
+      # iz ve ölçüm denetimi için Tempo ve Prometheus'a port-forward.
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+        with:
+          package_json_file: web/package.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Tarayıcı testleri (Playwright, kind)
+        working-directory: web
+        env:
+          WEB_URL: http://localhost:8080
+        run: |
+          kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
+          kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &
+          trap 'kill %1 %2' EXIT
+          pnpm install --frozen-lockfile
+          pnpm --filter @reservation/e2e run e2e:install
+          pnpm run e2e
+
       - name: Kesinti testi
         run: infra/k8s/disruption.sh
 
@@ -794,7 +833,10 @@ jobs:
         if: ${{ failure() }}
         with:
           name: kubernetes-logs
-          path: ${{ runner.temp }}/k8s
+          path: |
+            ${{ runner.temp }}/k8s
+            web/e2e/playwright-report/
+            web/e2e/test-results/
           retention-days: 7
 
       # Kabul kriterinin son yarısı: destroy her şeyi kaldırır. Hata olsa da çalışır.

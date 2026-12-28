@@ -1,6 +1,6 @@
 import type { Problem } from "@reservation/api-client";
 import { formatDateTime, formatMoney } from "@reservation/i18n";
-import { Alert, Badge, Button, Card, CardDescription, CardTitle, ProblemAlert } from "@reservation/ui";
+import { Alert, Badge, Button, Card, CardDescription, CardTitle, ProblemAlert, usePageTitle } from "@reservation/ui";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -34,6 +34,7 @@ export function EventPage() {
   const { section } = route.useSearch();
   const navigate = route.useNavigate();
   const event = useEvent(eventId);
+  usePageTitle(t("app.customer"), event.data?.name);
   const resource = useResource(event.data?.resourceId ?? "");
 
   if (event.isPending || (event.data && resource.isPending)) {

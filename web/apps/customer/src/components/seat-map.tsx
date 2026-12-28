@@ -23,61 +23,64 @@ export function SeatMap({ sectionCode, slots, price, selected, max, onToggle }: 
   const statusText = { AVAILABLE: t("event.available"), HELD: t("event.held"), SOLD: t("event.sold") } as const;
 
   return (
-    <table
-      aria-label={t("event.seatMap", { code: sectionCode })}
-      className="border-separate border-spacing-1"
-      onKeyDown={grid.onKeyDown}
-    >
-      <tbody>
-        {rows.map((row, rowIndex) => (
-          <tr key={row.label}>
-            <th scope="row" className="w-14 text-left text-xs font-normal text-muted-foreground">
-              {t("event.row", { row: row.label })}
-            </th>
-            {row.slots.map((slot, colIndex) => {
-              const taken = slot.status !== "AVAILABLE";
-              const pressed = selected.has(slot.id);
-              const blocked = taken || (full && !pressed);
-              return (
-                <td key={slot.id} className="p-0">
-                  <button
-                    type="button"
-                    ref={grid.register(rowIndex, colIndex)}
-                    tabIndex={grid.tabIndex(rowIndex, colIndex)}
-                    aria-pressed={pressed}
-                    aria-disabled={blocked || undefined}
-                    aria-label={t("event.seat", {
-                      row: slot.row,
-                      number: slot.number,
-                      status: statusText[slot.status],
-                      price: label,
-                    })}
-                    data-status={slot.status}
-                    data-slot-id={slot.id}
-                    onFocus={() => grid.setFocused(rowIndex, colIndex)}
-                    onClick={() => {
-                      if (!blocked) {
-                        onToggle(slot.id);
-                      }
-                    }}
-                    className={cn(
-                      "h-8 w-8 rounded-md border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      slot.status === "AVAILABLE" && !pressed && "border-border bg-background hover:bg-secondary",
-                      pressed && "border-primary bg-primary text-primary-foreground",
-                      slot.status === "HELD" && "border-dashed bg-muted text-muted-foreground",
-                      slot.status === "SOLD" && "bg-muted text-muted-foreground line-through",
-                      full && !pressed && !taken && "opacity-50",
-                    )}
-                  >
-                    {slot.number}
-                  </button>
-                </td>
-              );
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    // Dar ekranda sayfa değil tablo kayar (WCAG 1.4.10); boşluk, odak halkası kesilmesin diye.
+    <div className="-m-1 overflow-x-auto p-1">
+      <table
+        aria-label={t("event.seatMap", { code: sectionCode })}
+        className="border-separate border-spacing-1"
+        onKeyDown={grid.onKeyDown}
+      >
+        <tbody>
+          {rows.map((row, rowIndex) => (
+            <tr key={row.label}>
+              <th scope="row" className="w-14 text-left text-xs font-normal text-muted-foreground">
+                {t("event.row", { row: row.label })}
+              </th>
+              {row.slots.map((slot, colIndex) => {
+                const taken = slot.status !== "AVAILABLE";
+                const pressed = selected.has(slot.id);
+                const blocked = taken || (full && !pressed);
+                return (
+                  <td key={slot.id} className="p-0">
+                    <button
+                      type="button"
+                      ref={grid.register(rowIndex, colIndex)}
+                      tabIndex={grid.tabIndex(rowIndex, colIndex)}
+                      aria-pressed={pressed}
+                      aria-disabled={blocked || undefined}
+                      aria-label={t("event.seat", {
+                        row: slot.row,
+                        number: slot.number,
+                        status: statusText[slot.status],
+                        price: label,
+                      })}
+                      data-status={slot.status}
+                      data-slot-id={slot.id}
+                      onFocus={() => grid.setFocused(rowIndex, colIndex)}
+                      onClick={() => {
+                        if (!blocked) {
+                          onToggle(slot.id);
+                        }
+                      }}
+                      className={cn(
+                        "h-8 w-8 rounded-md border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        slot.status === "AVAILABLE" && !pressed && "border-border bg-background hover:bg-secondary",
+                        pressed && "border-primary bg-primary text-primary-foreground",
+                        slot.status === "HELD" && "border-dashed bg-muted text-muted-foreground",
+                        slot.status === "SOLD" && "bg-muted text-muted-foreground line-through",
+                        full && !pressed && !taken && "opacity-50",
+                      )}
+                    >
+                      {slot.number}
+                    </button>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

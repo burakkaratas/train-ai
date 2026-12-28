@@ -3,6 +3,7 @@
     "customer": "Reservation",
     "provider": "Provider panel",
     "language": "Language",
+    "account": "Account",
     "logout": "Sign out",
     "loading": "Loading…"
   },

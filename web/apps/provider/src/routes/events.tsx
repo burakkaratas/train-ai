@@ -1,5 +1,5 @@
 import { formatDateTime } from "@reservation/i18n";
-import { Button, Card, ProblemAlert } from "@reservation/ui";
+import { Button, Card, ProblemAlert, usePageTitle } from "@reservation/ui";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { EventStatusBadge } from "../components/status-badge.tsx";
@@ -8,6 +8,7 @@ import { useOwnEvents } from "../inventory.ts";
 /** Sağlayıcının kendi etkinlikleri, yeniden eskiye; taslaklar ve iptal edilenler dahil. */
 export function Events() {
   const { t, i18n } = useTranslation();
+  usePageTitle(t("app.provider"), t("manage.events"));
   const events = useOwnEvents();
   const items = events.data?.pages.flatMap((page) => page.items) ?? [];
   return (

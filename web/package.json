@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm --filter \"./apps/*\" run build",
+    "budget": "node js-budget.mjs",
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "lint": "biome ci .",

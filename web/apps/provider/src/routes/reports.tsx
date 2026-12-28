@@ -1,5 +1,5 @@
 import { formatCount, formatPercent } from "@reservation/i18n";
-import { Button, Card, CardDescription, CardTitle, cn, ProblemAlert } from "@reservation/ui";
+import { Button, Card, CardDescription, CardTitle, cn, ProblemAlert, usePageTitle } from "@reservation/ui";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { AsOf } from "../components/as-of.tsx";
@@ -19,6 +19,7 @@ const OCCUPANCY_LIMIT = 5;
 /** Raporlar (ADR-0078, ADR-0098): dönem URL'de (`?days=`), bütün bölümler aynı döneme bakar. */
 export function Reports() {
   const { t } = useTranslation();
+  usePageTitle(t("app.provider"), t("report.title"));
   const me = useMe();
   const { days = DEFAULT_PERIOD } = route.useSearch();
   const range = lastDays(days, new Date());

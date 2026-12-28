@@ -1,6 +1,6 @@
 import type { Problem } from "@reservation/api-client";
 import { dayStart, formatMoney, formatTime, localDay } from "@reservation/i18n";
-import { Button, Card, CardDescription, CardTitle, Input, ProblemAlert } from "@reservation/ui";
+import { Button, Card, CardDescription, CardTitle, Input, ProblemAlert, usePageTitle } from "@reservation/ui";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -26,6 +26,7 @@ export function ResourcePage() {
   const { day } = route.useSearch();
   const navigate = route.useNavigate();
   const resource = useResource(resourceId);
+  usePageTitle(t("app.customer"), resource.data?.name);
   const dayId = useId();
   const today = localDay(new Date());
   const selectedDay = day ?? today;

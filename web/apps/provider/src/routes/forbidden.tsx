@@ -1,4 +1,4 @@
-import { Button, Card, CardDescription, CardTitle } from "@reservation/ui";
+import { Button, Card, CardDescription, CardTitle, usePageTitle } from "@reservation/ui";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
  */
 export function Forbidden({ roles }: { roles: readonly string[] }) {
   const { t } = useTranslation();
+  usePageTitle(t("app.provider"), t("forbidden.title"));
   return (
     <Card role="alert">
       <CardTitle>{t("forbidden.title")}</CardTitle>

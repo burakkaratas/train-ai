@@ -1,4 +1,4 @@
-import { Button, Card, CardDescription, CardTitle, Field, Input, ProblemAlert } from "@reservation/ui";
+import { Button, Card, CardDescription, CardTitle, Field, Input, ProblemAlert, usePageTitle } from "@reservation/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,6 +21,7 @@ const EMPTY: ResourceDraft = { name: "", turnover: "0", sections: [], rental: nu
  */
 export function NewResource() {
   const { t } = useTranslation();
+  usePageTitle(t("app.provider"), t("manage.newResource"));
   const navigate = useNavigate();
   const define = useDefineResource();
   const [draft, setDraft] = useState(EMPTY);
