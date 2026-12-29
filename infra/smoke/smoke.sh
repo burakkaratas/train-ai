@@ -433,13 +433,18 @@ if [[ -n "$PROMETHEUS_URL" ]]; then
   for _ in $(seq 1 30); do [[ -n "$(promq "$pool")" ]] && break; sleep 2; done
   [[ -n "$(promq "$pool")" ]] || fail "db_client_connection_wait_time_seconds_bucket'ta le=\"0.0005\" kovası yok: havuz histogramı milisaniye kovalarında"
   echo "  havuzun bekleme histogramı saniye kovalarında"
-  # Outbox (ADR-0075): dört yayıncının (booking, payment, inventory olayları; saga-service komutları, ADR-0076)
+  # Outbox (ADR-0075): yayıncıların (booking, payment, inventory olayları; saga-service komutları, ADR-0076; üyelik senaryosu
+  # koştuysa membership-service, ADR-0104) hepsinin
   # kayıtları outbox'tan gönderildi, hiçbiri kenara konmadı (okunamayan yük, reddedilen şema).
-  outbox='count(sum by (service_name) (reservation_outbox_events_total{outbox_outcome="sent"}) > 0)'
-  for _ in $(seq 1 30); do [[ "$(promq "$outbox")" == 4 ]] && break; sleep 2; done
-  [[ "$(promq "$outbox")" == 4 ]] || fail "reservation_outbox_events_total{outbox_outcome=\"sent\"} dört serviste yok: $(promq "$outbox") servis"
+  publishers="booking-service|inventory-service|payment-service|saga-service"
+  [[ -z "${MEMBERSHIP_ID:-}" ]] || publishers="$publishers|membership-service"
+  IFS='|' read -ra names <<< "$publishers"
+  outbox="count(sum by (service_name) (reservation_outbox_events_total{outbox_outcome=\"sent\", service_name=~\"$publishers\"}) > 0)"
+  for _ in $(seq 1 30); do [[ "$(promq "$outbox")" == "${#names[@]}" ]] && break; sleep 2; done
+  [[ "$(promq "$outbox")" == "${#names[@]}" ]] \
+    || fail "reservation_outbox_events_total{outbox_outcome=\"sent\"} ${#names[@]} yayıncının hepsinde yok ($publishers): $(promq "$outbox") servis"
   [[ -z "$(promq 'sum(reservation_outbox_events_total{outbox_outcome="failed"}) > 0')" ]] || fail "outbox'ta kenara konan olay var (outbox_outcome=failed)"
-  echo "  olaylar ve komutlar outbox'tan gönderildi (dört servis), kenara konan yok"
+  echo "  olaylar ve komutlar outbox'tan gönderildi (${#names[@]} servis), kenara konan yok"
   # Saga (ADR-0076): reddedilen ödeme saga'yı PAYMENT_FAILED'da, ikinci ödeme CONFIRMED'da bitirdi. Hiçbiri iade
   # (failed) ile bitmedi.
   confirmed='sum(reservation_sagas_total{service_name="saga-service", saga_outcome="confirmed"}) > 0'
