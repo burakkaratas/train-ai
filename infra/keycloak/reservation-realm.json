@@ -3,21 +3,37 @@
   "displayName": "Reservation",
   "enabled": true,
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
-  "resetPasswordAllowed": false,
+  "resetPasswordAllowed": true,
+  "passwordPolicy": "length(15) and notUsername and notEmail",
   "bruteForceProtected": true,
   "internationalizationEnabled": true,
   "supportedLocales": ["tr", "en"],
   "defaultLocale": "tr",
   "accessTokenLifespan": 300,
+  "smtpServer": { "host": "mailpit", "port": "1025", "from": "no-reply@reservation.test", "fromDisplayName": "Reservation" },
+  "defaultRole": { "name": "default-roles-reservation", "description": "Kayıt olan kullanıcının rolleri", "composite": true, "clientRole": false },
   "roles": {
     "realm": [
       { "name": "CUSTOMER", "description": "Arar ve rezervasyon yapar" },
       { "name": "PROVIDER", "description": "Sağlayıcı: kendi kaynaklarını ve etkinliklerini tanımlar, yönetir" },
       { "name": "ADMIN", "description": "Tüm kaynakları, etkinlikleri ve rezervasyonları yönetir" },
-      { "name": "SERVICE", "description": "Servis hesabı: yalnızca servisler arası çağrılar (ADR-0041). Hiyerarşide değil; ADMIN bunu kapsamaz" }
+      { "name": "SERVICE", "description": "Servis hesabı: yalnızca servisler arası çağrılar (ADR-0041). Hiyerarşide değil; ADMIN bunu kapsamaz" },
+      { "name": "offline_access" },
+      { "name": "uma_authorization" },
+      {
+        "name": "default-roles-reservation",
+        "description": "Kayıt olan kullanıcı CUSTOMER olur (ADR-0102)",
+        "composite": true,
+        "composites": {
+          "realm": ["CUSTOMER", "offline_access", "uma_authorization"],
+          "client": { "account": ["manage-account", "view-profile"] }
+        }
+      }
     ]
   },
   "clients": [
@@ -390,7 +406,7 @@
       "lastName": "Yılmaz",
       "enabled": true,
       "attributes": { "locale": ["tr"] },
-      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "credentials": [{"type":"password","secretData":"{\"value\":\"ZQHdtz67fNxIkqDxOgt3Z4MP53jYCmpCeQvF6qSX5Eb7rZrAU9ARMxSeWUlDFgVQZCJAAicj/oGB7pAM3tbKQw==\",\"salt\":\"ar3hOBOhjflyh/e9tAxkqg==\",\"additionalParameters\":{}}","credentialData":"{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"}],
       "realmRoles": ["CUSTOMER"]
     },
     {
@@ -401,7 +417,7 @@
       "lastName": "Smith",
       "enabled": true,
       "attributes": { "locale": ["en"] },
-      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "credentials": [{"type":"password","secretData":"{\"value\":\"Hu30VhlPvEbl0zRMX/eIt5mvaXE4yp5P2nT32uIz0TZaNVWqvGg+ewVc5vAm/NFdwNBpkW5GeuN0h0937FIQDA==\",\"salt\":\"fQR5jhnHjBHcWc1N8dfDJg==\",\"additionalParameters\":{}}","credentialData":"{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"}],
       "realmRoles": ["CUSTOMER"]
     },
     {
@@ -412,7 +428,7 @@
       "lastName": "Demir",
       "enabled": true,
       "attributes": { "locale": ["tr"] },
-      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "credentials": [{"type":"password","secretData":"{\"value\":\"H4lll9yR6VHXl+akxVOnacIJlGKrV4PTr0DMqk3Y6v7vnuvc28wcYvATOdaRY0pKG4kFCqY8GvjBpY1927Z+VA==\",\"salt\":\"mXPoFYl4axThOlez08Id+A==\",\"additionalParameters\":{}}","credentialData":"{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"}],
       "realmRoles": ["PROVIDER"]
     },
     {
@@ -423,7 +439,7 @@
       "lastName": "Kaya",
       "enabled": true,
       "attributes": { "locale": ["tr"] },
-      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "credentials": [{"type":"password","secretData":"{\"value\":\"wTgY76vzCPXqoac61dOa8sN0bMXYMtHoVeVsjh4z3CQ8QH1Q+o/rg25N9/UGShRJxQE/3hyA9A4hHdipxFfS8Q==\",\"salt\":\"5QC+bZCeYt5uCmCzZPavuQ==\",\"additionalParameters\":{}}","credentialData":"{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"}],
       "realmRoles": ["PROVIDER"]
     },
     {
@@ -434,7 +450,7 @@
       "lastName": "Aydın",
       "enabled": true,
       "attributes": { "locale": ["tr"] },
-      "credentials": [{ "type": "password", "value": "test", "temporary": false }],
+      "credentials": [{"type":"password","secretData":"{\"value\":\"i903aKJvihkIVcUFTUQ8TH27kpWrVdkG/9bwTd3Hf/wnnAvPvKNVmMwIKrLnreAdyJrzjpbzQNccztDJBSr3mg==\",\"salt\":\"FuQJ3t9PPXBUGInS6jD2kQ==\",\"additionalParameters\":{}}","credentialData":"{\"hashIterations\":210000,\"algorithm\":\"pbkdf2-sha512\",\"additionalParameters\":{}}"}],
       "realmRoles": ["ADMIN"]
     },
     {

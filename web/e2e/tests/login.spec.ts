@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { login, USERS } from "./keycloak.ts";
+import { LOGIN_NAME, login, USERS } from "./keycloak.ts";
 
 test.describe("giriş ve oturum (ADR-0095)", () => {
   test("girişsiz sayfa Keycloak'a gider, girişsiz /api/me 401 döner", async ({ page, request }) => {
@@ -55,6 +55,6 @@ test.describe("giriş ve oturum (ADR-0095)", () => {
     await page.getByRole("button", { name: "Çıkış" }).click();
     // Keycloak'ın çıkış ucu uygulamanın köküne döner; kök girişsiz olduğu için yeniden Keycloak'ın formu açılır.
     await expect(page).toHaveURL(/openid-connect\/auth/);
-    await expect(page.getByLabel(/kullanıcı adı|username/i)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: LOGIN_NAME })).toBeVisible();
   });
 });

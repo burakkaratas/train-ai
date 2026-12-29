@@ -795,7 +795,7 @@ jobs:
           infra/smoke/smoke.sh
 
       # Aynı tarayıcı testleri Envoy'un arkasında, servislerin iki kopyasıyla (ADR-0100). İz ve ölçüm denetimi için
-      # Tempo ve Prometheus'a port-forward.
+      # Tempo ve Prometheus'a, kayıt e-postası için Mailpit'e port-forward.
       - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
         with:
           package_json_file: web/package.json
@@ -813,7 +813,8 @@ jobs:
         run: |
           kubectl port-forward -n reservation service/lgtm 3200:3200 > "$RUNNER_TEMP/port-forward.log" 2>&1 &
           kubectl port-forward -n reservation service/lgtm 9090:9090 > "$RUNNER_TEMP/port-forward-prometheus.log" 2>&1 &
-          trap 'kill %1 %2' EXIT
+          kubectl port-forward -n reservation service/mailpit 8025:8025 > "$RUNNER_TEMP/port-forward-mailpit.log" 2>&1 &
+          trap 'kill %1 %2 %3' EXIT
           pnpm install --frozen-lockfile
           pnpm --filter @reservation/e2e run e2e:install
           pnpm run e2e
