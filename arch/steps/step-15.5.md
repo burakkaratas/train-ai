@@ -73,3 +73,5 @@ başka bir üyeliğin olayı işaretliyor ve bozuk değer yerinde kalıyor. "İ�
 
 Aynı anda 150 tutmada p95 çoğu turda 1,4 ile 1,8 kat arttı (aynı slot: 434 → 618 ms, üçüncü tur); eşik 1500 ms. Tablo ve yorum
 [ADR-0105](../adr/0105-uyeligin-rezervasyona-etkisi.md)'in Doğrulama bölümünde.
+
+**CI sonucu:** `f73a0a3` (koşu 52575432400) yeşil. İndirimli üye senaryosu smoke'ta compose'da ve kind'da geçti.

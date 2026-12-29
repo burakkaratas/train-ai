@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-29
 decision-makers: [proje ekibi]
 ---
@@ -87,6 +87,10 @@ Yerelde (2026-12-29):
 | Tam build | `inventory-service` (280 birim, 302 entegrasyon, 23 sözleşme) ve `membership-service` (73, 165, 3) geçti |
 | `check-charts.sh` | 177 kaynak geçerli |
 | Ön yüz | Üretilen tipler güncel; lint, tip denetimi ve testler geçti |
+| `oasdiff` (step-15.4'e göre) | Kırıcı değişiklik yok |
+| Smoke (indirimli üye) | CI'da geçti, compose'da ve kind'da: tutmada, teklifte ve raporda 540 |
+
+CI: `f73a0a3` (koşu 52575432400) yeşil; 34 işten 32 geçti, 2 atlandı (yalnızca PR'da koşanlar).
 
 **Yük (Gatling, yerel).** step-15.4 ile bu adım yan yana, senaryolar dönüşümlü üç tur. 500 kullanıcıda bu makine iki sürümde de bağlantı
 reddetti ve havuz doldu (eski sürümde de 500 yanıtları); karşılaştırma bu yüzden 150 kullanıcıyla. Kota ölçüme girmesin diye 1 000 000.
