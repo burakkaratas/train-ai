@@ -32,7 +32,7 @@ class SelfRegistrationIT {
 
     private static final String PASSWORD = "uzun-bir-sifre-1";
     private static final String REDIRECT = "http://127.0.0.1:9999/callback";
-    private static final Pattern FORM_ACTION = Pattern.compile("action=\"([^\"]*login-actions[^\"]*)\"");
+    private static final Pattern FORM_ACTION = Pattern.compile("action=\"([^\"]*+)\"");
     private static final Pattern LINK = Pattern.compile("https?://\\S+");
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -98,13 +98,14 @@ class SelfRegistrationIT {
 
     private static HttpResponse<String> submit(
             BrowserSession browser, HttpResponse<String> page, Map<String, String> fields) {
-        String action = FORM_ACTION
+        String target = FORM_ACTION
                 .matcher(page.body())
                 .results()
                 .map(form -> form.group(1).replace("&amp;", "&"))
+                .filter(action -> action.contains("login-actions"))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("form yok: " + page.statusCode() + " " + page.uri()));
-        return follow(browser, browser.post(action, body(fields), "Content-Type", "application/x-www-form-urlencoded"));
+        return follow(browser, browser.post(target, body(fields), "Content-Type", "application/x-www-form-urlencoded"));
     }
 
     /** Keycloak'ın kendi içindeki yönlendirmeleri izler; uygulamaya dönen yönlendirmede durur. */
