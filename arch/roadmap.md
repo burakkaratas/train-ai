@@ -223,11 +223,18 @@ Avro ile (step-08.2). Araştırma ve alternatifler:
 ## step-15: Üyelik
 
 Kullanıcı kendisi kayıt olur ve üyelik alır; üyelik fiyatı, erişim penceresini ve kotayı etkiler, üç ayırma türünde
-aynı şekilde (#47). Alt adımlar ilk ADR'de kesinleşir.
+aynı şekilde (#47). Alt adımlar [ADR-0101](adr/0101-uyelik-modeli.md)'de kesinleşti.
 
 | Adım | Konu | Kalite / test |
 |---|---|---|
-| step-15 | Üyelik sistemi (#47): üyeliğin sahibi (platform, sağlayıcı ya da ikisi), kayıt (Keycloak self-registration ya da kayıt API'si), `membership-service` ya da var olan servis, booking'in üyeliği öğrenmesi (token claim, servis çağrısı, olayla yerel kopya), plan kataloğu, ücret ve yenileme (payment, Quartz), olaylar (outbox), KVKK/GDPR | Keycloak kayıt IT'si, durum makinesi ve yenileme IT'leri, üç ayırma türünde fiyat ve kota; kır ve gör: süresi dolmuş üyeliğe indirim, dolan kota |
+| step-15.1 | Üyelik kararı (#88, ADR-0101, yalnızca ADR): planın sahibi sağlayıcı, kayıt Keycloak'ta, ayrı `membership-service`, inventory'de yerel kopya, indirim tutma anında, ücret payment'tan | Kayıt akışı gerçek Keycloak'ta denendi: yalnızca kaydı açınca `CUSTOMER` gelmiyor; şifre politikası düz tohum şifreleriyle realm'i yükletmiyor |
+| step-15.2 | Kayıt (#89): realm ayarları, hash'li tohum şifreleri, SMTP, "Kayıt ol" | Kayıttan `CUSTOMER` token'ına IT ve Playwright; kır ve gör: varsayılan rol yok |
+| step-15.3 | `membership-service` ve sürümlü plan kataloğu (#90) | Sahiplik (404), yayınlanan sürüm değişmez |
+| step-15.4 | Üye olma ve ücret (#91): durum makinesi, payment'ın konusu, `membership.events` | Çift istek tek ödeme; rezervasyon ödemesinin sözleşmeleri aynı |
+| step-15.5 | Rezervasyona etkisi (#92): indirim, erken erişim, kota, üç ayırma türünde | Üç türde IT, önce/sonra Gatling; kır ve gör: süresi dolmuş üyeliğe indirim, dolan kota |
+| step-15.6 | Yenileme, gecikme, bitiş ve bildirimler (#93) | Başarısız ödeme ve yeniden deneme IT'leri, iki kopyada tek ödeme |
+| step-15.7 | Üyelik ekranları ve raporları (#94) | Playwright, axe, iki sağlayıcı ayrımı |
+| step-15.8 | Kişisel veri (#95): dışa aktarma, hesap silme, koşulların kabulü | Kır ve gör: silinen e-posta hiçbir yerde görünmez |
 
 ## step-16: Uçtan uca testler
 
