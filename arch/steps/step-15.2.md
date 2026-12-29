@@ -64,3 +64,5 @@ Her deney realm dosyasında tek değişiklik, sonra `SelfRegistrationIT` (2026-1
 2. **E-posta doğrulamayı kapat** (`verifyEmail: false`). Test 20 s e-posta bekleyip düştü. Doğrulama kapalıyken kayıt formu şifreyi de
    ister; testin şifresiz formu kabul edilmedi ve e-posta hiç gönderilmedi. Test "doğrulama atlandı" demez, akışın değiştiğini yakalar.
 3. **Bir tohum kullanıcının şifresini düz yaz.** Keycloak açılmadı: `ERROR: invalidPasswordMinLengthMessage`.
+
+**CI sonucu:** `e1adcfe` Sonar kapısında düştü (testte geri izleyen düzenli ifade); `2e54c26` (koşu 52477428245) yeşil. `register.spec.ts` compose'da ve kind'da geçti.

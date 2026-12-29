@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-29
 decision-makers: [proje ekibi]
 ---
@@ -61,9 +61,9 @@ Yerelde, Keycloak 26.8.2 ve Mailpit 1.35.1 container'larıyla (2026-12-29):
 | `SelfRegistrationIT` | 1 test geçti (41 s): doğrulanmadan token 400, kısa şifre reddedildi, sonunda `email_verified: true` ve `CUSTOMER`; `PROVIDER`, `ADMIN`, `SERVICE` yok |
 | Aynı realm'i kullanan platform IT'leri (`LoginModeIT`, `RoleAuthorizationIT`, `JwtValidationIT`) | 18 test geçti: hash'li tohum şifreleriyle giriş ve roller değişmedi |
 | Kır ve gör: varsayılan rolde `CUSTOMER` yok · doğrulama kapalı · düz tohum şifresi | 3/3 düştü (`arch/steps/step-15.2.md`) |
-| Playwright `register.spec.ts` | Yerelde koşulmadı; CI'da compose'da ve kind'da |
+| Playwright `register.spec.ts` | CI'da geçti: compose'da ve kind'da, 21/21 |
 
-CI: bu ADR'nin commit'inden sonra yazılacak.
+CI: `2e54c26` (koşu 52477428245) yeşil; 32 işten 30 geçti, 2 atlandı (`göçler (değişmezlik)` ve `bağımlılık incelemesi`, yalnızca PR'da koşar). İlk koşu (`e1adcfe`) Sonar kapısında `java:S8786` ile düştü; testteki düzenli ifade düzeltildi.
 
 ## Seçeneklerin Artı ve Eksileri
 
