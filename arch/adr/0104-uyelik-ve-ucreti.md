@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-29
 decision-makers: [proje ekibi]
 ---
@@ -115,7 +115,10 @@ Yerelde (2026-12-29):
 | Tam build | `membership`, `payment`, `saga`, `api-gateway` ve `reporting` geçti. `platform-starter`'ın testleri geçti, dal kapsamı eşiği Windows'ta tutmadı (796/916, eşik %87); CI'ın önceki raporunda 803/916, fark yalnızca Linux'ta koşan 7 dal (Pyroscope, AOT önbelleği) |
 | `check-charts.sh` | Bağlantı bütçesi değişmedi (test 193/200); 177 kaynak geçerli |
 | Kır ve gör: mutabakat koşulu · tekil indeks · deneme sırası · ret anahtarı | 4/4 düştü; sonuncusu ancak test güçlendirilince (`arch/steps/step-15.4.md`) |
-| Smoke (üyelik senaryosu) | Yerelde koşulmadı; CI'da |
+| Smoke (üyelik senaryosu) | CI'da geçti: compose'da ve kind'da |
+
+CI: `201cd08` (koşu 52549804003) yeşil; 34 işten 32 geçti, 2 atlandı (yalnızca PR'da koşanlar). İlk koşu (`75f01ef`) smoke'un outbox
+denetiminde düştü: betik tam dört yayıncı bekliyordu, `membership-service` beşinci oldu. Denetim artık yayıncıları adıyla arıyor.
 
 ## Seçeneklerin Artı ve Eksileri
 

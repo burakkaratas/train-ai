@@ -95,3 +95,6 @@ Her deney tek değişiklik, sonra yanındaki test (2026-12-29):
 Dördüncü deney önce **düşmedi**. Test gecikmiş retten sonra parayı alıyordu ve alınan para her durumda üyeliği başlatıyor: bozuk kod da
 doğru yerde bitiyordu. Şimdi ikinci deneme farklı bir nedenle bitiyor; bozuk kodda müşteri ilk denemenin nedenini görür. Son durumu
 doğru olan bir test, yolun doğru olduğunu kanıtlamaz.
+
+**CI sonucu:** `75f01ef` smoke'un outbox denetiminde düştü (dört yayıncı bekleniyordu, `membership-service` beşinci); `201cd08`
+(koşu 52549804003) yeşil. Üyelik senaryosu smoke'ta compose'da ve kind'da geçti.
