@@ -22,7 +22,7 @@ public enum PaymentStatus {
     /** Alınan para geri verildi. */
     REFUNDED;
 
-    /** Rezervasyonun bu durumda bir ödemesi varsa yeni ödeme açılmaz: para iki kez alınmasın. */
+    /** Konunun (rezervasyon, üyelik dönemi) bu durumda bir ödemesi varsa yeni ödeme açılmaz: para iki kez alınmasın. */
     public boolean isActive() {
         return this == PENDING || this == CAPTURED;
     }

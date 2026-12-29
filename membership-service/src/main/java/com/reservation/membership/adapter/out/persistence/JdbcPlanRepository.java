@@ -186,7 +186,7 @@ class JdbcPlanRepository implements PlanRepository {
                 rs.getLong("revision"));
     }
 
-    private static PlanVersion version(ResultSet rs, int row) throws SQLException {
+    static PlanVersion version(ResultSet rs, int row) throws SQLException {
         return new PlanVersion(
                 rs.getInt("number"),
                 new PlanTerms(

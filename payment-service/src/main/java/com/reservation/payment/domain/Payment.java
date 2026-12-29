@@ -11,15 +11,17 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Bir ödeme (ADR-0047): bir rezervasyonun parasının alınması. Bir rezervasyonun aynı anda en çok bir etkin
- * ({@link PaymentStatus#isActive()}) ödemesi olur; reddedilen ya da sağlayıcıya ulaşamayan ödemeden sonra yenisi açılır.
+ * Bir ödeme (ADR-0047): konusunun (rezervasyon ya da üyelik dönemi, ADR-0104) parasının alınması. Bir konunun aynı anda en
+ * çok bir etkin ({@link PaymentStatus#isActive()}) ödemesi olur; reddedilen ya da sağlayıcıya ulaşamayan ödemeden sonra yenisi açılır.
  *
- * @param bookingId ödenen rezervasyon; booking-service'te, yabancı anahtar yok
+ * @param subject neyin parası
  * @param customerId parayı ödeyen müşteri (token'daki {@code sub})
- * @param providerId rezervasyonun sağlayıcısı (ADR-0057): etkinliği ya da kaynağı satan, raporlamanın güvenlik anahtarı.
+ * @param providerId konunun sağlayıcısı (ADR-0057): etkinliği, kaynağı ya da üyelik planını satan, raporlamanın güvenlik anahtarı.
  *     Ödeme sağlayıcısı değil (o {@code PaymentProvider}, işlemi {@code providerReference}). step-08.2'den beri
  *     zorunlu (sütun {@code NOT NULL}, V4)
  * @param method ödeme yöntemi; sahte sağlayıcıda sonucu seçer ({@code card-declined} gibi)
+ * @param requestKey ödemeyi isteyen komutun anahtarı (ADR-0074); HTTP ile açılan ödemede yok. Üyelik ücretinin sonucunda
+ *     geri döner: isteyen, sonucun hangi denemesine ait olduğunu bilir (ADR-0104)
  * @param declineReason {@link PaymentStatus#DECLINED} ise sağlayıcının nedeni
  * @param providerReference {@link PaymentStatus#CAPTURED} olduysa sağlayıcıdaki işlemin kimliği; iade onunla yapılır
  * @param version ödemenin sürümü (ADR-0082): açılınca 1, her durum değişikliğinde bir artar. Güncelleme bir önceki
@@ -27,11 +29,12 @@ import org.jspecify.annotations.Nullable;
  */
 public record Payment(
         PaymentId id,
-        UUID bookingId,
+        PaymentSubject subject,
         UUID customerId,
         UUID providerId,
         Money amount,
         String method,
+        @Nullable String requestKey,
         PaymentStatus status,
         @Nullable String declineReason,
         @Nullable String providerReference,
@@ -44,7 +47,7 @@ public record Payment(
 
     public Payment {
         Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(bookingId, "bookingId");
+        Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(customerId, "customerId");
         Objects.requireNonNull(providerId, "providerId");
         Objects.requireNonNull(amount, "amount");
@@ -59,15 +62,23 @@ public record Payment(
 
     /** Sağlayıcıya gitmeden önce yazılan ödeme: sağlayıcının yanıtı ne olursa olsun bir kaydı vardır. */
     public static Payment pending(
-            PaymentId id, UUID bookingId, UUID customerId, UUID providerId, Money amount, String method, Instant now) {
+            PaymentId id,
+            PaymentSubject subject,
+            UUID customerId,
+            UUID providerId,
+            Money amount,
+            String method,
+            @Nullable String requestKey,
+            Instant now) {
         Instant at = now.truncatedTo(ChronoUnit.MICROS);
         return new Payment(
                 id,
-                bookingId,
+                subject,
                 customerId,
                 providerId,
                 amount,
                 method,
+                requestKey,
                 PaymentStatus.PENDING,
                 null,
                 null,
@@ -112,11 +123,12 @@ public record Payment(
         }
         return new Payment(
                 id,
-                bookingId,
+                subject,
                 customerId,
                 providerId,
                 amount,
                 method,
+                requestKey,
                 to,
                 reason,
                 reference,

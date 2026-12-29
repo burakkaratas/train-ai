@@ -13,10 +13,10 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "slot" in
 | **api-gateway** | Edge | - | Tek giriş noktası, routing, rate limit, servis başına devre kesici, traceId üretimi | Redis: hız sınırının sayaçları | 8080 |
 | **inventory-service** | Etkinlik kataloğu | Destekleyici | Etkinlik, salon ve slot bilgisi, slot durumu ve geçici tutma (hold) | `event_db`: etkinlik, salon, slot. Redis: hold kayıtları | 8081 |
 | **booking-service** | Rezervasyon | **Çekirdek** | Rezervasyon yaşam döngüsü | `booking_db`: rezervasyon, outbox | 8082 |
-| **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: ödeme, iade | 8083 |
+| **payment-service** | Ödeme | Genel | Dış ödeme sağlayıcısını taklit eder; hata ve gecikme üretebilir | `payment_db`: rezervasyonun ya da üyelik döneminin ödemesi, iade | 8083 |
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
 | **saga-service** | Ödeme orkestrasyonu | Destekleyici | Ödeme saga'sını yürütür: katılımcıların olaylarını okur, sıradaki komutu verir, cevapsız komutu yeniden gönderir, ret ve hatada telafi (iade, yeniden açma) | `saga_db`: saga ve adımları, outbox | 8085 |
-| **membership-service** | Üyelik | Destekleyici | Sağlayıcının sürümlü üyelik planları (step-15.3, [ADR-0103](adr/0103-uyelik-plani-surumleri.md)); üyelik ve yenileme step-15.4 ve step-15.6'da | Şema `membership`: `plan`, `plan_version` (yalnızca eklenir) | 8089 |
+| **membership-service** | Üyelik | Destekleyici | Sağlayıcının sürümlü üyelik planları (step-15.3, [ADR-0103](adr/0103-uyelik-plani-surumleri.md)); üye olma, ilk ücret, dönem sonunda iptal (step-15.4, [ADR-0104](adr/0104-uyelik-ve-ucreti.md)); yenileme step-15.6'da | Şema `membership`: `plan`, `plan_version` (yalnızca eklenir), `membership`, outbox | 8089 |
 | **reporting-service** | Raporlama (okuma modeli) | Genel | Liste, KPI ve raporlar: adı belli, salt okur `GET`'ler; sağlayıcı yalnızca kendi satırlarını görür (`ReportScope`, step-14.4) | ClickHouse `reporting`: okuma modeli (`booking.events`, `payment.events`, `inventory.events` ve `inventory.catalog`'dan, toplu dinleyici, step-14.5, step-14.6), önceden hesaplanmış raporlar (MV, step-14.6), sağlayıcının satır politikası (step-14.7), göç geçmişi; Redis: raporların önbelleği (`reporting:report:*`, 30 s, step-14.8) | 8086 |
 | **web-bff** | Ön yüz kapısı (BFF) | Destekleyici | Tarayıcı uygulamalarının (müşteri, sağlayıcı; React) girişi, oturumu ve API kapısı: Keycloak girişi (Authorization Code + PKCE, gizli istemci), token'lar Redis'teki oturumda, `/api/v1/**` kullanıcının token'ıyla api-gateway'e (token relay), CSRF, `/api/me`, statik dosyalar jar'dan (step-17.2) | Redis `web_bff:*`: yalnızca oturumlar (Spring Session). Veritabanı yok, Kafka yok | [ADR-0095](adr/0095-web-on-yuzu-react-ve-bff.md), [ADR-0096](adr/0096-web-bff-ve-on-yuz-calisma-alani.md) |
 | **platform-starter** | - (kütüphane) | - | Güvenlik (JWT doğrulama, step-01.14; roller, hiyerarşi, `@PreAuthorize`, `AuthenticatedUser`, step-01.15; OpenAPI belgesi ve Swagger UI, step-01.16); hata modeli (ProblemDetail, hata kataloğu) ve traceId, step-01.17; dil seçimi (TR, EN) ve kısıt mesajları, step-01.18; ECS JSON log biçimi ve log bağlamı (`trace.id`, `user.id`, `errorCode`), step-01.19. İş mantığı **içermez** | - | - |
@@ -54,7 +54,9 @@ flowchart LR
     sg == "payment.commands: CHARGE, REFUND" ==> pay
     sg == "inventory.commands: CONFIRM_SALE" ==> ev
     sg == "booking.commands: CONFIRM, REOPEN, FAIL" ==> bk
-    gw --> mb[membership-service<br/>Üyelik planları]
+    gw --> mb[membership-service<br/>Üyelik]
+    mb == "membership-payment.commands: CHARGE" ==> pay
+    pay -. "membership-payment.events: CAPTURED,<br/>DECLINED, FAILED" .-> mb
     gw --> rp[reporting-service<br/>Okuma modeli]
     bk -. "booking.events" .-> rp
     pay -. "payment.events" .-> rp
@@ -68,6 +70,9 @@ flowchart LR
   olaylarını okumaz. Saga'nın durumu (adım, sürüm, son tarih) saga-service'in veritabanında, cevap gelmeyen komut
   süre dolunca aynı anahtarla yeniden gönderilir. step-09'un koreografisi ([ADR-0074](adr/0074-saga-koreografi.md))
   bunun yerini verdi; booking'in ödeme ve satış HTTP çağrıları kalktı.
+- **Üyelik ücreti (step-15.4, [ADR-0104](adr/0104-uyelik-ve-ucreti.md)):** saga'dan geçmez; iki katılımcı var, telafi yok. Ücretin
+  topic'leri rezervasyonunkinden ayrıdır, saga ve raporlama onu görmez. `membership.events`'in (üyeliğin tam hali, sıkıştırılmış topic)
+  ilk tüketicisi step-15.5'te inventory.
 - **Gateway (step-12, [ADR-0077](adr/0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** her API isteği çağıran
   başına sayılır (dakikada 600; aşan 429 + `Retry-After`, Redis yoksa geçer) ve servisin devresinden geçer (açıkken
   503 `PLT-API-0004`). Süre önündeki Envoy'da (12 s, belge 5 s), gateway'in okuma süresi 10 s. `X-Forwarded-*` servise

@@ -13,6 +13,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.PaymentSubject;
 import com.reservation.payment.domain.StatusTotal;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.spi.LoggingEventBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
@@ -50,8 +52,7 @@ import org.springframework.transaction.support.TransactionOperations;
  * sürmekte olan bir ödeme "takılı" sayılmasın.
  *
  * <p><b>Sonuç olayı</b> (ADR-0074): ödeme sonuçlanınca (alındı, reddedildi, sağlayıcıya ulaşılamadı, iade edildi)
- * {@code payment.events}'e yazılır; ödemenin HTTP ile mi olayla mı açıldığına bakılmaz. Koreografide booking ve
- * inventory rezervasyonun ödemesini böyle öğrenir.
+ * konusunun topic'ine yazılır (ADR-0104); ödemenin HTTP ile mi komutla mı açıldığına bakılmaz.
  */
 @Service
 class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests {
@@ -89,7 +90,14 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
     @Override
     public Payment pay(UUID bookingId, UUID customerId, UUID providerId, Money amount, String method) {
         Payment pending = Payment.pending(
-                PaymentId.newId(clock.millis()), bookingId, customerId, providerId, amount, method, clock.instant());
+                PaymentId.newId(clock.millis()),
+                new PaymentSubject.Booking(bookingId),
+                customerId,
+                providerId,
+                amount,
+                method,
+                null,
+                clock.instant());
         if (!payments.insert(pending)) {
             throw new BusinessException(Reason.CONFLICT, "PAY-BUS-0001", bookingId);
         }
@@ -98,35 +106,47 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
 
     @Override
     public void request(
-            UUID bookingId, UUID customerId, UUID providerId, Money amount, String method, String requestKey) {
+            PaymentSubject subject, UUID customerId, UUID providerId, Money amount, String method, String requestKey) {
         Optional<Payment> earlier = payments.findByRequestKey(requestKey);
         if (earlier.isPresent()) {
             repeated(earlier.get());
             return;
         }
         Payment pending = Payment.pending(
-                PaymentId.newId(clock.millis()), bookingId, customerId, providerId, amount, method, clock.instant());
-        if (!payments.insert(pending, requestKey)) {
-            // Aynı istek aynı anda iki kez (anahtar) ya da rezervasyonun başka bir anahtarla etkin ödemesi var.
+                PaymentId.newId(clock.millis()),
+                subject,
+                customerId,
+                providerId,
+                amount,
+                method,
+                requestKey,
+                clock.instant());
+        if (!payments.insert(pending)) {
+            // Aynı istek aynı anda iki kez (anahtar) ya da konunun başka bir anahtarla etkin ödemesi var.
             payments.findByRequestKey(requestKey)
                     .ifPresentOrElse(
                             this::repeated,
-                            () -> LOG.atWarn()
-                                    .addKeyValue("event.action", "payment.request")
-                                    .addKeyValue("booking.id", bookingId)
-                                    .log("Payment request skipped, the booking has another active payment"));
+                            () -> about(LOG.atWarn(), subject)
+                                    .log("Payment request skipped, its subject has another active payment"));
             return;
         }
         try {
             charge(pending);
         } catch (ApiCallException unreachable) {
-            // Para alınmadı; FAILED yazıldı ve yayınlandı: booking müşteriye yeniden ödeme açar.
-            LOG.atInfo()
-                    .addKeyValue("event.action", "payment.request")
-                    .addKeyValue("booking.id", bookingId)
+            // Para alınmadı; FAILED yazıldı ve yayınlandı: isteyen müşteriye yeniden ödeme açar.
+            about(LOG.atInfo(), subject)
                     .addKeyValue("error.code", unreachable.code())
                     .log("Payment request failed, provider unreachable");
         }
+    }
+
+    private static LoggingEventBuilder about(LoggingEventBuilder log, PaymentSubject subject) {
+        LoggingEventBuilder request = log.addKeyValue("event.action", "payment.request");
+        return switch (subject) {
+            case PaymentSubject.Booking(UUID bookingId) -> request.addKeyValue("booking.id", bookingId);
+            case PaymentSubject.MembershipPeriod(UUID membershipId, int period) ->
+                request.addKeyValue("membership.id", membershipId).addKeyValue("membership.period", period);
+        };
     }
 
     /** Tekrar gelen istek: sonuçlanmışsa sonucu yeniden yayınlanır (ilk yayın kaybolmuş olabilir); sürüyorsa beklenir. */
@@ -145,7 +165,7 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
         try {
             charge = provider.charge(pending.id(), pending.amount(), pending.method());
         } catch (RuntimeException unreachable) {
-            // Para alınmadı: ödeme etkin değil, rezervasyon yeni bir ödemeyle yeniden denenebilir.
+            // Para alınmadı: ödeme etkin değil, konusu yeni bir ödemeyle yeniden denenebilir.
             settle(failed(pending, clock.instant()), PaymentStatus.PENDING);
             throw unreachable;
         }
@@ -250,6 +270,7 @@ class PaymentService implements PaymentCommands, PaymentQueries, PaymentRequests
     @Override
     public Payment get(PaymentId id) {
         return payments.findById(id)
+                .filter(payment -> payment.subject() instanceof PaymentSubject.Booking)
                 .orElseThrow(() -> new BusinessException(Reason.NOT_FOUND, "PAY-BUS-0002", id.value()));
     }
 

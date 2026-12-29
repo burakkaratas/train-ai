@@ -6,3 +6,5 @@ port: 8089
 # Veritabanı ve Redis adresi global'den (global.datasource.url, global.redis.host).
 database: true
 redis: true
+# Olaylar ve komutlar (ADR-0104): global.kafka.*.
+kafka: true

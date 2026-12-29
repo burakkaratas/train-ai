@@ -4,6 +4,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.PaymentSubject;
 import com.reservation.platform.contract.ProducerMessagingContract;
 import com.reservation.platform.contract.SentMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
@@ -17,7 +18,8 @@ import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
  * payment'ın olaylarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0076, ADR-0082): saga ve reporting için
- * ({@code contracts/saga/events}, {@code contracts/reporting/events}).
+ * ({@code contracts/saga/events}, {@code contracts/reporting/events}); üyelik ücretinde membership için
+ * ({@code contracts/membership/events}, ADR-0104).
  * Tetik yayıncıyı ({@link OutboxPaymentEvents}) gerçek eşlemesiyle çağırır, broker yerine platformun outbox'ı yakalar
  * (ADR-0075).
  */
@@ -60,14 +62,49 @@ public abstract class PaymentEventsBase {
         events.publish(payment("b5", "95", PaymentStatus.REFUNDED, null), AT.plusSeconds(1));
     }
 
+    /** Üyelik döneminin ücreti alındı (ADR-0104): membership üyeliği başlatır. */
+    public void membershipPaymentCaptured() {
+        events.publish(membershipPayment("71", "81", PaymentStatus.CAPTURED, null), AT);
+    }
+
+    /** Sağlayıcı reddetti: membership nedenini yazar, müşteri yeniden dener. */
+    public void membershipPaymentDeclined() {
+        events.publish(membershipPayment("72", "82", PaymentStatus.DECLINED, "INSUFFICIENT_FUNDS"), AT);
+    }
+
+    /** Sağlayıcıya ulaşılamadı. */
+    public void membershipPaymentFailed() {
+        events.publish(membershipPayment("73", "83", PaymentStatus.FAILED, null), AT);
+    }
+
+    private static Payment membershipPayment(
+            String membership, String id, PaymentStatus status, @Nullable String reason) {
+        return payment(
+                new PaymentSubject.MembershipPeriod(uuid(membership), 1),
+                "membership:" + uuid(membership) + ":1:1",
+                id,
+                status,
+                reason);
+    }
+
     private static Payment payment(String booking, String id, PaymentStatus status, @Nullable String reason) {
+        return payment(new PaymentSubject.Booking(uuid(booking)), null, id, status, reason);
+    }
+
+    private static Payment payment(
+            PaymentSubject subject,
+            @Nullable String requestKey,
+            String id,
+            PaymentStatus status,
+            @Nullable String reason) {
         return new Payment(
                 new PaymentId(uuid(id)),
-                uuid(booking),
+                subject,
                 CUSTOMER,
                 PROVIDER,
                 Money.of(new BigDecimal("480.00"), "TRY"),
                 "card",
+                requestKey,
                 status,
                 reason,
                 status == PaymentStatus.CAPTURED || status == PaymentStatus.REFUNDED ? "sim-" + id : null,

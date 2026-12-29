@@ -20,11 +20,12 @@ class PaymentTest {
 
     final Payment pending = Payment.pending(
             PaymentId.newId(NOW.toEpochMilli()),
-            UUID.randomUUID(),
+            new PaymentSubject.Booking(UUID.randomUUID()),
             UUID.randomUUID(),
             UUID.randomUUID(),
             Money.of(new BigDecimal("750.00"), "TRY"),
             "card",
+            "key-1",
             NOW);
 
     @Test
@@ -45,7 +46,8 @@ class PaymentTest {
         assertThat(captured.updatedAt()).isEqualTo(LATER);
         assertThat(captured.createdAt()).isEqualTo(pending.createdAt());
         assertThat(captured.id()).isEqualTo(pending.id());
-        assertThat(captured.bookingId()).isEqualTo(pending.bookingId());
+        assertThat(captured.subject()).isEqualTo(pending.subject());
+        assertThat(captured.requestKey()).isEqualTo("key-1");
         assertThat(captured.customerId()).isEqualTo(pending.customerId());
         assertThat(captured.amount()).isEqualTo(pending.amount());
         assertThat(captured.method()).isEqualTo("card");
@@ -112,5 +114,15 @@ class PaymentTest {
     @Test
     void anIdReadsAsItsUuid() {
         assertThat(pending.id()).hasToString(pending.id().value().toString());
+    }
+
+    /** Dönem 1'den başlar: sıfırıncı dönemin ücreti bir programlama hatası. */
+    @Test
+    void aMembershipPeriodStartsAtOne() {
+        UUID membership = UUID.randomUUID();
+
+        assertThat(new PaymentSubject.MembershipPeriod(membership, 1).period()).isEqualTo(1);
+        assertThatThrownBy(() -> new PaymentSubject.MembershipPeriod(membership, 0))
+                .isInstanceOf(SystemException.class);
     }
 }

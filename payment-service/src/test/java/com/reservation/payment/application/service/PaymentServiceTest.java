@@ -10,6 +10,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.PaymentSubject;
 import com.reservation.payment.domain.StatusTotal;
 import com.reservation.platform.error.ApiCallException;
 import com.reservation.platform.error.BusinessException;
@@ -39,6 +40,7 @@ class PaymentServiceTest {
 
     static final Instant NOW = Instant.parse("2026-12-18T10:00:00Z");
     static final UUID BOOKING = UUID.randomUUID();
+    static final PaymentSubject SUBJECT = new PaymentSubject.Booking(BOOKING);
     static final UUID AYSE = UUID.randomUUID();
     /** Rezervasyonun sağlayıcısı (ADR-0057). */
     static final UUID ORHAN = UUID.randomUUID();
@@ -122,11 +124,12 @@ class PaymentServiceTest {
     /** Olayla gelen istek (ADR-0074): para alınır, sonuç yayınlanır; anahtar ödemenin satırında. */
     @Test
     void aRequestedPaymentIsChargedAndPublished() {
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
         Payment payment = payments.findByRequestKey("key-1").orElseThrow();
         assertThat(payment.status()).isEqualTo(PaymentStatus.CAPTURED);
-        assertThat(payment.bookingId()).isEqualTo(BOOKING);
+        assertThat(payment.subject()).isEqualTo(SUBJECT);
+        assertThat(payment.requestKey()).isEqualTo("key-1");
         assertThat(payment.providerId()).isEqualTo(ORHAN);
         assertThat(provider.charged).containsExactly(payment.id());
         assertThat(events.published).containsExactly(payment);
@@ -136,7 +139,7 @@ class PaymentServiceTest {
     void aDeclinedRequestIsPublishedWithItsReason() {
         provider.decline = "INSUFFICIENT_FUNDS";
 
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
         assertThat(events.published).singleElement().satisfies(payment -> {
             assertThat(payment.status()).isEqualTo(PaymentStatus.DECLINED);
@@ -149,12 +152,12 @@ class PaymentServiceTest {
     void anUnreachableProviderPublishesAFailedPayment() {
         provider.unreachable = true;
 
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
         assertThat(events.published).extracting(Payment::status).containsExactly(PaymentStatus.FAILED);
         // Para alınmadı: rezervasyon başka bir anahtarla yeniden ödenebilir.
         provider.unreachable = false;
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-2");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-2");
         assertThat(events.published)
                 .extracting(Payment::status)
                 .containsExactly(PaymentStatus.FAILED, PaymentStatus.CAPTURED);
@@ -163,9 +166,9 @@ class PaymentServiceTest {
     /** Olay en az bir kez gelir: aynı anahtar ikinci kez para almaz, sonucu yeniden yayınlar (ilki kaybolmuş olabilir). */
     @Test
     void aRepeatedRequestRepublishesItsResult() {
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
         assertThat(provider.charged).hasSize(1);
         assertThat(payments.rows).hasSize(1);
@@ -178,7 +181,7 @@ class PaymentServiceTest {
      */
     @Test
     void aRepublishedResultKeepsItsVersionAndItsMoment() {
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
         PaymentService later = new PaymentService(
                 payments,
                 provider,
@@ -188,7 +191,7 @@ class PaymentServiceTest {
                 events,
                 transactions);
 
-        later.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        later.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
         assertThat(events.published).extracting(Payment::version).containsExactly(2L, 2L);
         assertThat(events.at).containsExactly(NOW, NOW);
@@ -198,10 +201,10 @@ class PaymentServiceTest {
     @Test
     void aRepeatedPendingRequestWaits() {
         Payment pending =
-                Payment.pending(PaymentId.newId(NOW.toEpochMilli()), BOOKING, AYSE, ORHAN, PRICE, "card", NOW);
-        payments.insert(pending, "key-1");
+                Payment.pending(PaymentId.newId(NOW.toEpochMilli()), SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1", NOW);
+        payments.insert(pending);
 
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
         assertThat(provider.charged).isEmpty();
         assertThat(events.published).isEmpty();
@@ -210,11 +213,12 @@ class PaymentServiceTest {
     /** Aynı istek aynı anda iki kez: anahtarın tekil indeksi birini yazar, öbürü onun sonucunu yeniden yayınlar. */
     @Test
     void aConcurrentRepeatIsTheWinnersResult() {
-        Payment winner = Payment.pending(PaymentId.newId(NOW.toEpochMilli()), BOOKING, AYSE, ORHAN, PRICE, "card", NOW)
+        Payment winner = Payment.pending(
+                        PaymentId.newId(NOW.toEpochMilli()), SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1", NOW)
                 .captured("ref-winner", NOW);
-        payments.beforeKeyedInsert = () -> payments.insert(winner, "key-1");
+        payments.beforeKeyedInsert = () -> payments.insert(winner);
 
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
         assertThat(provider.charged).isEmpty();
         assertThat(events.published).containsExactly(winner);
@@ -223,13 +227,36 @@ class PaymentServiceTest {
     /** Rezervasyonun başka bir anahtarla etkin ödemesi var: ikinci ödeme açılmaz, hiçbir şey yayınlanmaz. */
     @Test
     void anotherActivePaymentSkipsTheRequest() {
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-1");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-1");
 
-        service.request(BOOKING, AYSE, ORHAN, PRICE, "card", "key-2");
+        service.request(SUBJECT, AYSE, ORHAN, PRICE, "card", "key-2");
 
         assertThat(provider.charged).hasSize(1);
         assertThat(payments.findByRequestKey("key-2")).isEmpty();
         assertThat(events.published).hasSize(1);
+    }
+
+    /**
+     * Üyelik dönemi (ADR-0104): aynı yoldan ödenir, dönemler birbirinin ödemesini engellemez. REST'te görünmez: iki uç nokta
+     * rezervasyonun ödemesini okur ve iade eder.
+     */
+    @Test
+    void eachMembershipPeriodIsChargedOnceAndStaysOutOfTheBookingApi() {
+        UUID membership = UUID.randomUUID();
+        PaymentSubject first = new PaymentSubject.MembershipPeriod(membership, 1);
+
+        service.request(first, AYSE, ORHAN, PRICE, "card", "m:1:1");
+        service.request(first, AYSE, ORHAN, PRICE, "card", "m:1:2");
+        service.request(new PaymentSubject.MembershipPeriod(membership, 2), AYSE, ORHAN, PRICE, "card", "m:2:1");
+
+        assertThat(events.published).extracting(Payment::requestKey).containsExactly("m:1:1", "m:2:1");
+        PaymentId id = events.published.getFirst().id();
+        assertThat(payments.findById(id).orElseThrow().subject()).isEqualTo(first);
+        assertThatThrownBy(() -> service.get(id))
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.code()).isEqualTo("PAY-BUS-0002"));
+        assertThatThrownBy(() -> service.refund(id)).isInstanceOf(BusinessException.class);
+        assertThat(provider.refunded).isEmpty();
     }
 
     @Test
@@ -333,7 +360,14 @@ class PaymentServiceTest {
     /** Sağlayıcıya gidip yanıtı yazılamamış (takılı) ödeme. */
     private Payment stuck(Duration age, String method, UUID booking) {
         Payment pending = Payment.pending(
-                PaymentId.newId(NOW.toEpochMilli()), booking, AYSE, ORHAN, PRICE, method, NOW.minus(age));
+                PaymentId.newId(NOW.toEpochMilli()),
+                new PaymentSubject.Booking(booking),
+                AYSE,
+                ORHAN,
+                PRICE,
+                method,
+                null,
+                NOW.minus(age));
         payments.rows.put(pending.id(), pending);
         return pending;
     }
@@ -367,13 +401,13 @@ class PaymentServiceTest {
     /** Sağlayıcı ödemeyi hiç görmedi: para alınmadı, FAILED; rezervasyon yeni bir ödeme açabilir. */
     @Test
     void aStuckPaymentTheProviderNeverSawFails() {
-        Payment pending = stuck(Duration.ofMinutes(2), "card");
+        UUID booking = UUID.randomUUID();
+        Payment pending = stuck(Duration.ofMinutes(2), "card", booking);
 
         service.settleStalePayments();
 
         assertThat(service.get(pending.id()).status()).isEqualTo(PaymentStatus.FAILED);
-        assertThat(service.pay(pending.bookingId(), AYSE, ORHAN, PRICE, "card").status())
-                .isEqualTo(PaymentStatus.CAPTURED);
+        assertThat(service.pay(booking, AYSE, ORHAN, PRICE, "card").status()).isEqualTo(PaymentStatus.CAPTURED);
     }
 
     /** Henüz eskimemiş PENDING sürmekte olan bir istektir: sağlayıcıya sorulmaz, dokunulmaz. */
@@ -418,7 +452,6 @@ class PaymentServiceTest {
     static class Payments implements PaymentRepository {
 
         final Map<PaymentId, Payment> rows = new LinkedHashMap<>();
-        final Map<String, PaymentId> keys = new LinkedHashMap<>();
         final List<PaymentStatus> history = new ArrayList<>();
 
         @Nullable
@@ -428,30 +461,25 @@ class PaymentServiceTest {
         Runnable beforeKeyedInsert;
 
         @Override
-        public boolean insert(Payment payment, String requestKey) {
-            Runnable hook = beforeKeyedInsert;
-            if (hook != null) {
-                beforeKeyedInsert = null;
-                hook.run();
-            }
-            if (keys.containsKey(requestKey) || !insert(payment)) {
-                return false;
-            }
-            keys.put(requestKey, payment.id());
-            return true;
-        }
-
-        @Override
         public Optional<Payment> findByRequestKey(String requestKey) {
-            return Optional.ofNullable(keys.get(requestKey)).map(rows::get);
+            return rows.values().stream()
+                    .filter(row -> requestKey.equals(row.requestKey()))
+                    .findFirst();
         }
 
         @Override
         public boolean insert(Payment payment) {
-            boolean active = rows.values().stream()
-                    .anyMatch(row -> row.bookingId().equals(payment.bookingId())
-                            && row.status().isActive());
-            if (active) {
+            Runnable hook = beforeKeyedInsert;
+            if (hook != null && payment.requestKey() != null) {
+                beforeKeyedInsert = null;
+                hook.run();
+            }
+            boolean conflicts = rows.values().stream()
+                    .anyMatch(row -> (row.subject().equals(payment.subject())
+                                    && row.status().isActive())
+                            || (payment.requestKey() != null
+                                    && payment.requestKey().equals(row.requestKey())));
+            if (conflicts) {
                 return false;
             }
             rows.put(payment.id(), payment);
@@ -482,7 +510,7 @@ class PaymentServiceTest {
         @Override
         public List<Payment> findByBooking(UUID bookingId) {
             return rows.values().stream()
-                    .filter(row -> row.bookingId().equals(bookingId))
+                    .filter(row -> row.subject().equals(new PaymentSubject.Booking(bookingId)))
                     .toList();
         }
 

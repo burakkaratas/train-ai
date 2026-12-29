@@ -1,14 +1,18 @@
 package com.reservation.payment.adapter.out.messaging;
 
+import com.reservation.events.payment.MembershipPaymentEvent;
+import com.reservation.events.payment.MembershipPaymentEventType;
 import com.reservation.events.payment.Money;
 import com.reservation.events.payment.PaymentEvent;
 import com.reservation.events.payment.PaymentEventType;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.PaymentSubject;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -22,12 +26,12 @@ final class PaymentEventMapper {
 
     private PaymentEventMapper() {}
 
-    static PaymentEvent toEvent(Payment payment, UUID eventId, Instant occurredAt) {
+    static PaymentEvent toEvent(Payment payment, PaymentSubject.Booking booking, UUID eventId, Instant occurredAt) {
         return PaymentEvent.newBuilder()
                 .setEventId(eventId.toString())
                 .setType(type(payment.status()))
                 .setOccurredAt(occurredAt)
-                .setBookingId(payment.bookingId().toString())
+                .setBookingId(booking.bookingId().toString())
                 .setPaymentId(payment.id().value().toString())
                 .setDeclineReason(payment.declineReason())
                 .setProviderId(payment.providerId().toString())
@@ -36,6 +40,31 @@ final class PaymentEventMapper {
                         payment.amount().currency().getCurrencyCode()))
                 .setVersion(payment.version())
                 .build();
+    }
+
+    /** Üyelik döneminin ücreti (ADR-0104): sonuç, isteğin anahtarıyla döner. */
+    static MembershipPaymentEvent toEvent(
+            Payment payment, PaymentSubject.MembershipPeriod period, UUID eventId, Instant occurredAt) {
+        return MembershipPaymentEvent.newBuilder()
+                .setEventId(eventId.toString())
+                .setType(membershipType(payment.status()))
+                .setOccurredAt(occurredAt)
+                .setMembershipId(period.membershipId().toString())
+                .setPeriod(period.period())
+                .setRequestKey(Objects.requireNonNull(payment.requestKey()))
+                .setPaymentId(payment.id().value().toString())
+                .setDeclineReason(payment.declineReason())
+                .build();
+    }
+
+    private static MembershipPaymentEventType membershipType(PaymentStatus status) {
+        return switch (status) {
+            case CAPTURED -> MembershipPaymentEventType.CAPTURED;
+            case DECLINED -> MembershipPaymentEventType.DECLINED;
+            case FAILED -> MembershipPaymentEventType.FAILED;
+            // Üyelik ücretinin iadesi yok (ADR-0104); sonuçlanmamış ödeme yayınlanmaz.
+            case REFUNDED, PENDING -> throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
+        };
     }
 
     private static PaymentEventType type(PaymentStatus status) {

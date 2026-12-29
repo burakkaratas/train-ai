@@ -23,3 +23,17 @@ reservation:
   # ayarları platform-starter'dan; üretimde SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:
     namespace: membership
+  # Olaylar ve komutlar (ADR-0104): tüketici grubu ve istemci adı "membership" (membership-payment.events'i okur); üyeliğin
+  # olayları ve ödeme komutları outbox'tan (ADR-0075). Bağlantı, serializer'lar, hata işleyici ve DLT platform-starter'dan.
+  kafka:
+    client-id: membership
+
+membership:
+  payment:
+    # İlk ücretin alınması için süre: dolunca, sürmekte olan ödeme yoksa üyelik EXPIRED olur (ADR-0104).
+    window: 24h
+    # Sonucu bu sürede gelmeyen ödeme komutu yeniden gönderilir; aynı anahtarla gittiği için para ikinci kez alınmaz.
+    resend-after: 1m
+  # Vakti gelen üyeliklere (yeniden gönderim, ödeme süresi, dönem sonu) bakan Quartz işinin aralığı.
+  deadlines:
+    interval: 10s

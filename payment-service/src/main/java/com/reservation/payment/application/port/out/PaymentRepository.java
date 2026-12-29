@@ -13,16 +13,10 @@ import java.util.UUID;
 public interface PaymentRepository {
 
     /**
-     * Yeni ödemeyi yazar. Rezervasyonun etkin bir ödemesi varsa yazmaz ve {@code false} döner (tablodaki kısmi tekil
-     * indeks: aynı anda gelen iki ödemeden biri yazılır).
+     * Yeni ödemeyi yazar. Konusunun etkin bir ödemesi ya da aynı anahtarla açılmış bir ödeme varsa yazmaz ve {@code false}
+     * döner (tablodaki tekil indeksler: aynı anda gelen iki ödemeden biri yazılır).
      */
     boolean insert(Payment payment);
-
-    /**
-     * Olayla istenen ödemeyi (ADR-0074) isteğin anahtarıyla yazar. Anahtar zaten varsa (istek ikinci kez geldi) ya da
-     * rezervasyonun etkin bir ödemesi varsa yazmaz, {@code false} döner.
-     */
-    boolean insert(Payment payment, String requestKey);
 
     /** İsteğin anahtarıyla açılmış ödeme (ADR-0074); yoksa boş. */
     Optional<Payment> findByRequestKey(String requestKey);
@@ -42,9 +36,10 @@ public interface PaymentRepository {
     List<Payment> findPendingCreatedBefore(Instant cutoff, int limit);
 
     /**
-     * Son değişikliği {@code [from, to)} aralığında olan, sonuçlanmış (bekleyen değil) ödemelerin durum ve para birimi
+     * Son değişikliği {@code [from, to)} aralığında olan, sonuçlanmış (bekleyen değil) rezervasyon ödemelerinin durum ve para birimi
      * başına sayısı ve tutar toplamı (ADR-0087). Okuma modeli ödemenin son sonucunu olayın anıyla tutar; yayın anı
-     * {@code updated_at} (PaymentService), iki taraf aynı günü görür.
+     * {@code updated_at} (PaymentService), iki taraf aynı günü görür. Üyelik ücreti
+     * sayılmaz: okuma modeline gitmez (ADR-0104).
      */
     List<StatusTotal> totalsSettledBetween(Instant from, Instant to);
 }

@@ -47,11 +47,11 @@ spring:
               filters:
                 - RateLimit=api
                 - CircuitBreaker=booking-service
-            # Üyelik planları (ADR-0103): sağlayıcı yönetir, müşteri okur.
+            # Üyelik planları (ADR-0103): sağlayıcı yönetir, müşteri okur. Üyelikler (ADR-0104): müşterinin kendisininkiler.
             - id: membership-service
               uri: ${services.membership-service.url}
               predicates:
-                - Path=/api/v1/plans,/api/v1/plans/**
+                - Path=/api/v1/plans,/api/v1/plans/**,/api/v1/memberships,/api/v1/memberships/**
               filters:
                 - RateLimit=api
                 - CircuitBreaker=membership-service

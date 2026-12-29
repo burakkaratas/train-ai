@@ -7,15 +7,15 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** Ödeme okuma (ADR-0047). */
+/** Rezervasyon ödemelerini okuma (ADR-0047). Üyelik ücreti burada görünmez (ADR-0104). */
 public interface PaymentQueries {
 
-    /** Ödeme yoksa 404 ({@code PAY-BUS-0002}). */
+    /** Ödeme yoksa ya da rezervasyonun değilse 404 ({@code PAY-BUS-0002}). */
     Payment get(PaymentId id);
 
     /** Rezervasyonun ödemeleri, açılış sırasıyla; yoksa boş. */
     List<Payment> listByBooking(UUID bookingId);
 
-    /** Son değişikliği günde (UTC) olan sonuçlanmış ödemelerin durum ve para birimi başına toplamları (ADR-0087). */
+    /** Son değişikliği günde (UTC) olan sonuçlanmış rezervasyon ödemelerinin durum ve para birimi başına toplamları (ADR-0087). */
     List<StatusTotal> dailyTotals(LocalDate day);
 }

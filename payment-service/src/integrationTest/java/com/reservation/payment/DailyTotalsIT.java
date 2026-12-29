@@ -7,6 +7,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.PaymentSubject;
 import com.reservation.platform.test.ReservationKeycloak;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -65,6 +66,12 @@ class DailyTotalsIT {
         pending(start.plus(5, ChronoUnit.HOURS), "70.00");
         settle(start.plus(1, ChronoUnit.DAYS), "999.00", PaymentStatus.CAPTURED);
 
+        // Üyelik ücreti sayılmaz (ADR-0104): okuma modeline gitmez, mutabakat sapma bulurdu.
+        Payment fee = pending(
+                start.plus(6, ChronoUnit.HOURS), "50.00", new PaymentSubject.MembershipPeriod(UUID.randomUUID(), 1));
+        assertThat(payments.update(fee.captured("ref-fee", start.plus(6, ChronoUnit.HOURS)), PaymentStatus.PENDING))
+                .isTrue();
+
         Totals totals = totals(day);
 
         assertThat(totals.day()).isEqualTo(day);
@@ -100,13 +107,18 @@ class DailyTotalsIT {
     }
 
     private Payment pending(Instant at, String amount) {
+        return pending(at, amount, new PaymentSubject.Booking(UUID.randomUUID()));
+    }
+
+    private Payment pending(Instant at, String amount, PaymentSubject subject) {
         Payment payment = Payment.pending(
                 PaymentId.newId(at.toEpochMilli()),
-                UUID.randomUUID(),
+                subject,
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 Money.of(new BigDecimal(amount), "TRY"),
                 "card",
+                null,
                 at);
         assertThat(payments.insert(payment)).isTrue();
         return payment;

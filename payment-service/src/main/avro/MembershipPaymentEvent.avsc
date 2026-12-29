@@ -1,0 +1,30 @@
+{
+  "type": "record",
+  "name": "MembershipPaymentEvent",
+  "namespace": "com.reservation.events.payment",
+  "doc": "Üyelik döneminin ücretinin sonucu (ADR-0104). Topic membership-payment.events, anahtar membershipId. payment.events'ten ayrı: rezervasyonun tüketicileri (saga, raporlama) üyelik ücretini görmez. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
+  "fields": [
+    {"name": "eventId", "type": "string", "doc": "Olayın kimliği (UUID). Aynı sonuç yeniden yayınlanabilir (tekrar gelen komut); tüketici idempotent."},
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "MembershipPaymentEventType",
+        "doc": "Para alındı, sağlayıcı reddetti, sağlayıcıya ulaşılamadı (para alınmadı). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CAPTURED", "DECLINED", "FAILED"],
+        "default": "UNKNOWN"
+      }
+    },
+    {"name": "occurredAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Ödemenin durumunun değiştiği an (UTC); yeniden yayında da aynı an."},
+    {"name": "membershipId", "type": "string", "doc": "Üyelik (UUID v7); mesajın anahtarı da bu."},
+    {"name": "period", "type": "int", "doc": "Ücreti alınan dönemin sırası, 1'den."},
+    {"name": "requestKey", "type": "string", "doc": "Komuttaki anahtar, olduğu gibi: üye olan sonucun hangi denemesine ait olduğunu bununla bilir."},
+    {"name": "paymentId", "type": "string", "doc": "Ödemenin kimliği (UUID v7)."},
+    {
+      "name": "declineReason",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Sağlayıcının ret nedeni; yalnızca DECLINED'da dolu."
+    }
+  ]
+}

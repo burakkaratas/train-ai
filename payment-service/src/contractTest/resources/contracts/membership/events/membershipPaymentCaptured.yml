@@ -1,0 +1,26 @@
+# payment'ın membership için yayınladığı olay (ADR-0104): para alındı. membership üyeliği başlatır.
+description: Üyelik ücreti, CAPTURED olayı
+label: membership_payment_captured
+input:
+  triggeredBy: membershipPaymentCaptured()
+outputMessage:
+  sentTo: membership-payment.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-000000000071
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e5
+    type: CAPTURED
+    occurredAt: "2026-12-21T10:01:00Z"
+    membershipId: 0193f0a0-0000-7000-8000-000000000071
+    period: 1
+    requestKey: "membership:0193f0a0-0000-7000-8000-000000000071:1:1"
+    paymentId: 0193f0a0-0000-7000-8000-000000000081
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/payment/MembershipPaymentEvent.avsc

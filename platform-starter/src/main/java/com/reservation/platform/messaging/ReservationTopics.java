@@ -22,6 +22,14 @@ public final class ReservationTopics {
         return TopicBuilder.name(name).partitions(PARTITIONS).build();
     }
 
+    /**
+     * Sıkıştırılmış olay topic'i ({@code cleanup.policy=compact}, ADR-0101): Kafka her anahtarın son mesajını süresiz tutar.
+     * Yalnızca varlığın tam durumunu taşıyan olaylar için; silinmesi gereken kişisel veri yazılmaz.
+     */
+    public static NewTopic compacted(String name) {
+        return TopicBuilder.name(name).partitions(PARTITIONS).compact().build();
+    }
+
     /** Tüketicinin DLT'si: {@code <topic>.DLT}, tek bölüm (az ve elle incelenen mesaj). */
     public static NewTopic deadLetter(String topic) {
         return TopicBuilder.name(deadLetterOf(topic)).partitions(1).build();

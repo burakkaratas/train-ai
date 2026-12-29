@@ -85,6 +85,16 @@ settled() {
   fail "rezervasyon $1 30 saniyede sonuçlanmadı (hâlâ PAYING)"
 }
 
+# fee_settled <üyelik>: ücretin sonucu gelene dek üyeliği sorgular, en çok 30 saniye (ADR-0104).
+fee_settled() {
+  for _ in $(seq 1 60); do
+    call GET "/api/v1/memberships/$1" "$CUSTOMER" 200
+    [[ "$(jq -r .paymentInProgress "$RESPONSE")" == "false" ]] && return 0
+    sleep 0.5
+  done
+  fail "üyelik $1 30 saniyede sonuçlanmadı (ödeme hâlâ sürüyor)"
+}
+
 # expect <jq ifadesi> <beklenen değer> <açıklama>
 expect() {
   local actual
@@ -139,6 +149,34 @@ call GET "/api/v1/plans/$PLAN_ID/versions" "$CUSTOMER" 200
 expect ".items[1].amount == 100" true "1. sürümün ücreti değişmedi (müşteri okudu)"
 call POST "/api/v1/plans/$PLAN_ID/close" "$(token zeynep)" 404
 echo "  ok  başka sağlayıcı planı kapatamaz (404)"
+
+# Üye olma ve ücret (ADR-0104): komut membership-payment.commands'ta, sonuç membership-payment.events'te. İptal edilen üyelik
+# dönem sonuna kadar açık kalır; aynı ortamda ikinci çalıştırma yeni üyelik açamaz, senaryo atlanır.
+echo "Üyelik (membership-payment.commands -> payment -> membership-payment.events)"
+call GET "/api/v1/memberships?limit=100" "$CUSTOMER" 200
+OPEN="$(jq -r --arg p "$PROVIDER_ID" \
+  '[.items[] | select(.providerId == $p and (.status | IN("PENDING_PAYMENT", "ACTIVE", "PAST_DUE"))) | .id] | first // ""' "$RESPONSE")"
+if [[ -n "$OPEN" ]]; then
+  echo "  --  atlandı: ayse'nin orhan'da önceki çalıştırmadan açık üyeliği var ($OPEN)"
+else
+  JOIN="{\"planId\":\"$PLAN_ID\",\"planVersion\":2,\"paymentMethod\":\"card-insufficient\"}"
+  KEY="$(new_key)"
+  call POST /api/v1/memberships "$CUSTOMER" 202 "$JOIN" "Idempotency-Key: $KEY"
+  MEMBERSHIP_ID="$(jq -er .id "$RESPONSE")"
+  call POST /api/v1/memberships "$CUSTOMER" 202 "$JOIN" "Idempotency-Key: $KEY"
+  expect .id "$MEMBERSHIP_ID" "aynı anahtarla tekrar aynı üyelik"
+  fee_settled "$MEMBERSHIP_ID"
+  expect .status PENDING_PAYMENT "reddedilen ücret üyeliği açmadı"
+  expect .paymentFailure INSUFFICIENT_FUNDS "ret nedeni üyelikte"
+  call POST "/api/v1/memberships/$MEMBERSHIP_ID/payment" "$CUSTOMER" 202 '{"paymentMethod":"card"}' \
+    "Idempotency-Key: $(new_key)"
+  fee_settled "$MEMBERSHIP_ID"
+  expect .status ACTIVE "ücret alındı, üyelik başladı"
+  call POST /api/v1/memberships "$CUSTOMER" 409 "$JOIN" "Idempotency-Key: $(new_key)"
+  expect .errorCode MBR-BUS-0006 "aynı sağlayıcıda ikinci üyelik yok"
+  call POST "/api/v1/memberships/$MEMBERSHIP_ID/cancel" "$CUSTOMER" 200
+  expect '.status == "ACTIVE" and .cancelRequestedAt != null' true "iptal dönem sonunda geçerli"
+fi
 # Her çalıştırma bir plan açar: müşterinin listesinde kalmasın.
 call POST "/api/v1/plans/$PLAN_ID/close" "$PROVIDER" 200
 

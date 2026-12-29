@@ -23,4 +23,14 @@ class ReservationTopicsTest {
         assertThat(deadLetter.numPartitions()).isEqualTo(1);
         assertThat(ReservationTopics.deadLetterOf("booking.events")).isEqualTo(deadLetter.name());
     }
+
+    /** Üyeliğin son hâli silinmez: kopya topic baştan okunarak kurulur (ADR-0101). */
+    @Test
+    void aCompactedTopicKeepsTheLastStateOfEachKey() {
+        var topic = ReservationTopics.compacted("membership.events");
+
+        assertThat(topic.name()).isEqualTo("membership.events");
+        assertThat(topic.numPartitions()).isEqualTo(ReservationTopics.PARTITIONS);
+        assertThat(topic.configs()).containsEntry("cleanup.policy", "compact");
+    }
 }

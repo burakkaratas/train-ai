@@ -1,0 +1,32 @@
+# membership'in payment'a komutu (ADR-0104): dönemin ücretini al. Tutar plan sürümünden; anahtar üyelik, dönem ve deneme
+# (aynı anahtar ikinci ödemeyi açmaz, sonuç bu anahtarla döner). Kimlikler MembershipCommandsBase'de.
+description: Müşteri üye olunca CHARGE komutu
+label: membership_charge
+input:
+  triggeredBy: chargeMembership()
+outputMessage:
+  sentTo: membership-payment.commands
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-000000000071
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e9
+    type: CHARGE
+    issuedAt: "2026-12-29T10:01:00Z"
+    membershipId: 0193f0a0-0000-7000-8000-000000000071
+    period: 1
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    amount:
+      amount: 149.90
+      currency: TRY
+    method: card
+    requestKey: "membership:0193f0a0-0000-7000-8000-000000000071:1:1"
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/membership/MembershipPaymentCommand.avsc

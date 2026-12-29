@@ -1,0 +1,37 @@
+{
+  "type": "record",
+  "name": "MembershipPaymentCommand",
+  "namespace": "com.reservation.events.membership",
+  "doc": "Üyeliğin payment'a komutu (ADR-0104). Topic membership-payment.commands, anahtar membershipId. Yanıt membership-payment.events'te. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
+  "fields": [
+    {"name": "eventId", "type": "string", "doc": "Mesajın kimliği (UUID). Yeniden gönderilen komut yeni kimlik taşır: tekrarın tekilliği requestKey'de."},
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "MembershipPaymentCommandType",
+        "doc": "Dönemin ücretini al (CHARGE). Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "CHARGE"],
+        "default": "UNKNOWN"
+      }
+    },
+    {"name": "issuedAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Komutun yazıldığı an (UTC)."},
+    {"name": "membershipId", "type": "string", "doc": "Üyelik (UUID v7); mesajın anahtarı da bu."},
+    {"name": "period", "type": "int", "doc": "Ücreti istenen dönemin sırası, 1'den. payment bir dönemin aynı anda en çok bir etkin ödemesini açar."},
+    {"name": "customerId", "type": "string", "doc": "Müşterinin kimliği (JWT sub)."},
+    {"name": "providerId", "type": "string", "doc": "Planın sahibi sağlayıcı (ADR-0057)."},
+    {
+      "name": "amount",
+      "type": {
+        "type": "record",
+        "name": "Money",
+        "fields": [
+          {"name": "amount", "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}},
+          {"name": "currency", "type": "string", "doc": "ISO 4217 (TRY, EUR)."}
+        ]
+      }
+    },
+    {"name": "method", "type": "string", "doc": "Ödeme yöntemi (sağlayıcının belirteci)."},
+    {"name": "requestKey", "type": "string", "doc": "Ödeme isteğinin anahtarı: üyelik, dönem ve deneme. payment aynı anahtarla ikinci ödemeyi açmaz; sonuç bu anahtarla döner."}
+  ]
+}

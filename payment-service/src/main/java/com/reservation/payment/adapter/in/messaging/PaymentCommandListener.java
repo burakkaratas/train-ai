@@ -6,6 +6,7 @@ import com.reservation.payment.application.port.in.PaymentCommands;
 import com.reservation.payment.application.port.in.PaymentRequests;
 import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.PaymentId;
+import com.reservation.payment.domain.PaymentSubject;
 import com.reservation.platform.error.BusinessException;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -53,7 +54,7 @@ class PaymentCommandListener {
             return;
         }
         requests.request(
-                UUID.fromString(command.getBookingId()),
+                new PaymentSubject.Booking(UUID.fromString(command.getBookingId())),
                 UUID.fromString(charge.getCustomerId()),
                 UUID.fromString(charge.getProviderId()),
                 Money.of(charge.getAmount().getAmount(), charge.getAmount().getCurrency()),

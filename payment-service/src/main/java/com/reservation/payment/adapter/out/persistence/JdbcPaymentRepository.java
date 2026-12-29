@@ -5,6 +5,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.PaymentSubject;
 import com.reservation.payment.domain.StatusTotal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -15,12 +16,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
  * {@link PaymentRepository} portunun PostgreSQL gerçekleştirimi: {@code payment} tablosu, düz SQL ile (ADR-0047).
+ *
+ * <p>Konu (ADR-0104) iki sütun grubunda: {@code booking_id} ya da {@code membership_id} ve {@code membership_period};
+ * tablodaki {@code CHECK} tam birini ister.
  *
  * <p>booking'deki gibi (ADR-0046) JPA değil: yazma {@code insert ... on conflict do nothing}, güncelleme koşullu
  * {@code update ... where status = :expected and version = :önceki} (ADR-0082). İkisi de yarışı satır sayısıyla öğrenir,
@@ -30,32 +33,28 @@ import org.springframework.stereotype.Repository;
 class JdbcPaymentRepository implements PaymentRepository {
 
     private static final String COLUMNS = """
-            id, booking_id, customer_id, provider_id, amount, currency, method, status, decline_reason,
+            id, booking_id, membership_id, membership_period, request_key, customer_id, provider_id, amount, currency, method, status, decline_reason,
             provider_reference, created_at, updated_at, version""";
 
-    private static final String INSERT = "insert into payment (" + COLUMNS + """
-            , request_key) values (:id, :booking, :customer, :provider, :amount, :currency, :method, :status,
-                      :reason, :reference, :createdAt, :updatedAt, :version, cast(:key as varchar))
-            """;
-
-    /** Etkin ödemenin indeksine çarpan satır yazılmaz. */
-    private static final String INSERT_FOR_BOOKING =
-            INSERT + "on conflict (booking_id) where status in ('PENDING', 'CAPTURED') do nothing";
-
     /**
-     * Hedefsiz {@code on conflict do nothing}: iki tekil indeksin ikisi de (etkin ödeme, isteğin anahtarı) satırı
+     * Hedefsiz {@code on conflict do nothing}: tekil indekslerin hiçbiri (konunun etkin ödemesi, isteğin anahtarı) satırı
      * yazdırmaz. Hedefli yazılsaydı öbür indeksin çakışması işlemi bozan bir hata olurdu.
      */
-    private static final String INSERT_FOR_REQUEST = INSERT + "on conflict do nothing";
+    private static final String INSERT = "insert into payment (" + COLUMNS + """
+            ) values (:id, cast(:booking as uuid), cast(:membership as uuid), cast(:period as integer),
+                      cast(:key as varchar), :customer, :provider, :amount, :currency, :method, :status, :reason,
+                      :reference, :createdAt, :updatedAt, :version)
+            on conflict do nothing""";
 
     /**
-     * Günün sonuçlanmış ödemeleri (ADR-0087). Bekleyen ödemenin olayı yok, sayılmaz. Günde bir koşan sorgu: tablo
+     * Günün sonuçlanmış rezervasyon ödemeleri (ADR-0087). Bekleyen ödemenin olayı yok, sayılmaz; üyelik ücreti okuma
+     * modeline gitmez, sayılsaydı mutabakat her gün sapma bulurdu (ADR-0104). Günde bir koşan sorgu: tablo
      * {@code updated_at} üstünde indekssiz taranır (her güncellemede indeks bakımı ödenmesin).
      */
     static final String TOTALS_SETTLED_BETWEEN = """
             select status, currency, count(*) as payments, sum(amount) as amount
             from payment
-            where status <> 'PENDING' and updated_at >= :from and updated_at < :to
+            where booking_id is not null and status <> 'PENDING' and updated_at >= :from and updated_at < :to
             group by status, currency
             order by status, currency""";
 
@@ -66,16 +65,6 @@ class JdbcPaymentRepository implements PaymentRepository {
     }
 
     @Override
-    public boolean insert(Payment payment) {
-        return insert(INSERT_FOR_BOOKING, payment, null);
-    }
-
-    @Override
-    public boolean insert(Payment payment, String requestKey) {
-        return insert(INSERT_FOR_REQUEST, payment, requestKey);
-    }
-
-    @Override
     public Optional<Payment> findByRequestKey(String requestKey) {
         return jdbc.sql("select " + COLUMNS + " from payment where request_key = :key")
                 .param("key", requestKey)
@@ -83,11 +72,24 @@ class JdbcPaymentRepository implements PaymentRepository {
                 .optional();
     }
 
-    /** Sorgu iki sabitten biri; çağıranın metni sorguya girmez. */
-    private boolean insert(String sql, Payment payment, @Nullable String requestKey) {
-        return jdbc.sql(sql)
+    @Override
+    public boolean insert(Payment payment) {
+        UUID booking = null;
+        UUID membership = null;
+        Integer period = null;
+        switch (payment.subject()) {
+            case PaymentSubject.Booking(UUID bookingId) -> booking = bookingId;
+            case PaymentSubject.MembershipPeriod(UUID membershipId, int number) -> {
+                membership = membershipId;
+                period = number;
+            }
+        }
+        return jdbc.sql(INSERT)
                         .param("id", payment.id().value())
-                        .param("booking", payment.bookingId())
+                        .param("booking", booking)
+                        .param("membership", membership)
+                        .param("period", period)
+                        .param("key", payment.requestKey())
                         .param("customer", payment.customerId())
                         .param("provider", payment.providerId())
                         .param("amount", payment.amount().amount())
@@ -99,7 +101,6 @@ class JdbcPaymentRepository implements PaymentRepository {
                         .param("createdAt", utc(payment.createdAt()))
                         .param("updatedAt", utc(payment.updatedAt()))
                         .param("version", payment.version())
-                        .param("key", requestKey)
                         .update()
                 == 1;
     }
@@ -166,19 +167,29 @@ class JdbcPaymentRepository implements PaymentRepository {
     private static Payment payment(ResultSet rs, int row) throws SQLException {
         return new Payment(
                 new PaymentId(Objects.requireNonNull(rs.getObject("id", UUID.class))),
-                Objects.requireNonNull(rs.getObject("booking_id", UUID.class)),
+                subject(rs),
                 Objects.requireNonNull(rs.getObject("customer_id", UUID.class)),
                 Objects.requireNonNull(rs.getObject("provider_id", UUID.class)),
                 Money.of(
                         Objects.requireNonNull(rs.getBigDecimal("amount")),
                         Objects.requireNonNull(rs.getString("currency"))),
                 Objects.requireNonNull(rs.getString("method")),
+                rs.getString("request_key"),
                 PaymentStatus.valueOf(Objects.requireNonNull(rs.getString("status"))),
                 rs.getString("decline_reason"),
                 rs.getString("provider_reference"),
                 instant(rs, "created_at"),
                 instant(rs, "updated_at"),
                 rs.getLong("version"));
+    }
+
+    private static PaymentSubject subject(ResultSet rs) throws SQLException {
+        UUID booking = rs.getObject("booking_id", UUID.class);
+        if (booking != null) {
+            return new PaymentSubject.Booking(booking);
+        }
+        return new PaymentSubject.MembershipPeriod(
+                Objects.requireNonNull(rs.getObject("membership_id", UUID.class)), rs.getInt("membership_period"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

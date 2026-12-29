@@ -18,6 +18,8 @@ dependencies {
 reservationEvents {
     // Ödeme orkestrasyonu (ADR-0076): saga'nın komutları, şemalar saga-service/src/main/avro'dan.
     consumes("saga-service")
+    // Üyelik dönemlerinin ücreti (ADR-0104).
+    consumes("membership-service")
 }
 
 // Olay sözleşmelerinin taban sınıfı yayıncının paketinde (ADR-0072, ADR-0076): contracts/saga/events ->

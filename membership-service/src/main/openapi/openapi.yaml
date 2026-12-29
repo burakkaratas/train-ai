@@ -11,6 +11,8 @@ security:
   - openid
 - bearer: []
 tags:
+- description: "Üyelik: plana üye olma, ücretin ödenmesi, iptal"
+  name: memberships
 - description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
   name: error-messages
 - description: Denetim kaydı (yalnızca ADMIN)
@@ -218,6 +220,341 @@ paths:
       tags:
       - error-messages
       x-required-roles:
+      - ADMIN
+  /api/v1/memberships:
+    get:
+      description: |-
+        Kapanmışlar dahil, yeniden eskiye. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: listMemberships
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - in: query
+        name: after
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipPageResponse"
+          description: Bir sayfa üyelik
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: limit 1 ile 100 arasında değil (`PLT-VAL-0001`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: Kullanıcının üyeliklerini döner
+      tags:
+      - memberships
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+    post:
+      description: |-
+        Ödeme beklemeden kabul edilir (202): üyelik PENDING_PAYMENT açılır, sonuç üyeliğin kendisinden okunur (GET, `Location`). Para alınırsa ACTIVE; alınamazsa PENDING_PAYMENT kalır, nedeni `paymentFailure`'da, `payBy`'a kadar yeniden denenir. Aynı Idempotency-Key ile tekrarlanan istek aynı üyeliği döner (`Idempotent-Replayed: true`), para yeniden alınmaz.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: subscribe
+      parameters:
+      - description: "İsteğin anahtarı: istemci her yeni istek için yeni bir değer\
+          \ üretir (UUID) ve yeniden denerken aynısını gönderir. Aynı anahtarla gelen\
+          \ istek işi yeniden yapmaz, ilk isteğin sonucunu alır. 1-255 görünür ASCII\
+          \ karakter; 24 saat hatırlanır."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          example: 5f0c9a2e-8f3b-4c4e-9a51-0b6f3d2a7c11
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubscribeRequest"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipResponse"
+          description: "Üyelik açıldı, ücreti istendi; sonucu `Location`'dan sorgulayı\
+            n"
+          headers:
+            Location:
+              description: Üyeliğin adresi
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Gövde geçersiz (`PLT-VAL-0001`), Idempotency-Key yok ya da\
+            \ geçersiz (`PLT-VAL-0011`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Plan yok (`MBR-BUS-0001`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Plan kapatılmış (`MBR-BUS-0004`), yeni sürümü yayınlanmış\
+            \ (`MBR-BUS-0005`) ya da bu sağlayıcıda açık bir üyeliğiniz var (`MBR-BUS-0006`);\
+            \ ya da aynı Idempotency-Key ile ilk istek sürüyor, biraz sonra aynı anahtarla\
+            \ yeniden deneyin (`PLT-BUS-0005`)"
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Idempotency-Key başka gövdeli bir istekle kullanılmış (`PLT-BUS-0004`)
+      summary: Plana üye olur ve ücretini öder
+      tags:
+      - memberships
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/memberships/{id}:
+    get:
+      description: "**Yetki:** CUSTOMER, PROVIDER, ADMIN"
+      operationId: getMembership
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipResponse"
+          description: Üyelik
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Üyelik yok ya da başkasının (`MBR-BUS-0007`)
+      summary: Üyeliği döner
+      tags:
+      - memberships
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/memberships/{id}/cancel:
+    post:
+      description: |-
+        ACTIVE üyelik dönem sonuna (`validUntil`) kadar sürer ve yenilenmez; iptal geri alınmaz. Ücreti alınmamış üyelik hemen kapanır. Durumla tekrarlanabilir: iptali istenmiş üyelik olduğu gibi döner.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: cancelMembership
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipResponse"
+          description: İptal istendi ya da üyelik kapandı
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Üyelik yok ya da başkasının (`MBR-BUS-0007`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Ödeme sürüyor ya da üyelik kapanmış (`MBR-BUS-0009`)
+      summary: Üyeliği iptal eder
+      tags:
+      - memberships
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/memberships/{id}/payment:
+    post:
+      description: |-
+        Yeni bir Idempotency-Key ile gönderilir; sonuç üyeliğin kendisinden okunur.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: retryMembershipPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "İsteğin anahtarı: istemci her yeni istek için yeni bir değer\
+          \ üretir (UUID) ve yeniden denerken aynısını gönderir. Aynı anahtarla gelen\
+          \ istek işi yeniden yapmaz, ilk isteğin sonucunu alır. 1-255 görünür ASCII\
+          \ karakter; 24 saat hatırlanır."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          example: 5f0c9a2e-8f3b-4c4e-9a51-0b6f3d2a7c11
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentMethodRequest"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipResponse"
+          description: Ücret istendi; sonucu `Location`'dan sorgulayın
+          headers:
+            Location:
+              description: Üyeliğin adresi
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Gövde geçersiz (`PLT-VAL-0001`), Idempotency-Key yok ya da\
+            \ geçersiz (`PLT-VAL-0011`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Üyelik yok ya da başkasının (`MBR-BUS-0007`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Ödeme beklenmiyor: sürüyor, alındı ya da süresi doldu (`MBR-BUS-0008`);\
+            \ ya da aynı Idempotency-Key ile ilk istek sürüyor, biraz sonra aynı anahtarla\
+            \ yeniden deneyin (`PLT-BUS-0005`)"
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Idempotency-Key başka gövdeli bir istekle kullanılmış (`PLT-BUS-0004`)
+      summary: Alınamayan ilk ücreti yeniden öder
+      tags:
+      - memberships
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
       - ADMIN
   /api/v1/plans:
     get:
@@ -745,6 +1082,86 @@ components:
       - message
       - updatedAt
       - updatedBy
+    MembershipPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MembershipResponse"
+        next:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - items
+    MembershipResponse:
+      type: object
+      properties:
+        cancelRequestedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: İptalin istendiği an; ACTIVE üyelik validUntil'a kadar sürer
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        payBy:
+          type: string
+          format: date-time
+          description: İlk ücretin alınması gereken son an
+        paymentFailure:
+          type:
+          - string
+          - "null"
+          description: Son ödeme alınamadıysa nedeni
+          example: INSUFFICIENT_FUNDS
+        paymentInProgress:
+          type: boolean
+          description: Ücretin sonucu bekleniyor
+        plan:
+          $ref: "#/components/schemas/PlanVersionResponse"
+          description: Üyenin girdiği sürüm; plan değişse de dönem sonuna kadar bu
+        planId:
+          type: string
+          format: uuid
+        providerId:
+          type: string
+          format: uuid
+        startedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Üyeliğin başladığı an; ücret alınana kadar yok
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - ACTIVE
+          - PAST_DUE
+          - EXPIRED
+          - CANCELED
+        validUntil:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Dönemin sonu (hariç); avantajlar buraya kadar
+      required:
+      - createdAt
+      - id
+      - payBy
+      - paymentInProgress
+      - plan
+      - planId
+      - providerId
+      - status
     OpenPlanRequest:
       type: object
       properties:
@@ -757,6 +1174,17 @@ components:
       required:
       - name
       - terms
+    PaymentMethodRequest:
+      type: object
+      properties:
+        paymentMethod:
+          type: string
+          description: "Ödeme yöntemi. Sahte sağlayıcıda `card-declined` ve `card-insufficient`\
+            \ reddedilir, `card-unavailable` sağlayıcıya ulaşamaz; gerisi alınır."
+          example: card
+          pattern: "[a-z0-9-]{1,32}"
+      required:
+      - paymentMethod
     PlanPageResponse:
       type: object
       properties:
@@ -946,6 +1374,29 @@ components:
       - errorCode
       - status
       - title
+    SubscribeRequest:
+      type: object
+      properties:
+        paymentMethod:
+          type: string
+          description: "Ödeme yöntemi. Sahte sağlayıcıda `card-declined` ve `card-insufficient`\
+            \ reddedilir, `card-unavailable` sağlayıcıya ulaşamaz; gerisi alınır."
+          example: card
+          pattern: "[a-z0-9-]{1,32}"
+        planId:
+          type: string
+          format: uuid
+        planVersion:
+          type: integer
+          format: int32
+          description: "Müşterinin gördüğü sürüm (`current.number`). Plan bu arada\
+            \ değiştiyse 409: görmediği ücret alınmaz."
+          example: 1
+          minimum: 1
+      required:
+      - paymentMethod
+      - planId
+      - planVersion
   securitySchemes:
     bearer:
       bearerFormat: JWT

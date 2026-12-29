@@ -2,6 +2,7 @@ package com.reservation.payment.adapter.in.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.reservation.events.membership.MembershipPaymentCommand;
 import com.reservation.events.saga.PaymentCommand;
 import com.reservation.payment.application.port.in.PaymentCommands;
 import com.reservation.payment.application.port.in.PaymentRequests;
@@ -9,6 +10,7 @@ import com.reservation.payment.domain.Money;
 import com.reservation.payment.domain.Payment;
 import com.reservation.payment.domain.PaymentId;
 import com.reservation.payment.domain.PaymentStatus;
+import com.reservation.payment.domain.PaymentSubject;
 import com.reservation.platform.contract.ConsumerMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
 import java.math.BigDecimal;
@@ -29,8 +31,9 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
 
 /**
- * payment'ın komut dinleyicisi (ADR-0076), saga'nın payment için yazdığı komut sözleşmelerine karşı
- * ({@code saga-service/.../contracts/payment}): CHARGE parayı alır, REFUND satılamayan rezervasyonun parasını iade eder.
+ * payment'ın komut dinleyicileri (ADR-0076, ADR-0104), saga'nın ve membership'in payment için yazdığı komut
+ * sözleşmelerine karşı ({@code saga-service} ve {@code membership-service}, {@code contracts/payment}): CHARGE parayı alır,
+ * REFUND satılamayan rezervasyonun parasını iade eder.
  * Broker, kayıt servisi ve Docker yok; portlar kaydedici.
  */
 @SpringBootTest(
@@ -38,7 +41,9 @@ import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
         webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = "spring.autoconfigure.exclude="
                 + "sh.stubborn.contract.verifier.messaging.avro.KafkaAvroContractVerifierConfiguration")
-@AutoConfigureStubRunner(ids = "com.reservation:saga-service", generateStubs = true)
+@AutoConfigureStubRunner(
+        ids = {"com.reservation:saga-service", "com.reservation:membership-service"},
+        generateStubs = true)
 class PaymentCommandContractTest {
 
     static final String PREFIX = "0193f0a0-0000-7000-8000-0000000000";
@@ -64,6 +69,16 @@ class PaymentCommandContractTest {
                         + " 480.00 TRY card 0193f0a0-0000-3000-8000-0000000000e3");
     }
 
+    /** Üyelik döneminin ücreti (ADR-0104): dönem ve anahtar komuttan; sonuç aynı anahtarla döner. */
+    @Test
+    void aMembershipChargeCommandChargesThePeriod() {
+        assertThat(trigger.trigger("membership_charge")).isTrue();
+
+        assertThat(recording.calls)
+                .containsExactly("request " + id("71") + "/1 44444444-4444-4444-8444-444444444444 " + id("a1")
+                        + " 149.90 TRY card membership:" + id("71") + ":1:1");
+    }
+
     @Test
     void aRefundCommandRefundsThePayment() {
         assertThat(trigger.trigger("payment_refund")).isTrue();
@@ -82,14 +97,23 @@ class PaymentCommandContractTest {
 
         @Override
         public void request(
-                UUID bookingId, UUID customerId, UUID providerId, Money amount, String method, String requestKey) {
+                PaymentSubject subject,
+                UUID customerId,
+                UUID providerId,
+                Money amount,
+                String method,
+                String requestKey) {
             calls.add(String.join(
                     " ",
                     "request",
-                    bookingId.toString(),
+                    switch (subject) {
+                        case PaymentSubject.Booking(UUID bookingId) -> bookingId.toString();
+                        case PaymentSubject.MembershipPeriod(UUID membershipId, int period) ->
+                            membershipId + "/" + period;
+                    },
                     customerId.toString(),
                     providerId.toString(),
-                    amount.amount().toPlainString(),
+                    amount.amount().setScale(2).toPlainString(),
                     amount.currency().getCurrencyCode(),
                     method,
                     requestKey));
@@ -102,11 +126,12 @@ class PaymentCommandContractTest {
             UUID someone = UUID.randomUUID();
             return new Payment(
                     id,
-                    someone,
+                    new PaymentSubject.Booking(someone),
                     someone,
                     someone,
                     Money.of(BigDecimal.ONE, "TRY"),
                     "card",
+                    null,
                     PaymentStatus.REFUNDED,
                     null,
                     "sim",
@@ -128,7 +153,7 @@ class PaymentCommandContractTest {
 
     /** Dinleyici, kaydedici ve sözleşmenin mesajını dinleyiciye ileten gönderici; başka bean yok. */
     @SpringBootConfiguration(proxyBeanMethods = false)
-    @Import(PaymentCommandListener.class)
+    @Import({PaymentCommandListener.class, MembershipPaymentCommandListener.class})
     static class Slice {
 
         @Bean
@@ -137,11 +162,14 @@ class PaymentCommandContractTest {
         }
 
         @Bean
-        MessageVerifierSender<Object> commandSender(PaymentCommandListener commands) {
+        MessageVerifierSender<Object> commandSender(
+                PaymentCommandListener commands, MembershipPaymentCommandListener memberships) {
             AvroEventTrust.install();
             return ConsumerMessages.sender(Map.of(
                     PaymentCommandListener.TOPIC,
-                    payload -> commands.on(ConsumerMessages.read(payload, PaymentCommand.class))));
+                    payload -> commands.on(ConsumerMessages.read(payload, PaymentCommand.class)),
+                    MembershipPaymentCommandListener.TOPIC,
+                    payload -> memberships.on(ConsumerMessages.read(payload, MembershipPaymentCommand.class))));
         }
     }
 }

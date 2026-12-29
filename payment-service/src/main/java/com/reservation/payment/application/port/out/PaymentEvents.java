@@ -5,11 +5,8 @@ import java.time.Instant;
 
 /**
  * Çıkış portu: ödemenin sonucu olayı (ADR-0074). Durum veritabanına yazıldıktan sonra çağrılır: para alındı, reddedildi,
- * sağlayıcıya ulaşılamadı, iade edildi. Ödemenin nereden açıldığına bakmaz (olay ya da HTTP); booking ve inventory
- * rezervasyonun ödemesini böyle öğrenir.
- *
- * <p><b>Olay kaybolabilir.</b> Yazma ile yayın arasında süreç ölürse olay yayınlanmamış olur; yayın hatası işi
- * düşürmez, loglanır. booking'in süre aşımı işi sonucu HTTP ile sorar (emniyet ağı); kalıcı çözüm outbox (step-10).
+ * sağlayıcıya ulaşılamadı, iade edildi. Olay yazmayla aynı işlemde outbox'a girer (ADR-0075). Konusuna göre ayrı topic
+ * (ADR-0104): rezervasyonunki {@code payment.events}, üyelik döneminki {@code membership-payment.events}.
  */
 public interface PaymentEvents {
 

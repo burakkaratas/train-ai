@@ -1,0 +1,31 @@
+{
+  "type": "record",
+  "name": "MembershipEvent",
+  "namespace": "com.reservation.events.membership",
+  "doc": "Üyeliğin tam durumu (ADR-0101, ADR-0104). Topic membership.events (sıkıştırılmış, cleanup.policy=compact), anahtar membershipId: topic baştan okununca her üyeliğin son hâli bulunur. İlk ücreti alınmamış üyelik yayınlanmaz. Kişisel veri (ad, e-posta) yok: sıkıştırılmış topic'te süresiz kalırdı. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
+  "fields": [
+    {"name": "eventId", "type": "string", "doc": "Olayın kimliği (UUID)."},
+    {"name": "occurredAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Üyeliğin değiştiği an (UTC)."},
+    {"name": "membershipId", "type": "string", "doc": "Üyelik (UUID v7); mesajın anahtarı da bu."},
+    {"name": "version", "type": "long", "doc": "Üyeliğin sürümü; her değişiklikte artar, aradaki sayılar atlanabilir. Kopyayı tutan yalnızca daha yeni sürümü yazar."},
+    {
+      "name": "status",
+      "type": {
+        "type": "enum",
+        "name": "MembershipStatus",
+        "doc": "ACTIVE: ücreti alındı. PAST_DUE: dönemi bitti, yeni dönemin ücreti alınmadı. EXPIRED, CANCELED: kapandı. Avantaj yalnızca validUntil'a kadar geçerli; duruma değil ona bakılır. Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "ACTIVE", "PAST_DUE", "EXPIRED", "CANCELED"],
+        "default": "UNKNOWN"
+      }
+    },
+    {"name": "customerId", "type": "string", "doc": "Üyenin kimliği (JWT sub)."},
+    {"name": "providerId", "type": "string", "doc": "Planın sahibi sağlayıcı (ADR-0057); üyelik yalnızca onun etkinlik ve kaynaklarında geçerli."},
+    {"name": "planId", "type": "string", "doc": "Plan (UUID v7)."},
+    {"name": "planVersion", "type": "int", "doc": "Üyenin içinde bulunduğu dönemin plan sürümü."},
+    {"name": "discountPercent", "type": "int", "doc": "Rezervasyon tutarından indirim, yüzde (0-99)."},
+    {"name": "earlyAccessHours", "type": "int", "doc": "Genel satıştan kaç saat önce alabildiği."},
+    {"name": "maxOpenHolds", "type": ["null", "int"], "default": null, "doc": "Aynı anda açık tutma kotası; null: sistemin taban sınırı."},
+    {"name": "validUntil", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Avantajların bittiği an (UTC, hariç). Bitiş için olay beklenmez, saatle karşılaştırılır."},
+    {"name": "cancelRequested", "type": "boolean", "doc": "Müşteri iptal istedi: dönem sonunda yenilenmez."}
+  ]
+}
