@@ -617,6 +617,11 @@ export interface components {
             prices: components["schemas"]["PriceRequest"][];
             /** Format: uuid */
             resourceId: string;
+            /**
+             * Format: date-time
+             * @description Genel satış başlangıcı (ADR-0105); yoksa yayınlanınca açık. Üye, planının erken erişimi kadar önce tutar.
+             */
+            saleOpensAt?: string | null;
             /** Format: date-time */
             startsAt: string;
         };
@@ -668,6 +673,11 @@ export interface components {
             providerId: string;
             /** Format: uuid */
             resourceId: string;
+            /**
+             * Format: date-time
+             * @description Genel satış başlangıcı (ADR-0105); yoksa yayınlanınca açık.
+             */
+            saleOpensAt?: string | null;
             /** Format: date-time */
             startsAt: string;
             /** @enum {string} */
@@ -797,6 +807,8 @@ export interface components {
             expiresAt: string;
             /** Format: uuid */
             id: string;
+            /** @description Ödenecek tutar, üyelik indirimiyle; tutma boyunca değişmez (ADR-0105). */
+            price?: components["schemas"]["PriceResponse"] | null;
             /** Format: int32 */
             quantity: number;
             section: string;
@@ -846,6 +858,11 @@ export interface components {
             to: string;
         };
         RentalRequest: {
+            /**
+             * Format: int32
+             * @description En uzak rezervasyon tarihi, bugünden gün (ADR-0105); yoksa sınır yok.
+             */
+            horizonDays?: number | null;
             hourlyPrice: components["schemas"]["MoneyRequest"];
             /** Format: int32 */
             incrementMinutes: number;
@@ -855,6 +872,8 @@ export interface components {
             minMinutes: number;
         };
         RentalResponse: {
+            /** Format: int64 */
+            horizonDays?: number | null;
             hourlyPrice: components["schemas"]["PriceResponse"];
             /** Format: int64 */
             incrementMinutes: number;
@@ -943,6 +962,8 @@ export interface components {
             expiresAt: string;
             /** Format: uuid */
             id: string;
+            /** @description Ödenecek tutar, üyelik indirimiyle; tutma boyunca değişmez (ADR-0105). */
+            price?: components["schemas"]["PriceResponse"] | null;
             slotIds: string[];
         };
         SlotPositionResponse: {
@@ -1384,7 +1405,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`); slotlardan biri tutulmuş ya da satılmış (`INV-BUS-0011`) */
+            /** @description Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`); slotlardan biri tutulmuş ya da satılmış (`INV-BUS-0011`); genel satış başlamadı (`INV-BUS-0024`); açık tutma kotası dolu (`INV-BUS-0026`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1743,7 +1764,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`); bölüm numaralı, slot seçilerek tutulur (`INV-BUS-0016`); yeterli boş yer yok (`INV-BUS-0017`) */
+            /** @description Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`); bölüm numaralı, slot seçilerek tutulur (`INV-BUS-0016`); yeterli boş yer yok (`INV-BUS-0017`); genel satış başlamadı (`INV-BUS-0024`); açık tutma kotası dolu (`INV-BUS-0026`) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2705,7 +2726,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Kaynak doğrudan kiralanmıyor (`INV-BUS-0014`) ya da bu aralıkta dolu (`INV-BUS-0013`) */
+            /** @description Kaynak doğrudan kiralanmıyor (`INV-BUS-0014`) ya da bu aralıkta dolu (`INV-BUS-0013`); aralık en uzak rezervasyon tarihini aşıyor (`INV-BUS-0025`); açık tutma kotası dolu (`INV-BUS-0026`) */
             409: {
                 headers: {
                     [name: string]: unknown;

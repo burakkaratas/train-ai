@@ -107,7 +107,8 @@ class EventController {
                         new ResourceId(request.resourceId()),
                         request.startsAt(),
                         request.endsAt(),
-                        request.sectionPrices()),
+                        request.sectionPrices(),
+                        request.saleOpensAt()),
                 requester(user));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")

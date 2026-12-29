@@ -75,7 +75,7 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
             end
             redis.call('ZADD', KEYS[1], ARGV[6], ARGV[2])
             redis.call('INCRBY', KEYS[2], quantity)
-            redis.call('HSET', KEYS[3], 'holder', ARGV[7], 'expiresAt', ARGV[6], 'quantity', ARGV[3])
+            redis.call('HSET', KEYS[3], 'holder', ARGV[7], 'expiresAt', ARGV[6], 'quantity', ARGV[3], 'price', ARGV[8])
             for i = 1, 3 do
               if redis.call('PTTL', KEYS[i]) < tonumber(ARGV[5]) then
                 redis.call('PEXPIRE', KEYS[i], ARGV[5])
@@ -132,7 +132,8 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
                     String.valueOf(limit),
                     String.valueOf(ttl),
                     String.valueOf(hold.expiresAt().toEpochMilli()),
-                    hold.holderId().toString());
+                    hold.holderId().toString(),
+                    HoldPrice.write(hold.price()));
         } catch (DataAccessException redisDown) {
             LOG.warn("Quantity hold not written to Redis", redisDown);
             return new Unavailable();
@@ -166,7 +167,8 @@ class RedisQuantityHoldStore implements QuantityHoldStore {
                 section,
                 UUID.fromString(required(fields, HOLDER)),
                 Integer.parseInt(required(fields, QUANTITY)),
-                Instant.ofEpochMilli(Long.parseLong(required(fields, EXPIRES_AT)))));
+                Instant.ofEpochMilli(Long.parseLong(required(fields, EXPIRES_AT))),
+                HoldPrice.read(fields)));
     }
 
     @Override

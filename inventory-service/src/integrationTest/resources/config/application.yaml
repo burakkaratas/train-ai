@@ -1,0 +1,5 @@
+# IT'ler aynı Redis'i, müşteriyi ve sağlayıcıyı paylaşır: varsayılan kota (20, ADR-0105) testleri birbirine bağlardı.
+# Kotayı MembershipHoldIT kendi sınırıyla sınar.
+inventory:
+  hold:
+    max-open: 100000

@@ -30,7 +30,7 @@ class RangeHoldTest {
     static final TimeRange AFTERNOON = range("2027-01-15T14:00:00Z", "2027-01-15T16:00:00Z");
 
     static RangeHold place(Resource resource, TimeRange range, Instant now) {
-        return RangeHold.place(HoldId.newId(0), resource, ZEYNEP, range, now, TTL);
+        return RangeHold.place(HoldId.newId(0), resource, ZEYNEP, range, MemberBenefits.NONE, now, TTL);
     }
 
     @Test

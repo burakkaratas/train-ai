@@ -72,7 +72,7 @@ flowchart LR
   bunun yerini verdi; booking'in ödeme ve satış HTTP çağrıları kalktı.
 - **Üyelik ücreti (step-15.4, [ADR-0104](adr/0104-uyelik-ve-ucreti.md)):** saga'dan geçmez; iki katılımcı var, telafi yok. Ücretin
   topic'leri rezervasyonunkinden ayrıdır, saga ve raporlama onu görmez. `membership.events`'in (üyeliğin tam hali, sıkıştırılmış topic)
-  ilk tüketicisi step-15.5'te inventory.
+  tüketicisi inventory: yerel kopya, indirim, erken erişim ve kota (step-15.5, [ADR-0105](adr/0105-uyeligin-rezervasyona-etkisi.md)).
 - **Gateway (step-12, [ADR-0077](adr/0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** her API isteği çağıran
   başına sayılır (dakikada 600; aşan 429 + `Retry-After`, Redis yoksa geçer) ve servisin devresinden geçer (açıkken
   503 `PLT-API-0004`). Süre önündeki Envoy'da (12 s, belge 5 s), gateway'in okuma süresi 10 s. `X-Forwarded-*` servise

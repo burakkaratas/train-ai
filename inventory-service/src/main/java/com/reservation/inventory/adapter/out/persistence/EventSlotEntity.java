@@ -1,6 +1,7 @@
 package com.reservation.inventory.adapter.out.persistence;
 
 import com.reservation.inventory.domain.EventSlot;
+import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotId;
 import com.reservation.inventory.domain.SlotStatus;
@@ -9,6 +10,7 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
@@ -44,6 +46,8 @@ class EventSlotEntity {
     private @Nullable UUID holdId;
     private @Nullable UUID holdOwner;
     private @Nullable Instant heldUntil;
+    private @Nullable BigDecimal holdPriceAmount;
+    private @Nullable String holdPriceCurrency;
 
     @SuppressWarnings("NullAway.Init")
     protected EventSlotEntity() {}
@@ -60,6 +64,14 @@ class EventSlotEntity {
 
     SlotId slotId() {
         return new SlotId(id);
+    }
+
+    /** Tutma anında sabitlenen toplam; eski sürümün yazdığı tutmada yok. */
+    @Nullable
+    Money holdPrice() {
+        return holdPriceAmount == null || holdPriceCurrency == null
+                ? null
+                : Money.of(holdPriceAmount, holdPriceCurrency);
     }
 
     @Nullable

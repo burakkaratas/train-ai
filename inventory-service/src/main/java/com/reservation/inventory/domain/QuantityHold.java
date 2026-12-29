@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Ayakta bir bölümün havuzundan birkaç yerin birkaç dakikalığına tutulması (ADR-0040). Yerler eşdeğerdir, numarası
@@ -15,9 +16,23 @@ import java.util.UUID;
  *
  * @param holderId tutan kullanıcı (token'daki {@code sub}); yalnızca o (ve yönetici) bırakabilir
  * @param quantity kaç yer, 1 ile {@value #MAX_QUANTITY} arası
+ * @param price tutma anındaki tutar, üyeliğin indirimiyle (ADR-0105); teklif ve satış bunu kullanır. {@code null}: fiyat
+ *     saklamayan eski sürümün yazdığı tutma, bugünkü liste fiyatı hesaplanır
  */
 public record QuantityHold(
-        HoldId id, EventId eventId, SectionCode section, UUID holderId, int quantity, Instant expiresAt) {
+        HoldId id,
+        EventId eventId,
+        SectionCode section,
+        UUID holderId,
+        int quantity,
+        Instant expiresAt,
+        @Nullable Money price) {
+
+    /** Fiyatı henüz konmamış tutma. */
+    public QuantityHold(
+            HoldId id, EventId eventId, SectionCode section, UUID holderId, int quantity, Instant expiresAt) {
+        this(id, eventId, section, holderId, quantity, expiresAt, null);
+    }
 
     /** Bir tutmada en çok bu kadar yer; slot tutmasıyla aynı sınır ({@link SlotHold#MAX_SLOTS}). */
     public static final int MAX_QUANTITY = SlotHold.MAX_SLOTS;
@@ -46,6 +61,11 @@ public record QuantityHold(
                 requester.userId(),
                 quantity,
                 now.plus(ttl).truncatedTo(ChronoUnit.MILLIS));
+    }
+
+    /** Aynı tutma, sabitlenen tutarla. */
+    public QuantityHold at(Money fixed) {
+        return new QuantityHold(id, eventId, section, holderId, quantity, expiresAt, fixed);
     }
 
     /** Bu kullanıcı tutmayı bırakabilir mi? Tutan ya da yönetici. */

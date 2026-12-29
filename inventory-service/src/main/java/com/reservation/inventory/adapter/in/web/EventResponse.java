@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Bir etkinliğin API görünümü. Domain nesnesi doğrudan JSON'a çevrilmez.
@@ -27,7 +28,10 @@ record EventResponse(
         EventStatus status,
 
         @Schema(description = "Sürüm: her değişiklikte bir artar. If-Match'e tırnak içinde yazılır, ör. \"3\".")
-        long version) {
+        long version,
+
+        @Schema(description = "Genel satış başlangıcı (ADR-0105); yoksa yayınlanınca açık.") @Nullable
+        Instant saleOpensAt) {
 
     static EventResponse from(Event event) {
         return new EventResponse(
@@ -43,7 +47,8 @@ record EventResponse(
                                 new SectionPriceResponse(entry.getKey().value(), PriceResponse.from(entry.getValue())))
                         .toList(),
                 event.status(),
-                event.version());
+                event.version(),
+                event.saleOpensAt());
     }
 
     record SectionPriceResponse(@Schema(example = "A") String section, PriceResponse price) {}

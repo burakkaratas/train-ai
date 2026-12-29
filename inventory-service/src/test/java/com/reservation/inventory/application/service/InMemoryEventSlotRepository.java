@@ -7,6 +7,7 @@ import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotHold;
@@ -90,6 +91,7 @@ class InMemoryEventSlotRepository implements EventSlotRepository {
             row.hold = hold.id();
             row.owner = hold.holderId();
             row.until = hold.expiresAt();
+            row.price = hold.price();
         });
         return true;
     }
@@ -108,7 +110,8 @@ class InMemoryEventSlotRepository implements EventSlotRepository {
                 event,
                 Objects.requireNonNull(first.owner),
                 held.stream().map(row -> row.slot.id()).toList(),
-                Objects.requireNonNull(first.until)));
+                Objects.requireNonNull(first.until),
+                first.price));
     }
 
     @Override
@@ -188,6 +191,9 @@ class InMemoryEventSlotRepository implements EventSlotRepository {
 
         @Nullable
         Instant until;
+
+        @Nullable
+        Money price;
 
         Row(EventSlot slot) {
             this.slot = slot;

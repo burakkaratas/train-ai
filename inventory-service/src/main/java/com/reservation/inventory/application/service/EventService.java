@@ -92,7 +92,7 @@ class EventService implements EventCommands, EventQueries {
         Instant now = clock.instant();
         Resource resource = ResourceService.find(resources, command.resourceId());
         resource.requireOpen();
-        Event event = Event.draft(
+        Event draft = Event.draft(
                 EventId.newId(now.toEpochMilli()),
                 requester,
                 command.name(),
@@ -101,6 +101,7 @@ class EventService implements EventCommands, EventQueries {
                 command.endsAt(),
                 command.prices(),
                 now);
+        Event event = draft.openingSaleAt(command.saleOpensAt());
         events.add(event);
         AuditTrail.target(event.id().value());
         AuditTrail.changed(null, EventAudit.of(event));

@@ -65,7 +65,8 @@ class SlotHoldController {
     @ApiResponse(
             responseCode = "409",
             description = "Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`); slotlardan biri"
-                    + " tutulmuş ya da satılmış (`INV-BUS-0011`)")
+                    + " tutulmuş ya da satılmış (`INV-BUS-0011`); genel satış başlamadı (`INV-BUS-0024`); açık"
+                    + " tutma kotası dolu (`INV-BUS-0026`)")
     ResponseEntity<SlotHoldResponse> hold(
             @PathVariable UUID eventId, @Valid @RequestBody HoldSlotsRequest request, AuthenticatedUser user) {
         var hold = commands.hold(new EventId(eventId), request.slots(), requester(user));

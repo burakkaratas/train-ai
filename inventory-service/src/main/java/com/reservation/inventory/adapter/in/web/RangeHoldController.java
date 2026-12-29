@@ -66,7 +66,9 @@ class RangeHoldController {
     @ApiResponse(responseCode = "404", description = "Kaynak yok (`INV-BUS-0006`)")
     @ApiResponse(
             responseCode = "409",
-            description = "Kaynak doğrudan kiralanmıyor (`INV-BUS-0014`) ya da bu aralıkta dolu (`INV-BUS-0013`)")
+            description =
+                    "Kaynak doğrudan kiralanmıyor (`INV-BUS-0014`) ya da bu aralıkta dolu (`INV-BUS-0013`);"
+                            + " aralık en uzak rezervasyon tarihini aşıyor (`INV-BUS-0025`); açık tutma kotası dolu (`INV-BUS-0026`)")
     ResponseEntity<RangeHoldResponse> hold(
             @PathVariable UUID resourceId, @Valid @RequestBody HoldRangeRequest request, AuthenticatedUser user) {
         var hold = commands.hold(new ResourceId(resourceId), request.range(), requester(user));

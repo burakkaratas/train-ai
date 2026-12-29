@@ -7,6 +7,7 @@ import static com.reservation.inventory.application.service.EventServiceTest.ORH
 import static com.reservation.inventory.application.service.EventServiceTest.ZEYNEP;
 import static com.reservation.inventory.application.service.EventServiceTest.assertRejected;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.reservation.inventory.application.port.in.EventCommands.CreateEventCommand;
@@ -16,6 +17,8 @@ import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
+import com.reservation.inventory.domain.MemberBenefits;
+import com.reservation.inventory.domain.Membership;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Occupation.Kind;
 import com.reservation.inventory.domain.RangeHold;
@@ -28,6 +31,7 @@ import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotRow;
 import com.reservation.inventory.domain.TimeRange;
+import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
@@ -36,9 +40,11 @@ import io.opentelemetry.sdk.testing.exporter.InMemoryMetricReader;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionOperations;
 
 /**
  * Doğrudan aralık tutması use case'i (ADR-0037): gerçek servis, bellek içi depolar, ileri alınabilen saat. Veritabanının
@@ -62,8 +68,12 @@ class RangeHoldServiceTest {
     final HoldMetrics metrics = new HoldMetrics(openTelemetry);
     final ResourceService resourceService =
             new ResourceService(resources, occupancy, new RecordingCatalogEvents(), clock);
-    final RangeHoldService service =
-            new RangeHoldService(resources, occupancy, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
+    final InMemoryMembershipRepository memberships = new InMemoryMembershipRepository();
+    final InMemoryHoldQuota quota = new InMemoryHoldQuota(clock);
+    final HoldProperties holds = new HoldProperties(TTL, Duration.ofMinutes(5), 20);
+    final MemberHolds members = new MemberHolds(memberships, quota, holds);
+    final RangeHoldService service = new RangeHoldService(
+            resources, occupancy, clock, holds, metrics, members, TransactionOperations.withoutTransaction());
     final ExpiredHoldService purger =
             new ExpiredHoldService(occupancy, new InMemoryEventPoolRepository(resources), clock, metrics);
 
@@ -82,6 +92,67 @@ class RangeHoldServiceTest {
 
     static TimeRange at(int fromHour, int toHour) {
         return new TimeRange(DAY.plus(Duration.ofHours(fromHour)), DAY.plus(Duration.ofHours(toHour)));
+    }
+
+    /** AYSE, ORHAN'ın üyesi; avantajı {@code validFor} kadar geçerli. */
+    void join(MemberBenefits benefits, Duration validFor) {
+        memberships.saveIfNewer(new Membership(
+                UUID.randomUUID(),
+                AYSE.userId(),
+                ORHAN.asProvider(),
+                1,
+                benefits,
+                clock.instant().plus(validFor)));
+    }
+
+    static final MemberBenefits GOLD = new MemberBenefits(10, Duration.ofDays(2), 21);
+
+    /** Üyelik tutma ile onay arasında biter: teklif, satış ve tutma aynı tutar (ADR-0105). */
+    @Test
+    void theDiscountIsFixedWhenHeldEvenIfTheMembershipEnds() {
+        join(GOLD, Duration.ofMinutes(1));
+
+        RangeHold hold = service.hold(room.id(), at(14, 16), AYSE);
+        clock.moveTo(NOW.plus(Duration.ofMinutes(2)));
+
+        assertThat(hold.price()).isEqualTo(Money.of(new BigDecimal("720"), "TRY"));
+        assertThat(service.quote(room.id(), hold.id(), AYSE.userId()).price()).isEqualTo(hold.price());
+        assertThat(service.confirm(room.id(), hold.id(), AYSE.userId(), "saga").price())
+                .isEqualTo(hold.price());
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isZero();
+    }
+
+    @Test
+    void releasingAndAnOverlapGiveTheQuotaBack() {
+        RangeHold hold = service.hold(room.id(), at(14, 16), AYSE);
+        assertThatThrownBy(() -> service.hold(room.id(), at(15, 17), AYSE)).isInstanceOf(BusinessException.class);
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isOne();
+
+        service.release(room.id(), hold.id(), AYSE);
+
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isZero();
+    }
+
+    @Test
+    void aMemberHoldsBeyondTheHorizon() {
+        Resource limited = resourceService.define(
+                new DefineResourceCommand(
+                        "Kort",
+                        List.of(),
+                        Duration.ZERO,
+                        new RentalTerms(
+                                Money.of(new BigDecimal("400"), "TRY"),
+                                Duration.ofMinutes(30),
+                                Duration.ofHours(1),
+                                Duration.ofHours(8),
+                                Duration.between(NOW, at(14, 15).end()).truncatedTo(ChronoUnit.DAYS))),
+                ORHAN);
+
+        assertThatThrownBy(() -> service.hold(limited.id(), at(14, 15), AYSE))
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.code()).isEqualTo("INV-BUS-0025"));
+        join(GOLD, Duration.ofDays(30));
+        assertThat(service.hold(limited.id(), at(14, 15), AYSE).range()).isEqualTo(at(14, 15));
     }
 
     @Test

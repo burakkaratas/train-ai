@@ -6,6 +6,7 @@ import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
@@ -67,8 +68,16 @@ class JpaEventSlotRepository implements EventSlotRepository {
     @Override
     @Transactional
     public boolean holdInDatabase(SlotHold hold, Instant now) {
+        Money price = hold.price();
         int written = entities.hold(
-                hold.eventId().value(), uuids(hold.slots()), hold.id().value(), hold.holderId(), hold.expiresAt(), now);
+                hold.eventId().value(),
+                uuids(hold.slots()),
+                hold.id().value(),
+                hold.holderId(),
+                hold.expiresAt(),
+                price == null ? null : price.amount(),
+                price == null ? null : price.currency().getCurrencyCode(),
+                now);
         if (written != hold.slots().size()) {
             // Denetimden bu yana biri slotlardan birini aldı: yazılan satırlar da geri alınır, hepsi ya da hiçbiri.
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
@@ -90,7 +99,8 @@ class JpaEventSlotRepository implements EventSlotRepository {
                 event,
                 Objects.requireNonNull(first.holdOwner()),
                 held.stream().map(EventSlotEntity::slotId).toList(),
-                Objects.requireNonNull(first.heldUntil())));
+                Objects.requireNonNull(first.heldUntil()),
+                first.holdPrice()));
     }
 
     @Override
@@ -118,7 +128,8 @@ class JpaEventSlotRepository implements EventSlotRepository {
         }
         int sold = jdbc.sql("""
                         update event_slot
-                        set status = 'SOLD', sale_id = :hold, hold_id = null, hold_owner = null, held_until = null
+                        set status = 'SOLD', sale_id = :hold, hold_id = null, hold_owner = null, held_until = null,
+                            hold_price_amount = null, hold_price_currency = null
                         where event_id = :event and id in (:slots)
                           and status = 'AVAILABLE'
                           and (hold_id = :hold or held_until is null or held_until <= :now)""")

@@ -15,12 +15,13 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * membership'in komutlarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0104), payment için. Tetik yayıncıyı
+ * membership'in mesajlarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0104, ADR-0105), payment ve inventory için. Tetik yayıncıyı
  * ({@link OutboxMembershipMessages}) gerçek eşlemesiyle çağırır, broker yerine platformun outbox'ı yakalar.
  */
 @SpringJUnitConfig(ProducerMessagingContract.class)
@@ -41,13 +42,22 @@ public abstract class MembershipCommandsBase {
     }
 
     public void chargeMembership() {
+        messages.requestPayment(subscribed(null), AT);
+    }
+
+    /** Ücreti alınan ilk dönem, inventory'nin kopyası için (ADR-0105). */
+    public void activateMembership() {
+        messages.publish(subscribed(30).captured(1, AT).orElseThrow());
+    }
+
+    private static Membership subscribed(@Nullable Integer maxOpenHolds) {
         Plan plan = Plan.open(
                 new PlanId(uuid("61")),
                 Requester.user(uuid("a1")),
                 "Altın",
-                new PlanTerms(Money.of(new BigDecimal("149.90"), "TRY"), 1, 10, 24, null),
+                new PlanTerms(Money.of(new BigDecimal("149.90"), "TRY"), 1, 10, 24, maxOpenHolds),
                 AT);
-        Membership membership = Membership.subscribe(
+        return Membership.subscribe(
                 new MembershipId(uuid("71")),
                 UUID.fromString("44444444-4444-4444-8444-444444444444"),
                 plan,
@@ -55,7 +65,6 @@ public abstract class MembershipCommandsBase {
                 "card",
                 new PaymentTerms(Duration.ofHours(24), Duration.ofMinutes(1)),
                 AT);
-        messages.requestPayment(membership, AT);
     }
 
     private static UUID uuid(String suffix) {

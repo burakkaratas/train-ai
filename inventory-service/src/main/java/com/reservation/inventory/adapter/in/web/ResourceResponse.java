@@ -56,7 +56,8 @@ record ResourceResponse(
                         PriceResponse.from(terms.hourlyPrice()),
                         terms.increment().toMinutes(),
                         terms.minimum().toMinutes(),
-                        terms.maximum().toMinutes());
+                        terms.maximum().toMinutes(),
+                        terms.horizon() == null ? null : terms.horizon().toDays());
     }
 
     /**
@@ -66,5 +67,10 @@ record ResourceResponse(
 
     record RowResponse(String label, int slots) {}
 
-    record RentalResponse(PriceResponse hourlyPrice, long incrementMinutes, long minMinutes, long maxMinutes) {}
+    record RentalResponse(
+            PriceResponse hourlyPrice,
+            long incrementMinutes,
+            long minMinutes,
+            long maxMinutes,
+            @Nullable Long horizonDays) {}
 }

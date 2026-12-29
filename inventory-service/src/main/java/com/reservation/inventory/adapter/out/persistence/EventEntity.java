@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.hibernate.annotations.BatchSize;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Persistable;
 
 /**
@@ -62,6 +63,9 @@ class EventEntity implements Persistable<UUID> {
 
     /** Bitiş (ADR-0036). Tabloda {@code check (ends_at > starts_at)}. */
     private Instant endsAt;
+
+    @Column(updatable = false)
+    private @Nullable Instant saleOpensAt;
 
     /**
      * Bölüm fiyatları, {@code event_price} tablosunda (ADR-0031). Tembel: etkinlik okunurken değil, ilk erişimde.
@@ -105,6 +109,7 @@ class EventEntity implements Persistable<UUID> {
         this.endsAt = event.endsAt();
         event.prices().forEach((section, price) -> prices.put(section.value(), PriceEmbeddable.from(price)));
         this.status = event.status();
+        this.saleOpensAt = event.saleOpensAt();
         this.isNew = true;
     }
 
@@ -138,7 +143,8 @@ class EventEntity implements Persistable<UUID> {
                                 entry -> new SectionCode(entry.getKey()),
                                 entry -> entry.getValue().toDomain())),
                 status,
-                version);
+                version,
+                saleOpensAt);
     }
 
     @Override

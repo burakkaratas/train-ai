@@ -9,8 +9,11 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param ttl tutmanın süresi; bu süre içinde satın alınmayan slot ya da aralık kendiliğinden yeniden boşa çıkar
  * @param purgeInterval süresi geçen aralık tutmalarının ne sıklıkla silineceği
+ * @param maxOpen müşterinin bir sağlayıcıda aynı anda açık tutabileceği tutma, üç tür birlikte; üyelik planı yükseltebilir
+ *     (ADR-0105)
  */
 @ConfigurationProperties("inventory.hold")
 public record HoldProperties(
         @DefaultValue("10m") Duration ttl,
-        @DefaultValue("5m") Duration purgeInterval) {}
+        @DefaultValue("5m") Duration purgeInterval,
+        @DefaultValue("20") int maxOpen) {}

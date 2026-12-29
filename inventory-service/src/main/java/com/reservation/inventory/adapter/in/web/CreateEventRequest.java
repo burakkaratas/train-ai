@@ -3,6 +3,7 @@ package com.reservation.inventory.adapter.in.web;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SectionPrice;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -12,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * {@code POST /api/v1/events} gövdesi.
@@ -34,7 +36,13 @@ record CreateEventRequest(
         @NotNull UUID resourceId,
         @NotNull Instant startsAt,
         @NotNull Instant endsAt,
-        @NotEmpty @Size(max = 50) List<@Valid @NotNull PriceRequest> prices) {
+        @NotEmpty @Size(max = 50) List<@Valid @NotNull PriceRequest> prices,
+
+        @Schema(
+                description =
+                        "Genel satış başlangıcı (ADR-0105); yoksa yayınlanınca açık. Üye, planının erken erişimi kadar önce tutar.")
+        @Nullable
+        Instant saleOpensAt) {
 
     List<SectionPrice> sectionPrices() {
         return prices.stream().map(PriceRequest::toDomain).toList();

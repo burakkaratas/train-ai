@@ -19,6 +19,8 @@ import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
+import com.reservation.inventory.domain.MemberBenefits;
+import com.reservation.inventory.domain.Membership;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.Section;
@@ -28,6 +30,7 @@ import com.reservation.inventory.domain.SlotId;
 import com.reservation.inventory.domain.SlotRow;
 import com.reservation.inventory.domain.SlotSale;
 import com.reservation.inventory.domain.SlotStatus;
+import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.SystemException;
 import com.reservation.platform.error.ValidationException;
@@ -79,8 +82,11 @@ class SlotHoldServiceTest {
             event -> {},
             new RecordingCatalogEvents(),
             clock);
-    final SlotHoldService service = new SlotHoldService(
-            events, eventSlots, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
+    final InMemoryMembershipRepository memberships = new InMemoryMembershipRepository();
+    final InMemoryHoldQuota quota = new InMemoryHoldQuota(clock);
+    final HoldProperties holds = new HoldProperties(TTL, Duration.ofMinutes(5), 20);
+    final MemberHolds members = new MemberHolds(memberships, quota, holds);
+    final SlotHoldService service = new SlotHoldService(events, eventSlots, store, clock, holds, metrics, members);
 
     Event event;
 
@@ -123,6 +129,80 @@ class SlotHoldServiceTest {
 
     List<SlotStatus> statuses() {
         return slotsOfA().stream().map(EventSlot::status).toList();
+    }
+
+    /** AYSE, ORHAN'ın üyesi; avantajı {@code validFor} kadar geçerli. */
+    void join(MemberBenefits benefits, Duration validFor) {
+        memberships.saveIfNewer(new Membership(
+                UUID.randomUUID(),
+                AYSE.userId(),
+                ORHAN.asProvider(),
+                1,
+                benefits,
+                clock.instant().plus(validFor)));
+    }
+
+    static final MemberBenefits GOLD = new MemberBenefits(10, Duration.ofDays(2), 21);
+
+    /** Üyelik tutma ile onay arasında biter: teklif, satış ve tutma aynı tutar (ADR-0105). */
+    @Test
+    void theDiscountIsFixedWhenHeldEvenIfTheMembershipEnds() {
+        Money list = SlotSale.priceOf(
+                SlotHold.place(HoldId.newId(0), event, AYSE, List.of(slot(0), slot(1)), NOW, TTL), event, slotsOfA());
+        join(GOLD, Duration.ofMinutes(1));
+
+        SlotHold hold = service.hold(event.id(), List.of(slot(0), slot(1)), AYSE);
+        clock.moveTo(NOW.plus(Duration.ofMinutes(2)));
+
+        assertThat(hold.price()).isEqualTo(list.discountedBy(10)).isNotEqualTo(list);
+        assertThat(service.quote(event.id(), hold.id(), AYSE.userId()).price()).isEqualTo(hold.price());
+        assertThat(service.confirm(event.id(), hold.id(), AYSE.userId(), "saga").price())
+                .isEqualTo(hold.price());
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isZero();
+    }
+
+    @Test
+    void theDatabaseFallbackKeepsThePriceToo() {
+        join(GOLD, Duration.ofDays(1));
+        store.down();
+
+        SlotHold hold = service.hold(event.id(), List.of(slot(0)), AYSE);
+
+        assertThat(service.quote(event.id(), hold.id(), AYSE.userId()).price()).isEqualTo(hold.price());
+    }
+
+    @Test
+    void releasingGivesTheQuotaBackEvenWhenAnAdministratorReleases() {
+        SlotHold hold = service.hold(event.id(), List.of(slot(0)), AYSE);
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isOne();
+
+        service.release(event.id(), hold.id(), ADA);
+
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isZero();
+    }
+
+    @Test
+    void aTakenSlotDoesNotUseTheQuota() {
+        service.hold(event.id(), List.of(slot(0)), ZEYNEP);
+
+        assertThatThrownBy(() -> service.hold(event.id(), List.of(slot(0)), AYSE))
+                .isInstanceOf(BusinessException.class);
+
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isZero();
+    }
+
+    @Test
+    void aMemberHoldsBeforeTheGeneralSale() {
+        event = create(ORHAN);
+        eventService.publish(event.id(), ANY, ORHAN);
+        Event presale = events.findById(event.id()).orElseThrow().openingSaleAt(NOW.plus(Duration.ofDays(2)));
+        events.update(presale);
+
+        assertThatThrownBy(() -> service.hold(event.id(), List.of(slot(0)), AYSE))
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.code()).isEqualTo("INV-BUS-0024"));
+        join(GOLD, Duration.ofDays(30));
+        assertThat(service.hold(event.id(), List.of(slot(0)), AYSE).holderId()).isEqualTo(AYSE.userId());
     }
 
     @Test

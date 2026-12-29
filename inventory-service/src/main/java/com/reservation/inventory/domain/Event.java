@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Etkinlik (aggregate root). Değişmez (immutable): her komut, değişmiş yeni bir {@code Event} döner.
@@ -51,7 +52,22 @@ public record Event(
         Instant endsAt,
         Map<SectionCode, Money> prices,
         EventStatus status,
-        long version) {
+        long version,
+        @Nullable Instant saleOpensAt) {
+
+    /** Genel satış başlangıcı olmayan etkinlik: yayınlanınca herkese açık. */
+    public Event(
+            EventId id,
+            ProviderId providerId,
+            String name,
+            ResourceId resourceId,
+            Instant startsAt,
+            Instant endsAt,
+            Map<SectionCode, Money> prices,
+            EventStatus status,
+            long version) {
+        this(id, providerId, name, resourceId, startsAt, endsAt, prices, status, version, null);
+    }
 
     public Event {
         Objects.requireNonNull(id, "id");
@@ -147,8 +163,12 @@ public record Event(
         requireManagedBy(requester);
         requireNotCancelled();
         requireFuture(newStartsAt, now);
+        if (saleOpensAt != null && !saleOpensAt.isBefore(newStartsAt)) {
+            throw new ValidationException("INV-VAL-0035", saleOpensAt, newStartsAt);
+        }
         Instant newEndsAt = newStartsAt.plus(schedule().duration());
-        return new Event(id, providerId, name, resourceId, newStartsAt, newEndsAt, prices, status, version);
+        return new Event(
+                id, providerId, name, resourceId, newStartsAt, newEndsAt, prices, status, version, saleOpensAt);
     }
 
     public Event cancel(Requester requester) {
@@ -168,6 +188,24 @@ public record Event(
         if (!startsAt.isAfter(now)) {
             throw new BusinessException(Reason.CONFLICT, "INV-BUS-0010");
         }
+    }
+
+    /**
+     * Genel satış başladı mı, ya da üyenin erken erişimi onu açıyor mu (ADR-0105)? Başlangıç yoksa her zaman açık.
+     * Yalnızca tutmada denetlenir: alınmış tutma satılır.
+     */
+    public void requireSaleOpenFor(MemberBenefits benefits, Instant now) {
+        if (saleOpensAt != null && saleOpensAt.minus(benefits.earlyAccess()).isAfter(now)) {
+            throw new BusinessException(Reason.CONFLICT, "INV-BUS-0024", saleOpensAt);
+        }
+    }
+
+    /** Aynı taslak, genel satış başlangıcıyla; satış etkinlik başlamadan açılmalı. */
+    public Event openingSaleAt(@Nullable Instant opensAt) {
+        if (opensAt != null && !opensAt.isBefore(startsAt)) {
+            throw new ValidationException("INV-VAL-0035", opensAt, startsAt);
+        }
+        return new Event(id, providerId, name, resourceId, startsAt, endsAt, prices, status, version, opensAt);
     }
 
     /**
@@ -191,7 +229,7 @@ public record Event(
     }
 
     private Event withStatus(EventStatus newStatus) {
-        return new Event(id, providerId, name, resourceId, startsAt, endsAt, prices, newStatus, version);
+        return new Event(id, providerId, name, resourceId, startsAt, endsAt, prices, newStatus, version, saleOpensAt);
     }
 
     private void requireManagedBy(Requester requester) {

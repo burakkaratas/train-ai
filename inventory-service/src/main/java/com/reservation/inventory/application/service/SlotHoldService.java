@@ -15,6 +15,7 @@ import com.reservation.inventory.domain.EventSlot;
 import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
+import com.reservation.inventory.domain.MemberBenefits;
 import com.reservation.inventory.domain.Requester;
 import com.reservation.inventory.domain.SlotHold;
 import com.reservation.inventory.domain.SlotId;
@@ -68,6 +69,7 @@ class SlotHoldService implements SlotHoldCommands {
     private final Clock clock;
     private final Duration ttl;
     private final HoldMetrics metrics;
+    private final MemberHolds members;
 
     SlotHoldService(
             EventRepository events,
@@ -75,13 +77,15 @@ class SlotHoldService implements SlotHoldCommands {
             SlotHoldStore store,
             Clock clock,
             HoldProperties properties,
-            HoldMetrics metrics) {
+            HoldMetrics metrics,
+            MemberHolds members) {
         this.events = events;
         this.eventSlots = eventSlots;
         this.store = store;
         this.clock = clock;
         this.ttl = properties.ttl();
         this.metrics = metrics;
+        this.members = members;
     }
 
     /**
@@ -93,13 +97,20 @@ class SlotHoldService implements SlotHoldCommands {
         Instant now = clock.instant();
         Event event = EventService.visible(events.findById(eventId), eventId, requester);
         event.requireHoldable(now);
-        SlotHold hold = SlotHold.place(HoldId.newId(now.toEpochMilli()), event, requester, slots, now, ttl);
-        requireAvailable(hold, eventSlots.findByIds(eventId, hold.slots(), now));
-        SlotHold placed = switch (store.hold(hold)) {
-            case Held held -> hold;
-            case Taken taken -> throw taken(taken.slots());
-            case Unavailable unavailable -> holdInDatabase(hold, now);
-        };
+        MemberBenefits benefits = members.benefits(requester.userId(), event.providerId(), now);
+        event.requireSaleOpenFor(benefits, now);
+        SlotHold requested = SlotHold.place(HoldId.newId(now.toEpochMilli()), event, requester, slots, now, ttl);
+        List<EventSlot> found = eventSlots.findByIds(eventId, requested.slots(), now);
+        requireAvailable(requested, found);
+        SlotHold hold =
+                requested.at(SlotSale.priceOf(requested, event, found).discountedBy(benefits.discountPercent()));
+        SlotHold placed = members.counted(
+                hold.holderId(), event.providerId(), hold.id(), benefits, hold.expiresAt(), () -> switch (store.hold(
+                        hold)) {
+                    case Held held -> hold;
+                    case Taken taken -> throw taken(taken.slots());
+                    case Unavailable unavailable -> holdInDatabase(hold, now);
+                });
         metrics.created(HoldMetrics.Kind.SLOT);
         return placed;
     }
@@ -107,15 +118,18 @@ class SlotHoldService implements SlotHoldCommands {
     @Override
     public void release(EventId eventId, HoldId id, Requester requester) {
         Instant now = clock.instant();
-        EventService.visible(events.findById(eventId), eventId, requester);
+        Event event = EventService.visible(events.findById(eventId), eventId, requester);
+        UUID holder;
         switch (store.find(eventId, id)) {
             case Found found -> {
                 requireReleasable(found.hold(), requester);
+                holder = found.hold().holderId();
                 store.release(found.hold());
             }
-            case Missing missing -> releaseInDatabase(eventId, id, requester, now, false);
-            case Unavailable unavailable -> releaseInDatabase(eventId, id, requester, now, true);
+            case Missing missing -> holder = releaseInDatabase(eventId, id, requester, now, false);
+            case Unavailable unavailable -> holder = releaseInDatabase(eventId, id, requester, now, true);
         }
+        members.release(holder, event.providerId(), id);
         metrics.released(HoldMetrics.Kind.SLOT);
     }
 
@@ -147,6 +161,7 @@ class SlotHoldService implements SlotHoldCommands {
         switch (eventSlots.sell(sale, now)) {
             case SOLD -> {
                 store.release(hold);
+                members.release(holderId, event.providerId(), id);
                 metrics.confirmed(HoldMetrics.Kind.SLOT);
             }
             case ALREADY_SOLD -> LOG.info("Hold {} was sold by a concurrent confirmation", id);
@@ -216,7 +231,8 @@ class SlotHoldService implements SlotHoldCommands {
         return hold;
     }
 
-    private void releaseInDatabase(EventId eventId, HoldId id, Requester requester, Instant now, boolean storeDown) {
+    /** Bırakılan tutmanın sahibini döner: yönetici başkasınınkini bırakabilir. */
+    private UUID releaseInDatabase(EventId eventId, HoldId id, Requester requester, Instant now, boolean storeDown) {
         Optional<SlotHold> inDatabase = eventSlots.findHeldInDatabase(eventId, id, now);
         if (inDatabase.isEmpty()) {
             // Satılmış tutma artık tutma değil: Redis'e ulaşılamasa da "yok" denebilir (ADR-0042).
@@ -228,6 +244,7 @@ class SlotHoldService implements SlotHoldCommands {
         }
         requireReleasable(inDatabase.get(), requester);
         eventSlots.releaseInDatabase(eventId, id);
+        return inDatabase.get().holderId();
     }
 
     private static void requireAvailable(SlotHold hold, List<EventSlot> found) {

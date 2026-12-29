@@ -16,4 +16,9 @@ class DeadLetterConfiguration {
     NewTopic inventoryCommandsDeadLetterTopic() {
         return ReservationTopics.deadLetter(InventoryCommandListener.TOPIC);
     }
+
+    @Bean
+    NewTopic membershipEventsDeadLetterTopic() {
+        return ReservationTopics.deadLetter(MembershipEventListener.TOPIC);
+    }
 }

@@ -33,18 +33,25 @@ public record RangeHold(
      * Bitiş milisaniyeye kesilir (slot tutmasıyla aynı). Aralığın boş olup olmadığını veritabanı söyler.
      */
     public static RangeHold place(
-            HoldId id, Resource resource, Requester requester, TimeRange range, Instant now, Duration ttl) {
+            HoldId id,
+            Resource resource,
+            Requester requester,
+            TimeRange range,
+            MemberBenefits benefits,
+            Instant now,
+            Duration ttl) {
         RentalTerms terms = resource.requireRentable();
         if (!range.start().isAfter(now)) {
             throw new ValidationException("INV-VAL-0004", range.start());
         }
         terms.requireFits(range);
+        terms.requireWithinHorizon(range, benefits, now);
         return new RangeHold(
                 id,
                 resource.id(),
                 requester.userId(),
                 range,
-                terms.priceOf(range),
+                terms.priceOf(range).discountedBy(benefits.discountPercent()),
                 now.plus(ttl).truncatedTo(ChronoUnit.MILLIS));
     }
 

@@ -1,9 +1,11 @@
 package com.reservation.inventory.adapter.out.persistence;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -46,11 +48,20 @@ interface EventSlotJpaRepository extends JpaRepository<EventSlotEntity, UUID> {
     @Modifying
     @Query(nativeQuery = true, value = """
                     update event_slot
-                    set hold_id = :hold, hold_owner = :owner, held_until = :until
+                    set hold_id = :hold, hold_owner = :owner, held_until = :until,
+                        hold_price_amount = :amount, hold_price_currency = :currency
                     where event_id = :event and id in (:slots)
                       and status = 'AVAILABLE'
                       and (held_until is null or held_until <= :now)""")
-    int hold(UUID event, Collection<UUID> slots, UUID hold, UUID owner, Instant until, Instant now);
+    int hold(
+            UUID event,
+            Collection<UUID> slots,
+            UUID hold,
+            UUID owner,
+            Instant until,
+            @Nullable BigDecimal amount,
+            @Nullable String currency,
+            Instant now);
 
     @Query("""
             select s from EventSlotEntity s
@@ -61,7 +72,8 @@ interface EventSlotJpaRepository extends JpaRepository<EventSlotEntity, UUID> {
     @Modifying
     @Query(nativeQuery = true, value = """
                     update event_slot
-                    set hold_id = null, hold_owner = null, held_until = null
+                    set hold_id = null, hold_owner = null, held_until = null,
+                        hold_price_amount = null, hold_price_currency = null
                     where event_id = :event and hold_id = :hold""")
     int release(UUID event, UUID hold);
 }

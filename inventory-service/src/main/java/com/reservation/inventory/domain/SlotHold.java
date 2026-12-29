@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Bir etkinliğin birkaç slotunun birkaç dakikalığına tutulması (ADR-0032). Hepsi ya da hiçbiri: slotlardan biri
@@ -18,8 +19,21 @@ import java.util.UUID;
  *
  * @param holderId tutan kullanıcı (token'daki {@code sub}); yalnızca o (ve yönetici) bırakabilir
  * @param slots verildiği sırayla, tekrarsız
+ * @param price tutma anındaki tutar, üyeliğin indirimiyle (ADR-0105); teklif ve satış bunu kullanır. {@code null}: fiyat
+ *     saklamayan eski sürümün yazdığı tutma, bugünkü liste fiyatı hesaplanır
  */
-public record SlotHold(HoldId id, EventId eventId, UUID holderId, List<SlotId> slots, Instant expiresAt) {
+public record SlotHold(
+        HoldId id,
+        EventId eventId,
+        UUID holderId,
+        List<SlotId> slots,
+        Instant expiresAt,
+        @Nullable Money price) {
+
+    /** Fiyatı henüz konmamış tutma. */
+    public SlotHold(HoldId id, EventId eventId, UUID holderId, List<SlotId> slots, Instant expiresAt) {
+        this(id, eventId, holderId, slots, expiresAt, null);
+    }
 
     /** Bir tutmada en çok bu kadar slot. Bir kişi bir kaynağı tek istekle tutamasın. */
     public static final int MAX_SLOTS = 10;
@@ -50,6 +64,11 @@ public record SlotHold(HoldId id, EventId eventId, UUID holderId, List<SlotId> s
             HoldId id, Event event, Requester requester, List<SlotId> slots, Instant now, Duration ttl) {
         return new SlotHold(
                 id, event.id(), requester.userId(), slots, now.plus(ttl).truncatedTo(ChronoUnit.MILLIS));
+    }
+
+    /** Aynı tutma, sabitlenen tutarla. */
+    public SlotHold at(Money fixed) {
+        return new SlotHold(id, eventId, holderId, slots, expiresAt, fixed);
     }
 
     /** Bu kullanıcı tutmayı bırakabilir mi? Tutan ya da yönetici. */

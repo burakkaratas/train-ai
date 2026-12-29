@@ -52,8 +52,11 @@ jobs:
       - name: Altyapı
         run: docker compose -f infra/compose.yaml up -d --wait keycloak postgres redis
 
+      # Bütün istekler iki kullanıcıdan: açık tutma kotası (ADR-0105) yükseltilir, sayımı yolda kalır ve ölçülür.
       - name: inventory-service
         working-directory: inventory-service
+        env:
+          INVENTORY_HOLD_MAXOPEN: "1000000"
         run: |
           nohup ./gradlew bootRun > "$RUNNER_TEMP/inventory-service.log" 2>&1 &
           for _ in $(seq 1 120); do
@@ -68,7 +71,7 @@ jobs:
         working-directory: infra/load-tests
         run: ./gradlew gatlingRun --simulation com.reservation.loadtest.inventory.SameSlotHoldSimulation
 
-      # Aralık tutması Redis'e hiç gitmez (ADR-0037): Redis kapatılmadan önce koşar, sonuç Redis'ten etkilenmez.
+      # Aralık tutmasının kuralı tabloda (ADR-0037); Redis'te yalnızca açık tutma kotası (ADR-0105). Redis kapatılmadan koşar.
       - name: Aynı saate 500 istek
         if: ${{ !cancelled() }}
         working-directory: infra/load-tests
@@ -163,6 +166,7 @@ jobs:
     # değil, yükseltilir. compose.apps.yaml bu değişkeni gateway'e geçirir.
     env:
       RESERVATION_RATELIMIT_POLICIES_API_LIMIT: "1000000"
+      INVENTORY_HOLD_MAXOPEN: "1000000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -225,6 +229,7 @@ jobs:
     # Rezervasyon yapanlar iki müşterinin token'ıyla saniyede onlarca istek atar: gateway'in sınırı ölçülen şey değil.
     env:
       RESERVATION_RATELIMIT_POLICIES_API_LIMIT: "1000000"
+      INVENTORY_HOLD_MAXOPEN: "1000000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

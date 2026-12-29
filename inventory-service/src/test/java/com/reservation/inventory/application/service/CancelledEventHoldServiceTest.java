@@ -58,11 +58,14 @@ class CancelledEventHoldServiceTest {
             applicationEvents::add,
             new RecordingCatalogEvents(),
             clock);
-    final HoldProperties properties = new HoldProperties(TTL, Duration.ofMinutes(5));
+    final HoldProperties properties = new HoldProperties(TTL, Duration.ofMinutes(5), 20);
+    final MemberHolds members =
+            new MemberHolds(new InMemoryMembershipRepository(), new InMemoryHoldQuota(clock), properties);
     final HoldMetrics metrics = new HoldMetrics(OpenTelemetry.noop());
-    final SlotHoldService slotHolds = new SlotHoldService(events, eventSlots, slotStore, clock, properties, metrics);
+    final SlotHoldService slotHolds =
+            new SlotHoldService(events, eventSlots, slotStore, clock, properties, metrics, members);
     final QuantityHoldService quantityHolds =
-            new QuantityHoldService(events, pools, quantityStore, clock, properties, metrics);
+            new QuantityHoldService(events, pools, quantityStore, clock, properties, metrics, members);
     final CancelledEventHoldService service = new CancelledEventHoldService(events, slotStore, quantityStore);
 
     Event cancelled;

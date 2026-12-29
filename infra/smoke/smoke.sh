@@ -143,7 +143,7 @@ echo "Üyelik planı (ADR-0103)"
 call POST /api/v1/plans "$PROVIDER" 201 \
   '{"name":"Smoke Planı","terms":{"amount":100,"currency":"TRY","periodMonths":1,"discountPercent":10}}'
 PLAN_ID="$(jq -er .id "$RESPONSE")"
-call POST "/api/v1/plans/$PLAN_ID/versions" "$PROVIDER" 200 '{"amount":120,"currency":"TRY","periodMonths":1}'
+call POST "/api/v1/plans/$PLAN_ID/versions" "$PROVIDER" 200 '{"amount":120,"currency":"TRY","periodMonths":1,"discountPercent":10}'
 expect .current.number 2 "yeni sürüm yayında"
 call GET "/api/v1/plans/$PLAN_ID/versions" "$CUSTOMER" 200
 expect ".items[1].amount == 100" true "1. sürümün ücreti değişmedi (müşteri okudu)"
@@ -181,15 +181,24 @@ fi
 call POST "/api/v1/plans/$PLAN_ID/close" "$PROVIDER" 200
 
 echo "Tutma ve rezervasyon"
-call POST "/api/v1/events/$EVENT_ID/sections/SAHA/holds" "$CUSTOMER" 201 '{"quantity":2}'
-HOLD_ID="$(jq -er .id "$RESPONSE")"
-echo "  ok  2 adet tutuldu ($HOLD_ID)"
+# Üyelik inventory'nin kopyasına membership.events'ten birkaç saniyede gelir (ADR-0105): senaryo koştuysa tutar %10
+# indirimli olana dek tutma bırakılıp yinelenir, en çok 30 saniye. Atlandıysa açık üyelik öncekidir, tutar tutmadan alınır.
+for _ in $(seq 1 30); do
+  call POST "/api/v1/events/$EVENT_ID/sections/SAHA/holds" "$CUSTOMER" 201 '{"quantity":2}'
+  HOLD_ID="$(jq -er .id "$RESPONSE")"
+  TOTAL="$(jq -er .price.amount "$RESPONSE")"
+  [[ -z "${MEMBERSHIP_ID:-}" ]] || jq -e '.price.amount == 540' "$RESPONSE" > /dev/null && break
+  call DELETE "/api/v1/events/$EVENT_ID/sections/SAHA/holds/$HOLD_ID" "$CUSTOMER" 204
+  sleep 1
+done
+[[ -z "${MEMBERSHIP_ID:-}" ]] || expect ".price.amount == 540" true "üyenin indirimi tutmada (2 x 300, %10)"
+echo "  ok  2 adet tutuldu ($HOLD_ID), $TOTAL TRY"
 
 call POST /api/v1/bookings "$CUSTOMER" 201 \
   "{\"kind\":\"QUANTITY\",\"holdId\":\"$HOLD_ID\",\"eventId\":\"$EVENT_ID\",\"section\":\"SAHA\"}"
 BOOKING_ID="$(jq -er .id "$RESPONSE")"
 expect .status PENDING_PAYMENT "rezervasyon $BOOKING_ID ödeme bekliyor"
-expect ".price.amount == 600" true "fiyat inventory'den (2 x 300; sayı olarak: yanıt 600.00)"
+expect ".price.amount == $TOTAL" true "fiyat tutmada sabitlenen tutar ($TOTAL)"
 expect .providerId "$PROVIDER_ID" "sağlayıcı tekliften (etkinliğin sağlayıcısı, ADR-0057)"
 
 echo "Ödeme (booking.events -> saga -> payment.commands -> payment.events -> saga -> inventory.commands -> inventory.events -> saga -> booking.commands)"
@@ -235,8 +244,8 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 [[ "$report_status" == CONFIRMED ]] || fail "rezervasyon sağlayıcının raporunda onaylı değil (bulunan: '${report_status}')"
-expect "[.items[] | select(.bookingId == \"$BOOKING_ID\")] | first | .price.amount == 600 and .providerId == \"$PROVIDER_ID\"" true \
-  "rezervasyon sağlayıcının raporunda: onaylı, 600, kendi kimliğiyle"
+expect "[.items[] | select(.bookingId == \"$BOOKING_ID\")] | first | .price.amount == $TOTAL and .providerId == \"$PROVIDER_ID\"" true \
+  "rezervasyon sağlayıcının raporunda: onaylı, $TOTAL, kendi kimliğiyle"
 
 # Mutabakat (ADR-0087): yönetici bugünü elle karşılaştırır; reporting booking ve payment'ın günlük toplamlarını servis
 # hesabıyla alır, okuma modelininkiyle karşılaştırır. O an yolda olan olay (reddedilen ödemenin sonucu, süre aşımı)

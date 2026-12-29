@@ -67,7 +67,8 @@ class InMemoryEventRepository implements EventRepository {
                 event.endsAt(),
                 event.prices(),
                 event.status(),
-                version);
+                version,
+                event.saleOpensAt());
     }
 
     @Override

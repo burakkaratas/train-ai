@@ -15,6 +15,7 @@ import com.reservation.inventory.domain.EventStatus;
 import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
+import com.reservation.inventory.domain.MemberBenefits;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
 import com.reservation.inventory.domain.QuantitySale;
@@ -58,6 +59,7 @@ class QuantityHoldService implements QuantityHoldCommands {
     private final Clock clock;
     private final Duration ttl;
     private final HoldMetrics metrics;
+    private final MemberHolds members;
 
     QuantityHoldService(
             EventRepository events,
@@ -65,13 +67,15 @@ class QuantityHoldService implements QuantityHoldCommands {
             QuantityHoldStore store,
             Clock clock,
             HoldProperties properties,
-            HoldMetrics metrics) {
+            HoldMetrics metrics,
+            MemberHolds members) {
         this.events = events;
         this.pools = pools;
         this.store = store;
         this.clock = clock;
         this.ttl = properties.ttl();
         this.metrics = metrics;
+        this.members = members;
     }
 
     /** Sıra: etkinlik (404, 409), adet (400), bölüm (400, 409), tablodaki boş yer, sonra Redis. */
@@ -80,17 +84,23 @@ class QuantityHoldService implements QuantityHoldCommands {
         Instant now = clock.instant();
         Event event = EventService.visible(events.findById(eventId), eventId, requester);
         event.requireHoldable(now);
-        QuantityHold hold =
+        MemberBenefits benefits = members.benefits(requester.userId(), event.providerId(), now);
+        event.requireSaleOpenFor(benefits, now);
+        QuantityHold requested =
                 QuantityHold.place(HoldId.newId(now.toEpochMilli()), event, section, requester, quantity, now, ttl);
         int limit = pool(event, section, now).availableOutsideRedis();
         if (quantity > limit) {
             throw full(quantity, limit);
         }
-        QuantityHold placed = switch (store.hold(hold, limit)) {
-            case Held held -> hold;
-            case Full full -> throw full(quantity, full.available());
-            case Unavailable unavailable -> holdInDatabase(hold, now);
-        };
+        QuantityHold hold =
+                requested.at(QuantitySale.priceOf(requested, event).discountedBy(benefits.discountPercent()));
+        QuantityHold placed = members.counted(
+                hold.holderId(), event.providerId(), hold.id(), benefits, hold.expiresAt(), () -> switch (store.hold(
+                        hold, limit)) {
+                    case Held held -> hold;
+                    case Full full -> throw full(quantity, full.available());
+                    case Unavailable unavailable -> holdInDatabase(hold, now);
+                });
         metrics.created(HoldMetrics.Kind.QUANTITY);
         return placed;
     }
@@ -98,15 +108,18 @@ class QuantityHoldService implements QuantityHoldCommands {
     @Override
     public void release(EventId eventId, SectionCode section, HoldId id, Requester requester) {
         Instant now = clock.instant();
-        EventService.visible(events.findById(eventId), eventId, requester);
+        Event event = EventService.visible(events.findById(eventId), eventId, requester);
+        UUID holder;
         switch (store.find(eventId, section, id)) {
             case Found found -> {
                 requireReleasable(found.hold(), requester);
+                holder = found.hold().holderId();
                 store.release(found.hold());
             }
-            case Missing missing -> releaseInDatabase(eventId, section, id, requester, now, false);
-            case Unavailable unavailable -> releaseInDatabase(eventId, section, id, requester, now, true);
+            case Missing missing -> holder = releaseInDatabase(eventId, section, id, requester, now, false);
+            case Unavailable unavailable -> holder = releaseInDatabase(eventId, section, id, requester, now, true);
         }
+        members.release(holder, event.providerId(), id);
         metrics.released(HoldMetrics.Kind.QUANTITY);
     }
 
@@ -154,6 +167,7 @@ class QuantityHoldService implements QuantityHoldCommands {
         switch (pools.sell(sale, now)) {
             case SOLD -> {
                 store.release(hold);
+                members.release(holderId, event.providerId(), id);
                 metrics.confirmed(HoldMetrics.Kind.QUANTITY);
             }
             case ALREADY_SOLD -> LOG.info("Hold {} was sold by a concurrent confirmation", id);
@@ -235,7 +249,8 @@ class QuantityHoldService implements QuantityHoldCommands {
         return hold;
     }
 
-    private void releaseInDatabase(
+    /** Bırakılan tutmanın sahibini döner: yönetici başkasınınkini bırakabilir. */
+    private UUID releaseInDatabase(
             EventId eventId, SectionCode section, HoldId id, Requester requester, Instant now, boolean storeDown) {
         Optional<QuantityHold> inDatabase = pools.findHeldInDatabase(eventId, section, id, now);
         if (inDatabase.isEmpty()) {
@@ -248,6 +263,7 @@ class QuantityHoldService implements QuantityHoldCommands {
         }
         requireReleasable(inDatabase.get(), requester);
         pools.releaseInDatabase(id);
+        return inDatabase.get().holderId();
     }
 
     private static void requireReleasable(QuantityHold hold, Requester requester) {

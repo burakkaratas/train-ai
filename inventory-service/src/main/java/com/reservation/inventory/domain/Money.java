@@ -2,6 +2,7 @@ package com.reservation.inventory.domain;
 
 import com.reservation.platform.error.ValidationException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Currency;
 import java.util.Objects;
 
@@ -14,6 +15,7 @@ import java.util.Objects;
  */
 public record Money(BigDecimal amount, Currency currency) {
 
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
     private static final BigDecimal LIMIT = new BigDecimal("10000000000");
 
     public Money {
@@ -44,6 +46,17 @@ public record Money(BigDecimal amount, Currency currency) {
             throw new ValidationException("INV-VAL-0015");
         }
         return new Money(amount.add(other.amount), currency);
+    }
+
+    /**
+     * Yüzde indirimli tutar (ADR-0105), para biriminin kuruşuna yarım yukarı yuvarlanır. Toplama bir kez uygulanır:
+     * slot başına yuvarlamak dört slotta dört yuvarlama farkı toplardı.
+     */
+    public Money discountedBy(int percent) {
+        int digits = Math.max(currency.getDefaultFractionDigits(), 0);
+        return new Money(
+                amount.multiply(BigDecimal.valueOf(100L - percent)).divide(HUNDRED, digits, RoundingMode.HALF_UP),
+                currency);
     }
 
     /** Tutarın {@code count} katı: bölüm fiyatı × adet. */

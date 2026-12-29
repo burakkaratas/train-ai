@@ -5,6 +5,7 @@ import com.reservation.inventory.domain.RentalTerms;
 import com.reservation.inventory.domain.Section;
 import com.reservation.inventory.domain.SectionCode;
 import com.reservation.inventory.domain.SlotRow;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -83,14 +84,21 @@ record DefineResourceRequest(
      * @param hourlyPrice saatlik ücret; kiralamanın fiyatı süre × saatlik ücret
      */
     record RentalRequest(
-            @NotNull @Valid MoneyRequest hourlyPrice, int incrementMinutes, int minMinutes, int maxMinutes) {
+            @NotNull @Valid MoneyRequest hourlyPrice,
+            int incrementMinutes,
+            int minMinutes,
+            int maxMinutes,
+
+            @Schema(description = "En uzak rezervasyon tarihi, bugünden gün (ADR-0105); yoksa sınır yok.") @Nullable
+            Integer horizonDays) {
 
         RentalTerms toDomain() {
             return new RentalTerms(
                     Money.of(hourlyPrice.amount(), hourlyPrice.currency()),
                     Duration.ofMinutes(incrementMinutes),
                     Duration.ofMinutes(minMinutes),
-                    Duration.ofMinutes(maxMinutes));
+                    Duration.ofMinutes(maxMinutes),
+                    horizonDays == null ? null : Duration.ofDays(horizonDays));
         }
     }
 

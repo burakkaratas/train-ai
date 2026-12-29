@@ -68,7 +68,8 @@ class QuantityHoldController {
     @ApiResponse(
             responseCode = "409",
             description = "Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`); bölüm numaralı, slot"
-                    + " seçilerek tutulur (`INV-BUS-0016`); yeterli boş yer yok (`INV-BUS-0017`)")
+                    + " seçilerek tutulur (`INV-BUS-0016`); yeterli boş yer yok (`INV-BUS-0017`); genel"
+                    + " satış başlamadı (`INV-BUS-0024`); açık tutma kotası dolu (`INV-BUS-0026`)")
     ResponseEntity<QuantityHoldResponse> hold(
             @PathVariable UUID eventId,
             @PathVariable String section,

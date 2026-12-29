@@ -20,6 +20,8 @@ import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HeldItems;
 import com.reservation.inventory.domain.HoldId;
 import com.reservation.inventory.domain.HoldQuote;
+import com.reservation.inventory.domain.MemberBenefits;
+import com.reservation.inventory.domain.Membership;
 import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
@@ -82,8 +84,11 @@ class QuantityHoldServiceTest {
             event -> {},
             new RecordingCatalogEvents(),
             clock);
-    final QuantityHoldService service = new QuantityHoldService(
-            events, pools, store, clock, new HoldProperties(TTL, Duration.ofMinutes(5)), metrics);
+    final InMemoryMembershipRepository memberships = new InMemoryMembershipRepository();
+    final InMemoryHoldQuota quota = new InMemoryHoldQuota(clock);
+    final HoldProperties holds = new HoldProperties(TTL, Duration.ofMinutes(5), 20);
+    final MemberHolds members = new MemberHolds(memberships, quota, holds);
+    final QuantityHoldService service = new QuantityHoldService(events, pools, store, clock, holds, metrics, members);
 
     Event event;
 
@@ -123,6 +128,63 @@ class QuantityHoldServiceTest {
             assertThat(rejected.code()).isEqualTo("INV-BUS-0017");
             assertThat(rejected.args()).containsExactly(requested, available);
         });
+    }
+
+    /** AYSE, ORHAN'ın üyesi; avantajı {@code validFor} kadar geçerli. */
+    void join(MemberBenefits benefits, Duration validFor) {
+        memberships.saveIfNewer(new Membership(
+                UUID.randomUUID(),
+                AYSE.userId(),
+                ORHAN.asProvider(),
+                1,
+                benefits,
+                clock.instant().plus(validFor)));
+    }
+
+    static final MemberBenefits GOLD = new MemberBenefits(10, Duration.ofDays(2), 21);
+
+    /** Üyelik tutma ile onay arasında biter: teklif, satış ve tutma aynı tutar (ADR-0105). */
+    @Test
+    void theDiscountIsFixedWhenHeldEvenIfTheMembershipEnds() {
+        Money list = event.priceOf(SAHA).times(2);
+        join(GOLD, Duration.ofMinutes(1));
+
+        QuantityHold hold = service.hold(event.id(), SAHA, 2, AYSE);
+        clock.moveTo(NOW.plus(Duration.ofMinutes(2)));
+
+        assertThat(hold.price()).isEqualTo(list.discountedBy(10)).isNotEqualTo(list);
+        assertThat(service.quote(event.id(), SAHA, hold.id(), AYSE.userId()).price())
+                .isEqualTo(hold.price());
+        assertThat(service.confirm(event.id(), SAHA, hold.id(), AYSE.userId(), "saga")
+                        .price())
+                .isEqualTo(hold.price());
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isZero();
+    }
+
+    @Test
+    void releasingAndAFullSectionGiveTheQuotaBack() {
+        QuantityHold hold = service.hold(event.id(), SAHA, 5, AYSE);
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isOne();
+        assertThatThrownBy(() -> service.hold(event.id(), SAHA, 1, ZEYNEP)).isInstanceOf(BusinessException.class);
+        assertThat(quota.openHolds(ZEYNEP.userId(), ORHAN.asProvider())).isZero();
+
+        service.release(event.id(), SAHA, hold.id(), AYSE);
+
+        assertThat(quota.openHolds(AYSE.userId(), ORHAN.asProvider())).isZero();
+    }
+
+    @Test
+    void aMemberHoldsBeforeTheGeneralSale() {
+        event = create(ORHAN);
+        eventService.publish(event.id(), ANY, ORHAN);
+        Event presale = events.findById(event.id()).orElseThrow().openingSaleAt(NOW.plus(Duration.ofDays(2)));
+        events.update(presale);
+
+        assertThatThrownBy(() -> service.hold(event.id(), SAHA, 1, AYSE))
+                .isInstanceOfSatisfying(
+                        BusinessException.class, e -> assertThat(e.code()).isEqualTo("INV-BUS-0024"));
+        join(GOLD, Duration.ofDays(30));
+        assertThat(service.hold(event.id(), SAHA, 1, AYSE).holderId()).isEqualTo(AYSE.userId());
     }
 
     @Test
@@ -505,8 +567,7 @@ class QuantityHoldServiceTest {
                     return pools.find(id, section, now);
                 }
             };
-            QuantityHoldService raced = new QuantityHoldService(
-                    events, racing, store, clock, new HoldProperties(TTL, Duration.ZERO), metrics);
+            QuantityHoldService raced = new QuantityHoldService(events, racing, store, clock, holds, metrics, members);
 
             assertFull(() -> raced.hold(event.id(), SAHA, 2, AYSE), 2, 1);
             assertThat(pools.storedHolds()).isOne();

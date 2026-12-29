@@ -9,6 +9,7 @@ import com.reservation.platform.audit.Audited;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import java.time.Instant;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Giriş portu: etkinliği değiştiren use case'ler (komutlar).
@@ -57,5 +58,17 @@ public interface EventCommands {
 
     /** Yeni etkinlik için gereken bilgiler. Kimlik ve durum burada yok: onları uygulama belirler. */
     record CreateEventCommand(
-            String name, ResourceId resourceId, Instant startsAt, Instant endsAt, List<SectionPrice> prices) {}
+            String name,
+            ResourceId resourceId,
+            Instant startsAt,
+            Instant endsAt,
+            List<SectionPrice> prices,
+            @Nullable Instant saleOpensAt) {
+
+        /** Genel satış başlangıcı olmadan: yayınlanınca herkese açık. */
+        public CreateEventCommand(
+                String name, ResourceId resourceId, Instant startsAt, Instant endsAt, List<SectionPrice> prices) {
+            this(name, resourceId, startsAt, endsAt, prices, null);
+        }
+    }
 }

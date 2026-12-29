@@ -45,3 +45,5 @@ inventory:
   hold:
     ttl: 10m
     purge-interval: 5m
+    # Müşterinin bir sağlayıcıda aynı anda açık tutması, üç tür birlikte; üyelik planı yükseltebilir (ADR-0105).
+    max-open: 20

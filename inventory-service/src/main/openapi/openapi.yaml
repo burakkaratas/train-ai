@@ -435,7 +435,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`);
-            slotlardan biri tutulmuş ya da satılmış (`INV-BUS-0011`)
+            slotlardan biri tutulmuş ya da satılmış (`INV-BUS-0011`); genel satış
+            başlamadı (`INV-BUS-0024`); açık tutma kotası dolu (`INV-BUS-0026`)
       summary: Slotları birkaç dakikalığına tutar
       tags:
       - holds
@@ -794,7 +795,8 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
           description: "Etkinlik yayında değil (`INV-BUS-0009`) ya da başladı (`INV-BUS-0010`);\
             \ bölüm numaralı, slot seçilerek tutulur (`INV-BUS-0016`); yeterli boş\
-            \ yer yok (`INV-BUS-0017`)"
+            \ yer yok (`INV-BUS-0017`); genel satış başlamadı (`INV-BUS-0024`); aç\
+            ık tutma kotası dolu (`INV-BUS-0026`)"
       summary: Ayakta bölümden birkaç yeri birkaç dakikalığına tutar
       tags:
       - quantity-holds
@@ -1788,7 +1790,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Kaynak doğrudan kiralanmıyor (`INV-BUS-0014`) ya da bu aralıkta
-            dolu (`INV-BUS-0013`)
+            dolu (`INV-BUS-0013`); aralık en uzak rezervasyon tarihini aşıyor (`INV-BUS-0025`);
+            açık tutma kotası dolu (`INV-BUS-0026`)
       summary: Kaynağı bir zaman aralığı için birkaç dakikalığına tutar
       tags:
       - range-holds
@@ -2087,6 +2090,13 @@ components:
         resourceId:
           type: string
           format: uuid
+        saleOpensAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: "Genel satış başlangıcı (ADR-0105); yoksa yayınlanınca açı\
+            k. Üye, planının erken erişimi kadar önce tutar."
         startsAt:
           type: string
           format: date-time
@@ -2219,6 +2229,12 @@ components:
         resourceId:
           type: string
           format: uuid
+        saleOpensAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Genel satış başlangıcı (ADR-0105); yoksa yayınlanınca açık.
         startsAt:
           type: string
           format: date-time
@@ -2436,6 +2452,12 @@ components:
         id:
           type: string
           format: uuid
+        price:
+          description: "Ödenecek tutar, üyelik indirimiyle; tutma boyunca değişmez\
+            \ (ADR-0105)."
+          oneOf:
+          - $ref: "#/components/schemas/PriceResponse"
+          - type: "null"
         quantity:
           type: integer
           format: int32
@@ -2544,6 +2566,13 @@ components:
     RentalRequest:
       type: object
       properties:
+        horizonDays:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "En uzak rezervasyon tarihi, bugünden gün (ADR-0105); yoksa\
+            \ sınır yok."
         hourlyPrice:
           $ref: "#/components/schemas/MoneyRequest"
         incrementMinutes:
@@ -2563,6 +2592,11 @@ components:
     RentalResponse:
       type: object
       properties:
+        horizonDays:
+          type:
+          - integer
+          - "null"
+          format: int64
         hourlyPrice:
           $ref: "#/components/schemas/PriceResponse"
         incrementMinutes:
@@ -2767,6 +2801,12 @@ components:
         id:
           type: string
           format: uuid
+        price:
+          description: "Ödenecek tutar, üyelik indirimiyle; tutma boyunca değişmez\
+            \ (ADR-0105)."
+          oneOf:
+          - $ref: "#/components/schemas/PriceResponse"
+          - type: "null"
         slotIds:
           type: array
           items:

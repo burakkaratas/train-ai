@@ -1,5 +1,7 @@
 package com.reservation.inventory.domain;
 
+import com.reservation.platform.error.BusinessException;
+import com.reservation.platform.error.BusinessException.Reason;
 import com.reservation.platform.error.ValidationException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -7,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Kaynağın doğrudan kiralanma koşulları (ADR-0037): toplantı odası, stüdyo, kort. Kaynakta yoksa kaynak doğrudan
@@ -22,7 +25,20 @@ import java.util.Objects;
  * <p>Hizalama UTC'ye göre. Tam saat farkıyla çalışan saat dilimlerinde (Türkiye UTC+3) yerel saat de hizalı; yarım
  * saatlik farkta (Hindistan UTC+5:30) 60 dakikalık adım yerelde :30'a düşer. Kaynağın saat dilimi gerekince eklenir.
  */
-public record RentalTerms(Money hourlyPrice, Duration increment, Duration minimum, Duration maximum) {
+public record RentalTerms(
+        Money hourlyPrice,
+        Duration increment,
+        Duration minimum,
+        Duration maximum,
+        @Nullable Duration horizon) {
+
+    /** En uzak rezervasyon tarihinin üst sınırı. */
+    public static final int MAX_HORIZON_DAYS = 730;
+
+    /** En uzak tarih sınırı olmayan koşullar. */
+    public RentalTerms(Money hourlyPrice, Duration increment, Duration minimum, Duration maximum) {
+        this(hourlyPrice, increment, minimum, maximum, null);
+    }
 
     public static final Duration MIN_INCREMENT = Duration.ofMinutes(5);
     public static final int MAX_DAYS = 31;
@@ -49,6 +65,22 @@ public record RentalTerms(Money hourlyPrice, Duration increment, Duration minimu
                 || maximum.compareTo(MAX_DURATION) > 0) {
             throw new ValidationException(
                     "INV-VAL-0028", minimum.toMinutes(), maximum.toMinutes(), increment.toMinutes(), MAX_DAYS);
+        }
+        if (horizon != null && (horizon.toDays() < 1 || horizon.toDays() > MAX_HORIZON_DAYS)) {
+            throw new ValidationException("INV-VAL-0036", horizon.toDays(), MAX_HORIZON_DAYS);
+        }
+    }
+
+    /**
+     * Aralık en uzak rezervasyon tarihinin içinde mi (ADR-0105)? Üyenin erken erişimi sınırı o kadar ileri taşır. Bitişe
+     * bakılır: sınırın içinde başlayıp dışına taşan aralık da geçmez.
+     */
+    public void requireWithinHorizon(TimeRange range, MemberBenefits benefits, Instant now) {
+        if (horizon != null) {
+            Instant latest = now.plus(horizon).plus(benefits.earlyAccess());
+            if (range.end().isAfter(latest)) {
+                throw new BusinessException(Reason.CONFLICT, "INV-BUS-0025", latest);
+            }
         }
     }
 

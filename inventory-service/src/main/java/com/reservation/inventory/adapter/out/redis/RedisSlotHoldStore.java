@@ -71,7 +71,7 @@ class RedisSlotHoldStore implements SlotHoldStore {
             for i = 2, #KEYS do
               redis.call('SET', KEYS[i], ARGV[1], 'PX', ARGV[2])
             end
-            redis.call('HSET', KEYS[1], 'holder', ARGV[3], 'expiresAt', ARGV[4], 'slots', ARGV[5])
+            redis.call('HSET', KEYS[1], 'holder', ARGV[3], 'expiresAt', ARGV[4], 'slots', ARGV[5], 'price', ARGV[6])
             redis.call('PEXPIRE', KEYS[1], ARGV[2])
             return ''
             """, String.class);
@@ -119,7 +119,8 @@ class RedisSlotHoldStore implements SlotHoldStore {
                     String.valueOf(ttl),
                     hold.holderId().toString(),
                     String.valueOf(hold.expiresAt().toEpochMilli()),
-                    hold.slots().stream().map(SlotId::toString).collect(Collectors.joining(SEPARATOR)));
+                    hold.slots().stream().map(SlotId::toString).collect(Collectors.joining(SEPARATOR)),
+                    HoldPrice.write(hold.price()));
         } catch (DataAccessException redisDown) {
             LOG.warn("Slot hold not written to Redis", redisDown);
             return new Unavailable();
@@ -152,7 +153,8 @@ class RedisSlotHoldStore implements SlotHoldStore {
                 event,
                 UUID.fromString(required(fields, HOLDER)),
                 slots,
-                Instant.ofEpochMilli(Long.parseLong(required(fields, EXPIRES_AT)))));
+                Instant.ofEpochMilli(Long.parseLong(required(fields, EXPIRES_AT))),
+                HoldPrice.read(fields)));
     }
 
     @Override

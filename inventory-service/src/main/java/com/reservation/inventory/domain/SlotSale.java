@@ -45,10 +45,15 @@ public record SlotSale(
     }
 
     /**
-     * Tutmanın fiyatı: slotların bölüm fiyatlarının toplamı. Satış da teklif de (ADR-0046) bununla hesaplar.
+     * Tutmanın fiyatı: tutma anında sabitlenen tutar (ADR-0105), yoksa slotların bölüm fiyatlarının toplamı. Satış da
+     * teklif de (ADR-0046) bununla hesaplar.
      * {@code found} tutmanın slotlarının tablodaki hâli; birinin eksikliği {@code INV-VAL-0023}.
      */
     public static Money priceOf(SlotHold hold, Event event, List<EventSlot> found) {
+        Money fixed = hold.price();
+        if (fixed != null) {
+            return fixed;
+        }
         Map<SlotId, EventSlot> byId = found.stream().collect(Collectors.toMap(EventSlot::id, Function.identity()));
         List<Money> prices = hold.slots().stream()
                 .map(id -> {

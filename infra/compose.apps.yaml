@@ -79,6 +79,8 @@ services:
     environment:
       <<: *environment
       THC_PORT: "8081"
+      # Müşterinin bir sağlayıcıda açık tutma sınırı (ADR-0105); yük testi iki kullanıcıyla koşar, yükseltir.
+      INVENTORY_HOLD_MAXOPEN: ${INVENTORY_HOLD_MAXOPEN:-20}
       SPRING_DATASOURCE_PASSWORD: ${INVENTORY_DB_PASSWORD:-inventory}
       SPRING_FLYWAY_PASSWORD: ${INVENTORY_OWNER_DB_PASSWORD:-inventory_owner}
       SPRING_DATA_REDIS_PASSWORD: ${INVENTORY_REDIS_PASSWORD:-inventory}

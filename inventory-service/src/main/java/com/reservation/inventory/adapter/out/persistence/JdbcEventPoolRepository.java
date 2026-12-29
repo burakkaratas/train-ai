@@ -5,10 +5,12 @@ import com.reservation.inventory.application.port.out.SaleOutcome;
 import com.reservation.inventory.domain.Event;
 import com.reservation.inventory.domain.EventId;
 import com.reservation.inventory.domain.HoldId;
+import com.reservation.inventory.domain.Money;
 import com.reservation.inventory.domain.Pool;
 import com.reservation.inventory.domain.QuantityHold;
 import com.reservation.inventory.domain.QuantitySale;
 import com.reservation.inventory.domain.SectionCode;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -99,15 +101,19 @@ class JdbcEventPoolRepository implements EventPoolRepository {
                 .single();
         int available = free - held;
         if (available >= hold.quantity()) {
+            Money price = hold.price();
             jdbc.sql("""
-                            insert into pool_hold (id, event_id, section, holder_id, quantity, held_until)
-                            values (:id, :event, :section, :holder, :quantity, :until)""")
+                            insert into pool_hold (id, event_id, section, holder_id, quantity, held_until,
+                                                   price_amount, price_currency)
+                            values (:id, :event, :section, :holder, :quantity, :until, :amount, :currency)""")
                     .param("id", hold.id().value())
                     .param("event", hold.eventId().value())
                     .param("section", hold.section().value())
                     .param("holder", hold.holderId())
                     .param("quantity", hold.quantity())
                     .param("until", utc(hold.expiresAt()))
+                    .param("amount", price == null ? null : price.amount())
+                    .param("currency", price == null ? null : price.currency().getCurrencyCode())
                     .update();
         }
         return available;
@@ -117,7 +123,7 @@ class JdbcEventPoolRepository implements EventPoolRepository {
     @Transactional(readOnly = true)
     public Optional<QuantityHold> findHeldInDatabase(EventId event, SectionCode section, HoldId id, Instant now) {
         return jdbc.sql("""
-                        select id, event_id, section, holder_id, quantity, held_until
+                        select id, event_id, section, holder_id, quantity, held_until, price_amount, price_currency
                         from pool_hold
                         where id = :id and event_id = :event and section = :section and held_until > :now""")
                 .param("id", id.value())
@@ -230,6 +236,8 @@ class JdbcEventPoolRepository implements EventPoolRepository {
     }
 
     private static QuantityHold hold(ResultSet rs, int rowNum) throws SQLException {
+        BigDecimal amount = rs.getBigDecimal("price_amount");
+        String currency = rs.getString("price_currency");
         return new QuantityHold(
                 new HoldId(Objects.requireNonNull(rs.getObject("id", UUID.class))),
                 new EventId(Objects.requireNonNull(rs.getObject("event_id", UUID.class))),
@@ -237,7 +245,8 @@ class JdbcEventPoolRepository implements EventPoolRepository {
                 Objects.requireNonNull(rs.getObject("holder_id", UUID.class)),
                 rs.getInt("quantity"),
                 Objects.requireNonNull(rs.getObject("held_until", OffsetDateTime.class))
-                        .toInstant());
+                        .toInstant(),
+                amount == null || currency == null ? null : Money.of(amount, currency));
     }
 
     private static OffsetDateTime utc(Instant instant) {

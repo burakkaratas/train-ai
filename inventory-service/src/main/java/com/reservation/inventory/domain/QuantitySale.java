@@ -39,8 +39,9 @@ public record QuantitySale(
                 now.truncatedTo(ChronoUnit.MICROS));
     }
 
-    /** Tutmanın fiyatı: bölüm fiyatı × adet. Satış da teklif de (ADR-0046) bununla hesaplar. */
+    /** Tutmanın fiyatı: tutma anında sabitlenen tutar (ADR-0105), yoksa bölüm fiyatı × adet. Satış da teklif de (ADR-0046) bununla hesaplar. */
     public static Money priceOf(QuantityHold hold, Event event) {
-        return event.priceOf(hold.section()).times(hold.quantity());
+        Money fixed = hold.price();
+        return fixed != null ? fixed : event.priceOf(hold.section()).times(hold.quantity());
     }
 }
