@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-29
 decision-makers: [proje ekibi]
 ---
@@ -143,7 +143,7 @@ Realm dosyasının kopyasıyla, repo dışında, Keycloak 26.8.2 (`start-dev`) v
 
 Fiyatın ayrışması ve ödemenin rezervasyona bağlılığı koddan okundu, çalıştırılarak denenmedi. İlk karşılığı step-15.5'in testidir.
 
-CI: bu ADR'nin commit'inden sonra yazılacak.
+CI (`dd3ffc3`, koşu 52451696250) yeşil. Kod değişmedi; koşu var olan testleri doğrular, bu kararları değil.
 
 ## Seçeneklerin Artı ve Eksileri
 

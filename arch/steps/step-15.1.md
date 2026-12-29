@@ -60,3 +60,5 @@ Keycloak 26.8.2 ve Mailpit ile, 2026-12-29:
    dosyasındaki `test` şifresine de uygulanıyor. Şifreler `pbkdf2-sha512` hash'iyle yazılınca realm yüklendi ve `ayse` / `test` girdi.
 3. **E-posta doğrulamayı aç.** Kayıt formundan şifre alanları kalktı; şifre, doğrulama bağlantısından sonra belirleniyor. Kayıt testi
    (step-15.2) bu sırayı izlemeli.
+
+**CI sonucu:** `dd3ffc3` (koşu 52451696250) yeşil.
