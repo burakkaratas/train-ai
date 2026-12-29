@@ -81,3 +81,5 @@ Her deney tek değişiklik, sonra `PlanApiIT` (2026-12-29); üçü de düştü:
 İlk deney önce **düşmedi**. Test o sırada sekiz isteği aynı anda gönderiyor ve çakışmalarını umuyordu; çakışmadılar ve test bozuk kodda
 da geçti. Yeni test sırayı kendisi kurar: kilidi tutar, ikinci isteğin gerçekten beklediğini `pg_blocking_pids` ile görür, sürümü yazar
 ve bırakır. Eşzamanlılık testini bozuk kodda düşürmeden ona güvenme.
+
+**CI sonucu:** `59b5469` biçim denetiminde düştü (`spotlessCheck`, bir test dosyası); `d277a95` (koşu 52485456778) yeşil. Plan senaryosu smoke'ta compose'da ve kind'da geçti.

@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-29
 decision-makers: [proje ekibi]
 ---
@@ -74,13 +74,13 @@ Yerelde (2026-12-29):
 | Birim ve mimari testleri, PIT | Geçti; 58 mutasyondan 53'ü yakalandı (%91). Kalan 5'i denetim kaydı çağrıları; onları `PlanApiIT` görür |
 | `PlanApiIT` | 9 test geçti: başkasının planı 404, yeni sürümden sonra 1. sürüm aynı, veritabanı `UPDATE` ve `DELETE`'i reddediyor, kilidi bekleyen yayın sonraki numarayı alıyor |
 | `PlanQueryPlanIT` | 20 000 plan, 60 000 sürüm: listeler `(provider_id, id)` ve birincil anahtardan, `Seq Scan` yok |
-| `membership-service` ve `api-gateway` tam build | Geçti; `SecurityBaselineIT`'in ısınma testi kind kümesi duraklatılmışken ikisinde de düştü (8180 yanıtsız), küme açıkken `membership-service`'te tek başına geçti |
+| `membership-service` ve `api-gateway` tam build | Geçti; `SecurityBaselineIT`'in ısınma testi kind kümesi duraklatılmışken ikisinde de düştü (8180 yanıtsız), küme açıkken `membership-service`'te ve CI'da ikisinde de geçti |
 | `check-charts.sh` | Bağlantı bütçesi dev 143/200, test 193/200, prod 223/250; 177 kaynak geçerli |
 | `terraform test` | 8 geçti |
 | Kır ve gör: tek sorguda kilit · yetki geri alınmadı · sahiplik yok | 3/3 düştü (`arch/steps/step-15.3.md`) |
-| Smoke (plan senaryosu), kind kurulumu | Yerelde koşulmadı; CI'da |
+| Smoke (plan senaryosu), kind kurulumu | CI'da geçti: compose'da ve kind'da; on servis metrik gönderiyor |
 
-CI: bu ADR'nin commit'inden sonra yazılacak.
+CI: `d277a95` (koşu 52485456778) yeşil; 34 işten 32 geçti, 2 atlandı (yalnızca PR'da koşanlar). İlk koşu (`59b5469`) `platform-starter`'ın biçim denetiminde düştü.
 
 ## Seçeneklerin Artı ve Eksileri
 
