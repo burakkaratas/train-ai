@@ -31,6 +31,9 @@ dependencies:
   - name: saga-service
     version: 0.1.0
     repository: file://../../../saga-service/helm
+  - name: membership-service
+    version: 0.1.0
+    repository: file://../../../membership-service/helm
   - name: reporting-service
     version: 0.1.0
     repository: file://../../../reporting-service/helm

@@ -19,12 +19,13 @@ groups:
           absent(target_info{service_name="api-gateway"}) or absent(target_info{service_name="inventory-service"})
             or absent(target_info{service_name="booking-service"}) or absent(target_info{service_name="payment-service"})
             or absent(target_info{service_name="notification-service"}) or absent(target_info{service_name="saga-service"})
+            or absent(target_info{service_name="membership-service"})
         for: 5m
         labels:
           severity: critical
         annotations:
           summary: "Bir servisin hiç kopyası metrik göndermiyor"
-          description: "Beş servisten en az birinin target_info serisi beş dakikadır yok (staleness süresi dolunca absent() görür)."
+          description: "Yedi servisten en az birinin target_info serisi beş dakikadır yok (staleness süresi dolunca absent() görür)."
       - alert: HighServerErrorRate
         expr: |
           sum by (service_name) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))

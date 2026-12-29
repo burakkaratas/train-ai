@@ -47,6 +47,14 @@ spring:
               filters:
                 - RateLimit=api
                 - CircuitBreaker=booking-service
+            # Üyelik planları (ADR-0103): sağlayıcı yönetir, müşteri okur.
+            - id: membership-service
+              uri: ${services.membership-service.url}
+              predicates:
+                - Path=/api/v1/plans,/api/v1/plans/**
+              filters:
+                - RateLimit=api
+                - CircuitBreaker=membership-service
             # Raporlar (ADR-0078, ADR-0081): okuma modelinden, salt okur GET'ler; sağlayıcı ve yönetici.
             - id: reporting-service
               uri: ${services.reporting-service.url}
@@ -80,6 +88,12 @@ spring:
                 - Path=/v3/api-docs/booking-service
               filters:
                 - SetPath=/v3/api-docs
+            - id: membership-service-api-docs
+              uri: ${services.membership-service.url}
+              predicates:
+                - Path=/v3/api-docs/membership-service
+              filters:
+                - SetPath=/v3/api-docs
             - id: reporting-service-api-docs
               uri: ${services.reporting-service.url}
               predicates:
@@ -96,6 +110,8 @@ springdoc:
         url: /v3/api-docs/inventory-service
       - name: booking-service
         url: /v3/api-docs/booking-service
+      - name: membership-service
+        url: /v3/api-docs/membership-service
       - name: reporting-service
         url: /v3/api-docs/reporting-service
     urls-primary-name: inventory-service
@@ -106,6 +122,8 @@ services:
     url: http://localhost:8081
   booking-service:
     url: http://localhost:8082
+  membership-service:
+    url: http://localhost:8089
   reporting-service:
     url: http://localhost:8086
 

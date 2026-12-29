@@ -17,6 +17,9 @@ dependencies:
 - name: saga-service
   repository: file://../../../saga-service/helm
   version: 0.1.0
+- name: membership-service
+  repository: file://../../../membership-service/helm
+  version: 0.1.0
 - name: reporting-service
   repository: file://../../../reporting-service/helm
   version: 0.1.0
@@ -26,5 +29,5 @@ dependencies:
 - name: web-bff
   repository: file://../../../web-bff/helm
   version: 0.1.0
-digest: sha256:8c453359d05261a0639dc1d35ecb3ba175e7657791ed074305b54383faf0c8bc
-generated: "2026-12-26T17:34:09.6304742+03:00"
+digest: sha256:1def9e33c7981b3f300c93fdb25307987dfd987cb58a2a9f16a1bc6cb98f8faf
+generated: "2026-12-29T10:47:45.9616897+03:00"

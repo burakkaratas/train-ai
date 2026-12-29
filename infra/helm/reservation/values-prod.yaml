@@ -7,10 +7,10 @@ global:
     internalUri: https://auth.reservation.example/realms/reservation
   datasource:
     url: jdbc:postgresql://db.reservation.example:5432/reservation?sslmode=verify-full
-    # ADR-0073: bütçe (3 + 1) × 10 × 2 + (2 + 1) × 10 × 3 + 10 + 3 + 10 = 193 ≤ 200; maxConnections yönetilen veritabanının
+    # ADR-0073: bütçe (3 + 1) × 10 × 2 + (2 + 1) × 10 × 4 + 10 + 3 + 10 = 223 ≤ 250; maxConnections yönetilen veritabanının
     # parametre grubundan (RDS'te örnek bellek formülü: db.t4g.medium ~400). Örnek değer; Terraform (step-05.13) ile birlikte.
     poolSize: "10"
-    maxConnections: "200"
+    maxConnections: "250"
   redis:
     host: redis.reservation.example
   # ADR-0086: TLS'li HTTPS portu (8443); AWS'de aynı operatörle EKS'te ya da yönetilen ClickHouse.
@@ -45,6 +45,8 @@ payment-service:
 notification-service:
   replicaCount: 2
 saga-service:
+  replicaCount: 2
+membership-service:
   replicaCount: 2
 reporting-service:
   replicaCount: 2

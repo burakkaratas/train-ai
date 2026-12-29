@@ -15,6 +15,7 @@ includeBuild("booking-service")
 includeBuild("payment-service")
 includeBuild("notification-service")
 includeBuild("saga-service")
+includeBuild("membership-service")
 includeBuild("reporting-service")
 // Yönetici arayüzü (Vaadin, ADR-0089).
 includeBuild("backoffice-service")

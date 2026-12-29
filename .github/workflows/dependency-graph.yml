@@ -41,6 +41,7 @@ jobs:
           - { project: payment-service, dir: payment-service }
           - { project: notification-service, dir: notification-service }
           - { project: saga-service, dir: saga-service }
+          - { project: membership-service, dir: membership-service }
           - { project: reporting-service, dir: reporting-service }
           - { project: backoffice-service, dir: backoffice-service }
           - { project: web-bff, dir: web-bff }

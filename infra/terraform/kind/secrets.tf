@@ -6,7 +6,7 @@
 #
 # Servisin Secret'ı (<servis>-secrets) /run/secrets'a dosya olarak bağlanır: anahtar ayarın adı (ADR-0045).
 locals {
-  db_services = ["inventory", "booking", "payment", "notification", "saga"]
+  db_services = ["inventory", "booking", "payment", "notification", "saga", "membership"]
   # Redis'i olup veritabanı olmayan servis (gateway'inki ayrı: istemci gizli anahtarı da onda).
   cache_services = ["reporting"]
   # ClickHouse'un users.xml'deki kullanıcıları (admin dışında) ve operatörün kendi kullanıcısı.

@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 builds=(
-  api-gateway inventory-service booking-service payment-service notification-service saga-service reporting-service
+  api-gateway inventory-service booking-service payment-service notification-service saga-service membership-service reporting-service
   backoffice-service web-bff platform-starter infra/architecture-rules infra/load-tests infra/e2e-tests
 )
 

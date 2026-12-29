@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: membership-service
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    apiversion:
+      # Yerleşik API sürümleme (ADR-0011), öbür servislerle aynı: sürüm yolun 1. segmentinde, /api/v1/...
+      use:
+        path-segment: 1
+      supported: 1
+
+server:
+  port: 8089
+
+# Veritabanı (ADR-0022): rol ve şema "membership". Bağlantı ayarları platform-starter'dan; üretimde SPRING_DATASOURCE_URL,
+# SPRING_DATASOURCE_PASSWORD ortamdan.
+reservation:
+  persistence:
+    schema: membership
+  # Redis (ADR-0029): kullanıcı ve anahtar öneki "membership"; hata kataloğunun paylaşılan kopyası (ADR-0030). Bağlantı
+  # ayarları platform-starter'dan; üretimde SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
+  redis:
+    namespace: membership

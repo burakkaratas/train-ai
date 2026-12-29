@@ -263,6 +263,33 @@
       ]
     },
     {
+      "clientId": "membership-service",
+      "name": "membership-service servis hesabı",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "membership-service",
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience-reservation-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reservation-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "reporting-service",
       "name": "reporting-service servis hesabı",
       "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
@@ -487,6 +514,12 @@
       "username": "service-account-saga-service",
       "enabled": true,
       "serviceAccountClientId": "saga-service",
+      "realmRoles": ["SERVICE"]
+    },
+    {
+      "username": "service-account-membership-service",
+      "enabled": true,
+      "serviceAccountClientId": "membership-service",
       "realmRoles": ["SERVICE"]
     },
     {

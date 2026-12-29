@@ -4,7 +4,7 @@
 # compose.yaml ve testler (platform-starter testFixtures: ReservationRedis) Redis'i bu betikle başlatır: test ile yerel
 # ortam aynı kullanıcıları, yetkileri ve bellek ayarlarını kullanır.
 #
-# Kullanıcılar: veritabanı olan beş servis, gateway (istek sınırının sayaçları, ADR-0077), reporting (raporların
+# Kullanıcılar: veritabanı olan altı servis, gateway (istek sınırının sayaçları, ADR-0077), reporting (raporların
 # önbelleği, ADR-0085) ve web_bff (tarayıcı oturumları, Spring Session; ADR-0096). Alt çizgi: önek ACL kullanıcısının adı.
 #
 # Yetki modeli (inventory için; diğer servisler aynı):
@@ -26,7 +26,7 @@
 #     okunur; her anahtarın bir süresi (TTL) olmalı.
 set -eu
 
-services="inventory booking payment notification saga gateway reporting web_bff"
+services="inventory booking payment notification saga membership gateway reporting web_bff"
 acl=/tmp/users.acl
 
 {

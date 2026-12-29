@@ -143,6 +143,19 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${SAGA_CLIENT_SECRET:-saga-service}
     depends_on: *depends-on
 
+  # Üyelik planları (ADR-0103).
+  membership-service:
+    <<: *service
+    image: reservation/membership-service:${RESERVATION_IMAGE_TAG:-latest}
+    environment:
+      <<: *environment
+      THC_PORT: "8089"
+      SPRING_DATASOURCE_PASSWORD: ${MEMBERSHIP_DB_PASSWORD:-membership}
+      SPRING_FLYWAY_PASSWORD: ${MEMBERSHIP_OWNER_DB_PASSWORD:-membership_owner}
+      SPRING_DATA_REDIS_PASSWORD: ${MEMBERSHIP_REDIS_PASSWORD:-membership}
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${MEMBERSHIP_CLIENT_SECRET:-membership-service}
+    depends_on: *depends-on
+
   # Raporlar (ADR-0081): PostgreSQL'i yok; ClickHouse'a göçler için sahibiyle, raporlar için salt okur kullanıcıyla
   # bağlanır (parolalar compose.yaml'daki clickhouse servisiyle aynı). Redis'te raporların önbelleği (ADR-0085).
   reporting-service:
@@ -184,6 +197,7 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${API_GATEWAY_CLIENT_SECRET:-api-gateway}
       SERVICES_INVENTORYSERVICE_URL: http://inventory-service:8081
       SERVICES_BOOKINGSERVICE_URL: http://booking-service:8082
+      SERVICES_MEMBERSHIPSERVICE_URL: http://membership-service:8089
       SERVICES_REPORTINGSERVICE_URL: http://reporting-service:8086
       # İstek sınırının sayaçları (ADR-0077): gateway'in kendi Redis kullanıcısı.
       SPRING_DATA_REDIS_HOST: redis

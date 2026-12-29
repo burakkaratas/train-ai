@@ -21,7 +21,7 @@
 # LOKI_URL boşsa log denetimi atlanır (kind: log toplayıcı yok).
 # Metrik: Prometheus (PROMETHEUS_URL) her servisin kaynağını görüyor mu (target_info, OTLP ile itilir; ADR-0062), ödeme
 # sayacı ve gateway'in istek histogramı var mı, etiket adlarında kimlik yok mu. PROMETHEUS_URL boşsa atlanır. Servis sayısı
-# METRIC_SERVICES (dokuz: reporting-service, backoffice-service ve web-bff dahil; compose'da ve kind'da, step-14.13, step-14.11, step-17.2).
+# METRIC_SERVICES (on: membership-service, reporting-service, backoffice-service ve web-bff dahil; compose'da ve kind'da, step-14.13, step-14.11, step-17.2).
 # Backoffice (ADR-0089): girişsiz istek Keycloak'ın giriş sayfasına varır (BACKOFFICE_URL; compose'da 8087, kind'da Envoy'un
 # 8080'i). BACKOFFICE_URL boşsa atlanır.
 # web-bff (ADR-0095): girişsiz sayfa Keycloak'a (PKCE, reservation-web-bff), girişsiz /api/me 401 ProblemDetail, yönlendirme yok
@@ -35,7 +35,7 @@ TEMPO_URL="${TEMPO_URL-http://localhost:3200}"
 LOKI_URL="${LOKI_URL-http://localhost:3100}"
 PROMETHEUS_URL="${PROMETHEUS_URL-http://localhost:9090}"
 PYROSCOPE_URL="${PYROSCOPE_URL-http://localhost:4040}"
-METRIC_SERVICES="${METRIC_SERVICES:-9}"
+METRIC_SERVICES="${METRIC_SERVICES:-10}"
 BACKOFFICE_URL="${BACKOFFICE_URL-http://localhost:8087/backoffice}"
 WEB_URL="${WEB_URL-http://localhost:8088}"
 MAILPIT_URL="${MAILPIT_URL-http://localhost:8025}"
@@ -128,6 +128,19 @@ EVENT_ID="$(jq -er .id "$RESPONSE")"
 PROVIDER_ID="$(jq -er .providerId "$RESPONSE")"
 call POST "/api/v1/events/$EVENT_ID/publish" "$PROVIDER" 200
 echo "  ok  etkinlik $EVENT_ID yayında"
+
+echo "Üyelik planı (ADR-0103)"
+call POST /api/v1/plans "$PROVIDER" 201 \
+  '{"name":"Smoke Planı","terms":{"amount":100,"currency":"TRY","periodMonths":1,"discountPercent":10}}'
+PLAN_ID="$(jq -er .id "$RESPONSE")"
+call POST "/api/v1/plans/$PLAN_ID/versions" "$PROVIDER" 200 '{"amount":120,"currency":"TRY","periodMonths":1}'
+expect .current.number 2 "yeni sürüm yayında"
+call GET "/api/v1/plans/$PLAN_ID/versions" "$CUSTOMER" 200
+expect ".items[1].amount == 100" true "1. sürümün ücreti değişmedi (müşteri okudu)"
+call POST "/api/v1/plans/$PLAN_ID/close" "$(token zeynep)" 404
+echo "  ok  başka sağlayıcı planı kapatamaz (404)"
+# Her çalıştırma bir plan açar: müşterinin listesinde kalmasın.
+call POST "/api/v1/plans/$PLAN_ID/close" "$PROVIDER" 200
 
 echo "Tutma ve rezervasyon"
 call POST "/api/v1/events/$EVENT_ID/sections/SAHA/holds" "$CUSTOMER" 201 '{"quantity":2}'

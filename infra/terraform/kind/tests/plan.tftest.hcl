@@ -113,11 +113,11 @@ run "every_secret_is_write_only" {
   assert {
     condition = sort(keys(kubernetes_secret_v1.this)) == sort([
       "api-gateway-secrets", "backoffice-service-secrets", "booking-service-secrets", "clickhouse-secrets",
-      "inventory-service-secrets", "keycloak-secrets", "notification-service-secrets", "payment-service-secrets",
+      "inventory-service-secrets", "keycloak-secrets", "membership-service-secrets", "notification-service-secrets", "payment-service-secrets",
       "postgres-secrets", "redis-secrets", "registry-secrets", "reporting-service-secrets", "saga-service-secrets",
       "web-bff-secrets",
     ])
-    error_message = "secrets.tf'nin yarattığı on dört Secret bekleniyor."
+    error_message = "secrets.tf'nin yarattığı on beş Secret bekleniyor."
   }
 
   assert {

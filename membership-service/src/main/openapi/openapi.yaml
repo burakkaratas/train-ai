@@ -1,0 +1,964 @@
+openapi: 3.1.0
+info:
+  description: "Reservation platformu, membership-service API'si. Deneme için \"Authorize\"\
+    \ ile Keycloak'a giriş yapın (kullanıcılar: README)."
+  title: membership-service
+  version: dev
+servers:
+- url: /
+security:
+- keycloak:
+  - openid
+- bearer: []
+tags:
+- description: Hata mesajlarının veritabanındaki değişiklikleri (yalnızca ADMIN)
+  name: error-messages
+- description: Denetim kaydı (yalnızca ADMIN)
+  name: audit-events
+- description: "Üyelik planları: sağlayıcının sürümlü plan kataloğu"
+  name: plans
+paths:
+  /api/v1/admin/audit-events:
+    get:
+      description: |-
+        Başarılı ve kuralın reddettiği değiştirici işlemler (ADR-0088); en çok 100 satır.
+
+        **Yetki:** ADMIN
+      operationId: listAuditEvents
+      parameters:
+      - description: Hedefin türü (ör. event)
+        in: query
+        name: targetType
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      - description: Hedefin kimliği
+        in: query
+        name: targetId
+        required: true
+        schema:
+          type: string
+          maxLength: 255
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEventResponse"
+          description: Satırlar; hedefin kaydı yoksa boş liste
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: targetType ya da targetId yok veya çok uzun (`PLT-VAL-0002`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Yönetici değil (`PLT-SEC-0002`)
+      summary: "Bir hedefin denetim kaydı, en yeniden eskiye"
+      tags:
+      - audit-events
+      x-required-roles:
+      - ADMIN
+  /api/v1/admin/error-messages:
+    get:
+      description: |-
+        Yalnızca değişiklikler: listede olmayan her kod dosyadaki mesajı kullanır.
+
+        **Yetki:** ADMIN
+      operationId: listErrorMessageOverrides
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ErrorMessageResponse"
+          description: "Değişiklikler, koda ve dile göre sıralı"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: Veritabanındaki mesaj değişikliklerini listeler
+      tags:
+      - error-messages
+      x-required-roles:
+      - ADMIN
+  /api/v1/admin/error-messages/{code}/{locale}:
+    delete:
+      description: |-
+        Değişiklik yoksa da 204 döner.
+
+        **Yetki:** ADMIN
+      operationId: deleteErrorMessageOverride
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: locale
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Silindi
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Dil desteklenmiyor (`PLT-VAL-0008`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: Değişikliği siler; dosyadaki mesaj geri gelir
+      tags:
+      - error-messages
+      x-required-roles:
+      - ADMIN
+    put:
+      description: |-
+        Değişiklik hemen geçerli olur, deploy gerekmez. Mesaj Java MessageFormat biçimindedir ve dosyadaki mesajla aynı sayıda parametre almalıdır.
+
+        **Yetki:** ADMIN
+      operationId: putErrorMessageOverride
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: locale
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ErrorMessageRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorMessageResponse"
+          description: Kaydedildi
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Dil desteklenmiyor (`PLT-VAL-0008`), mesaj geçerli bir MessageFormat\
+            \ değil (`PLT-VAL-0009`), parametre sayısı farklı (`PLT-VAL-0010`) ya\
+            \ da gövde geçersiz (`PLT-VAL-0001`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Katalogda böyle bir anahtar yok (`PLT-BUS-0001`)
+      summary: Bir kodun bir dildeki mesajını değiştirir
+      tags:
+      - error-messages
+      x-required-roles:
+      - ADMIN
+  /api/v1/plans:
+    get:
+      description: |-
+        Eskiden yeniye; providerId verilirse yalnızca o sağlayıcınınkiler. mine=true: yalnızca kullanıcının kendi planları, kapatılmışlar dahil, yeniden eskiye; providerId'ye bakılmaz, sahip token'dan gelir. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: listPlans
+      parameters:
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - in: query
+        name: after
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      - in: query
+        name: providerId
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      - description: "true: yalnızca token'daki kullanıcının kendi planları, yeniden\
+          \ eskiye"
+        in: query
+        name: mine
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanPageResponse"
+          description: Bir sayfa plan
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: limit 1 ile 100 arasında değil (`PLT-VAL-0001`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: Açık planları sayfa sayfa listeler
+      tags:
+      - plans
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+    post:
+      description: |-
+        Taslak yok: plan 1. sürümüyle hemen yayındadır. Sahibi token'daki kullanıcıdır.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: openPlan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenPlanRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanResponse"
+          description: Açıldı
+          headers:
+            ETag:
+              description: "Planın hâli, ör. `\"0\"`; değiştiren komutun If-Match\
+                \ başlığına yazılır. Sürümün numarası değildir."
+              schema:
+                type: string
+              style: simple
+            Location:
+              description: Yeni planın adresi
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Gövde geçersiz (`PLT-VAL-0001`), ücret ya da para birimi geç\
+            ersiz (`MBR-VAL-0001`, `MBR-VAL-0002`) ya da koşullardan biri sınırını\
+            n dışında (`MBR-VAL-0003` ... `MBR-VAL-0006`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+      summary: Üyelik planı açar
+      tags:
+      - plans
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
+  /api/v1/plans/{id}:
+    get:
+      description: |-
+        Kapatılmış plan da okunur (`closedAt` dolu).
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: getPlan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanResponse"
+          description: Plan
+          headers:
+            ETag:
+              description: "Planın hâli, ör. `\"0\"`; değiştiren komutun If-Match\
+                \ başlığına yazılır. Sürümün numarası değildir."
+              schema:
+                type: string
+              style: simple
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Plan yok (`MBR-BUS-0001`)
+      summary: Planı yürürlükteki sürümüyle döner
+      tags:
+      - plans
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+  /api/v1/plans/{id}/close:
+    post:
+      description: |-
+        Kapatılan plan listeden düşer, yeni üye almaz ve yeniden açılmaz.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: closePlan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Kaynağın okunduğu sürüm: GET yanıtındaki ETag, ör. `\"3\"`.\
+          \ Gönderilirse ve kaynak bu arada değiştiyse istek uygulanmaz (412). Gö\
+          nderilmezse istek güncel sürüme uygulanır."
+        in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+          example: '"3"'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanResponse"
+          description: Kapatıldı
+          headers:
+            ETag:
+              description: "Planın hâli, ör. `\"0\"`; değiştiren komutun If-Match\
+                \ başlığına yazılır. Sürümün numarası değildir."
+              schema:
+                type: string
+              style: simple
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Plan yok ya da sizin değil (`MBR-BUS-0001`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Plan zaten kapatılmış (`MBR-BUS-0002`); ya da kaynağı aynı\
+            \ anda başka bir istek değiştiriyor, biraz sonra yeniden deneyin (`PLT-BUS-0003`)"
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "If-Match güncel sürümle uyuşmuyor: kaynak okunduktan sonra\
+            \ değişti (`PLT-BUS-0002`). Güncel hâli alınıp yeniden denenir."
+      summary: Planı kapatır
+      tags:
+      - plans
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
+  /api/v1/plans/{id}/versions:
+    get:
+      description: |-
+        Yeniden eskiye. Sonraki sayfa için yanıttaki next (sürüm numarası) after olarak gönderilir.
+
+        **Yetki:** CUSTOMER, PROVIDER, ADMIN
+      operationId: listPlanVersions
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - in: query
+        name: after
+        required: false
+        schema:
+          type:
+          - integer
+          - "null"
+          format: int32
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanVersionPageResponse"
+          description: Bir sayfa sürüm
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: limit 1 ile 100 arasında değil (`PLT-VAL-0001`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Plan yok (`MBR-BUS-0001`)
+      summary: Planın yayınlanmış sürümlerini döner
+      tags:
+      - plans
+      x-required-roles:
+      - CUSTOMER
+      - PROVIDER
+      - ADMIN
+    post:
+      description: |-
+        Gövde koşulların tamamıdır; verilmeyen avantaj önceki sürümden alınmaz. Yeni üyeler bu sürümle girer; var olan üyeler dönem sonuna kadar kendi sürümünde kalır.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: publishPlanVersion
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - description: "Kaynağın okunduğu sürüm: GET yanıtındaki ETag, ör. `\"3\"`.\
+          \ Gönderilirse ve kaynak bu arada değiştiyse istek uygulanmaz (412). Gö\
+          nderilmezse istek güncel sürüme uygulanır."
+        in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+          example: '"3"'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanTermsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanResponse"
+          description: Yayınlandı; `current` yeni sürüm
+          headers:
+            ETag:
+              description: "Planın hâli, ör. `\"0\"`; değiştiren komutun If-Match\
+                \ başlığına yazılır. Sürümün numarası değildir."
+              schema:
+                type: string
+              style: simple
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Gövde geçersiz (`PLT-VAL-0001`), ücret ya da para birimi geç\
+            ersiz (`MBR-VAL-0001`, `MBR-VAL-0002`) ya da koşullardan biri sınırını\
+            n dışında (`MBR-VAL-0003` ... `MBR-VAL-0006`)"
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Plan yok ya da sizin değil (`MBR-BUS-0001`)
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Plan kapatılmış (`MBR-BUS-0002`) ya da koşullar yürürlükteki\
+            \ sürümle aynı (`MBR-BUS-0003`); ya da kaynağı aynı anda başka bir istek\
+            \ değiştiriyor, biraz sonra yeniden deneyin (`PLT-BUS-0003`)"
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "If-Match güncel sürümle uyuşmuyor: kaynak okunduktan sonra\
+            \ değişti (`PLT-BUS-0002`). Güncel hâli alınıp yeniden denenir."
+      summary: Planın yeni sürümünü yayınlar
+      tags:
+      - plans
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
+components:
+  schemas:
+    AuditEventResponse:
+      type: object
+      properties:
+        action:
+          type: string
+          example: event.publish
+        actorId:
+          type: string
+          format: uuid
+          description: İşlemi yapan kullanıcı (token'ın sub'ı)
+        actorName:
+          type: string
+        actorRoles:
+          type: array
+          description: O anki rolleri
+          items:
+            type: string
+        after:
+          type:
+          - string
+          - "null"
+          description: Sonraki durum
+        before:
+          type:
+          - string
+          - "null"
+          description: "Önceki durum, use case'in seçtiği alanlar"
+        errorCode:
+          type:
+          - string
+          - "null"
+          description: Reddin hata kodu; yalnızca failure'da
+          example: PLT-BUS-0003
+        id:
+          type: integer
+          format: int64
+        occurredAt:
+          type: string
+          format: date-time
+        outcome:
+          type: string
+          enum:
+          - success
+          - failure
+        targetId:
+          type:
+          - string
+          - "null"
+          description: Oluşturma reddedildiyse yok
+        targetType:
+          type: string
+          example: event
+        traceId:
+          type:
+          - string
+          - "null"
+          description: İsteğin izi (trace)
+      required:
+      - action
+      - actorId
+      - actorName
+      - actorRoles
+      - id
+      - occurredAt
+      - outcome
+      - targetType
+    ErrorMessageRequest:
+      type: object
+      properties:
+        message:
+          type: string
+          maxLength: 1000
+          minLength: 1
+      required:
+      - message
+    ErrorMessageResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        locale:
+          type: string
+        message:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        updatedBy:
+          type: string
+          format: uuid
+      required:
+      - code
+      - locale
+      - message
+      - updatedAt
+      - updatedBy
+    OpenPlanRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          minLength: 1
+        terms:
+          $ref: "#/components/schemas/PlanTermsRequest"
+      required:
+      - name
+      - terms
+    PlanPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanResponse"
+        next:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - items
+    PlanResponse:
+      type: object
+      properties:
+        closedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        current:
+          $ref: "#/components/schemas/PlanVersionResponse"
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        providerId:
+          type: string
+          format: uuid
+      required:
+      - createdAt
+      - current
+      - id
+      - name
+      - providerId
+    PlanTermsRequest:
+      type: object
+      properties:
+        amount:
+          type: number
+          description: "Dönemlik ücret, sıfırdan büyük"
+          example: 149.9
+        currency:
+          type: string
+          description: ISO 4217
+          example: TRY
+        discountPercent:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: "Rezervasyonda indirim, yüzde (0-99); yoksa 0"
+          example: 10
+        earlyAccessHours:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Genel satıştan kaç saat önce (0-720); yoksa 0
+          example: 24
+        maxOpenHolds:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Aynı anda en çok açık tutma (1-100); yoksa sistemin taban sınırı
+          example: 5
+        periodMonths:
+          type: integer
+          format: int32
+          description: "Dönem, ay (1-12)"
+          example: 1
+      required:
+      - amount
+      - currency
+      - periodMonths
+    PlanVersionPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanVersionResponse"
+        next:
+          type:
+          - integer
+          - "null"
+          format: int32
+      required:
+      - items
+    PlanVersionResponse:
+      type: object
+      properties:
+        amount:
+          type: number
+        currency:
+          type: string
+        discountPercent:
+          type: integer
+          format: int32
+        earlyAccessHours:
+          type: integer
+          format: int32
+        maxOpenHolds:
+          type:
+          - integer
+          - "null"
+          format: int32
+        number:
+          type: integer
+          format: int32
+        periodMonths:
+          type: integer
+          format: int32
+        publishedAt:
+          type: string
+          format: date-time
+      required:
+      - amount
+      - currency
+      - discountPercent
+      - earlyAccessHours
+      - number
+      - periodMonths
+      - publishedAt
+    ProblemDetail:
+      type: object
+      description: "RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun\
+        \ türünü HTTP durumu ve `errorCode` söyler. İstemci `detail` metnini değil\
+        \ `errorCode` değerini karşılaştırır."
+      properties:
+        detail:
+          type: string
+          description: "Kullanıcıya gösterilecek mesaj, hata kataloğundan, isteğin\
+            \ dilinde"
+          example: Bu işlem için yetkiniz yok.
+        errorCode:
+          type: string
+          description: "Hata kodu: SERVİS-TİP-NUMARA. Yayınlandıktan sonra anlamı\
+            \ değişmez; çevrilmez"
+          example: PLT-SEC-0002
+          pattern: "^[A-Z]{3}-(BUS|VAL|API|SYS|SEC)-[0-9]{4}$"
+        errors:
+          type: array
+          description: "Yalnızca PLT-VAL-0001'de: geçersiz alanların listesi"
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                description: Kısıtın hata kodu; çevrilmez
+                example: PLT-VAL-0110
+              field:
+                type: string
+                description: Alan ya da parametre adı
+              message:
+                type: string
+                description: "Alanın neden geçersiz olduğu, isteğin dilinde"
+            required:
+            - code
+            - field
+            - message
+        status:
+          type: integer
+          format: int32
+          description: HTTP durum kodu
+          example: 403
+        title:
+          type: string
+          description: "HTTP durumunun ifadesi, isteğin dilinde (Content-Language);\
+            \ aynı durumda değişmez"
+          example: Erişim reddedildi
+        traceId:
+          type: string
+          description: İsteğin izi (W3C Trace Context). Destek ekibi logdaki kaydı
+            bununla bulur
+          example: 4bf92f3577b34da6a3ce929d0e0e4736
+          pattern: "^[0-9a-f]{32}$"
+      required:
+      - detail
+      - errorCode
+      - status
+      - title
+  securitySchemes:
+    bearer:
+      bearerFormat: JWT
+      description: Başka yoldan alınmış access token (ör. step-01.13'teki Get-Token)
+      scheme: bearer
+      type: http
+    keycloak:
+      description: "Keycloak ile giriş: Authorization Code + PKCE"
+      flows:
+        authorizationCode:
+          authorizationUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/auth
+          refreshUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/token
+          scopes:
+            openid: OpenID Connect girişi
+          tokenUrl: http://localhost:8180/realms/reservation/protocol/openid-connect/token
+      type: oauth2

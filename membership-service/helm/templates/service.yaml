@@ -1,0 +1,2 @@
+{{- /* Bütün kaynaklar library chart'tan: ConfigMap, Deployment, Service, PodDisruptionBudget, HTTPRoute (ADR-0050). */ -}}
+{{ include "reservation-lib.service" . }}

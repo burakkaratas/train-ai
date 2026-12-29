@@ -1,0 +1,6 @@
+dependencies:
+- name: reservation-lib
+  repository: file://../../infra/helm/reservation-lib
+  version: 0.1.0
+digest: sha256:64c2ba96e28b1513e60b8e117c44214564b65ac474b028c7bb8060f3ea07de94
+generated: "2026-12-19T08:59:08.4462714+03:00"
