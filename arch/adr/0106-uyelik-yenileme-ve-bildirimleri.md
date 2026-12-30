@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-30
 decision-makers: [proje ekibi]
 ---
@@ -104,7 +104,10 @@ Yerelde (2026-12-30):
 | `oasdiff` (step-15.5'e göre) | Kırıcı değişiklik yok |
 | `check-charts.sh`, ön yüz | Geçti |
 | Kır ve gör | 4/4 düştü ([step-15.6](../steps/step-15.6.md)) |
-| Smoke (hoş geldin e-postası) | Yerelde koşulmadı; CI'da |
+| Smoke (hoş geldin e-postası) | CI'da geçti, compose'da ve kind'da |
+
+CI: ilk koşu (`643da79`) Sonar'ın kalite kapısında düştü: dizi taşıyan kayıt (java:S6218) ve yalnızca harf büyüklüğüyle ayrılan iki ad
+(java:S1845). `dec5e12` ikisini de düzeltti (koşu 52714559505): 34 işten 32 geçti, 2 atlandı (yalnızca PR'da koşanlar).
 
 ## Seçeneklerin Artı ve Eksileri
 

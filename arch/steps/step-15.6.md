@@ -78,3 +78,6 @@ Her deney tek değişiklik, sonra `MembershipTest` ve `MembershipApiIT` (2026-12
 3. **Yeniden denemede deneme sırasını artırma** (`PeriodPayment.retried`). Düştü: ikinci deneme ilkinin anahtarını taşıdı; payment eski reddi
    yinelerdi, yenileme hiç alınamazdı.
 4. **Her reddi bildir** (`MembershipNotice.of`'tan ilk deneme koşulunu çıkar). Düştü: iki ret iki e-posta oldu; bir haftada yediye çıkardı.
+
+**CI sonucu:** `dec5e12` (koşu 52714559505) yeşil. Hoş geldin e-postası smoke'ta compose'da ve kind'da doğrulandı. İlk koşu Sonar'ın kalite
+kapısında düşmüştü (java:S6218, java:S1845).
