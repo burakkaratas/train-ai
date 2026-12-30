@@ -27,7 +27,7 @@ public record PeriodPayment(
     }
 
     /** Dönemin ilk denemesi. */
-    static PeriodPayment first(String method, Instant resendAt) {
+    static PeriodPayment firstAttempt(String method, Instant resendAt) {
         return new PeriodPayment(FIRST, method, resendAt, null, null);
     }
 

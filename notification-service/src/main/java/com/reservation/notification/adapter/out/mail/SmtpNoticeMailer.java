@@ -52,29 +52,27 @@ class SmtpNoticeMailer implements NoticeMailer {
     @Override
     public void send(Notice notice, String to) {
         Locale locale = languageOf(notice.locale());
-        Text text = switch (notice) {
-            case BookingNotice booking ->
-                new Text(
-                        "notice." + booking.type() + ".subject",
-                        "notice." + booking.type() + "." + kind(booking.allocation()) + ".body",
-                        arguments(booking, locale));
-            case MembershipNotice membership ->
-                new Text(
-                        "membership." + membership.type() + ".subject",
-                        "membership." + membership.type() + ".body",
-                        arguments(membership, locale));
-        };
+        switch (notice) {
+            case BookingNotice booking -> {
+                String key = "notice." + booking.type();
+                send(to, locale, key, key + "." + kind(booking.allocation()), arguments(booking, locale));
+            }
+            case MembershipNotice membership -> {
+                String key = "membership." + membership.type();
+                send(to, locale, key, key, arguments(membership, locale));
+            }
+        }
+    }
+
+    /** Konu {@code <subject>.subject}, gövde {@code <body>.body} anahtarından. */
+    private void send(String to, Locale locale, String subject, String body, Object[] arguments) {
         var message = new SimpleMailMessage();
         message.setFrom(properties.from());
         message.setTo(to);
-        message.setSubject(texts.getMessage(text.subject(), null, locale));
-        message.setText(texts.getMessage(text.body(), text.arguments(), locale));
+        message.setSubject(texts.getMessage(subject + ".subject", null, locale));
+        message.setText(texts.getMessage(body + ".body", arguments, locale));
         sender.send(message);
     }
-
-    /** Konunun ve gövdenin anahtarı, gövdenin argümanları. */
-    @SuppressWarnings("ArrayRecordComponent") // MessageSource dizi ister; kayıt karşılaştırılmaz.
-    private record Text(String subject, String body, Object[] arguments) {}
 
     private Object[] arguments(MembershipNotice notice, Locale locale) {
         DateTimeFormatter time = time(locale);
