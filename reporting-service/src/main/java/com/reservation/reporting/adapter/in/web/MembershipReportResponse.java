@@ -26,9 +26,7 @@ record MembershipReportResponse(
                 report.asOf());
     }
 
-
     record PlanMembers(UUID planId, Members members) {}
-
 
     record Members(
             @Schema(description = "Şimdi üye olanlar, ücreti geciken dahil")

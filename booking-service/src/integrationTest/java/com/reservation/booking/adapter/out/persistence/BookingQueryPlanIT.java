@@ -197,9 +197,9 @@ class BookingQueryPlanIT {
     /**
      * Sağlayıcının iptali (ADR-0094): etkinliğin ya da kaynağın onaylı rezervasyonları dolu partition'ın kısmi indeksinden
      * ({@code booking_confirmed_event_idx}, {@code booking_confirmed_resource_idx}; V12) okunur; tablodaki 100 bin
-     * {@code PENDING_PAYMENT} satır taranmaz. Boş partition'ların (gelecek aylar) planı tarama (istatistik yok, satır yok;
-     * {@link #theBookingOfAHoldIsReadFromOnePartition}). Kimlik sırası indeksten gelmez: bulunanlar (bir etkinliğin onaylı
-     * rezervasyonları) sıralanır, sayfalanır.
+     * {@code PENDING_PAYMENT} satır taranmaz. Gelecek ayların partition'ları boş ya da birkaç satırlıktır (başka testler
+     * yarına rezervasyon yazar; ay sonunda o satırlar gelecek aydadır), onları taramak doğru plandır. Kimlik sırası
+     * indeksten gelmez: bulunanlar (bir etkinliğin onaylı rezervasyonları) sıralanır, sayfalanır.
      */
     @Test
     void theConfirmedBookingsOfATargetAreReadFromThePartialIndex() {
@@ -210,10 +210,14 @@ class BookingQueryPlanIT {
         assertThat(byResource.text())
                 .as("%s", byResource)
                 .contains("Limit", "_resource_id_idx", "Index Cond: (resource_id = $1)");
+        List<@Nullable String> filled = jdbc.queryForList("""
+                select relname from pg_class where oid in (select tableoid from booking where event_id = ?)""", String.class, EVENT);
+        assertThat(filled).isNotEmpty();
         for (QueryPlan plan : List.of(byEvent, byResource)) {
-            assertThat(plan.text().lines().filter(line -> line.contains("Seq Scan")))
-                    .as("yalnızca boş partition'lar taranır: %s", plan)
-                    .allMatch(line -> line.contains("(cost=0.00..0.00"));
+            assertThat(filled)
+                    .as("dolu partition taranmaz: %s", plan)
+                    .allMatch(partition -> plan.text().contains(" on " + partition + " "))
+                    .noneMatch(partition -> plan.text().contains("Seq Scan on " + partition + " "));
         }
     }
 
