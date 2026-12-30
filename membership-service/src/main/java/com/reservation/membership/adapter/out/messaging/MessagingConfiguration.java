@@ -15,6 +15,12 @@ class MessagingConfiguration {
         return ReservationTopics.compacted(OutboxMembershipMessages.EVENTS);
     }
 
+    /** Alıcının e-postasını taşır: sıkıştırılmaz, Kafka'nın saklama süresi dolunca silinir (ADR-0106). */
+    @Bean
+    NewTopic membershipNoticesTopic() {
+        return ReservationTopics.topic(OutboxMembershipMessages.NOTICES);
+    }
+
     @Bean
     NewTopic membershipPaymentCommandsTopic() {
         return ReservationTopics.topic(OutboxMembershipMessages.PAYMENT_COMMANDS);

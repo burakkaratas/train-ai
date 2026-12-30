@@ -7,9 +7,12 @@ import com.reservation.membership.application.port.in.MembershipQueries.Membersh
 import com.reservation.membership.application.port.out.MembershipMessages;
 import com.reservation.membership.application.port.out.MembershipRepository;
 import com.reservation.membership.application.port.out.PlanRepository;
+import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
+import com.reservation.membership.domain.MembershipNotice;
 import com.reservation.membership.domain.MembershipStatus;
+import com.reservation.membership.domain.MembershipTerms;
 import com.reservation.membership.domain.Money;
 import com.reservation.membership.domain.Plan;
 import com.reservation.membership.domain.PlanId;
@@ -42,6 +45,8 @@ class MembershipServiceTest {
 
     static final Instant NOW = Instant.parse("2026-12-29T10:00:00.123456Z");
     static final Duration RESEND = Duration.ofMinutes(1);
+    static final MembershipTerms TERMS = new MembershipTerms(
+            Duration.ofHours(24), RESEND, Duration.ofDays(7), Duration.ofDays(1), Duration.ofDays(7));
     static final UUID AYSE = UUID.randomUUID();
     static final UUID MEHMET = UUID.randomUUID();
 
@@ -59,7 +64,9 @@ class MembershipServiceTest {
                             .registerMetricReader(reader)
                             .build())
                     .build()),
-            new MembershipProperties(Duration.ofHours(24), RESEND),
+            new MembershipProperties(
+                    new MembershipProperties.Payment(Duration.ofHours(24), RESEND),
+                    new MembershipProperties.Renewal(Duration.ofDays(7), Duration.ofDays(1), Duration.ofDays(7))),
             TransactionOperations.withoutTransaction(),
             clock);
     final Plan plan = plan();
@@ -83,7 +90,7 @@ class MembershipServiceTest {
         rejected(() -> subscribe(AYSE), "MBR-BUS-0006");
         assertThat(messages.payments).hasSize(1);
         assertThat(subscribe(MEHMET).customerId()).isEqualTo(MEHMET);
-        rejected(() -> service.subscribe(PlanId.newId(1), 1, "card", AYSE), "MBR-BUS-0001");
+        rejected(() -> service.subscribe(PlanId.newId(1), 1, "card", AYSE, Contact.NONE), "MBR-BUS-0001");
     }
 
     @Test
@@ -151,7 +158,36 @@ class MembershipServiceTest {
         assertThat(service.processDue()).isEqualTo(2);
         assertThat(service.get(declined.id(), MEHMET).status()).isEqualTo(MembershipStatus.EXPIRED);
         assertThat(service.get(waiting.id(), AYSE).status()).isEqualTo(MembershipStatus.PAST_DUE);
+        assertThat(messages.payments)
+                .last()
+                .isEqualTo(service.get(waiting.id(), AYSE).paymentKey());
         assertThat(service.processDue()).isZero();
+    }
+
+    /** Bir yenilemenin tamamı: hoş geldin, hatırlatma, alınamayan ücret, süre aşımı; her biri bir kez bildirilir. */
+    @Test
+    void aRenewalIsRemindedRetriedAndNotified() {
+        MembershipId id = subscribe(AYSE).id();
+        service.captured(id, 1);
+        assertThat(messages.notices).containsExactly("WELCOME Altın");
+
+        Instant end = Instant.parse("2027-01-29T10:00:00.123456Z");
+        clock.now = end.minus(Duration.ofDays(7));
+        assertThat(service.processDue()).isEqualTo(1);
+        assertThat(service.processDue()).isZero();
+        clock.now = end;
+        assertThat(service.processDue()).isEqualTo(1);
+        service.paymentFailed(id, service.get(id, AYSE).paymentKey(), "INSUFFICIENT_FUNDS");
+        clock.now = end.plus(Duration.ofDays(1));
+        assertThat(service.processDue()).isEqualTo(1);
+        service.paymentFailed(id, service.get(id, AYSE).paymentKey(), "INSUFFICIENT_FUNDS");
+        clock.now = end.plus(Duration.ofDays(7));
+        assertThat(service.processDue()).isEqualTo(1);
+
+        assertThat(service.get(id, AYSE).status()).isEqualTo(MembershipStatus.EXPIRED);
+        assertThat(messages.payments).hasSize(3).doesNotHaveDuplicates();
+        assertThat(messages.notices)
+                .containsExactly("WELCOME Altın", "RENEWAL_REMINDER Altın", "PAYMENT_FAILED Altın", "EXPIRED Altın");
     }
 
     /** Üyelik listeye girdikten sonra başka bir kopya ilerlettiyse iş saymaz. */
@@ -160,7 +196,7 @@ class MembershipServiceTest {
         MembershipId id = subscribe(AYSE).id();
         clock.now = NOW.plus(RESEND);
         memberships.beforeLock = () -> memberships.rows.computeIfPresent(
-                id, (_, row) -> row.captured(1, clock.now).orElse(row));
+                id, (_, row) -> row.captured(1, TERMS, clock.now).orElse(row));
 
         assertThat(service.processDue()).isZero();
         assertThat(messages.payments).hasSize(1);
@@ -188,7 +224,7 @@ class MembershipServiceTest {
     }
 
     private Membership subscribe(UUID customer) {
-        return service.subscribe(plan.id(), 1, "card", customer);
+        return service.subscribe(plan.id(), 1, "card", customer, Contact.NONE);
     }
 
     private Plan plan() {
@@ -242,6 +278,7 @@ class MembershipServiceTest {
 
         final List<String> payments = new ArrayList<>();
         final List<String> published = new ArrayList<>();
+        final List<String> notices = new ArrayList<>();
 
         @Override
         public void requestPayment(Membership membership, Instant issuedAt) {
@@ -254,6 +291,11 @@ class MembershipServiceTest {
             if (membership.validUntil() != null) {
                 published.add(membership.status() + " " + membership.revision());
             }
+        }
+
+        @Override
+        public void notify(MembershipNotice notice, Membership membership, String planName) {
+            notices.add(notice + " " + planName);
         }
     }
 

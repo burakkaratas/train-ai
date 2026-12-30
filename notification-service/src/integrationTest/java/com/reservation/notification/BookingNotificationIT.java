@@ -8,6 +8,8 @@ import com.reservation.events.booking.Money;
 import com.reservation.events.booking.QuantityAllocation;
 import com.reservation.events.booking.Recipient;
 import com.reservation.events.booking.SlotAllocation;
+import com.reservation.events.membership.MembershipNoticeEvent;
+import com.reservation.events.membership.MembershipNoticeType;
 import com.reservation.platform.test.ReservationKafka;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -87,6 +89,11 @@ class BookingNotificationIT {
         NewTopic bookingEventsForTest() {
             return TopicBuilder.name(TOPIC).partitions(3).build();
         }
+
+        @Bean
+        NewTopic membershipNoticesForTest() {
+            return TopicBuilder.name("membership-notice.events").partitions(3).build();
+        }
     }
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
@@ -132,6 +139,37 @@ class BookingNotificationIT {
         assertThat(mails)
                 .extracting(mail -> mail.path("Subject").asString())
                 .containsExactlyInAnyOrder("Rezervasyonunuz onaylandı", "Rezervasyonunuzun süresi doldu");
+    }
+
+    /** Üyelik bildirimi (ADR-0106) kendi topic'inden, aynı yoldan; tekrarı ikinci e-postayı göndermez. */
+    @Test
+    void aMembershipNoticeSendsOneMail() throws Exception {
+        String id = UUID.randomUUID().toString();
+        MembershipNoticeEvent welcome = membershipNotice(id, MembershipNoticeType.WELCOME);
+        MembershipNoticeEvent marker = membershipNotice(id, MembershipNoticeType.EXPIRED);
+        for (MembershipNoticeEvent event : List.of(welcome, welcome, marker)) {
+            kafka.send("membership-notice.events", id, event).get();
+        }
+
+        List<JsonNode> mails = waitFor(() -> messagesTo("elif@reservation.test"), list -> list.size() >= 2);
+        assertThat(mails)
+                .extracting(mail -> mail.path("Subject").asString())
+                .containsExactlyInAnyOrder("Üyeliğiniz başladı", "Üyeliğiniz sona erdi");
+    }
+
+    private static MembershipNoticeEvent membershipNotice(String id, MembershipNoticeType type) {
+        return MembershipNoticeEvent.newBuilder()
+                .setEventId(UUID.randomUUID().toString())
+                .setType(type)
+                .setOccurredAt(Instant.now())
+                .setMembershipId(id)
+                .setPlanName("Altın")
+                .setAmount(new BigDecimal("149.90"))
+                .setCurrency("TRY")
+                .setValidUntil(Instant.now())
+                .setPayBy(Instant.now())
+                .setEmail("elif@reservation.test")
+                .build();
     }
 
     /** Avro olmayan baytlar: deserializer okuyamaz, yeniden denenmeden DLT'ye. Dinleyici durmaz, sonraki olay işlenir. */

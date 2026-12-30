@@ -1,15 +1,17 @@
 package com.reservation.membership.domain;
 
 /**
- * Üyeliğin durumu (ADR-0101, ADR-0104).
+ * Üyeliğin durumu (ADR-0101, ADR-0104, ADR-0106).
  *
  * <pre>
- * PENDING_PAYMENT ──► ACTIVE ──► PAST_DUE   (dönem bitti, yeni dönemin ücreti alınmadı)
- *    │    │             │           │
- *    │    │             │           └──► CANCELED
- *    │    │             └──► CANCELED       (iptal istenmişti, dönem bitti)
- *    │    └──► CANCELED                     (müşteri ödemeden vazgeçti)
- *    └──► EXPIRED                           (ilk ücret süresinde alınamadı)
+ * PENDING_PAYMENT ──► ACTIVE ◄──► PAST_DUE  (dönem bitti, yeni dönemin ücreti isteniyor; alınınca yeniden ACTIVE)
+ *    │    │             │            │
+ *    │    │             │            ├──► CANCELED  (müşteri vazgeçti)
+ *    │    │             │            └──► EXPIRED   (ücret süresinde alınamadı)
+ *    │    │             ├──► CANCELED               (iptal istenmişti, dönem bitti)
+ *    │    │             └──► EXPIRED                (planı kapanmış, dönem bitti)
+ *    │    └──► CANCELED                             (müşteri ödemeden vazgeçti)
+ *    └──► EXPIRED                                   (ilk ücret süresinde alınamadı)
  * </pre>
  */
 public enum MembershipStatus {
@@ -19,7 +21,7 @@ public enum MembershipStatus {
     ACTIVE,
     /** Dönemi bitti, yeni dönemin ücreti alınmadı. Avantaj yok. */
     PAST_DUE,
-    /** İlk ücreti süresinde alınamadı. */
+    /** Ücreti süresinde alınamadı ya da planı kapandığı için yenilenmedi. */
     EXPIRED,
     /** Müşteri iptal etti. */
     CANCELED;

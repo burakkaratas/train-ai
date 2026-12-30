@@ -1,0 +1,28 @@
+{
+  "type": "record",
+  "name": "MembershipNoticeEvent",
+  "namespace": "com.reservation.events.membership",
+  "doc": "Üyeye bildirim isteği (ADR-0106). Topic membership-notice.events, anahtar membershipId; e-postayı notification-service gönderir. membership.events'ten ayrı, çünkü o sıkıştırılmış ve süresiz: alıcı (kişisel veri) yalnızca burada, topic'in saklama süresi kadar durur. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
+  "fields": [
+    {"name": "eventId", "type": "string", "doc": "Bildirimin kimliği (UUID). Tüketici bununla tekrar gelen mesajı ayıklar."},
+    {
+      "name": "type",
+      "type": {
+        "type": "enum",
+        "name": "MembershipNoticeType",
+        "doc": "WELCOME: üyelik başladı. RENEWAL_REMINDER: dönem validUntil'da bitiyor, yenileme ücreti amount. PAYMENT_FAILED: yenileme ücreti alınamadı, payBy'a kadar ödenebilir. EXPIRED: üyelik düştü. Yeni değer eklenebilir: eski tüketici tanımadığı değeri UNKNOWN okur.",
+        "symbols": ["UNKNOWN", "WELCOME", "RENEWAL_REMINDER", "PAYMENT_FAILED", "EXPIRED"],
+        "default": "UNKNOWN"
+      }
+    },
+    {"name": "occurredAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Üyeliğin değiştiği an (UTC)."},
+    {"name": "membershipId", "type": "string", "doc": "Üyelik (UUID v7); mesajın anahtarı da bu."},
+    {"name": "planName", "type": "string", "doc": "Planın adı."},
+    {"name": "amount", "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}, "doc": "Bildirimin konusu olan dönemin ücreti; hatırlatmada yeni dönemin."},
+    {"name": "currency", "type": "string", "doc": "ISO 4217 (TRY, EUR)."},
+    {"name": "validUntil", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Ücreti alınmış son dönemin bitişi (UTC, hariç)."},
+    {"name": "payBy", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Ücretin alınması gereken son an (UTC); PAYMENT_FAILED'da anlamlı."},
+    {"name": "email", "type": ["null", "string"], "default": null, "doc": "Alıcı: üye olan kullanıcının JWT'sinden. Yoksa bildirim gönderilmez. Kişisel veri: loglara maskeli yazılır."},
+    {"name": "locale", "type": "string", "default": "tr", "doc": "BCP 47 dil etiketi (tr, en)."}
+  ]
+}

@@ -171,7 +171,7 @@ class JdbcPlanRepository implements PlanRepository {
         if (before != null) {
             statement = statement.param("before", before);
         }
-        return statement.query(JdbcPlanRepository::version).list();
+        return statement.query((rs, _) -> version(rs, "")).list();
     }
 
     private static Plan plan(ResultSet rs, int row) throws SQLException {
@@ -180,24 +180,25 @@ class JdbcPlanRepository implements PlanRepository {
                 new PlanId(Objects.requireNonNull(rs.getObject("id", UUID.class))),
                 new ProviderId(Objects.requireNonNull(rs.getObject("provider_id", UUID.class))),
                 Objects.requireNonNull(rs.getString("name")),
-                version(rs, row),
+                version(rs, ""),
                 instant(rs, "created_at"),
                 closedAt == null ? null : closedAt.toInstant(),
                 rs.getLong("revision"));
     }
 
-    static PlanVersion version(ResultSet rs, int row) throws SQLException {
+    /** @param prefix sütun adlarının öneki: aynı satırda ikinci bir sürüm okunabilsin (üyeliğin yenileneceği sürüm) */
+    static PlanVersion version(ResultSet rs, String prefix) throws SQLException {
         return new PlanVersion(
-                rs.getInt("number"),
+                rs.getInt(prefix + "number"),
                 new PlanTerms(
                         Money.of(
-                                Objects.requireNonNull(rs.getBigDecimal("price_amount")),
-                                Objects.requireNonNull(rs.getString("price_currency"))),
-                        rs.getInt("period_months"),
-                        rs.getInt("discount_percent"),
-                        rs.getInt("early_access_hours"),
-                        rs.getObject("max_open_holds", Integer.class)),
-                instant(rs, "published_at"));
+                                Objects.requireNonNull(rs.getBigDecimal(prefix + "price_amount")),
+                                Objects.requireNonNull(rs.getString(prefix + "price_currency"))),
+                        rs.getInt(prefix + "period_months"),
+                        rs.getInt(prefix + "discount_percent"),
+                        rs.getInt(prefix + "early_access_hours"),
+                        rs.getObject(prefix + "max_open_holds", Integer.class)),
+                instant(rs, prefix + "published_at"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

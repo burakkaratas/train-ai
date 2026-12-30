@@ -7,6 +7,8 @@ import com.reservation.notification.application.port.out.NoticeMailer;
 import com.reservation.notification.application.port.out.ProcessedEvents;
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
+import com.reservation.notification.domain.MembershipNotice;
+import com.reservation.notification.domain.Notice;
 import com.reservation.notification.domain.NoticeType;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -50,11 +52,15 @@ class NotificationServiceTest {
             },
             new NoticeMailer() {
                 @Override
-                public void send(BookingNotice notice, String to) {
+                public void send(Notice notice, String to) {
                     if (smtpDown) {
                         throw new IllegalStateException("SMTP down");
                     }
-                    sent.add(to + " " + notice.type());
+                    sent.add(to + " "
+                            + switch (notice) {
+                                case BookingNotice booking -> booking.type();
+                                case MembershipNotice membership -> membership.type();
+                            });
                 }
             },
             Clock.fixed(NOW, ZoneOffset.UTC));
@@ -77,6 +83,28 @@ class NotificationServiceTest {
         service.notify(notice);
 
         assertThat(sent).hasSize(1);
+    }
+
+    /** Üyelik bildirimi aynı yoldan: bir kez gider, tekrarı atlanır (ADR-0106). */
+    @Test
+    void aMembershipNoticeIsSentOnce() {
+        MembershipNotice notice = new MembershipNotice(
+                UUID.randomUUID(),
+                MembershipNotice.Type.WELCOME,
+                UUID.randomUUID(),
+                "Altın",
+                new BigDecimal("149.90"),
+                Currency.getInstance("TRY"),
+                NOW,
+                NOW,
+                "ayse@reservation.test",
+                Locale.ENGLISH);
+
+        service.notify(notice);
+        service.notify(notice);
+
+        assertThat(sent).containsExactly("ayse@reservation.test WELCOME");
+        assertThat(notice.toString()).contains("WELCOME", "***").doesNotContain("ayse@");
     }
 
     @Test

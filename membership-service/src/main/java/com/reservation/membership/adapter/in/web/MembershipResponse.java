@@ -2,6 +2,7 @@ package com.reservation.membership.adapter.in.web;
 
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipStatus;
+import com.reservation.membership.domain.PlanVersion;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
@@ -23,7 +24,7 @@ record MembershipResponse(
         @Schema(description = "Son ödeme alınamadıysa nedeni", example = "INSUFFICIENT_FUNDS") @Nullable
         String paymentFailure,
 
-        @Schema(description = "İlk ücretin alınması gereken son an")
+        @Schema(description = "Dönemin ücretinin alınması gereken son an; sonra üyelik düşer")
         Instant payBy,
 
         @Schema(description = "Üyeliğin başladığı an; ücret alınana kadar yok") @Nullable
@@ -32,12 +33,20 @@ record MembershipResponse(
         @Schema(description = "Dönemin sonu (hariç); avantajlar buraya kadar") @Nullable
         Instant validUntil,
 
+        @Schema(
+                description =
+                        "Dönem sonunda geçilecek plan sürümü; yenileme hatırlatmasıyla belli olur, o ana kadar yok. Ücreti"
+                                + " dönem sonunda alınır.")
+        @Nullable
+        PlanVersionResponse renewal,
+
         @Schema(description = "İptalin istendiği an; ACTIVE üyelik validUntil'a kadar sürer") @Nullable
         Instant cancelRequestedAt,
 
         Instant createdAt) {
 
     static MembershipResponse from(Membership membership) {
+        PlanVersion renewal = membership.renewal().version();
         return new MembershipResponse(
                 membership.id().value(),
                 membership.planId().value(),
@@ -49,6 +58,7 @@ record MembershipResponse(
                 membership.payBy(),
                 membership.startedAt(),
                 membership.validUntil(),
+                renewal == null ? null : PlanVersionResponse.from(renewal),
                 membership.cancelRequestedAt(),
                 membership.createdAt());
     }

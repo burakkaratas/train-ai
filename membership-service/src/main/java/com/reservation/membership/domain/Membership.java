@@ -2,7 +2,6 @@ package com.reservation.membership.domain;
 
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Objects;
@@ -11,24 +10,27 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Bir müşterinin bir sağlayıcının planına üyeliği (ADR-0101, ADR-0104). Durumlar {@link MembershipStatus}'ta.
+ * Bir müşterinin bir sağlayıcının planına üyeliği (ADR-0101, ADR-0104, ADR-0106). Durumlar {@link MembershipStatus}'ta.
  *
  * <p><b>Para alınmışken üyelik kapanmaz.</b> Sonucu beklenen ödeme varken ne müşteri vazgeçebilir ne de süre dolar; komut,
  * sonuç gelene kadar yeniden gönderilir. Bu yüzden karşılıksız ücret ve iade yolu yok.
  *
+ * @param contact bildirimlerin alıcısı
  * @param providerId planın sahibi; üyelik yalnızca onun etkinlik ve kaynaklarında geçerli
  * @param version üyenin girdiği plan sürümü; plan değişse de dönem sonuna kadar bu
  * @param period dönemin sırası, 1'den
  * @param payment dönemin son ödeme denemesi
- * @param payBy ilk ücretin alınması gereken son an
+ * @param payBy dönemin ücretinin alınması gereken son an
  * @param startedAt ilk ücretin alındığı an; o ana kadar yok
  * @param validUntil dönemin sonu (hariç); avantajlar buraya kadar
+ * @param renewal süren dönemin yenilenmesi; dönem sürmüyorsa {@link Renewal#NONE}
  * @param cancelRequestedAt müşterinin iptal istediği an
  * @param revision kaç kez değiştiği; olay taşır (ADR-0101)
  */
 public record Membership(
         MembershipId id,
         UUID customerId,
+        Contact contact,
         ProviderId providerId,
         PlanId planId,
         PlanVersion version,
@@ -38,6 +40,7 @@ public record Membership(
         Instant payBy,
         @Nullable Instant startedAt,
         @Nullable Instant validUntil,
+        Renewal renewal,
         @Nullable Instant cancelRequestedAt,
         Instant createdAt,
         Instant updatedAt,
@@ -48,12 +51,14 @@ public record Membership(
     public Membership {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(customerId, "customerId");
+        Objects.requireNonNull(contact, "contact");
         Objects.requireNonNull(providerId, "providerId");
         Objects.requireNonNull(planId, "planId");
         Objects.requireNonNull(version, "version");
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(payment, "payment");
         Objects.requireNonNull(payBy, "payBy");
+        Objects.requireNonNull(renewal, "renewal");
         Objects.requireNonNull(createdAt, "createdAt");
         Objects.requireNonNull(updatedAt, "updatedAt");
     }
@@ -65,10 +70,11 @@ public record Membership(
     public static Membership subscribe(
             MembershipId id,
             UUID customerId,
+            Contact contact,
             Plan plan,
             int seenVersion,
             String method,
-            PaymentTerms terms,
+            MembershipTerms terms,
             Instant now) {
         if (plan.isClosed()) {
             throw new BusinessException(
@@ -85,28 +91,22 @@ public record Membership(
         return new Membership(
                 id,
                 customerId,
+                contact,
                 plan.providerId(),
                 plan.id(),
                 plan.current(),
                 MembershipStatus.PENDING_PAYMENT,
                 FIRST_PERIOD,
-                new PeriodPayment(PeriodPayment.FIRST, method, now.plus(terms.resendAfter()), null),
+                PeriodPayment.first(method, now.plus(terms.resendAfter())),
                 now.plus(terms.window()),
                 null,
                 null,
+                Renewal.NONE,
                 null,
                 now,
                 now,
                 0);
     }
-
-    /**
-     * Ödemenin süreleri.
-     *
-     * @param window ilk ücretin alınması için süre
-     * @param resendAfter sonucu gelmeyen komutun yeniden gönderilme süresi
-     */
-    public record PaymentTerms(Duration window, Duration resendAfter) {}
 
     /**
      * Ödeme isteğinin anahtarı: üyelik, dönem ve deneme. Yeniden gönderilen komut aynı anahtarı taşır, para bir kez alınır;
@@ -116,35 +116,39 @@ public record Membership(
         return "membership:" + id + ":" + period + ":" + payment.attempt();
     }
 
-    /** Reddedilen ilk ödemeden sonra yeniden deneme. Ödeme beklenmiyorsa ya da sürüyorsa 409 ({@code MBR-BUS-0008}). */
-    public Membership retryPayment(String method, Duration resendAfter, Instant now) {
-        if (status != MembershipStatus.PENDING_PAYMENT || payment.inProgress() || !now.isBefore(payBy)) {
+    /** Alınamayan ücreti müşteri yeniden dener. Ücret beklenmiyorsa ya da ödeme sürüyorsa 409 ({@code MBR-BUS-0008}). */
+    public Membership retryPayment(String method, MembershipTerms terms, Instant now) {
+        if (!awaitsFee() || payment.inProgress() || !now.isBefore(payBy)) {
             throw new BusinessException(Reason.CONFLICT, "MBR-BUS-0008", id.value(), status);
         }
-        return with(status, payment.retried(method, now.plus(resendAfter)), now);
+        return with(status, payment.retried(method, now.plus(terms.resendAfter())), now);
     }
 
     /**
-     * Dönemin ücreti alındı. Hangi denemenin olduğuna bakılmaz: para alındıysa üyelik başlar. Tekrar gelen sonuç boş döner.
+     * Dönemin ücreti alındı: dönem bu anda başlar. Hangi denemenin olduğuna bakılmaz: para alındıysa üyelik sürer. Geç
+     * ödeyen, avantajsız geçen günleri ödemez. Tekrar gelen sonuç boş döner.
      */
-    public Optional<Membership> captured(int paidPeriod, Instant now) {
-        if (status != MembershipStatus.PENDING_PAYMENT || paidPeriod != period) {
+    public Optional<Membership> captured(int paidPeriod, MembershipTerms terms, Instant now) {
+        if (!awaitsFee() || paidPeriod != period) {
             return Optional.empty();
         }
+        Instant end = now.atOffset(ZoneOffset.UTC)
+                .plusMonths(version.terms().periodMonths())
+                .toInstant();
         return Optional.of(new Membership(
                 id,
                 customerId,
+                contact,
                 providerId,
                 planId,
                 version,
                 MembershipStatus.ACTIVE,
                 period,
-                payment.settled(null),
+                payment.captured(),
                 payBy,
-                now,
-                now.atOffset(ZoneOffset.UTC)
-                        .plusMonths(version.terms().periodMonths())
-                        .toInstant(),
+                startedAt == null ? now : startedAt,
+                end,
+                new Renewal(end.minus(terms.reminder()), null),
                 null,
                 createdAt,
                 now,
@@ -153,15 +157,15 @@ public record Membership(
 
     /**
      * Para alınamadı. Yalnızca süren denemenin sonucu sayılır: önceki denemenin tekrar gelen reddi, bu sırada süren yeni
-     * denemeyi bitmiş göstermemeli.
+     * denemeyi bitmiş göstermemeli. Yenileme ücreti süresi içinde kendiliğinden yeniden denenir; ilk ücreti müşteri dener.
      */
-    public Optional<Membership> paymentFailed(String key, String reason, Instant now) {
-        if (status != MembershipStatus.PENDING_PAYMENT
-                || !payment.inProgress()
-                || !paymentKey().equals(key)) {
+    public Optional<Membership> paymentFailed(String key, String reason, MembershipTerms terms, Instant now) {
+        if (!awaitsFee() || !payment.inProgress() || !paymentKey().equals(key)) {
             return Optional.empty();
         }
-        return Optional.of(with(status, payment.settled(reason), now));
+        Instant next = now.plus(terms.retryAfter());
+        boolean retried = status == MembershipStatus.PAST_DUE && next.isBefore(payBy);
+        return Optional.of(with(status, payment.failed(reason, retried ? next : null), now));
     }
 
     /**
@@ -179,6 +183,7 @@ public record Membership(
         return new Membership(
                 id,
                 customerId,
+                contact,
                 providerId,
                 planId,
                 version,
@@ -188,6 +193,7 @@ public record Membership(
                 payBy,
                 startedAt,
                 validUntil,
+                Renewal.NONE,
                 now,
                 createdAt,
                 now,
@@ -195,22 +201,77 @@ public record Membership(
     }
 
     /**
-     * Zamanın üyeliğe ne yaptığı ({@link #dueAt}): sonucu gelmeyen ödeme yeniden istenir, süresinde ödenmeyen üyelik düşer,
-     * dönemi biten kapanır ya da {@code PAST_DUE} olur. Vakti gelmediyse boş.
+     * Zamanın üyeliğe ne yaptığı ({@link #dueAt}): sonucu gelmeyen ödeme yeniden istenir, yenileme hatırlatılır, dönemi biten
+     * yenilenir ya da kapanır, alınamayan yenileme ücreti yeniden denenir, süresinde ödenmeyen düşer. Vakti gelmediyse boş.
+     *
+     * @param plan üyeliğin planı, şimdiki hâliyle
      */
-    public Optional<Membership> elapsed(Duration resendAfter, Instant now) {
+    public Optional<Membership> elapsed(Plan plan, MembershipTerms terms, Instant now) {
         Instant due = dueAt();
         if (due == null || now.isBefore(due)) {
             return Optional.empty();
         }
         if (payment.inProgress()) {
-            return Optional.of(with(status, payment.resendAt(now.plus(resendAfter)), now));
+            return Optional.of(with(status, payment.resendAt(now.plus(terms.resendAfter())), now));
         }
-        if (status == MembershipStatus.PENDING_PAYMENT) {
-            return Optional.of(with(MembershipStatus.EXPIRED, payment, now));
+        if (status == MembershipStatus.ACTIVE) {
+            return Optional.of(now.isBefore(validUntil) ? reminded(plan, now) : ended(plan, terms, now));
         }
-        return Optional.of(
-                with(cancelRequestedAt == null ? MembershipStatus.PAST_DUE : MembershipStatus.CANCELED, payment, now));
+        if (payment.retryAt() != null && now.isBefore(payBy)) {
+            return Optional.of(with(status, payment.retried(payment.method(), now.plus(terms.resendAfter())), now));
+        }
+        return Optional.of(with(MembershipStatus.EXPIRED, payment, now));
+    }
+
+    /** Yenilemede geçilecek sürüm burada sabitlenir: sonradan yayınlanan sürümün ücretini müşteri görmedi. */
+    private Membership reminded(Plan plan, Instant now) {
+        return new Membership(
+                id,
+                customerId,
+                contact,
+                providerId,
+                planId,
+                version,
+                status,
+                period,
+                payment,
+                payBy,
+                startedAt,
+                validUntil,
+                plan.isClosed() ? Renewal.NONE : new Renewal(null, plan.current()),
+                cancelRequestedAt,
+                createdAt,
+                now,
+                revision + 1);
+    }
+
+    /**
+     * Dönem bitti. Yenilenen üyelik hatırlatılan sürüme geçer; hatırlatılamadıysa (iş o arada çalışmadı) kendi sürümünde
+     * kalır. İptali istenmiş ve planı kapanmış üyelik yenilenmez.
+     */
+    private Membership ended(Plan plan, MembershipTerms terms, Instant now) {
+        if (cancelRequestedAt != null || plan.isClosed()) {
+            return with(cancelRequestedAt == null ? MembershipStatus.EXPIRED : MembershipStatus.CANCELED, payment, now);
+        }
+        PlanVersion agreed = renewal.version();
+        return new Membership(
+                id,
+                customerId,
+                contact,
+                providerId,
+                planId,
+                agreed == null ? version : agreed,
+                MembershipStatus.PAST_DUE,
+                period + 1,
+                PeriodPayment.first(payment.method(), now.plus(terms.resendAfter())),
+                now.plus(terms.grace()),
+                startedAt,
+                validUntil,
+                Renewal.NONE,
+                cancelRequestedAt,
+                createdAt,
+                now,
+                revision + 1);
     }
 
     /** Zamanlanmış işin bu üyeliğe bakacağı an; bekleyen bir şey yoksa yok. */
@@ -220,9 +281,15 @@ public record Membership(
         }
         return switch (status) {
             case PENDING_PAYMENT -> payBy;
-            case ACTIVE -> validUntil;
-            case PAST_DUE, EXPIRED, CANCELED -> null;
+            case ACTIVE -> renewal.remindAt() == null ? validUntil : renewal.remindAt();
+            case PAST_DUE -> payment.retryAt() == null ? payBy : payment.retryAt();
+            case EXPIRED, CANCELED -> null;
         };
+    }
+
+    /** Dönemin ücreti bekleniyor: ilk ücret ya da yenileme. */
+    private boolean awaitsFee() {
+        return status == MembershipStatus.PENDING_PAYMENT || status == MembershipStatus.PAST_DUE;
     }
 
     public boolean belongsTo(UUID customer) {
@@ -238,6 +305,7 @@ public record Membership(
         return new Membership(
                 id,
                 customerId,
+                contact,
                 providerId,
                 planId,
                 version,
@@ -247,6 +315,7 @@ public record Membership(
                 payBy,
                 startedAt,
                 validUntil,
+                renewal,
                 cancelRequestedAt,
                 createdAt,
                 now,

@@ -6,8 +6,10 @@ import com.reservation.membership.application.port.in.MembershipQueries;
 import com.reservation.membership.application.port.out.MembershipMessages;
 import com.reservation.membership.application.port.out.MembershipRepository;
 import com.reservation.membership.application.port.out.PlanRepository;
+import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
+import com.reservation.membership.domain.MembershipNotice;
 import com.reservation.membership.domain.Plan;
 import com.reservation.membership.domain.PlanId;
 import com.reservation.platform.error.BusinessException;
@@ -65,12 +67,14 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
     }
 
     @Override
-    public Membership subscribe(PlanId planId, int planVersion, String paymentMethod, UUID customerId) {
+    public Membership subscribe(
+            PlanId planId, int planVersion, String paymentMethod, UUID customerId, Contact contact) {
         Plan plan = plans.findById(planId).orElseThrow(() -> Plan.notFound(planId));
         Instant now = now();
         Membership membership = Membership.subscribe(
                 MembershipId.newId(clock.millis()),
                 customerId,
+                contact,
                 plan,
                 planVersion,
                 paymentMethod,
@@ -89,7 +93,7 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
 
     @Override
     public Membership retryPayment(MembershipId id, String paymentMethod, UUID customerId) {
-        return owned(id, customerId, current -> current.retryPayment(paymentMethod, properties.resendAfter(), now()));
+        return owned(id, customerId, current -> current.retryPayment(paymentMethod, properties.terms(), now()));
     }
 
     @Override
@@ -99,12 +103,12 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
 
     @Override
     public void captured(MembershipId id, int period) {
-        progressed(id, current -> current.captured(period, now()));
+        progressed(id, current -> current.captured(period, properties.terms(), now()));
     }
 
     @Override
     public void paymentFailed(MembershipId id, String paymentKey, String reason) {
-        progressed(id, current -> current.paymentFailed(paymentKey, reason, now()));
+        progressed(id, current -> current.paymentFailed(paymentKey, reason, properties.terms(), now()));
     }
 
     @Override
@@ -113,7 +117,7 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
         // Her üyelik kendi işleminde: biri düşerse öncekiler ilerlemiş kalır. Vakti kilitten sonra yeniden bakılır: bu
         // arada sonuç geldiyse ya da başka bir kopya ilerlettiyse dokunulmaz.
         for (MembershipId id : memberships.findDue(now(), BATCH)) {
-            if (progressed(id, current -> current.elapsed(properties.resendAfter(), now()))) {
+            if (progressed(id, current -> current.elapsed(planOf(current), properties.terms(), now()))) {
                 processed++;
             }
         }
@@ -172,8 +176,16 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
                 messages.requestPayment(after, after.updatedAt());
             }
             messages.publish(after);
+            MembershipNotice.of(before, after)
+                    .ifPresent(notice ->
+                            messages.notify(notice, after, planOf(after).name()));
         }
         return new Change(before, after);
+    }
+
+    /** Üyeliğin planı; planlar silinmez. */
+    private Plan planOf(Membership membership) {
+        return plans.findById(membership.planId()).orElseThrow(() -> Plan.notFound(membership.planId()));
     }
 
     /** Sayaç işlem bittikten sonra: geri alınan değişiklik sayılmaz. */

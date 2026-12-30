@@ -1,12 +1,15 @@
 package com.reservation.membership.adapter.out.persistence;
 
 import com.reservation.membership.application.port.out.MembershipRepository;
+import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.MembershipStatus;
 import com.reservation.membership.domain.PeriodPayment;
 import com.reservation.membership.domain.PlanId;
+import com.reservation.membership.domain.PlanVersion;
 import com.reservation.membership.domain.ProviderId;
+import com.reservation.membership.domain.Renewal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -20,15 +23,20 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** {@link MembershipRepository} portunun PostgreSQL gerçekleştirimi (V2). Koşullar planın sürümünden okunur. */
+/** {@link MembershipRepository} portunun PostgreSQL gerçekleştirimi (V2, V3). Koşullar planın sürümünden okunur. */
 @Repository
 class JdbcMembershipRepository implements MembershipRepository {
 
     private static final String SELECT = """
             select m.*, v.number, v.price_amount, v.price_currency, v.period_months, v.discount_percent,
-                   v.early_access_hours, v.max_open_holds, v.published_at
+                   v.early_access_hours, v.max_open_holds, v.published_at,
+                   r.number as renewal_number, r.price_amount as renewal_price_amount,
+                   r.price_currency as renewal_price_currency, r.period_months as renewal_period_months,
+                   r.discount_percent as renewal_discount_percent, r.early_access_hours as renewal_early_access_hours,
+                   r.max_open_holds as renewal_max_open_holds, r.published_at as renewal_published_at
               from membership m
               join plan_version v on v.plan_id = m.plan_id and v.number = m.plan_version
+              left join plan_version r on r.plan_id = m.plan_id and r.number = m.renewal_version
             """;
 
     static final String OF_CUSTOMER_FIRST = SELECT + " where m.customer_id = :customer order by m.id desc limit :limit";
@@ -50,17 +58,20 @@ class JdbcMembershipRepository implements MembershipRepository {
                                 insert into membership (id, customer_id, provider_id, plan_id, plan_version, status, period,
                                                         payment_attempt, payment_method, payment_failure,
                                                         payment_resend_at, pay_by, started_at, valid_until,
-                                                        cancel_requested_at, due_at, created_at, updated_at, revision)
+                                                        cancel_requested_at, due_at, created_at, updated_at, revision,
+                                                        contact_email, contact_locale)
                                 values (:id, :customer, :provider, :plan, :planVersion, :status, :period, :attempt, :method,
                                         :failure, cast(:resendAt as timestamptz), :payBy, cast(:startedAt as timestamptz),
                                         cast(:validUntil as timestamptz), cast(:cancelRequestedAt as timestamptz),
-                                        cast(:dueAt as timestamptz), :createdAt, :updatedAt, :revision)
+                                        cast(:dueAt as timestamptz), :createdAt, :updatedAt, :revision,
+                                        cast(:email as varchar), cast(:locale as varchar))
                                 on conflict (customer_id, provider_id)
                                       where status in ('PENDING_PAYMENT', 'ACTIVE', 'PAST_DUE') do nothing"""), membership)
                         .param("customer", membership.customerId())
                         .param("provider", membership.providerId().value())
                         .param("plan", membership.planId().value())
-                        .param("payBy", utc(membership.payBy()))
+                        .param("email", membership.contact().email())
+                        .param("locale", membership.contact().locale())
                         .param("createdAt", utc(membership.createdAt()))
                         .update()
                 == 1;
@@ -73,6 +84,8 @@ class JdbcMembershipRepository implements MembershipRepository {
                            set plan_version = :planVersion, status = :status, period = :period, payment_attempt = :attempt,
                                payment_method = :method, payment_failure = :failure,
                                payment_resend_at = cast(:resendAt as timestamptz),
+                               payment_retry_at = cast(:retryAt as timestamptz), pay_by = :payBy,
+                               remind_at = cast(:remindAt as timestamptz), renewal_version = cast(:renewalVersion as integer),
                                started_at = cast(:startedAt as timestamptz), valid_until = cast(:validUntil as timestamptz),
                                cancel_requested_at = cast(:cancelRequestedAt as timestamptz),
                                due_at = cast(:dueAt as timestamptz), updated_at = :updatedAt, revision = :revision
@@ -82,6 +95,7 @@ class JdbcMembershipRepository implements MembershipRepository {
     /** İki yazmanın ortak parametreleri: üyeliğin değişen hâli. */
     private static JdbcClient.StatementSpec state(JdbcClient.StatementSpec statement, Membership membership) {
         PeriodPayment payment = membership.payment();
+        PlanVersion renewal = membership.renewal().version();
         return statement
                 .param("id", membership.id().value())
                 .param("planVersion", membership.version().number())
@@ -91,6 +105,10 @@ class JdbcMembershipRepository implements MembershipRepository {
                 .param("method", payment.method())
                 .param("failure", payment.failure())
                 .param("resendAt", utc(payment.resendAt()))
+                .param("retryAt", utc(payment.retryAt()))
+                .param("payBy", utc(membership.payBy()))
+                .param("remindAt", utc(membership.renewal().remindAt()))
+                .param("renewalVersion", renewal == null ? null : renewal.number())
                 .param("startedAt", utc(membership.startedAt()))
                 .param("validUntil", utc(membership.validUntil()))
                 .param("cancelRequestedAt", utc(membership.cancelRequestedAt()))
@@ -137,23 +155,28 @@ class JdbcMembershipRepository implements MembershipRepository {
                 .list();
     }
 
-    private static Membership membership(ResultSet rs, int row) throws SQLException {
+    private static Membership membership(ResultSet rs, int rowNum) throws SQLException {
         return new Membership(
                 new MembershipId(uuid(rs, "id")),
                 uuid(rs, "customer_id"),
+                new Contact(rs.getString("contact_email"), rs.getString("contact_locale")),
                 new ProviderId(uuid(rs, "provider_id")),
                 new PlanId(uuid(rs, "plan_id")),
-                JdbcPlanRepository.version(rs, row),
+                JdbcPlanRepository.version(rs, ""),
                 MembershipStatus.valueOf(Objects.requireNonNull(rs.getString("status"))),
                 rs.getInt("period"),
                 new PeriodPayment(
                         rs.getInt("payment_attempt"),
                         Objects.requireNonNull(rs.getString("payment_method")),
                         instant(rs, "payment_resend_at"),
-                        rs.getString("payment_failure")),
+                        rs.getString("payment_failure"),
+                        instant(rs, "payment_retry_at")),
                 Objects.requireNonNull(instant(rs, "pay_by")),
                 instant(rs, "started_at"),
                 instant(rs, "valid_until"),
+                new Renewal(
+                        instant(rs, "remind_at"),
+                        rs.getObject("renewal_version") == null ? null : JdbcPlanRepository.version(rs, "renewal_")),
                 instant(rs, "cancel_requested_at"),
                 Objects.requireNonNull(instant(rs, "created_at")),
                 Objects.requireNonNull(instant(rs, "updated_at")),

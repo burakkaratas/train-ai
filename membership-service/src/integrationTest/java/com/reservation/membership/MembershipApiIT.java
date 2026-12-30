@@ -3,10 +3,13 @@ package com.reservation.membership;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.events.membership.MembershipEvent;
+import com.reservation.events.membership.MembershipNoticeEvent;
+import com.reservation.events.membership.MembershipNoticeType;
 import com.reservation.events.membership.MembershipPaymentCommand;
 import com.reservation.events.membership.MembershipStatus;
 import com.reservation.events.payment.MembershipPaymentEvent;
 import com.reservation.events.payment.MembershipPaymentEventType;
+import com.reservation.membership.application.port.in.MembershipProgress;
 import com.reservation.platform.test.ReservationKeycloak;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -14,6 +17,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -24,6 +28,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.LockSupport;
+import java.util.function.Predicate;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -79,6 +84,7 @@ class MembershipApiIT {
             boolean paymentInProgress,
             @Nullable String paymentFailure,
             @Nullable Instant validUntil,
+            @Nullable Terms renewal,
             @Nullable Instant cancelRequestedAt) {}
 
     record Page(List<Membership> items, @Nullable UUID next) {}
@@ -95,6 +101,9 @@ class MembershipApiIT {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    MembershipProgress progress;
 
     @Autowired
     KafkaTemplate<String, Object> kafka;
@@ -246,7 +255,7 @@ class MembershipApiIT {
         subscribed(planOf(active));
     }
 
-    /** Saat: sonucu gelmeyen komut aynı anahtarla yeniden gider; ödenmeyen düşer; yenilenmeyen dönem PAST_DUE olur. */
+    /** Saat: sonucu gelmeyen komut aynı anahtarla yeniden gider; ödenmeyen düşer; dönemi biten yenilenir. */
     @Test
     void theClockResendsExpiresAndEndsPeriods() {
         Membership waiting = subscribed(plan(100));
@@ -264,7 +273,107 @@ class MembershipApiIT {
 
         Membership ended = active();
         past(ended.id(), "valid_until");
-        await(ended.id(), "PAST_DUE");
+        assertThat(await(ended.id(), "PAST_DUE").paymentInProgress()).isTrue();
+    }
+
+    /**
+     * Kabul ölçütü (step-15.6): hatırlatılan sürümün ücreti alınamaz, üyelik PAST_DUE; kendiliğinden yeniden denenir; müşteri
+     * başka yöntemle öder, yeni dönem başlar.
+     */
+    @Test
+    void aFailedRenewalIsPastDueRetriedAndPaidByTheCustomer() {
+        Membership active = active();
+        newVersion(active.planId(), 200);
+        past(active.id(), "remind_at");
+        assertThat(awaitUntil(active.id(), read -> read.renewal() != null).renewal())
+                .isEqualTo(new Terms(2, new BigDecimal("200.00")));
+        newVersion(active.planId(), 300);
+
+        past(active.id(), "valid_until");
+        MembershipPaymentCommand renewal = commands(active.id(), 2).getLast();
+        assertThat(renewal.getAmount().getAmount()).as("hatırlatılan sürüm").isEqualByComparingTo("200");
+        assertThat(renewal.getPeriod()).isEqualTo(2);
+        paid(renewal, MembershipPaymentEventType.DECLINED);
+        awaitUntil(active.id(), read -> read.paymentFailure() != null);
+
+        past(active.id(), "payment_retry_at");
+        MembershipPaymentCommand retry = commands(active.id(), 3).getLast();
+        assertThat(retry.getRequestKey()).endsWith(":2:2");
+        paid(retry, MembershipPaymentEventType.DECLINED);
+        awaitUntil(active.id(), read -> read.paymentFailure() != null);
+        retry(active.id(), "ayse").expectStatus().isAccepted();
+        paid(commands(active.id(), 4).getLast(), MembershipPaymentEventType.CAPTURED);
+
+        Membership renewed = await(active.id(), "ACTIVE");
+        assertThat(renewed.plan().number()).isEqualTo(2);
+        assertThat(renewed.validUntil()).isAfter(Instant.now().plus(Duration.ofDays(27)));
+        assertThat(notices(active.id(), 3))
+                .extracting(MembershipNoticeEvent::getType)
+                .containsExactly(
+                        MembershipNoticeType.WELCOME,
+                        MembershipNoticeType.RENEWAL_REMINDER,
+                        MembershipNoticeType.PAYMENT_FAILED);
+        assertThat(notices(active.id(), 3))
+                .extracting(MembershipNoticeEvent::getEmail)
+                .containsOnly("ayse@reservation.test");
+    }
+
+    /** Kabul ölçütü (step-15.6): süresinde alınamayan yenileme üyeliği bitirir; müşteri yeniden üye olabilir. */
+    @Test
+    void anUnpaidRenewalExpires() {
+        Membership active = active();
+        past(active.id(), "valid_until");
+        paid(commands(active.id(), 2).getLast(), MembershipPaymentEventType.FAILED);
+        awaitUntil(active.id(), read -> read.paymentFailure() != null);
+
+        past(active.id(), "pay_by");
+
+        await(active.id(), "EXPIRED");
+        assertThat(notices(active.id(), 3).getLast().getType()).isEqualTo(MembershipNoticeType.EXPIRED);
+        problem(retry(active.id(), "ayse"), 409, "MBR-BUS-0008");
+        subscribed(planOf(active));
+    }
+
+    /** Kabul ölçütü (step-15.6): işi aynı anda koşan kopyalar dönemin ücretini bir kez ister. */
+    @Test
+    void copiesProcessingAtTheSameTimeAskForOneRenewalFee() throws Exception {
+        Membership active = active();
+        CyclicBarrier together = new CyclicBarrier(4);
+        List<Callable<Integer>> copies = Collections.nCopies(4, () -> {
+            together.await(20, TimeUnit.SECONDS);
+            return progress.processDue();
+        });
+        past(active.id(), "valid_until");
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (Future<Integer> copy : executor.invokeAll(copies)) {
+                copy.get();
+            }
+        }
+
+        assertThat(await(active.id(), "PAST_DUE").paymentInProgress()).isTrue();
+        assertThat(jdbc.sql("select period from membership where id = :id")
+                        .param("id", active.id())
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(2);
+        assertThat(jdbc.sql("""
+                                select count(*) from outbox_event
+                                 where topic = 'membership-payment.commands' and message_key = :key""")
+                        .param("key", active.id().toString())
+                        .query(Integer.class)
+                        .single())
+                .as("ilk ücret ve bir yenileme")
+                .isEqualTo(2);
+    }
+
+    private void newVersion(UUID plan, int amount) {
+        send(HttpMethod.POST, "/api/v1/plans/" + plan + "/versions", "orhan", null, terms(amount))
+                .expectStatus()
+                .isOk();
+    }
+
+    private List<MembershipNoticeEvent> notices(UUID id, int expected) {
+        return messages("membership-notice.events", id, MembershipNoticeEvent.class, expected);
     }
 
     private Membership active() {
@@ -275,7 +384,13 @@ class MembershipApiIT {
 
     /** Bekleyen anı ve işin bakacağı anı geçmişe alır. Sütun testin kendi sabiti. */
     private void past(UUID id, String column) {
-        jdbc.sql("update membership set " + column + " = :at, due_at = :at where id = :id")
+        // Dönemin sonu geldiyse hatırlatması, son ödeme anı geldiyse yeniden denemesi de geçmiştir.
+        String passed = switch (column) {
+            case "valid_until" -> ", remind_at = null";
+            case "pay_by" -> ", payment_retry_at = null";
+            default -> "";
+        };
+        jdbc.sql("update membership set " + column + " = :at, due_at = :at" + passed + " where id = :id")
                 .param("at", OffsetDateTime.now(ZoneOffset.UTC).minusSeconds(1))
                 .param("id", id)
                 .update();
@@ -375,14 +490,17 @@ class MembershipApiIT {
     }
 
     private Membership await(UUID id, String status, boolean failed) {
+        return awaitUntil(id, read -> read.status().equals(status) && (!failed || read.paymentFailure() != null));
+    }
+
+    private Membership awaitUntil(UUID id, Predicate<Membership> reached) {
         Instant deadline = Instant.now().plus(WAIT);
         Membership membership = read(id);
-        while (Instant.now().isBefore(deadline)
-                && !(membership.status().equals(status) && (!failed || membership.paymentFailure() != null))) {
+        while (Instant.now().isBefore(deadline) && !reached.test(membership)) {
             LockSupport.parkNanos(Duration.ofMillis(100).toNanos());
             membership = read(id);
         }
-        assertThat(membership.status()).isEqualTo(status);
+        assertThat(membership).matches(reached);
         return membership;
     }
 

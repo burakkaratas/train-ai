@@ -1,12 +1,16 @@
 package com.reservation.membership.adapter.out.messaging;
 
 import com.reservation.events.membership.MembershipEvent;
+import com.reservation.events.membership.MembershipNoticeEvent;
+import com.reservation.events.membership.MembershipNoticeType;
 import com.reservation.events.membership.MembershipPaymentCommand;
 import com.reservation.events.membership.MembershipPaymentCommandType;
 import com.reservation.events.membership.MembershipStatus;
 import com.reservation.events.membership.Money;
 import com.reservation.membership.domain.Membership;
+import com.reservation.membership.domain.MembershipNotice;
 import com.reservation.membership.domain.PlanTerms;
+import com.reservation.membership.domain.PlanVersion;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
 import java.math.RoundingMode;
@@ -18,6 +22,9 @@ final class MembershipMessageMapper {
 
     /** Avro şemasındaki ölçek (decimal, scale 2). */
     private static final int AMOUNT_SCALE = 2;
+
+    /** Token'da dil yoksa: Keycloak'ın varsayılanı (ADR-0034). */
+    private static final String DEFAULT_LOCALE = "tr";
 
     private MembershipMessageMapper() {}
 
@@ -56,6 +63,32 @@ final class MembershipMessageMapper {
                 .setMaxOpenHolds(terms.maxOpenHolds())
                 .setValidUntil(validUntil)
                 .setCancelRequested(membership.cancelRequestedAt() != null)
+                .build();
+    }
+
+    static MembershipNoticeEvent toNotice(
+            MembershipNotice notice, Membership membership, String planName, Instant validUntil, UUID eventId) {
+        PlanVersion renewal = membership.renewal().version();
+        var price = (renewal == null ? membership.version() : renewal).terms().price();
+        String locale = membership.contact().locale();
+        return MembershipNoticeEvent.newBuilder()
+                .setEventId(eventId.toString())
+                .setType(
+                        switch (notice) {
+                            case WELCOME -> MembershipNoticeType.WELCOME;
+                            case RENEWAL_REMINDER -> MembershipNoticeType.RENEWAL_REMINDER;
+                            case PAYMENT_FAILED -> MembershipNoticeType.PAYMENT_FAILED;
+                            case EXPIRED -> MembershipNoticeType.EXPIRED;
+                        })
+                .setOccurredAt(membership.updatedAt())
+                .setMembershipId(membership.id().toString())
+                .setPlanName(planName)
+                .setAmount(price.amount().setScale(AMOUNT_SCALE, RoundingMode.UNNECESSARY))
+                .setCurrency(price.currency().getCurrencyCode())
+                .setValidUntil(validUntil)
+                .setPayBy(membership.payBy())
+                .setEmail(membership.contact().email())
+                .setLocale(locale == null ? DEFAULT_LOCALE : locale)
                 .build();
     }
 

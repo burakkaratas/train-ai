@@ -10,7 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Vakti gelen üyelikler (ADR-0104): sonucu gelmeyen ödeme komutu, ilk ücretin süresi, dönem sonu. Aralık
+ * Vakti gelen üyelikler (ADR-0104, ADR-0106): sonucu gelmeyen ödeme komutu, ücretin süresi, yenileme hatırlatması, dönem sonu,
+ * yeniden deneme. Aralık
  * {@code membership.deadlines.interval}; cluster'da her turda tek kopyada. Geç kalması avantajı uzatmaz: tüketici
  * {@code validUntil}'a kendisi bakar (ADR-0101).
  */

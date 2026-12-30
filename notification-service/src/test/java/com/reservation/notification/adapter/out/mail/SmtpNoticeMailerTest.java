@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
 import com.reservation.notification.domain.CancellationReason;
+import com.reservation.notification.domain.MembershipNotice;
 import com.reservation.notification.domain.NoticeType;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -97,6 +98,44 @@ class SmtpNoticeMailerTest {
                 .contains("iade edildi");
         assertThat(sent.get(1).getText()).contains("at your request.").contains("has been refunded");
         assertThat(sent.get(2).getText()).contains("the booking was cancelled.");
+    }
+
+    /** Üyelik (ADR-0106): her tür iki dilde; hatırlatma ücreti ve dönem sonunu, alınamayan ödeme son anı söyler. */
+    @ParameterizedTest
+    @EnumSource(MembershipNotice.Type.class)
+    void everyMembershipNoticeHasATextInBothLanguages(MembershipNotice.Type type) {
+        for (String language : List.of("tr", "en")) {
+            mailer.send(membership(type, language), "x@reservation.test");
+        }
+
+        assertThat(sent).hasSize(2).allSatisfy(mail -> {
+            assertThat(mail.getSubject()).isNotBlank();
+            assertThat(mail.getText()).contains("Altın").doesNotContain("{");
+        });
+        assertThat(sent.getFirst().getSubject()).isNotEqualTo(sent.getLast().getSubject());
+    }
+
+    @Test
+    void theReminderTellsTheFeeAndTheEndAndTheFailureItsDeadline() {
+        mailer.send(membership(MembershipNotice.Type.RENEWAL_REMINDER, "tr"), "x@reservation.test");
+        mailer.send(membership(MembershipNotice.Type.PAYMENT_FAILED, "tr"), "x@reservation.test");
+
+        assertThat(sent.getFirst().getText()).contains("179,90", "29 Oca 2027 13:01");
+        assertThat(sent.getLast().getText()).contains("179,90", "5 Şub 2027 13:01");
+    }
+
+    private static MembershipNotice membership(MembershipNotice.Type type, String locale) {
+        return new MembershipNotice(
+                UUID.randomUUID(),
+                type,
+                UUID.randomUUID(),
+                "Altın",
+                new BigDecimal("179.90"),
+                Currency.getInstance("TRY"),
+                Instant.parse("2027-01-29T10:01:00Z"),
+                Instant.parse("2027-02-05T10:01:00Z"),
+                "x@reservation.test",
+                Locale.forLanguageTag(locale));
     }
 
     @ParameterizedTest

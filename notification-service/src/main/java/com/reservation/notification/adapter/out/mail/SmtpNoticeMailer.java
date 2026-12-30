@@ -4,9 +4,13 @@ import com.reservation.notification.application.port.out.NoticeMailer;
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
 import com.reservation.notification.domain.CancellationReason;
+import com.reservation.notification.domain.MembershipNotice;
+import com.reservation.notification.domain.Notice;
+import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.Currency;
 import java.util.Locale;
 import java.util.Set;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -20,8 +24,11 @@ import org.springframework.stereotype.Component;
  * bildirimin türüne ({@code notice.CREATED.subject}), gövde türe ve ayırma türüne göre
  * ({@code notice.CREATED.SLOT.body}). Desteklenmeyen dil Türkçe olur (Keycloak'ın varsayılanı, ADR-0034).
  *
- * <p>Gövdenin argümanları: {@code {0}} rezervasyon, {@code {1}} tutar (dile göre biçimli), {@code {2}} ödemenin son anı
+ * <p>Rezervasyon gövdesinin argümanları: {@code {0}} rezervasyon, {@code {1}} tutar (dile göre biçimli), {@code {2}} ödemenin son anı
  * (dile ve {@code notification.mail.zone}'a göre), {@code {3}} ayrılan yer (etkinlik, bölüm ya da kaynak).
+ *
+ * <p>Üyelik (ADR-0106): anahtarlar {@code membership.<tür>.subject} ve {@code .body}; {@code {0}} üyelik, {@code {1}} plan,
+ * {@code {2}} ücret, {@code {3}} dönem sonu, {@code {4}} ödemenin son anı.
  */
 @Component
 @EnableConfigurationProperties(NotificationMailProperties.class)
@@ -43,30 +50,61 @@ class SmtpNoticeMailer implements NoticeMailer {
     }
 
     @Override
-    public void send(BookingNotice notice, String to) {
+    public void send(Notice notice, String to) {
         Locale locale = languageOf(notice.locale());
+        Text text = switch (notice) {
+            case BookingNotice booking ->
+                new Text(
+                        "notice." + booking.type() + ".subject",
+                        "notice." + booking.type() + "." + kind(booking.allocation()) + ".body",
+                        arguments(booking, locale));
+            case MembershipNotice membership ->
+                new Text(
+                        "membership." + membership.type() + ".subject",
+                        "membership." + membership.type() + ".body",
+                        arguments(membership, locale));
+        };
         var message = new SimpleMailMessage();
         message.setFrom(properties.from());
         message.setTo(to);
-        message.setSubject(texts.getMessage("notice." + notice.type() + ".subject", null, locale));
-        message.setText(texts.getMessage(
-                "notice." + notice.type() + "." + kind(notice.allocation()) + ".body",
-                arguments(notice, locale),
-                locale));
+        message.setSubject(texts.getMessage(text.subject(), null, locale));
+        message.setText(texts.getMessage(text.body(), text.arguments(), locale));
         sender.send(message);
     }
 
-    private Object[] arguments(BookingNotice notice, Locale locale) {
+    /** Konunun ve gövdenin anahtarı, gövdenin argümanları. */
+    @SuppressWarnings("ArrayRecordComponent") // MessageSource dizi ister; kayıt karşılaştırılmaz.
+    private record Text(String subject, String body, Object[] arguments) {}
+
+    private Object[] arguments(MembershipNotice notice, Locale locale) {
+        DateTimeFormatter time = time(locale);
+        return new Object[] {
+            notice.membershipId().toString(),
+            notice.planName(),
+            money(notice.amount(), notice.currency(), locale),
+            time.format(notice.validUntil()),
+            time.format(notice.payBy())
+        };
+    }
+
+    private static String money(BigDecimal amount, Currency currency, Locale locale) {
         NumberFormat money = NumberFormat.getCurrencyInstance(locale);
-        money.setCurrency(notice.currency());
-        DateTimeFormatter time = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        money.setCurrency(currency);
+        return money.format(amount);
+    }
+
+    private DateTimeFormatter time(Locale locale) {
+        return DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
                 .withLocale(locale)
                 .withZone(properties.zone());
+    }
+
+    private Object[] arguments(BookingNotice notice, Locale locale) {
         CancellationReason reason = notice.cancellation();
         return new Object[] {
             notice.bookingId().toString(),
-            money.format(notice.amount()),
-            time.format(notice.expiresAt()),
+            money(notice.amount(), notice.currency(), locale),
+            time(locale).format(notice.expiresAt()),
             place(notice.allocation()),
             // İptalin nedeni cümle olarak ({4}); nedensiz bildirimde genel cümle (ADR-0094).
             texts.getMessage("cancellation." + (reason == null ? "UNKNOWN" : reason.name()), null, locale)

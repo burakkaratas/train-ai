@@ -20,4 +20,6 @@ dependencies {
 reservationEvents {
     // Rezervasyon olayları (ADR-0072): şemalar booking-service/src/main/avro'dan.
     consumes("booking-service")
+    // Üyelik bildirimleri (ADR-0106): membership-notice.events, şema membership-service/src/main/avro'dan.
+    consumes("membership-service")
 }

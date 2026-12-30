@@ -2,6 +2,7 @@ package com.reservation.membership.adapter.in.web;
 
 import com.reservation.membership.application.port.in.MembershipCommands;
 import com.reservation.membership.application.port.in.MembershipQueries;
+import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.PlanId;
@@ -88,15 +89,21 @@ class MembershipController {
                 request,
                 user,
                 () -> commands.subscribe(
-                        new PlanId(request.planId()), request.planVersion(), request.paymentMethod(), user.id()));
+                        new PlanId(request.planId()),
+                        request.planVersion(),
+                        request.paymentMethod(),
+                        user.id(),
+                        new Contact(user.email(), user.locale())));
     }
 
     @PostMapping(path = "/{id}/payment", version = "1")
     @PreAuthorize("hasRole('CUSTOMER')")
     @Operation(
             operationId = "retryMembershipPayment",
-            summary = "Alınamayan ilk ücreti yeniden öder",
-            description = "Yeni bir Idempotency-Key ile gönderilir; sonuç üyeliğin kendisinden okunur.")
+            summary = "Alınamayan ücreti yeniden öder",
+            description =
+                    "İlk ücret (PENDING_PAYMENT) ya da yenileme ücreti (PAST_DUE), `payBy`'a kadar. Yeni bir Idempotency-Key ile"
+                            + " gönderilir; sonuç üyeliğin kendisinden okunur.")
     @ApiResponse(
             responseCode = "202",
             description = "Ücret istendi; sonucu `Location`'dan sorgulayın",

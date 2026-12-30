@@ -1,8 +1,10 @@
 package com.reservation.membership.adapter.out.messaging;
 
+import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
-import com.reservation.membership.domain.Membership.PaymentTerms;
 import com.reservation.membership.domain.MembershipId;
+import com.reservation.membership.domain.MembershipNotice;
+import com.reservation.membership.domain.MembershipTerms;
 import com.reservation.membership.domain.Money;
 import com.reservation.membership.domain.Plan;
 import com.reservation.membership.domain.PlanId;
@@ -21,13 +23,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * membership'in mesajlarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0104, ADR-0105), payment ve inventory için. Tetik yayıncıyı
- * ({@link OutboxMembershipMessages}) gerçek eşlemesiyle çağırır, broker yerine platformun outbox'ı yakalar.
+ * membership'in mesajlarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0104, ADR-0105, ADR-0106): payment, inventory ve
+ * notification için. Tetik yayıncıyı ({@link OutboxMembershipMessages}) gerçek eşlemesiyle çağırır, broker yerine platformun outbox'ı yakalar.
  */
 @SpringJUnitConfig(ProducerMessagingContract.class)
 public abstract class MembershipCommandsBase {
 
     static final Instant AT = Instant.parse("2026-12-29T10:01:00Z");
+    static final Instant END = Instant.parse("2027-01-29T10:01:00Z");
+    static final MembershipTerms TERMS = new MembershipTerms(
+            Duration.ofHours(24), Duration.ofMinutes(1), Duration.ofDays(7), Duration.ofDays(1), Duration.ofDays(7));
 
     @Autowired
     SentMessages sent;
@@ -47,23 +52,56 @@ public abstract class MembershipCommandsBase {
 
     /** Ücreti alınan ilk dönem, inventory'nin kopyası için (ADR-0105). */
     public void activateMembership() {
-        messages.publish(subscribed(30).captured(1, AT).orElseThrow());
+        messages.publish(subscribed(30).captured(1, TERMS, AT).orElseThrow());
     }
 
-    private static Membership subscribed(@Nullable Integer maxOpenHolds) {
-        Plan plan = Plan.open(
+    /** Dönem bitmeden: yürürlükteki 2. sürüm bildirilir (ADR-0106). */
+    public void remindRenewal() {
+        messages.notify(MembershipNotice.RENEWAL_REMINDER, reminded(), "Altın");
+    }
+
+    /** Dönem bitti, yeni dönemin ücreti reddedildi. */
+    public void failRenewal() {
+        Membership renewing = reminded().elapsed(changed(), TERMS, END).orElseThrow();
+        messages.notify(
+                MembershipNotice.PAYMENT_FAILED,
+                renewing.paymentFailed(renewing.paymentKey(), "INSUFFICIENT_FUNDS", TERMS, END)
+                        .orElseThrow(),
+                "Altın");
+    }
+
+    private static Membership reminded() {
+        return subscribed(30)
+                .captured(1, TERMS, AT)
+                .flatMap(active -> active.elapsed(changed(), TERMS, END.minus(TERMS.reminder())))
+                .orElseThrow();
+    }
+
+    private static Plan changed() {
+        return plan(30).publish(
+                        new PlanTerms(Money.of(new BigDecimal("179.90"), "TRY"), 1, 10, 24, 30),
+                        Requester.user(uuid("a1")),
+                        AT);
+    }
+
+    private static Plan plan(@Nullable Integer maxOpenHolds) {
+        return Plan.open(
                 new PlanId(uuid("61")),
                 Requester.user(uuid("a1")),
                 "Altın",
                 new PlanTerms(Money.of(new BigDecimal("149.90"), "TRY"), 1, 10, 24, maxOpenHolds),
                 AT);
+    }
+
+    private static Membership subscribed(@Nullable Integer maxOpenHolds) {
         return Membership.subscribe(
                 new MembershipId(uuid("71")),
                 UUID.fromString("44444444-4444-4444-8444-444444444444"),
-                plan,
+                new Contact("john@reservation.test", "en"),
+                plan(maxOpenHolds),
                 1,
                 "card",
-                new PaymentTerms(Duration.ofHours(24), Duration.ofMinutes(1)),
+                TERMS,
                 AT);
     }
 

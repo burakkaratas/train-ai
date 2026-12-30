@@ -16,7 +16,8 @@ public interface MembershipProgress {
     void paymentFailed(MembershipId id, String paymentKey, String reason);
 
     /**
-     * Vakti gelen üyelikler: sonucu gelmeyen ödeme yeniden istenir, süresinde ödenmeyen düşer, dönemi biten kapanır.
+     * Vakti gelen üyelikler ({@code Membership#elapsed}): sonucu gelmeyen ödeme, yenileme hatırlatması, dönem sonu,
+     * yenileme ücretinin yeniden denenmesi ve süresinde ödenmeyen üyelik.
      *
      * @return ilerletilen üyelik sayısı
      */

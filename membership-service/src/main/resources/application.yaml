@@ -34,6 +34,13 @@ membership:
     window: 24h
     # Sonucu bu sürede gelmeyen ödeme komutu yeniden gönderilir; aynı anahtarla gittiği için para ikinci kez alınmaz.
     resend-after: 1m
-  # Vakti gelen üyeliklere (yeniden gönderim, ödeme süresi, dönem sonu) bakan Quartz işinin aralığı.
+  renewal:
+    # Dönem sonundan ne kadar önce hatırlatılır; yenilemede geçilecek plan sürümü o anda sabitlenir (ADR-0106).
+    reminder: 7d
+    # Alınamayan yenileme ücreti bu aralıkla kendiliğinden yeniden denenir.
+    retry-after: 1d
+    # Yenileme ücretinin alınması için süre: dolunca üyelik EXPIRED olur.
+    grace: 7d
+  # Vakti gelen üyeliklere (yeniden gönderim, hatırlatma, dönem sonu, yeniden deneme, süre aşımı) bakan Quartz işinin aralığı.
   deadlines:
     interval: 10s

@@ -7,6 +7,7 @@ import com.reservation.notification.application.port.in.Notifications;
 import com.reservation.notification.domain.Allocation;
 import com.reservation.notification.domain.BookingNotice;
 import com.reservation.notification.domain.CancellationReason;
+import com.reservation.notification.domain.Notice;
 import com.reservation.notification.domain.NoticeType;
 import com.reservation.platform.contract.ConsumerMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
@@ -111,8 +112,8 @@ class BookingEventsContractTest {
         final List<BookingNotice> notices = new CopyOnWriteArrayList<>();
 
         @Override
-        public void notify(BookingNotice notice) {
-            notices.add(notice);
+        public void notify(Notice notice) {
+            notices.add((BookingNotice) notice);
         }
     }
 

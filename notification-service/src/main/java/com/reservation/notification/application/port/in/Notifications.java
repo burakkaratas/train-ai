@@ -1,13 +1,13 @@
 package com.reservation.notification.application.port.in;
 
-import com.reservation.notification.domain.BookingNotice;
+import com.reservation.notification.domain.Notice;
 
-/** Giriş portu: rezervasyon olayının bildirimi (ADR-0072). */
+/** Giriş portu: olayın bildirimi, rezervasyonun ya da üyeliğin (ADR-0072, ADR-0106). */
 public interface Notifications {
 
     /**
      * Bildirimi gönderir. Tekrarlanabilir: aynı olay ikinci kez gelirse bir şey yapmaz. Alıcısı yoksa gönderilmez.
      * Gönderilemezse (SMTP) hata çağırana kalır: dinleyici yeniden dener, denemeler biterse olay DLT'ye.
      */
-    void notify(BookingNotice notice);
+    void notify(Notice notice);
 }

@@ -27,7 +27,7 @@ reservation:
   # SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PASSWORD ortamdan.
   redis:
     namespace: notification
-  # Olaylar (ADR-0072): tüketici grubu "notification" (booking.events'i okur); bağlantı, deserializer, hata işleyici ve
+  # Olaylar (ADR-0072): tüketici grubu "notification" (booking.events ve membership-notice.events'i okur); bağlantı, deserializer, hata işleyici ve
   # DLT platform-starter'dan.
   kafka:
     client-id: notification

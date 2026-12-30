@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.events.membership.MembershipEvent;
 import com.reservation.events.membership.MembershipStatus;
+import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
-import com.reservation.membership.domain.Membership.PaymentTerms;
 import com.reservation.membership.domain.MembershipId;
+import com.reservation.membership.domain.MembershipNotice;
+import com.reservation.membership.domain.MembershipTerms;
 import com.reservation.membership.domain.Money;
 import com.reservation.membership.domain.Plan;
 import com.reservation.membership.domain.PlanId;
@@ -25,7 +27,8 @@ class MembershipMessageMapperTest {
 
     static final Instant NOW = Instant.parse("2026-12-29T10:00:00Z");
     static final UUID CUSTOMER = UUID.randomUUID();
-    static final Duration MINUTE = Duration.ofMinutes(1);
+    static final MembershipTerms TERMS = new MembershipTerms(
+            Duration.ofHours(24), Duration.ofMinutes(1), Duration.ofDays(7), Duration.ofDays(1), Duration.ofDays(7));
 
     /** Yen'in kuruşu yok (ölçek 0); şema iki hane ister. */
     @Test
@@ -38,7 +41,7 @@ class MembershipMessageMapperTest {
 
     @Test
     void theEventCarriesTheWholeMembership() {
-        Membership active = pending("TRY", 5).captured(1, NOW).orElseThrow();
+        Membership active = pending("TRY", 5).captured(1, TERMS, NOW).orElseThrow();
 
         MembershipEvent event = event(active);
 
@@ -55,23 +58,42 @@ class MembershipMessageMapperTest {
         assertThat(event.getVersion()).isEqualTo(1);
         assertThat(event.getOccurredAt()).isEqualTo(NOW);
         assertThat(event.getCancelRequested()).isFalse();
-        assertThat(event(pending("TRY", null).captured(1, NOW).orElseThrow()).getMaxOpenHolds())
+        assertThat(event(pending("TRY", null).captured(1, TERMS, NOW).orElseThrow())
+                        .getMaxOpenHolds())
                 .isNull();
     }
 
     @Test
     void theStatusFollowsTheMembership() {
-        Membership active = pending("TRY", null).captured(1, NOW).orElseThrow();
+        Membership active = pending("TRY", null).captured(1, TERMS, NOW).orElseThrow();
         Instant end = Instant.parse("2027-01-29T10:00:00Z");
         Membership canceling = active.cancel(NOW);
 
         assertThat(event(canceling).getStatus()).isEqualTo(MembershipStatus.ACTIVE);
         assertThat(event(canceling).getCancelRequested()).isTrue();
-        assertThat(event(canceling.elapsed(MINUTE, end).orElseThrow()).getStatus())
+        assertThat(event(canceling.elapsed(plan("TRY", null), TERMS, end).orElseThrow())
+                        .getStatus())
                 .isEqualTo(MembershipStatus.CANCELED);
-        assertThat(event(active.elapsed(MINUTE, end).orElseThrow()).getStatus()).isEqualTo(MembershipStatus.PAST_DUE);
+        assertThat(event(active.elapsed(plan("TRY", null), TERMS, end).orElseThrow())
+                        .getStatus())
+                .isEqualTo(MembershipStatus.PAST_DUE);
         Membership pending = pending("TRY", null);
         assertThatThrownBy(() -> event(pending)).isInstanceOf(SystemException.class);
+    }
+
+    /** E-postasız token'la açılan üyelik: alıcı boş, dil varsayılan; bildirim gönderilmez ama olay okunur. */
+    @Test
+    void aNoticeWithoutAContactHasNoRecipient() {
+        Membership active = pending("TRY", null).captured(1, TERMS, NOW).orElseThrow();
+        Instant end = Instant.parse("2027-01-29T10:00:00Z");
+
+        for (MembershipNotice notice : MembershipNotice.values()) {
+            var event = MembershipMessageMapper.toNotice(notice, active, "Altın", end, UUID.randomUUID());
+            assertThat(event.getType().name()).isEqualTo(notice.name());
+            assertThat(event.getEmail()).isNull();
+            assertThat(event.getLocale()).isEqualTo("tr");
+            assertThat(event.getAmount()).isEqualTo(new BigDecimal("500.00"));
+        }
     }
 
     private static MembershipEvent event(Membership membership) {
@@ -80,13 +102,16 @@ class MembershipMessageMapperTest {
     }
 
     private static Membership pending(String currency, @org.jspecify.annotations.Nullable Integer maxOpenHolds) {
-        Plan plan = Plan.open(
+        return Membership.subscribe(
+                MembershipId.newId(0), CUSTOMER, Contact.NONE, plan(currency, maxOpenHolds), 1, "card", TERMS, NOW);
+    }
+
+    private static Plan plan(String currency, @org.jspecify.annotations.Nullable Integer maxOpenHolds) {
+        return Plan.open(
                 PlanId.newId(0),
                 Requester.user(UUID.randomUUID()),
                 "Altın",
                 new PlanTerms(Money.of(new BigDecimal("500"), currency), 1, 10, 24, maxOpenHolds),
                 NOW);
-        return Membership.subscribe(
-                MembershipId.newId(0), CUSTOMER, plan, 1, "card", new PaymentTerms(Duration.ofHours(24), MINUTE), NOW);
     }
 }

@@ -468,7 +468,7 @@ paths:
   /api/v1/memberships/{id}/payment:
     post:
       description: |-
-        Yeni bir Idempotency-Key ile gönderilir; sonuç üyeliğin kendisinden okunur.
+        İlk ücret (PENDING_PAYMENT) ya da yenileme ücreti (PAST_DUE), `payBy`'a kadar. Yeni bir Idempotency-Key ile gönderilir; sonuç üyeliğin kendisinden okunur.
 
         **Yetki:** CUSTOMER, PROVIDER, ADMIN
       operationId: retryMembershipPayment
@@ -549,7 +549,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
           description: Idempotency-Key başka gövdeli bir istekle kullanılmış (`PLT-BUS-0004`)
-      summary: Alınamayan ilk ücreti yeniden öder
+      summary: Alınamayan ücreti yeniden öder
       tags:
       - memberships
       x-required-roles:
@@ -1114,7 +1114,7 @@ components:
         payBy:
           type: string
           format: date-time
-          description: İlk ücretin alınması gereken son an
+          description: Dönemin ücretinin alınması gereken son an; sonra üyelik düşer
         paymentFailure:
           type:
           - string
@@ -1133,6 +1133,12 @@ components:
         providerId:
           type: string
           format: uuid
+        renewal:
+          description: "Dönem sonunda geçilecek plan sürümü; yenileme hatırlatması\
+            yla belli olur, o ana kadar yok. Ücreti dönem sonunda alınır."
+          oneOf:
+          - $ref: "#/components/schemas/PlanVersionResponse"
+          - type: "null"
         startedAt:
           type:
           - string

@@ -335,6 +335,19 @@ if [[ -n "$MAILPIT_URL" ]]; then
   [[ "$subjects" == "Rezervasyonunuz alındı | Rezervasyonunuz onaylandı" ]] \
     || fail "Mailpit'te rezervasyonun iki e-postası yok (bulunan: '${subjects}')"
   echo "  ok  ayse'ye iki e-posta: alındı ve onaylandı (Türkçe)"
+  # Üyelik senaryosu koştuysa hoş geldin e-postası (ADR-0106): membership-notice.events'ten, aynı servisten.
+  if [[ -n "${MEMBERSHIP_ID:-}" ]]; then
+    subjects=""
+    for _ in $(seq 1 30); do
+      if curl -sSf -o "$RESPONSE" -G --data-urlencode "query=$MEMBERSHIP_ID" "$MAILPIT_URL/api/v1/search" 2>/dev/null; then
+        subjects="$(jq -r '[.messages[] | select(any(.To[]; .Address == "ayse@reservation.test")) | .Subject] | join(" | ")' "$RESPONSE")"
+        [[ "$subjects" == "Üyeliğiniz başladı" ]] && break
+      fi
+      sleep 1
+    done
+    [[ "$subjects" == "Üyeliğiniz başladı" ]] || fail "Mailpit'te üyeliğin hoş geldin e-postası yok (bulunan: '${subjects}')"
+    echo "  ok  ayse'ye üyeliğin hoş geldin e-postası"
+  fi
 fi
 
 if [[ -n "$TEMPO_URL" ]]; then

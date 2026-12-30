@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * notification'ın DLT'si (ADR-0072): tüketici tanımlar. {@code booking.events}'i üreticisi (booking) tanımlar; topic
+ * notification'ın DLT'leri (ADR-0072, ADR-0106): tüketici tanımlar. Okunan topic'leri üreticileri tanımlar; topic
  * yoksa dinleyici bekler, açılınca okumaya başlar.
  */
 @Configuration(proxyBeanMethods = false)
@@ -15,5 +15,10 @@ class MessagingConfiguration {
     @Bean
     NewTopic bookingEventsDeadLetterTopic() {
         return ReservationTopics.deadLetter(BookingEventListener.TOPIC);
+    }
+
+    @Bean
+    NewTopic membershipNoticesDeadLetterTopic() {
+        return ReservationTopics.deadLetter(MembershipNoticeListener.TOPIC);
     }
 }

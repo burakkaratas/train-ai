@@ -4,9 +4,12 @@ import com.reservation.notification.application.port.in.Notifications;
 import com.reservation.notification.application.port.out.NoticeMailer;
 import com.reservation.notification.application.port.out.ProcessedEvents;
 import com.reservation.notification.domain.BookingNotice;
+import com.reservation.notification.domain.MembershipNotice;
+import com.reservation.notification.domain.Notice;
 import com.reservation.platform.logging.EventOutcome;
 import com.reservation.platform.logging.LogEvents;
 import java.time.Clock;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -35,28 +38,44 @@ class NotificationService implements Notifications {
     }
 
     @Override
-    public void notify(BookingNotice notice) {
+    public void notify(Notice notice) {
+        Subject subject = subject(notice);
         if (processed.contains(notice.eventId())) {
             LogEvents.event(LOG.atInfo(), "notification.duplicate", EventOutcome.SUCCESS)
                     .addKeyValue("event.id", notice.eventId())
-                    .addKeyValue("booking.id", notice.bookingId())
-                    .log("Booking event already notified, skipped");
+                    .addKeyValue(subject.key(), subject.id())
+                    .log("Event already notified, skipped");
             return;
         }
         String to = notice.email();
         if (to == null) {
             LogEvents.event(LOG.atInfo(), "notification.skip", EventOutcome.SUCCESS)
                     .addKeyValue("event.id", notice.eventId())
-                    .addKeyValue("booking.id", notice.bookingId())
-                    .log("Booking event has no recipient, nothing sent");
+                    .addKeyValue(subject.key(), subject.id())
+                    .log("Event has no recipient, nothing sent");
         } else {
             mailer.send(notice, to);
             LogEvents.event(LOG.atInfo(), "notification.send", EventOutcome.SUCCESS)
                     .addKeyValue("event.id", notice.eventId())
-                    .addKeyValue("booking.id", notice.bookingId())
-                    .addKeyValue("notification.type", notice.type().name())
-                    .log("Booking notification sent");
+                    .addKeyValue(subject.key(), subject.id())
+                    .addKeyValue("notification.type", subject.type())
+                    .log("Notification sent");
         }
         processed.add(notice.eventId(), clock.instant());
+    }
+
+    /** Bildirimin konusu, loga yazıldığı biçimde. */
+    private record Subject(String key, UUID id, String type) {}
+
+    private static Subject subject(Notice notice) {
+        return switch (notice) {
+            case BookingNotice booking ->
+                new Subject("booking.id", booking.bookingId(), booking.type().name());
+            case MembershipNotice membership ->
+                new Subject(
+                        "membership.id",
+                        membership.membershipId(),
+                        membership.type().name());
+        };
     }
 }

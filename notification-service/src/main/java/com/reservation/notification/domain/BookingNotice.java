@@ -26,7 +26,8 @@ public record BookingNotice(
         Instant expiresAt,
         @Nullable String email,
         Locale locale,
-        @Nullable CancellationReason cancellation) {
+        @Nullable CancellationReason cancellation)
+        implements Notice {
 
     public BookingNotice {
         Objects.requireNonNull(eventId, "eventId");
