@@ -103,10 +103,14 @@ spec:
             exec:
               command: ["pg_isready", "-U", {{ .user | quote }}, "-d", {{ .database | quote }}]
             periodSeconds: 5
+            timeoutSeconds: 5
+          # Varsayılan 1 s, bütün servisler birlikte açılırken sağlıklı veritabanını öldürdü: yarıda kalan işlem dışı göç
+          # (CONCURRENTLY) servisi bir daha açtırmaz.
           livenessProbe:
             exec:
               command: ["pg_isready", "-U", {{ .user | quote }}, "-d", {{ .database | quote }}]
             periodSeconds: 10
+            timeoutSeconds: 5
             failureThreshold: 6
           resources:
             requests:
