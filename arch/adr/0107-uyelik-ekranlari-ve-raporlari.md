@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2026-12-30
 decision-makers: [proje ekibi]
 ---
@@ -107,7 +107,12 @@ Yerelde (2026-12-30):
 | `oasdiff` (step-15.6'ya göre) | Kırıcı değişiklik yok |
 | `check-charts.sh` | Geçti |
 | Kır ve gör | 4/4 düştü ([step-15.7](../steps/step-15.7.md)) |
-| Playwright (`membership.spec.ts`, axe, 320 px), smoke (üyelik raporu) | Yerelde koşulmadı; CI'da |
+| Playwright (`membership.spec.ts`, axe, 320 px), smoke (üyelik raporu) | CI'da geçti; smoke compose'da ve kind'da |
+
+CI: ilk koşu (`9d171f2`) iki build'de düştü: reporting-service'te bir dosyanın biçimi ve ayın son iki gününde düşen eski bir booking plan
+testi. `d8973a4` ikisini de düzeltti (koşu 52740349213): 34 işten 32 geçti, 2 atlandı (yalnızca PR'da koşanlar). kind işi ilk denemede
+düştü, yeniden koşulunca geçti: PostgreSQL'in 1 saniyelik sondası yük altında veritabanını yeniden başlatmıştı. Süre sonraki commit'te
+(`837999a`) 5 saniye oldu.
 
 ## Seçeneklerin Artı ve Eksileri
 

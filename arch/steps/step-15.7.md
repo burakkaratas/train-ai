@@ -76,3 +76,6 @@ Her deney tek değişiklik (2026-12-30):
 Kendiliğinden kırılan bir test de öğretti: `MembershipQueryPlanIT` ilk halinde 20.000 üyeliği tek plana yazıyordu. Planlayıcı yeni indeksi
 kullanmadı ve haklıydı; her satır aynı plandaysa birincil anahtarı geriye taramak aynı sayfayı bulur. Plan testi, verinin dağılımı
 gerçeğe benziyorsa bir şey kanıtlar.
+
+**CI sonucu:** `d8973a4` (koşu 52740349213) yeşil: Playwright akışı, axe ve üyelik raporu smoke'u (compose ve kind). kind işi ikinci
+denemede geçti; nedeni ve düzeltmesi ADR-0107'nin Doğrulama bölümünde.
