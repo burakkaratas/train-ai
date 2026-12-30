@@ -2,6 +2,7 @@ package com.reservation.membership.application.port.out;
 
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
+import com.reservation.membership.domain.PlanId;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,9 @@ public interface MembershipRepository {
 
     /** Müşterinin üyelikleri, kimliğe göre azalan. */
     List<Membership> findByCustomer(UUID customerId, @Nullable MembershipId before, int limit);
+
+    /** Planın başlamış üyelikleri, kapanmışlar dahil, kimliğe göre azalan. */
+    List<Membership> findByPlan(PlanId planId, @Nullable MembershipId before, int limit);
 
     /** {@link Membership#dueAt} anı gelmiş üyelikler, en eskisi önce. */
     List<MembershipId> findDue(Instant now, int limit);

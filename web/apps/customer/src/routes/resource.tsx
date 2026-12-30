@@ -5,6 +5,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HoldSummary } from "../components/hold-summary.tsx";
+import { PlansLink } from "../components/plans-link.tsx";
 import { TimeRangeGrid } from "../components/time-range-grid.tsx";
 import {
   type ActiveHold,
@@ -15,6 +16,7 @@ import {
   useResource,
   useSchedule,
 } from "../inventory.ts";
+import { holdPrice } from "../lib/hold-price.ts";
 import { cellsOf, checkRange, type Occupied } from "../lib/range.ts";
 
 const route = getRouteApi("/resources/$resourceId");
@@ -52,6 +54,7 @@ export function ResourcePage() {
             max: resource.data.rental.maxMinutes,
           })}
         </CardDescription>
+        <PlansLink provider={resource.data.ownerId} />
       </Card>
       <div className="flex items-end gap-3">
         <div className="flex flex-col gap-1">
@@ -130,7 +133,7 @@ function RangeSection({ resource, rental, day }: { resource: Resource; rental: R
           setActive({
             location: { kind: "range", resourceId: resource.id, holdId: result.id },
             expiresAt: result.expiresAt,
-            price: result.price ?? priceFor(minutes),
+            ...holdPrice(priceFor(minutes), result.price),
             description: t("hold.range", {
               start: formatTime(new Date(result.from), i18n.language),
               end: formatTime(new Date(result.to), i18n.language),

@@ -15,7 +15,6 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -80,23 +79,7 @@ class ClickHouseBookingReadModel implements BookingReadModel {
                 .params(parameters)
                 .query(ClickHouseBookingReadModel::row)
                 .list();
-        return new Slice(rows, asOf().orElse(null));
-    }
-
-    /**
-     * Tüketicinin su seviyesi (ADR-0082): booking olaylarının okuma modeline yazılmış en yenisi, kapsamdan bağımsız.
-     * Henüz olay yazılmadıysa yok. {@code ingest_watermark} kaynak başına en yeniyi tutar; {@code max} birleşmeden önce de
-     * doğru, {@code FINAL} gerekmez.
-     */
-    private Optional<Instant> asOf() {
-        return jdbc.sql("""
-                        SELECT count() AS batches, toUnixTimestamp64Milli(max(occurred_at)) AS latest
-                        FROM ingest_watermark WHERE source = :source""")
-                .param("source", ChangeSource.BOOKING.name())
-                .query((rs, _) -> rs.getLong("batches") == 0
-                        ? Optional.<Instant>empty()
-                        : Optional.of(Instant.ofEpochMilli(rs.getLong("latest"))))
-                .single();
+        return new Slice(rows, Watermark.of(jdbc, ChangeSource.BOOKING).orElse(null));
     }
 
     private static BookingRow row(ResultSet rs, int rowNumber) throws SQLException {

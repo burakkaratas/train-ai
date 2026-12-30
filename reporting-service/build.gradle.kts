@@ -8,7 +8,7 @@ plugins {
     id("reservation.clickhouse")
     // ADR-0085: raporların önbelleği Redis'te, kendi kullanıcısı ve öneki (application.yaml: reservation.redis.namespace).
     id("reservation.redis")
-    // ADR-0082, ADR-0083: okuma modelini booking, payment ve inventory olayları besler (toplu dinleyici, Avro).
+    // ADR-0082, ADR-0083, ADR-0107: okuma modelini booking, payment, inventory ve membership olayları besler (toplu dinleyici, Avro).
     id("reservation.kafka")
 }
 
@@ -20,6 +20,6 @@ dependencies {
 }
 
 reservationEvents {
-    // Okuma modelinin kaynakları (ADR-0082, ADR-0083): şemalar üreticilerin src/main/avro'sundan.
-    consumes("booking-service", "payment-service", "inventory-service")
+    // Okuma modelinin kaynakları (ADR-0082, ADR-0083, ADR-0107): şemalar üreticilerin src/main/avro'sundan.
+    consumes("booking-service", "payment-service", "inventory-service", "membership-service")
 }

@@ -38,6 +38,7 @@ public final class MainLayout extends AppLayout {
 
         var nav = new SideNav();
         nav.addItem(new SideNavItem("Gelir", RevenueView.class));
+        nav.addItem(new SideNavItem("Üyelikler", MembershipView.class));
         nav.addItem(new SideNavItem("Mutabakat", ReconciliationView.class));
         nav.addItem(new SideNavItem("Etkinlik", EventView.class));
         addToDrawer(nav);

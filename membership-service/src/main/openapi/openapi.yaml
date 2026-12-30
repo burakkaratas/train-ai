@@ -822,6 +822,76 @@ paths:
       x-required-roles:
       - PROVIDER
       - ADMIN
+  /api/v1/plans/{id}/members:
+    get:
+      description: |-
+        Yalnızca planın sahibi ve yönetici. Ayrılanlar dahil, yeniden eskiye; ilk ücreti alınmamış üyelik yok. Üyenin kim olduğu yazılmaz. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.
+
+        **Yetki:** PROVIDER, ADMIN
+      operationId: listPlanMembers
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: limit
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 100
+          minimum: 1
+      - in: query
+        name: after
+        required: false
+        schema:
+          type:
+          - string
+          - "null"
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberPageResponse"
+          description: Bir sayfa üye
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: limit 1 ile 100 arasında değil (`PLT-VAL-0001`)
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`).\
+            \ Yanıt başlığı: WWW-Authenticate: Bearer"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`)\
+            \ ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Plan yok ya da sizin değil (`MBR-BUS-0001`)
+      summary: Planın üyelerini döner
+      tags:
+      - plans
+      x-required-roles:
+      - PROVIDER
+      - ADMIN
   /api/v1/plans/{id}/versions:
     get:
       description: |-
@@ -1082,6 +1152,59 @@ components:
       - message
       - updatedAt
       - updatedBy
+    Member:
+      type: object
+      properties:
+        cancelRequested:
+          type: boolean
+          description: "Müşteri iptal istedi: dönem sonunda ayrılır, yenilenmez"
+        id:
+          type: string
+          format: uuid
+          description: Üyelik numarası; müşteri de kendi ekranında görür
+        planVersion:
+          type: integer
+          format: int32
+          description: Üyenin içinde bulunduğu plan sürümü
+        startedAt:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Üyeliğin başladığı an
+        status:
+          type: string
+          enum:
+          - PENDING_PAYMENT
+          - ACTIVE
+          - PAST_DUE
+          - EXPIRED
+          - CANCELED
+        validUntil:
+          type:
+          - string
+          - "null"
+          format: date-time
+          description: Dönemin sonu (hariç)
+      required:
+      - cancelRequested
+      - id
+      - planVersion
+      - status
+    MemberPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Member"
+        next:
+          type:
+          - string
+          - "null"
+          format: uuid
+      required:
+      - items
     MembershipPageResponse:
       type: object
       properties:

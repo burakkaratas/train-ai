@@ -107,6 +107,33 @@ describe("etkinlik: yer seçimli bölüm", () => {
     expect(released).toBe(true);
   });
 
+  it("üye indirimli öder: özet sunucunun tutarını ve liste fiyatıyla farkını gösterir (ADR-0107)", async () => {
+    server.use(
+      ...eventHandlers(),
+      http.post(`${origin}/api/v1/events/${EVENT_ID}/holds`, () =>
+        HttpResponse.json(
+          {
+            id: "hold-1",
+            eventId: EVENT_ID,
+            slotIds: ["A-1", "A-2"],
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            price: { amount: 1350, currency: "TRY" },
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    renderAt(`/events/${EVENT_ID}`);
+    await screen.findByRole("table", { name: "A bölümünün yer haritası" });
+    fireEvent.click(seat(/Sıra A, yer 1/));
+    fireEvent.click(seat(/Sıra A, yer 2/));
+    fireEvent.click(screen.getByRole("button", { name: "Tut" }));
+
+    const summary = await screen.findByTestId("hold-summary");
+    expect(within(summary).getByText(/Toplam: .*1\.350,00/)).toBeInTheDocument();
+    expect(within(summary).getByTestId("hold-discount")).toHaveTextContent("Üyelik indirimi: −₺150,00");
+  });
+
   it("409: başkası aynı yeri tuttu → uyarı sunucunun ayrıntısıyla, harita tazelenir ve seçim düşer", async () => {
     let attempts = 0;
     // msw'de ilk eşleşen işleyici kazanır: özel harita işleyicisi ortak olanlardan önce.

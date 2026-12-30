@@ -6,6 +6,8 @@ import com.reservation.reporting.domain.BookingChange;
 import com.reservation.reporting.domain.BookingRow;
 import com.reservation.reporting.domain.CatalogChange;
 import com.reservation.reporting.domain.ChangeSource;
+import com.reservation.reporting.domain.MembershipChange;
+import com.reservation.reporting.domain.MembershipFee;
 import com.reservation.reporting.domain.PaymentChange;
 import com.reservation.reporting.domain.SaleChange;
 import java.sql.PreparedStatement;
@@ -63,6 +65,16 @@ class ClickHouseReadModelWriter implements ReadModelWriter {
             VALUES (?, ?, ?, fromUnixTimestamp64Milli(?, 'UTC'), ?, ?, ?, ?, fromUnixTimestamp64Milli(?, 'UTC'),
                     fromUnixTimestamp64Milli(?, 'UTC'), ?)""";
 
+    private static final String MEMBERSHIP = """
+            INSERT INTO membership_current (provider_id, membership_id, plan_id, status, started_at, ended_at,
+                                            cancel_requested, version, message_id)
+            VALUES (?, ?, ?, ?, fromUnixTimestamp64Milli(?, 'UTC'), fromUnixTimestamp64Milli(?, 'UTC'), ?, ?, ?)""";
+
+    private static final String MEMBERSHIP_FEE = """
+            INSERT INTO fact_membership_payment (provider_id, occurred_at, payment_id, membership_id, period, amount,
+                                                 currency, message_id)
+            VALUES (?, fromUnixTimestamp64Milli(?, 'UTC'), ?, ?, ?, ?, ?, ?)""";
+
     private static final String WATERMARK =
             "INSERT INTO ingest_watermark (source, occurred_at) VALUES (?, fromUnixTimestamp64Milli(?, 'UTC'))";
 
@@ -116,6 +128,16 @@ class ClickHouseReadModelWriter implements ReadModelWriter {
             }
         }
         batch(SALE, rows, ClickHouseReadModelWriter::sale);
+    }
+
+    @Override
+    public void memberships(List<MembershipChange> changes) {
+        batch(MEMBERSHIP, changes, ClickHouseReadModelWriter::membership);
+    }
+
+    @Override
+    public void membershipFees(List<MembershipFee> fees) {
+        batch(MEMBERSHIP_FEE, fees, ClickHouseReadModelWriter::fee);
     }
 
     @Override
@@ -184,6 +206,29 @@ class ClickHouseReadModelWriter implements ReadModelWriter {
         statement.setObject(9, millis(sale.rangeStart()));
         statement.setObject(10, millis(sale.rangeEnd()));
         statement.setObject(11, sale.messageId());
+    }
+
+    private static void membership(PreparedStatement statement, MembershipChange change) throws SQLException {
+        statement.setObject(1, change.providerId());
+        statement.setObject(2, change.membershipId());
+        statement.setObject(3, change.planId());
+        statement.setString(4, change.state().name());
+        statement.setLong(5, change.startedAt().toEpochMilli());
+        statement.setObject(6, millis(change.endedAt()));
+        statement.setBoolean(7, change.cancelRequested());
+        statement.setLong(8, change.version());
+        statement.setObject(9, change.messageId());
+    }
+
+    private static void fee(PreparedStatement statement, MembershipFee fee) throws SQLException {
+        statement.setObject(1, fee.providerId());
+        statement.setLong(2, fee.occurredAt().toEpochMilli());
+        statement.setObject(3, fee.paymentId());
+        statement.setObject(4, fee.membershipId());
+        statement.setLong(5, fee.period());
+        statement.setBigDecimal(6, fee.amount());
+        statement.setString(7, fee.currency());
+        statement.setObject(8, fee.messageId());
     }
 
     private static @Nullable Long millis(@Nullable Instant moment) {

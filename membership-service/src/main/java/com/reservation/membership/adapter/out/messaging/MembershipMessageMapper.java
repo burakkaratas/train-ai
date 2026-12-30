@@ -63,6 +63,7 @@ final class MembershipMessageMapper {
                 .setMaxOpenHolds(terms.maxOpenHolds())
                 .setValidUntil(validUntil)
                 .setCancelRequested(membership.cancelRequestedAt() != null)
+                .setStartedAt(membership.startedAt())
                 .build();
     }
 

@@ -42,7 +42,7 @@ final class PaymentEventMapper {
                 .build();
     }
 
-    /** Üyelik döneminin ücreti (ADR-0104): sonuç, isteğin anahtarıyla döner. */
+    /** Üyelik döneminin ücreti (ADR-0104): sonuç, isteğin anahtarıyla döner; sağlayıcı ve tutar rapor için (ADR-0107). */
     static MembershipPaymentEvent toEvent(
             Payment payment, PaymentSubject.MembershipPeriod period, UUID eventId, Instant occurredAt) {
         return MembershipPaymentEvent.newBuilder()
@@ -54,6 +54,9 @@ final class PaymentEventMapper {
                 .setRequestKey(Objects.requireNonNull(payment.requestKey()))
                 .setPaymentId(payment.id().value().toString())
                 .setDeclineReason(payment.declineReason())
+                .setProviderId(payment.providerId().toString())
+                .setAmount(payment.amount().amount().setScale(AMOUNT_SCALE, RoundingMode.UNNECESSARY))
+                .setCurrency(payment.amount().currency().getCurrencyCode())
                 .build();
     }
 

@@ -233,6 +233,37 @@ class MembershipApiIT {
         assertThat(list("ayse", "?limit=1").items()).extracting(Membership::id).containsExactly(membership.id());
     }
 
+    /**
+     * Kabul ölçütü (step-15.7): sağlayıcı yalnızca kendi planının üyelerini görür. Üyenin kim olduğu yanıtta yok; ücreti
+     * alınmamış üyelik listede yok.
+     */
+    @Test
+    void aProviderSeesOnlyTheMembersOfItsOwnPlans() {
+        Membership active = active();
+        String path = "/api/v1/plans/" + active.planId() + "/members";
+        subscribe("john", planOf(active), 1, "card", UUID.randomUUID().toString())
+                .expectStatus()
+                .isAccepted();
+
+        for (String username : List.of("orhan", "ada")) {
+            String body = Objects.requireNonNull(send(HttpMethod.GET, path, username, null, null)
+                    .expectStatus()
+                    .isOk()
+                    .expectBody(String.class)
+                    .returnResult()
+                    .getResponseBody());
+            assertThat(body)
+                    .contains("\"id\":\"" + active.id() + "\"", "\"status\":\"ACTIVE\"", "\"cancelRequested\":false")
+                    .containsOnlyOnce("\"planVersion\"")
+                    .doesNotContain(ReservationKeycloak.subject(ReservationKeycloak.accessToken("ayse"))
+                            .toString())
+                    .doesNotContain("@");
+        }
+        problem(send(HttpMethod.GET, path, "zeynep", null, null), 404, "MBR-BUS-0001");
+        problem(send(HttpMethod.GET, path, "ayse", null, null), 403, "PLT-SEC-0002");
+        problem(send(HttpMethod.GET, path + "?limit=101", "orhan", null, null), 400, "PLT-VAL-0001");
+    }
+
     /** İptal dönem sonunda: üyelik o ana kadar ACTIVE, sonra CANCELED; ikisi de yayınlanır. */
     @Test
     void aCanceledMembershipEndsWithItsPeriod() {

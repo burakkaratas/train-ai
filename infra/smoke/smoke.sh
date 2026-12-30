@@ -247,6 +247,30 @@ done
 expect "[.items[] | select(.bookingId == \"$BOOKING_ID\")] | first | .price.amount == $TOTAL and .providerId == \"$PROVIDER_ID\"" true \
   "rezervasyon sağlayıcının raporunda: onaylı, $TOTAL, kendi kimliğiyle"
 
+# Üyelik raporu (ADR-0107): sağlayıcı üyeyi planında (kim olduğu yazılmadan) ve raporunda görür, başka sağlayıcı görmez.
+# Plan geliri ayrı uçta. Senaryo atlandıysa (açık üyelik önceden var) planın üyesi yok, denetim de atlanır.
+if [[ -n "${MEMBERSHIP_ID:-}" ]]; then
+  echo "Üyelik raporu (membership.events, membership-payment.events -> reporting)"
+  call GET "/api/v1/plans/$PLAN_ID/members" "$PROVIDER" 200
+  expect '[.items[].id] | join(",")' "$MEMBERSHIP_ID" "üye planın listesinde"
+  expect '[.items[] | keys[]] | any(test("customer|mail|name"; "i"))' false "listede üyenin kim olduğu yok"
+  call GET "/api/v1/plans/$PLAN_ID/members" "$(token zeynep)" 404
+  DAYS="from=$(date -u -d '-1 day' +%Y-%m-%d)&to=$(date -u -d '+1 day' +%Y-%m-%d)"
+  joined=""
+  for _ in $(seq 1 60); do
+    call GET "/api/v1/reports/memberships?$DAYS" "$PROVIDER" 200
+    joined="$(jq -r --arg id "$PLAN_ID" '[.plans[] | select(.planId == $id) | .members | select(.leaving == 1) | .joined] | first // ""' "$RESPONSE")"
+    call GET "/api/v1/reports/membership-revenue?$DAYS" "$PROVIDER" 200
+    fees="$(jq -r '[.days[] | select(.currency == "TRY") | .amount] | add // 0 | . >= 120' "$RESPONSE")"
+    [[ "$joined" == 1 && "$fees" == true ]] && break
+    sleep 1
+  done
+  [[ "$joined" == 1 ]] || fail "üye sağlayıcının raporunda değil (katılan: '$joined')"
+  echo "  ok  üye raporda: katıldı, dönem sonunda ayrılacak"
+  [[ "$fees" == true ]] || fail "üyelik ücreti plan gelirinde değil: $(jq -c . "$RESPONSE")"
+  echo "  ok  üyelik ücreti plan gelirinde"
+fi
+
 # Mutabakat (ADR-0087): yönetici bugünü elle karşılaştırır; reporting booking ve payment'ın günlük toplamlarını servis
 # hesabıyla alır, okuma modelininkiyle karşılaştırır. O an yolda olan olay (reddedilen ödemenin sonucu, süre aşımı)
 # geçici fark yapabilir: en çok 30 saniye yeniden denenir.

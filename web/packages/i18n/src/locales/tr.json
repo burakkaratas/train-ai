@@ -94,7 +94,8 @@
     "releasing": "Bırakılıyor…",
     "slots": "{{count}} yer",
     "quantity": "{{count}} adet, {{section}} bölümü",
-    "range": "{{start}} – {{end}}"
+    "range": "{{start}} – {{end}}",
+    "discount": "Üyelik indirimi: −{{price}}"
   },
   "problem": {
     "title": "Olmadı",
@@ -139,7 +140,20 @@
     "rentals": "Kiralık kaynaklar (dönemin tamamına göre)",
     "resource": "Kaynak",
     "booked": "Kiralanan süre",
-    "hours": "{{hours}} saat"
+    "hours": "{{hours}} saat",
+    "memberships": "Üyelikler",
+    "membershipsHint": "Şimdiki üyeler; katılan ve ayrılanlar seçilen dönemde.",
+    "noMemberships": "Henüz üyen yok.",
+    "members": "Üye",
+    "membersPastDue": "Ücreti geciken",
+    "membersJoined": "Katılan",
+    "membersLeft": "Ayrılan",
+    "churn": "Ayrılma oranı",
+    "noChurn": "Dönem başında üye yoktu",
+    "plan": "Plan",
+    "planChange": "Katılan / ayrılan",
+    "planRevenue": "Plan geliri ({{currency}})",
+    "planRevenueCount": "{{payments}} üyelik ücreti; yukarıdaki net gelire dahil değil"
   },
   "manage": {
     "menu": "Bölümler",
@@ -195,7 +209,32 @@
     "minMinutes": "En kısa (dk)",
     "maxMinutes": "En uzun (dk)",
     "remove": "Çıkar",
-    "define": "Kaynağı tanımla"
+    "define": "Kaynağı tanımla",
+    "plans": "Üyelik planları",
+    "newPlan": "Yeni plan",
+    "noPlans": "Henüz planın yok.",
+    "backToPlans": "Planlara dön",
+    "openPlan": "Planı aç",
+    "planHint": "Plan açılınca hemen üye alır. Koşullar sonradan yeni bir sürümle değişir.",
+    "fee": "Ücret ({{currency}})",
+    "period": "Dönem (ay)",
+    "discount": "İndirim (%)",
+    "earlyAccess": "Erken erişim (saat)",
+    "maxOpenHolds": "Açık tutma sınırı (boş: standart)",
+    "planOpen": "Üye alıyor",
+    "version": "Sürüm {{number}}",
+    "newVersion": "Yeni sürüm yayınla",
+    "newVersionHint": "Yeni üyeler bu koşullarla girer; şimdiki üyeler dönem sonuna kadar kendi koşullarında kalır.",
+    "publishVersion": "Sürümü yayınla",
+    "closePlan": "Planı kapat",
+    "closePlanTitle": "“{{name}}” kapatılsın mı?",
+    "closePlanConsequence": "Yeni üye alınmaz; şimdiki üyelikler dönem sonunda biter, yenilenmez. Geri alınamaz.",
+    "members": "Üyeler",
+    "membersHint": "Üyenin kimliği gösterilmez; numarayı üye de kendi ekranında görür.",
+    "noMembers": "Bu planın üyesi yok.",
+    "memberSince": "{{at}} tarihinden beri",
+    "memberUntil": "dönem sonu {{at}}",
+    "memberLeaving": "dönem sonunda ayrılıyor"
   },
   "booking": {
     "discover": "Keşfet",
@@ -266,5 +305,49 @@
     "cancelConfirm": "İptal et ve iade al",
     "cancelKeep": "Vazgeç",
     "cancelRefused": "İptal kabul edilmedi, rezervasyonun geçerli. Etkinlik ya da aralık başlamış olabilir."
+  },
+  "plan": {
+    "title": "Üyelik planları",
+    "intro": "Üyelik, planı açan sağlayıcının satışlarında geçer.",
+    "ofProvider": "Bu sağlayıcının planları.",
+    "all": "Bütün planlar",
+    "link": "Bu sağlayıcının üyelik planları",
+    "none": "Üye alan plan yok.",
+    "back": "Planlara dön",
+    "fee": "{{price}} / {{months}} ay",
+    "discount": "Rezervasyonlarda %{{percent}} indirim",
+    "earlyAccess": "Satışa {{hours}} saat erken erişim",
+    "maxOpenHolds": "Aynı anda {{holds}} açık tutma",
+    "noPerks": "Ek avantajı yok.",
+    "closed": "Bu plan artık üye almıyor.",
+    "renews": "Üyelik {{months}} ay sürer ve iptal edilene kadar kendiliğinden yenilenir.",
+    "subscribe": "{{price}} öde ve üye ol"
+  },
+  "membership": {
+    "mine": "Üyeliklerim",
+    "empty": "Henüz üyeliğin yok.",
+    "back": "Üyeliklerime dön",
+    "untitled": "Üyelik",
+    "newTerms": "Yenilemede geçerli olacak koşullar",
+    "status": {
+      "PENDING_PAYMENT": "Ödeme bekliyor",
+      "ACTIVE": "Üye",
+      "PAST_DUE": "Ücreti gecikti",
+      "EXPIRED": "Sona erdi",
+      "CANCELED": "İptal edildi"
+    },
+    "note": {
+      "paying": "Ücretin alınıyor. Sayfayı kapatabilirsin; sonuç Üyeliklerim'de görünür.",
+      "unpaid": "Ücret alınamadı. {{at}} anına kadar ödersen üyelik başlar.",
+      "pastDue": "Yenileme ücreti alınamadı. {{at}} anına kadar ödemezsen üyelik biter.",
+      "renews": "{{at}} anında yenilenir.",
+      "ending": "İptal edildi; avantajların {{at}} anına kadar sürer, yenilenmez.",
+      "ended": "Bu üyelik bitti."
+    },
+    "cancel": "Üyeliği iptal et",
+    "cancelTitle": "Üyelik iptal edilsin mi?",
+    "cancelConfirm": "Üyeliği bitir",
+    "cancelAtPeriodEnd": "Avantajların {{at}} anına kadar sürer, sonra yenilenmez. Alınan ücret iade edilmez. Geri alınamaz.",
+    "cancelNow": "Ücreti alınmadığı için üyelik hemen kapanır."
   }
 }

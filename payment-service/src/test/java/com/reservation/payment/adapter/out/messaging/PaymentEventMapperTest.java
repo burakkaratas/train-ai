@@ -108,6 +108,9 @@ class PaymentEventMapperTest {
         assertThat(declined.getPeriod()).isEqualTo(2);
         assertThat(declined.getRequestKey()).isEqualTo("key-2");
         assertThat(declined.getPaymentId()).isEqualTo(pending.id().value().toString());
+        assertThat(declined.getProviderId()).isEqualTo(pending.providerId().toString());
+        assertThat(declined.getAmount()).isEqualTo(pending.amount().amount().setScale(2));
+        assertThat(declined.getCurrency()).isEqualTo(pending.amount().currency().getCurrencyCode());
         assertThat(PaymentEventMapper.toEvent(pending.failed(NOW), period, EVENT_ID, NOW)
                         .getType())
                 .isEqualTo(MembershipPaymentEventType.FAILED);

@@ -138,7 +138,12 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
                 .query((rs, _) -> rs.getLong("minutes"))
                 .single();
         long total = Duration.between(period.from(), period.to()).toMinutes();
-        return new ResourceOccupancy(resourceId, period, booked, total, watermark(ChangeSource.SALE));
+        return new ResourceOccupancy(
+                resourceId,
+                period,
+                booked,
+                total,
+                Watermark.of(jdbc, ChangeSource.SALE).orElse(null));
     }
 
     /**
@@ -165,7 +170,7 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
                 .query((rs, _) -> Map.entry(BookingStatus.valueOf(rs.getString("status")), rs.getLong("booking_count")))
                 .list()
                 .forEach(entry -> counts.put(entry.getKey(), entry.getValue()));
-        return new Funnel(counts, watermark(ChangeSource.BOOKING));
+        return new Funnel(counts, Watermark.of(jdbc, ChangeSource.BOOKING).orElse(null));
     }
 
     private record OccupancyRow(
@@ -200,17 +205,6 @@ class ClickHouseAnalyticsReadModel implements AnalyticsReadModel {
                     long latest = rs.getLong("latest");
                     return rs.wasNull() ? null : Instant.ofEpochMilli(latest);
                 })
-                .optional()
-                .orElse(null);
-    }
-
-    /** Tüketicinin su seviyesi (ADR-0082): kaynağın okuma modeline yazılmış en yeni olayı. */
-    private @Nullable Instant watermark(ChangeSource source) {
-        return jdbc.sql("""
-                        SELECT count() AS batches, toUnixTimestamp64Milli(max(occurred_at)) AS latest
-                        FROM ingest_watermark WHERE source = :source""")
-                .param("source", source.name())
-                .query((rs, _) -> rs.getLong("batches") == 0 ? null : Instant.ofEpochMilli(rs.getLong("latest")))
                 .optional()
                 .orElse(null);
     }

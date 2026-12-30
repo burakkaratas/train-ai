@@ -129,6 +129,29 @@ class MembershipServiceTest {
         rejected(() -> service.get(MembershipId.newId(5), AYSE), "MBR-BUS-0007");
     }
 
+    /** Üyeleri yalnızca planın sahibi ve yönetici görür; başkasına plan yokmuş gibi. Ücreti alınmamış üyelik üye değil. */
+    @Test
+    void theMembersOfAPlanAreForItsProvider() {
+        MembershipId first = subscribe(AYSE).id();
+        service.captured(first, 1);
+        Requester provider = Requester.user(plan.providerId().value());
+
+        assertThat(service.members(plan.id(), null, 1, provider).items())
+                .extracting(Membership::id)
+                .containsExactly(first);
+        MembershipId second = subscribe(MEHMET).id();
+        assertThat(service.members(plan.id(), null, 1, provider).next())
+                .as("ücreti alınmadı")
+                .isNull();
+        service.captured(second, 1);
+
+        MembershipPage page = service.members(plan.id(), null, 1, Requester.administrator(AYSE));
+        assertThat(page.next()).isEqualTo(page.items().getFirst().id());
+        assertThat(service.members(plan.id(), page.next(), 1, provider).items()).hasSize(1);
+        rejected(() -> service.members(plan.id(), null, 1, Requester.user(AYSE)), "MBR-BUS-0001");
+        rejected(() -> service.members(PlanId.newId(1), null, 1, provider), "MBR-BUS-0001");
+    }
+
     /** İkinci iptal hiçbir şey yazmaz, yayınlamaz. */
     @Test
     void cancelingTwiceIsPublishedOnce() {
@@ -338,6 +361,17 @@ class MembershipServiceTest {
         public List<Membership> findByCustomer(UUID customerId, @Nullable MembershipId before, int limit) {
             return rows.values().stream()
                     .filter(row -> row.belongsTo(customerId))
+                    .filter(row -> before == null || row.id().toString().compareTo(before.toString()) < 0)
+                    .sorted(Comparator.comparing((Membership row) -> row.id().toString())
+                            .reversed())
+                    .limit(limit)
+                    .toList();
+        }
+
+        @Override
+        public List<Membership> findByPlan(PlanId planId, @Nullable MembershipId before, int limit) {
+            return rows.values().stream()
+                    .filter(row -> row.planId().equals(planId) && row.startedAt() != null)
                     .filter(row -> before == null || row.id().toString().compareTo(before.toString()) < 0)
                     .sorted(Comparator.comparing((Membership row) -> row.id().toString())
                             .reversed())

@@ -5,6 +5,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HoldSummary } from "../components/hold-summary.tsx";
+import { PlansLink } from "../components/plans-link.tsx";
 import { QuantityPicker } from "../components/quantity-picker.tsx";
 import { SeatMap } from "../components/seat-map.tsx";
 import {
@@ -24,6 +25,7 @@ import {
   useResource,
   useSectionSlots,
 } from "../inventory.ts";
+import { holdPrice } from "../lib/hold-price.ts";
 
 const route = getRouteApi("/events/$eventId");
 
@@ -61,6 +63,7 @@ export function EventPage() {
           })}
         </CardDescription>
         <CardDescription>{resource.data.name}</CardDescription>
+        <PlansLink provider={event.data.providerId} />
         {!published ? (
           <Alert tone="info" className="mt-3">
             {t("event.notPublished")}
@@ -155,7 +158,7 @@ function SlotSection({ event, section }: { event: Event; section: Section }) {
         setActive({
           location: { kind: "slot", eventId: event.id, holdId: result.id },
           expiresAt: result.expiresAt,
-          price: { amount: price.amount * slotIds.length, currency: price.currency },
+          ...holdPrice({ amount: price.amount * slotIds.length, currency: price.currency }, result.price),
           description: t("hold.slots", { count: slotIds.length }),
         });
       },
@@ -233,7 +236,7 @@ function QuantitySection({ event, resource, section }: { event: Event; resource:
         setActive({
           location: { kind: "quantity", eventId: event.id, section: section.code, holdId: result.id },
           expiresAt: result.expiresAt,
-          price: { amount: price.amount * result.quantity, currency: price.currency },
+          ...holdPrice({ amount: price.amount * result.quantity, currency: price.currency }, result.price),
           description: t("hold.quantity", { count: result.quantity, section: section.code }),
         });
       },

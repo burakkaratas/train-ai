@@ -17,7 +17,7 @@ Aynı kelime farklı context'lerde farklı anlama gelebilir. Örneğin "slot" in
 | **notification-service** | Bildirim | Destekleyici | Olaylara tepki olarak kullanıcıya TR/EN bildirim | `notification_db`: gönderim kaydı | 8084 |
 | **saga-service** | Ödeme orkestrasyonu | Destekleyici | Ödeme saga'sını yürütür: katılımcıların olaylarını okur, sıradaki komutu verir, cevapsız komutu yeniden gönderir, ret ve hatada telafi (iade, yeniden açma) | `saga_db`: saga ve adımları, outbox | 8085 |
 | **membership-service** | Üyelik | Destekleyici | Sağlayıcının sürümlü üyelik planları (step-15.3, [ADR-0103](adr/0103-uyelik-plani-surumleri.md)); üye olma, ilk ücret, dönem sonunda iptal (step-15.4, [ADR-0104](adr/0104-uyelik-ve-ucreti.md)); yenileme, `PAST_DUE`, bitiş ve üyenin bildirimleri (step-15.6, [ADR-0106](adr/0106-uyelik-yenileme-ve-bildirimleri.md)) | Şema `membership`: `plan`, `plan_version` (yalnızca eklenir), `membership`, outbox | 8089 |
-| **reporting-service** | Raporlama (okuma modeli) | Genel | Liste, KPI ve raporlar: adı belli, salt okur `GET`'ler; sağlayıcı yalnızca kendi satırlarını görür (`ReportScope`, step-14.4) | ClickHouse `reporting`: okuma modeli (`booking.events`, `payment.events`, `inventory.events` ve `inventory.catalog`'dan, toplu dinleyici, step-14.5, step-14.6), önceden hesaplanmış raporlar (MV, step-14.6), sağlayıcının satır politikası (step-14.7), göç geçmişi; Redis: raporların önbelleği (`reporting:report:*`, 30 s, step-14.8) | 8086 |
+| **reporting-service** | Raporlama (okuma modeli) | Genel | Liste, KPI ve raporlar: adı belli, salt okur `GET`'ler; sağlayıcı yalnızca kendi satırlarını görür (`ReportScope`, step-14.4) | ClickHouse `reporting`: okuma modeli (`booking.events`, `payment.events`, `inventory.events`, `inventory.catalog`, `membership.events` ve `membership-payment.events`'ten, toplu dinleyici, step-14.5, step-14.6, step-15.7), önceden hesaplanmış raporlar (MV, step-14.6), sağlayıcının satır politikası (step-14.7), göç geçmişi; Redis: raporların önbelleği (`reporting:report:*`, 30 s, step-14.8) | 8086 |
 | **web-bff** | Ön yüz kapısı (BFF) | Destekleyici | Tarayıcı uygulamalarının (müşteri, sağlayıcı; React) girişi, oturumu ve API kapısı: Keycloak girişi (Authorization Code + PKCE, gizli istemci), token'lar Redis'teki oturumda, `/api/v1/**` kullanıcının token'ıyla api-gateway'e (token relay), CSRF, `/api/me`, statik dosyalar jar'dan (step-17.2) | Redis `web_bff:*`: yalnızca oturumlar (Spring Session). Veritabanı yok, Kafka yok | [ADR-0095](adr/0095-web-on-yuzu-react-ve-bff.md), [ADR-0096](adr/0096-web-bff-ve-on-yuz-calisma-alani.md) |
 | **platform-starter** | - (kütüphane) | - | Güvenlik (JWT doğrulama, step-01.14; roller, hiyerarşi, `@PreAuthorize`, `AuthenticatedUser`, step-01.15; OpenAPI belgesi ve Swagger UI, step-01.16); hata modeli (ProblemDetail, hata kataloğu) ve traceId, step-01.17; dil seçimi (TR, EN) ve kısıt mesajları, step-01.18; ECS JSON log biçimi ve log bağlamı (`trace.id`, `user.id`, `errorCode`), step-01.19. İş mantığı **içermez** | - | - |
 
@@ -62,6 +62,8 @@ flowchart LR
     bk -. "booking.events" .-> rp
     pay -. "payment.events" .-> rp
     ev -. "inventory.events: SOLD<br/>inventory.catalog" .-> rp
+    mb -. "membership.events" .-> rp
+    pay -. "membership-payment.events" .-> rp
 ```
 
 - Düz çizgi: senkron HTTP (HTTP Interface, step-05). Kesikli çizgi: asenkron Kafka olayı (step-08.2). Kalın çizgi: Kafka
@@ -72,7 +74,8 @@ flowchart LR
   süre dolunca aynı anahtarla yeniden gönderilir. step-09'un koreografisi ([ADR-0074](adr/0074-saga-koreografi.md))
   bunun yerini verdi; booking'in ödeme ve satış HTTP çağrıları kalktı.
 - **Üyelik ücreti (step-15.4, [ADR-0104](adr/0104-uyelik-ve-ucreti.md)):** saga'dan geçmez; iki katılımcı var, telafi yok. Ücretin
-  topic'leri rezervasyonunkinden ayrıdır, saga ve raporlama onu görmez. `membership.events`'in (üyeliğin tam hali, sıkıştırılmış topic)
+  topic'leri rezervasyonunkinden ayrıdır, saga onu görmez; raporlama plan gelirini ayrı bir tabloda ve uçta tutar (step-15.7,
+  [ADR-0107](adr/0107-uyelik-ekranlari-ve-raporlari.md)). `membership.events`'in (üyeliğin tam hali, sıkıştırılmış topic)
   tüketicisi inventory: yerel kopya, indirim, erken erişim ve kota (step-15.5, [ADR-0105](adr/0105-uyeligin-rezervasyona-etkisi.md)). Üyenin
   e-postaları ayrı ve süreli `membership-notice.events`'ten, notification-service gönderir (step-15.6).
 - **Gateway (step-12, [ADR-0077](adr/0077-gateway-hiz-siniri-devre-kesici-sureler.md)):** her API isteği çağıran

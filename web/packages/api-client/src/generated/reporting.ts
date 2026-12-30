@@ -48,6 +48,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/membership-revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gün ve para birimi başına plan geliri
+         * @description Alınan üyelik ücretleri, ücretin günü (UTC) [from, to) aralığında. Rezervasyon geliri değil: o `/revenue`'da, ikisi toplanmaz.
+         *
+         *     **Yetki:** PROVIDER, ADMIN
+         */
+        get: operations["reportMembershipRevenue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/memberships": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Üye sayıları ve ayrılma, toplam ve plan başına
+         * @description Şimdiki üyeler; [from, to) aralığında katılan ve ayrılanlar (UTC günleri). Ayrılma oranı aralığın başındaki üyelere göre: aralıkta katılıp ayrılan oranda yok. Planın adı membership-service'te.
+         *
+         *     **Yetki:** PROVIDER, ADMIN
+         */
+        get: operations["reportMemberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/occupancy/events/{eventId}": {
         parameters: {
             query?: never;
@@ -236,6 +280,74 @@ export interface components {
             /** @enum {string} */
             status: "PENDING_PAYMENT" | "PAYING" | "CONFIRMED" | "FAILED" | "EXPIRED" | "CANCELLING" | "CANCELLED";
         };
+        Members: {
+            /**
+             * Format: int64
+             * @description Aralığın başında üye olanlar
+             */
+            atStart: number;
+            /**
+             * Format: double
+             * @description Ayrılma oranı: aralığın başındaki üyelerin aralıkta ayrılan payı (0-1); başta üye yoksa null
+             * @example 0.05
+             */
+            churn?: number | null;
+            /**
+             * Format: int64
+             * @description Şimdi üye olanlar, ücreti geciken dahil
+             */
+            current: number;
+            /**
+             * Format: int64
+             * @description Aralıkta katılanlar
+             */
+            joined: number;
+            /**
+             * Format: int64
+             * @description Bunlardan iptal isteyenler: dönem sonunda ayrılır
+             */
+            leaving: number;
+            /**
+             * Format: int64
+             * @description Aralıkta ayrılanlar: iptal, ödenmeyen ya da planı kapanan
+             */
+            left: number;
+            /**
+             * Format: int64
+             * @description Bunlardan ücreti gecikenler
+             */
+            pastDue: number;
+        };
+        MembershipReportResponse: {
+            /**
+             * Format: date-time
+             * @description Okuma modeline yazılmış en yeni üyelik olayı; yoksa null
+             */
+            asOf?: string | null;
+            /** @description Üyesi olmuş planlar, üyesi çok olandan aza */
+            plans: components["schemas"]["PlanMembers"][];
+            total: components["schemas"]["Members"];
+        };
+        MembershipRevenueDay: {
+            /** @description Alınan üyelik ücretleri */
+            amount: number;
+            currency: string;
+            /** Format: date */
+            day: string;
+            /**
+             * Format: int64
+             * @description Alınan ücret sayısı
+             */
+            payments: number;
+        };
+        MembershipRevenueResponse: {
+            /**
+             * Format: date-time
+             * @description Okuma modeline yazılmış en yeni üyelik ücreti; yoksa null
+             */
+            asOf?: string | null;
+            days: components["schemas"]["MembershipRevenueDay"][];
+        };
         OccupancySection: {
             /** Format: int64 */
             capacity: number;
@@ -249,6 +361,11 @@ export interface components {
             section: string;
             /** Format: int64 */
             sold: number;
+        };
+        PlanMembers: {
+            members: components["schemas"]["Members"];
+            /** Format: uuid */
+            planId: string;
         };
         /** @description RFC 9457 hata gövdesi. `type` yazılmaz (about:blank): sorunun türünü HTTP durumu ve `errorCode` söyler. İstemci `detail` metnini değil `errorCode` değerini karşılaştırır. */
         ProblemDetail: {
@@ -454,6 +571,114 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FunnelResponse"];
+                };
+            };
+            /** @description from ya da to yok ya da okunamadı (`PLT-VAL-0002`); from to'dan önce değil (`RPT-VAL-0001`); aralık 366 günden uzun (`RPT-VAL-0002`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir sağlayıcının raporunu istedi (`RPT-BUS-0001`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    reportMembershipRevenue: {
+        parameters: {
+            query: {
+                /** @description İlk gün, dahil */
+                from: string;
+                /** @description Son gün, hariç */
+                to: string;
+                /** @description Yönetici için sağlayıcı seçimi; yoksa hepsi */
+                providerId?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Günler, eskiden yeniye */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipRevenueResponse"];
+                };
+            };
+            /** @description from ya da to yok ya da okunamadı (`PLT-VAL-0002`); from to'dan önce değil (`RPT-VAL-0001`); aralık 366 günden uzun (`RPT-VAL-0002`) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir sağlayıcının raporunu istedi (`RPT-BUS-0001`) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    reportMemberships: {
+        parameters: {
+            query: {
+                /** @description İlk gün, dahil */
+                from: string;
+                /** @description Son gün, hariç */
+                to: string;
+                /** @description Yönetici için sağlayıcı seçimi; yoksa hepsi */
+                providerId?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Toplam ve planlar */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MembershipReportResponse"];
                 };
             };
             /** @description from ya da to yok ya da okunamadı (`PLT-VAL-0002`); from to'dan önce değil (`RPT-VAL-0001`); aralık 366 günden uzun (`RPT-VAL-0002`) */

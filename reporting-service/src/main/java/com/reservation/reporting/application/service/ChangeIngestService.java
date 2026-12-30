@@ -5,6 +5,8 @@ import com.reservation.reporting.application.port.out.ReadModelWriter;
 import com.reservation.reporting.domain.BookingChange;
 import com.reservation.reporting.domain.CatalogChange;
 import com.reservation.reporting.domain.ChangeSource;
+import com.reservation.reporting.domain.MembershipChange;
+import com.reservation.reporting.domain.MembershipFee;
 import com.reservation.reporting.domain.PaymentChange;
 import com.reservation.reporting.domain.SaleChange;
 import java.time.Instant;
@@ -69,6 +71,28 @@ class ChangeIngestService implements ChangeIngest {
         }
         writer.sales(changes);
         advanced(ChangeSource.SALE, changes.stream().map(SaleChange::soldAt).toList());
+    }
+
+    @Override
+    public void memberships(List<MembershipChange> changes) {
+        if (changes.isEmpty()) {
+            return;
+        }
+        writer.memberships(changes);
+        advanced(
+                ChangeSource.MEMBERSHIP,
+                changes.stream().map(MembershipChange::occurredAt).toList());
+    }
+
+    @Override
+    public void membershipFees(List<MembershipFee> fees) {
+        if (fees.isEmpty()) {
+            return;
+        }
+        writer.membershipFees(fees);
+        advanced(
+                ChangeSource.MEMBERSHIP_PAYMENT,
+                fees.stream().map(MembershipFee::occurredAt).toList());
     }
 
     /**

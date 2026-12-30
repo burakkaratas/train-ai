@@ -10,5 +10,9 @@ public enum ChangeSource {
     /** inventory'nin katalogu (ADR-0083). */
     CATALOG,
     /** inventory'nin satışları (ADR-0083). */
-    SALE
+    SALE,
+    /** Üyeliklerin son hâli (ADR-0107). */
+    MEMBERSHIP,
+    /** Alınan üyelik ücretleri (ADR-0107). */
+    MEMBERSHIP_PAYMENT
 }

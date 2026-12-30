@@ -1,4 +1,5 @@
 import type { CreateEvent, DefineResource } from "../inventory.ts";
+import type { Plan, PlanTermsBody } from "../membership.ts";
 
 /** Formların durumu metindir (boş alan "0" olmasın); gövde gönderirken kurulur. Kuralların sahibi sunucu (ADR-0016). */
 
@@ -82,6 +83,39 @@ export function toEvent(draft: EventDraft, sections: readonly string[]): CreateE
       amount: Number(draft.prices[section]),
       currency: CURRENCY,
     })),
+  };
+}
+
+export interface TermsDraft {
+  amount: string;
+  period: string;
+  discount: string;
+  earlyAccess: string;
+  /** Boş: sistemin taban sınırı. */
+  maxOpenHolds: string;
+}
+
+export const NEW_TERMS: TermsDraft = { amount: "", period: "1", discount: "0", earlyAccess: "0", maxOpenHolds: "" };
+
+/** Yeni sürümün formu yürürlükteki koşullarla başlar: verilmeyen avantaj önceki sürümden alınmaz (ADR-0103). */
+export function toTermsDraft(current: Plan["current"]): TermsDraft {
+  return {
+    amount: String(current.amount),
+    period: String(current.periodMonths),
+    discount: String(current.discountPercent),
+    earlyAccess: String(current.earlyAccessHours),
+    maxOpenHolds: current.maxOpenHolds ? String(current.maxOpenHolds) : "",
+  };
+}
+
+export function toTerms(draft: TermsDraft): PlanTermsBody {
+  return {
+    amount: Number(draft.amount),
+    currency: CURRENCY,
+    periodMonths: Number(draft.period),
+    discountPercent: Number(draft.discount),
+    earlyAccessHours: Number(draft.earlyAccess),
+    ...(draft.maxOpenHolds ? { maxOpenHolds: Number(draft.maxOpenHolds) } : {}),
   };
 }
 

@@ -1,0 +1,34 @@
+# reporting'in üye sayıları (ADR-0107): üyeliğin planı, durumu ve başladığı an. Kimlikler MembershipCommandsBase'de.
+description: Ücret alınınca üyeliğin tam hâli, başladığı anla
+label: reporting_membership_activated
+input:
+  triggeredBy: activateMembership()
+outputMessage:
+  sentTo: membership.events
+  headers:
+    kafka_messageKey: 0193f0a0-0000-7000-8000-000000000071
+  body:
+    eventId: 0193f0a0-0000-7000-8000-0000000000e9
+    occurredAt: "2026-12-29T10:01:00Z"
+    membershipId: 0193f0a0-0000-7000-8000-000000000071
+    version: 1
+    status: ACTIVE
+    customerId: 44444444-4444-4444-8444-444444444444
+    providerId: 0193f0a0-0000-7000-8000-0000000000a1
+    planId: 0193f0a0-0000-7000-8000-000000000061
+    planVersion: 1
+    discountPercent: 10
+    earlyAccessHours: 24
+    maxOpenHolds: 30
+    validUntil: "2027-01-29T10:01:00Z"
+    cancelRequested: false
+    startedAt: "2026-12-29T10:01:00Z"
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+metadata:
+  kafka:
+    avro:
+      schema: classpath:avro/membership/MembershipEvent.avsc

@@ -23,8 +23,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
 /**
- * membership'in mesajlarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0104, ADR-0105, ADR-0106): payment, inventory ve
- * notification için. Tetik yayıncıyı ({@link OutboxMembershipMessages}) gerçek eşlemesiyle çağırır, broker yerine platformun outbox'ı yakalar.
+ * membership'in mesajlarının sözleşmelerinde üretici tarafı (ADR-0048, ADR-0104, ADR-0105, ADR-0106, ADR-0107): payment, inventory,
+ * notification ve reporting için. Tetik yayıncıyı ({@link OutboxMembershipMessages}) gerçek eşlemesiyle çağırır, broker yerine platformun outbox'ı yakalar.
  */
 @SpringJUnitConfig(ProducerMessagingContract.class)
 public abstract class MembershipCommandsBase {
@@ -53,6 +53,14 @@ public abstract class MembershipCommandsBase {
     /** Ücreti alınan ilk dönem, inventory'nin kopyası için (ADR-0105). */
     public void activateMembership() {
         messages.publish(subscribed(30).captured(1, TERMS, AT).orElseThrow());
+    }
+
+    /** İptali istenen üyelik dönem sonunda kapandı, reporting'in ayrılma sayısı için (ADR-0107). */
+    public void endMembership() {
+        messages.publish(subscribed(30)
+                .captured(1, TERMS, AT)
+                .flatMap(active -> active.cancel(AT).elapsed(plan(30), TERMS, END))
+                .orElseThrow());
     }
 
     /** Dönem bitmeden: yürürlükteki 2. sürüm bildirilir (ADR-0106). */

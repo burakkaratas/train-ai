@@ -23,3 +23,44 @@ export async function login(page: Page, username: keyof typeof USERS, path = "/"
   await page.getByRole("button", { name: /giriş|sign in/i }).click();
   await expect(page).not.toHaveURL(/openid-connect/);
 }
+
+const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025";
+const PASSWORD = "uzun-bir-sifre-1";
+
+/** Adrese gelen son e-postadaki bağlantı; e-posta gelene kadar bekler. */
+async function linkMailedTo(page: Page, address: string): Promise<string> {
+  let link = "";
+  await expect
+    .poll(
+      async () => {
+        const found = await page.request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:"${address}"` } });
+        const [message] = (await found.json()).messages;
+        if (!message) {
+          return "";
+        }
+        const text: string = (await (await page.request.get(`${MAILPIT}/api/v1/message/${message.ID}`)).json()).Text;
+        link = text.match(/https?:\/\/\S+/)?.[0] ?? "";
+        return link;
+      },
+      { timeout: 20_000 },
+    )
+    .not.toBe("");
+  return link;
+}
+
+/** Yeni müşteri: kayıt formu, e-postadaki bağlantı, şifre; sonunda uygulamada giriş yapılmış olur (ADR-0102). */
+export async function registerCustomer(page: Page, firstName: string, lastName: string) {
+  const email = `deniz-${Date.now()}@example.test`;
+  await page.goto("/");
+  await page.getByRole("link", { name: /kayıt|kaydol|register/i }).click();
+  await page.locator("#email").fill(email);
+  await page.locator("#firstName").fill(firstName);
+  await page.locator("#lastName").fill(lastName);
+  await page.locator("#kc-register-form").locator("[type=submit]").click();
+
+  await page.goto(await linkMailedTo(page, email));
+  await page.locator("#password-new").fill(PASSWORD);
+  await page.locator("#password-confirm").fill(PASSWORD);
+  await page.locator("[type=submit]").first().click();
+  await expect(page.getByTestId("user-name")).toHaveText(`${firstName} ${lastName}`);
+}

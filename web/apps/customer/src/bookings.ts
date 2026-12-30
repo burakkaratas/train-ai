@@ -1,8 +1,8 @@
-import { type BookingPaths, isOutcomeUnknown, retryDelayMs, retryIdempotent, toProblem } from "@reservation/api-client";
+import { type BookingPaths, retryDelayMs, retryIdempotent, toProblem } from "@reservation/api-client";
 import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
 import { api } from "./api.ts";
 import { type HoldLocation, useEvent, useResource } from "./inventory.ts";
+import { useAttemptKey } from "./lib/attempt-key.ts";
 import { unwrap } from "./lib/unwrap.ts";
 
 type BookingsPage = BookingPaths["/api/v1/bookings"]["get"]["responses"][200]["content"]["application/json"];
@@ -95,27 +95,6 @@ export function usePlaceBooking() {
     retryDelay: retryDelayMs,
     onSuccess: () => client.invalidateQueries({ queryKey: ["bookings"] }),
   });
-}
-
-/**
- * Bir denemenin `Idempotency-Key`'i. Aynı iş (`subject`) için, sonucu öğrenilene kadar aynı anahtar: çift tıklama,
- * yeniden deneme ve kopan bağlantı sunucuda tek iş kalır (ADR-0047). Kesin yanıttan sonra yeni deneme yeni anahtar alır.
- */
-function useAttemptKey() {
-  const attempt = useRef<{ subject: string; key: string } | null>(null);
-  return {
-    keyFor(subject: string): string {
-      if (attempt.current?.subject !== subject) {
-        attempt.current = { subject, key: crypto.randomUUID() };
-      }
-      return attempt.current.key;
-    },
-    settle(error?: unknown) {
-      if (error === undefined || !isOutcomeUnknown(error)) {
-        attempt.current = null;
-      }
-    },
-  };
 }
 
 /** Komutun yanıtı ekrana yazılır; sürüm yanıtta yoksa (ödeme) hemen yeniden okunur. */

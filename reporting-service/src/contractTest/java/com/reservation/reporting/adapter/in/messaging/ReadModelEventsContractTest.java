@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.reservation.events.booking.BookingEvent;
 import com.reservation.events.inventory.CatalogEvent;
 import com.reservation.events.inventory.SaleEvent;
+import com.reservation.events.membership.MembershipEvent;
+import com.reservation.events.payment.MembershipPaymentEvent;
 import com.reservation.events.payment.PaymentEvent;
 import com.reservation.platform.contract.ConsumerMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
@@ -14,6 +16,9 @@ import com.reservation.reporting.domain.BookingChange;
 import com.reservation.reporting.domain.BookingStatus;
 import com.reservation.reporting.domain.CatalogChange;
 import com.reservation.reporting.domain.CatalogStatus;
+import com.reservation.reporting.domain.MembershipChange;
+import com.reservation.reporting.domain.MembershipFee;
+import com.reservation.reporting.domain.MembershipState;
 import com.reservation.reporting.domain.PaymentChange;
 import com.reservation.reporting.domain.PaymentOutcome;
 import com.reservation.reporting.domain.SaleChange;
@@ -36,7 +41,7 @@ import sh.stubborn.contract.stubrunner.spring.AutoConfigureStubRunner;
 import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
 
 /**
- * reporting'in toplu dinleyicileri, booking'in, payment'ın ve inventory'nin reporting için yazdığı mesaj sözleşmelerine
+ * reporting'in toplu dinleyicileri, booking'in, payment'ın, inventory'nin ve membership'in reporting için yazdığı mesaj sözleşmelerine
  * karşı (ADR-0048, ADR-0082, ADR-0083; {@code <üretici>/src/contractTest/resources/contracts/reporting}).
  * Stub runner gövdeyi şemayla Avro'ya çevirir, kayıt üretilen sınıfa okunur ve tek kayıtlık bir parti olarak dinleyiciye
  * verilir. Broker, kayıt servisi ve ClickHouse yok; besleme portu kaydedici, DLT'ye giden olmamalı.
@@ -47,7 +52,11 @@ import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
         properties = "spring.autoconfigure.exclude="
                 + "sh.stubborn.contract.verifier.messaging.avro.KafkaAvroContractVerifierConfiguration")
 @AutoConfigureStubRunner(
-        ids = {"com.reservation:booking-service", "com.reservation:payment-service", "com.reservation:inventory-service"
+        ids = {
+            "com.reservation:booking-service",
+            "com.reservation:payment-service",
+            "com.reservation:inventory-service",
+            "com.reservation:membership-service"
         },
         generateStubs = true)
 class ReadModelEventsContractTest {
@@ -66,6 +75,8 @@ class ReadModelEventsContractTest {
         ingest.payments.clear();
         ingest.catalog.clear();
         ingest.sales.clear();
+        ingest.memberships.clear();
+        ingest.fees.clear();
         ingest.deadLetters.clear();
     }
 
@@ -213,6 +224,51 @@ class ReadModelEventsContractTest {
         assertThat(ingest.deadLetters).isEmpty();
     }
 
+    /** Üyelik (ADR-0107): başladığı an olaydan, bitmemiş. */
+    @Test
+    void anActivatedMembershipIsCounted() {
+        assertThat(trigger.trigger("reporting_membership_activated")).isTrue();
+
+        assertThat(ingest.memberships).singleElement().satisfies(change -> {
+            assertThat(change.membershipId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-000000000071"));
+            assertThat(change.providerId()).isEqualTo(PROVIDER);
+            assertThat(change.planId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-000000000061"));
+            assertThat(change.state()).isEqualTo(MembershipState.ACTIVE);
+            assertThat(change.startedAt()).isEqualTo(Instant.parse("2026-12-29T10:01:00Z"));
+            assertThat(change.endedAt()).isNull();
+            assertThat(change.version()).isEqualTo(1);
+        });
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
+    @Test
+    void aCanceledMembershipLeftWhenItsPeriodEnded() {
+        assertThat(trigger.trigger("reporting_membership_canceled")).isTrue();
+
+        assertThat(ingest.memberships).singleElement().satisfies(change -> {
+            assertThat(change.state()).isEqualTo(MembershipState.CANCELED);
+            assertThat(change.startedAt()).isEqualTo(Instant.parse("2026-12-29T10:01:00Z"));
+            assertThat(change.endedAt()).isEqualTo(Instant.parse("2027-01-29T10:01:00Z"));
+            assertThat(change.version()).isEqualTo(3);
+        });
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
+    /** Plan geliri (ADR-0107) rezervasyonun ödemelerine yazılmaz. */
+    @Test
+    void aCapturedMembershipFeeIsPlanRevenue() {
+        assertThat(trigger.trigger("reporting_membership_fee_captured")).isTrue();
+
+        assertThat(ingest.fees).singleElement().satisfies(fee -> {
+            assertThat(fee.providerId()).isEqualTo(PROVIDER);
+            assertThat(fee.membershipId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-000000000071"));
+            assertThat(fee.amount()).isEqualByComparingTo("480.00");
+            assertThat(fee.currency()).isEqualTo("TRY");
+        });
+        assertThat(ingest.payments).isEmpty();
+        assertThat(ingest.deadLetters).isEmpty();
+    }
+
     /** Besleme portunun ve DLT kurtarıcısının kaydedicisi. */
     static final class RecordingIngest implements ChangeIngest {
 
@@ -220,6 +276,8 @@ class ReadModelEventsContractTest {
         final List<PaymentChange> payments = new CopyOnWriteArrayList<>();
         final List<CatalogChange> catalog = new CopyOnWriteArrayList<>();
         final List<SaleChange> sales = new CopyOnWriteArrayList<>();
+        final List<MembershipChange> memberships = new CopyOnWriteArrayList<>();
+        final List<MembershipFee> fees = new CopyOnWriteArrayList<>();
         final List<String> deadLetters = new CopyOnWriteArrayList<>();
 
         @Override
@@ -241,11 +299,27 @@ class ReadModelEventsContractTest {
         public void sales(List<SaleChange> changes) {
             sales.addAll(changes);
         }
+
+        @Override
+        public void memberships(List<MembershipChange> changes) {
+            memberships.addAll(changes);
+        }
+
+        @Override
+        public void membershipFees(List<MembershipFee> charged) {
+            fees.addAll(charged);
+        }
     }
 
     /** Dinleyiciler, kaydedici ve sözleşmenin mesajını tek kayıtlık parti olarak dinleyiciye ileten gönderici. */
     @SpringBootConfiguration(proxyBeanMethods = false)
-    @Import({BookingEventListener.class, PaymentEventListener.class, SaleEventListener.class, CatalogEventListener.class
+    @Import({
+        BookingEventListener.class,
+        PaymentEventListener.class,
+        SaleEventListener.class,
+        CatalogEventListener.class,
+        MembershipEventListener.class,
+        MembershipPaymentEventListener.class
     })
     static class Slice {
 
@@ -264,7 +338,9 @@ class ReadModelEventsContractTest {
                 BookingEventListener bookings,
                 PaymentEventListener payments,
                 SaleEventListener sales,
-                CatalogEventListener catalog) {
+                CatalogEventListener catalog,
+                MembershipEventListener memberships,
+                MembershipPaymentEventListener fees) {
             AvroEventTrust.install();
             return ConsumerMessages.sender(Map.of(
                     BookingEventListener.TOPIC,
@@ -290,7 +366,21 @@ class ReadModelEventsContractTest {
                             0,
                             0,
                             "key",
-                            ConsumerMessages.read(payload, CatalogEvent.class))))));
+                            ConsumerMessages.read(payload, CatalogEvent.class)))),
+                    MembershipEventListener.TOPIC,
+                    payload -> memberships.on(List.of(new ConsumerRecord<>(
+                            MembershipEventListener.TOPIC,
+                            0,
+                            0,
+                            "key",
+                            ConsumerMessages.read(payload, MembershipEvent.class)))),
+                    MembershipPaymentEventListener.TOPIC,
+                    payload -> fees.on(List.of(new ConsumerRecord<>(
+                            MembershipPaymentEventListener.TOPIC,
+                            0,
+                            0,
+                            "key",
+                            ConsumerMessages.read(payload, MembershipPaymentEvent.class))))));
         }
     }
 }

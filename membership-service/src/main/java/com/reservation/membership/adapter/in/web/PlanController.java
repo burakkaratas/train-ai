@@ -1,7 +1,9 @@
 package com.reservation.membership.adapter.in.web;
 
+import com.reservation.membership.application.port.in.MembershipQueries;
 import com.reservation.membership.application.port.in.PlanCommands;
 import com.reservation.membership.application.port.in.PlanQueries;
+import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.Plan;
 import com.reservation.membership.domain.PlanId;
 import com.reservation.membership.domain.ProviderId;
@@ -51,10 +53,12 @@ class PlanController {
 
     private final PlanCommands commands;
     private final PlanQueries queries;
+    private final MembershipQueries memberships;
 
-    PlanController(PlanCommands commands, PlanQueries queries) {
+    PlanController(PlanCommands commands, PlanQueries queries, MembershipQueries memberships) {
         this.commands = commands;
         this.queries = queries;
+        this.memberships = memberships;
     }
 
     @PostMapping(version = "1")
@@ -174,6 +178,26 @@ class PlanController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
             @RequestParam(required = false) @Nullable Integer after) {
         return PlanVersionPageResponse.from(queries.versions(new PlanId(id), after, limit));
+    }
+
+    @GetMapping(path = "/{id}/members", version = "1")
+    @PreAuthorize("hasRole('PROVIDER')")
+    @Operation(
+            operationId = "listPlanMembers",
+            summary = "Planın üyelerini döner",
+            description =
+                    "Yalnızca planın sahibi ve yönetici. Ayrılanlar dahil, yeniden eskiye; ilk ücreti alınmamış üyelik"
+                            + " yok. Üyenin kim olduğu yazılmaz. Sonraki sayfa için yanıttaki next değeri after olarak gönderilir.")
+    @ApiResponse(responseCode = "200", description = "Bir sayfa üye")
+    @ApiResponse(responseCode = "400", description = "limit 1 ile 100 arasında değil (`PLT-VAL-0001`)")
+    @ApiResponse(responseCode = "404", description = NOT_MANAGED)
+    MemberPageResponse members(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
+            @RequestParam(required = false) @Nullable UUID after,
+            AuthenticatedUser user) {
+        return MemberPageResponse.from(memberships.members(
+                new PlanId(id), after == null ? null : new MembershipId(after), limit, requester(user)));
     }
 
     private static ResponseEntity<PlanResponse> withEtag(Plan plan) {

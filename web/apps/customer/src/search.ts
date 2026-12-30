@@ -41,6 +41,17 @@ export function validateEventSearch(search: Record<string, unknown>): EventSearc
   return typeof search.section === "string" && search.section ? { section: search.section } : {};
 }
 
+export interface PlansSearch {
+  /** Yalnızca bu sağlayıcının planları. */
+  provider?: string;
+}
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+export function validatePlansSearch(search: Record<string, unknown>): PlansSearch {
+  return typeof search.provider === "string" && UUID.test(search.provider) ? { provider: search.provider } : {};
+}
+
 export interface ResourceSearch {
   day?: string;
 }

@@ -12,6 +12,7 @@ import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.MembershipNotice;
 import com.reservation.membership.domain.Plan;
 import com.reservation.membership.domain.PlanId;
+import com.reservation.membership.domain.Requester;
 import com.reservation.platform.error.BusinessException;
 import com.reservation.platform.error.BusinessException.Reason;
 import java.time.Clock;
@@ -134,7 +135,19 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
 
     @Override
     public MembershipPage list(UUID customerId, @Nullable MembershipId before, int limit) {
-        List<Membership> found = memberships.findByCustomer(customerId, before, limit + 1);
+        return page(memberships.findByCustomer(customerId, before, limit + 1), limit);
+    }
+
+    @Override
+    public MembershipPage members(PlanId planId, @Nullable MembershipId before, int limit, Requester requester) {
+        if (plans.findById(planId).filter(plan -> plan.isManagedBy(requester)).isEmpty()) {
+            throw Plan.notFound(planId);
+        }
+        return page(memberships.findByPlan(planId, before, limit + 1), limit);
+    }
+
+    /** Depodan bir fazla okunur (limit+1): sonraki sayfa var mı, ayrı COUNT sorgusu olmadan anlaşılır. */
+    private static MembershipPage page(List<Membership> found, int limit) {
         if (found.size() <= limit) {
             return new MembershipPage(found, null);
         }

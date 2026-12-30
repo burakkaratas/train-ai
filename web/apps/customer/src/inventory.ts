@@ -1,6 +1,7 @@
 import { type InventoryPaths, type Problem, toProblem } from "@reservation/api-client";
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api.ts";
+import type { HoldPrice } from "./lib/hold-price.ts";
 import { unwrap } from "./lib/unwrap.ts";
 
 type Ok<
@@ -211,10 +212,9 @@ export type HoldLocation =
   | { kind: "range"; resourceId: string; holdId: string };
 
 /** Ekranda gösterilen tutma: nerede, ne zaman biter, ne kadar. */
-export interface ActiveHold {
+export interface ActiveHold extends HoldPrice {
   location: HoldLocation;
   expiresAt: string;
-  price: Price;
   description: string;
 }
 

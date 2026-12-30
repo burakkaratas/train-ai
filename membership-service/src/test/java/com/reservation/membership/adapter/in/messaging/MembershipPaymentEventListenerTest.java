@@ -38,6 +38,9 @@ class MembershipPaymentEventListenerTest {
                 1,
                 "key",
                 UUID.randomUUID().toString(),
+                null,
+                null,
+                null,
                 null);
     }
 }

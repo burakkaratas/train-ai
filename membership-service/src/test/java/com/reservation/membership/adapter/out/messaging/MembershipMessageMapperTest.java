@@ -58,6 +58,7 @@ class MembershipMessageMapperTest {
         assertThat(event.getVersion()).isEqualTo(1);
         assertThat(event.getOccurredAt()).isEqualTo(NOW);
         assertThat(event.getCancelRequested()).isFalse();
+        assertThat(event.getStartedAt()).isEqualTo(NOW);
         assertThat(event(pending("TRY", null).captured(1, TERMS, NOW).orElseThrow())
                         .getMaxOpenHolds())
                 .isNull();

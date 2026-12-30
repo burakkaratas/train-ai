@@ -19,6 +19,10 @@ import com.reservation.events.inventory.SaleEventType;
 import com.reservation.events.inventory.SectionCapacity;
 import com.reservation.events.inventory.SectionUnits;
 import com.reservation.events.inventory.SlotsSold;
+import com.reservation.events.membership.MembershipEvent;
+import com.reservation.events.membership.MembershipStatus;
+import com.reservation.events.payment.MembershipPaymentEvent;
+import com.reservation.events.payment.MembershipPaymentEventType;
 import com.reservation.events.payment.PaymentEvent;
 import com.reservation.events.payment.PaymentEventType;
 import com.reservation.platform.test.ReservationClickHouse;
@@ -80,6 +84,8 @@ class ReadModelIngestIT {
     static final String PAYMENTS = "payment.events";
     static final String SALES = "inventory.events";
     static final String CATALOG = "inventory.catalog";
+    static final String MEMBERSHIPS = "membership.events";
+    static final String MEMBERSHIP_PAYMENTS = "membership-payment.events";
     static final Duration PATIENCE = Duration.ofSeconds(60);
 
     /** Topic'leri üreticileri (booking, payment, inventory) açar; burada test açar. */
@@ -103,6 +109,16 @@ class ReadModelIngestIT {
         @Bean
         NewTopic inventoryCatalogForTest() {
             return TopicBuilder.name(CATALOG).partitions(3).build();
+        }
+
+        @Bean
+        NewTopic membershipEventsForTest() {
+            return TopicBuilder.name(MEMBERSHIPS).partitions(3).build();
+        }
+
+        @Bean
+        NewTopic membershipPaymentEventsForTest() {
+            return TopicBuilder.name(MEMBERSHIP_PAYMENTS).partitions(3).build();
         }
     }
 
@@ -209,6 +225,37 @@ class ReadModelIngestIT {
                 .containsExactly("CAPTURED 480", "REFUNDED -480");
         assertThat(rows("SELECT toString(sum(signed_amount)) FROM fact_payment FINAL" + mine()))
                 .containsExactly("0");
+    }
+
+    /**
+     * Üyelik (ADR-0107): tekrar gelen ve geç gelen eski sürüm son durumu değiştirmez; ayrıldığı an kapandığı an. Yeniden
+     * yayınlanan ücret bir kez sayılır, reddedilen hiç; rezervasyonun ödemelerine yazılmaz.
+     */
+    @Test
+    void membershipsEndInTheirLatestStateAndTheirFeesAreCountedOnce() throws Exception {
+        UUID membership = booking();
+        String key = membership.toString();
+        join(key, membership, MembershipStatus.ACTIVE, 1, 0);
+        join(key, membership, MembershipStatus.CANCELED, 3, 600);
+        join(key, membership, MembershipStatus.ACTIVE, 2, 60);
+        join(key, booking(), MembershipStatus.ACTIVE, 99, 60);
+        UUID payment = UUID.randomUUID();
+        fee(membership, payment, MembershipPaymentEventType.CAPTURED);
+        fee(membership, payment, MembershipPaymentEventType.CAPTURED);
+        fee(membership, UUID.randomUUID(), MembershipPaymentEventType.DECLINED);
+        fee(membership, UUID.randomUUID(), MembershipPaymentEventType.CAPTURED);
+
+        waitFor(() -> count("SELECT count() FROM fact_membership_payment FINAL" + mine()), n -> n == 2);
+        // Aynı anahtar sırayla okunur: en son gönderilen başka üyelik yazıldıysa öncekiler de yazılmıştır.
+        waitFor(() -> count("SELECT count() FROM membership_current" + mine() + " AND version = 99"), n -> n == 1);
+
+        assertThat(rows("SELECT status, toUnixTimestamp64Milli(started_at), toUnixTimestamp64Milli(ended_at) FROM"
+                        + " membership_current FINAL" + mine() + " AND version < 99"))
+                .containsExactly("CANCELED " + start.toEpochMilli() + " "
+                        + start.plusSeconds(600).toEpochMilli());
+        assertThat(rows("SELECT toString(sum(amount)) FROM fact_membership_payment FINAL" + mine()))
+                .containsExactly("299.8");
+        assertThat(count("SELECT count() FROM fact_payment" + mine())).isZero();
     }
 
     /**
@@ -456,6 +503,43 @@ class ReadModelIngestIT {
                 .setAmount(new com.reservation.events.payment.Money(new BigDecimal("480.00"), "TRY"))
                 .setVersion(version)
                 .build();
+    }
+
+    private void join(String key, UUID membership, MembershipStatus status, long version, long secondsAfterStart)
+            throws Exception {
+        MembershipEvent event = MembershipEvent.newBuilder()
+                .setEventId(UUID.randomUUID().toString())
+                .setOccurredAt(start.plusSeconds(secondsAfterStart))
+                .setMembershipId(membership.toString())
+                .setVersion(version)
+                .setStatus(status)
+                .setCustomerId(UUID.randomUUID().toString())
+                .setProviderId(provider.toString())
+                .setPlanId(UUID.randomUUID().toString())
+                .setPlanVersion(1)
+                .setDiscountPercent(10)
+                .setEarlyAccessHours(0)
+                .setValidUntil(start.plusSeconds(600))
+                .setCancelRequested(false)
+                .setStartedAt(start)
+                .build();
+        kafka.send(MEMBERSHIPS, key, event).get();
+    }
+
+    private void fee(UUID membership, UUID payment, MembershipPaymentEventType type) throws Exception {
+        MembershipPaymentEvent event = MembershipPaymentEvent.newBuilder()
+                .setEventId(UUID.randomUUID().toString())
+                .setType(type)
+                .setOccurredAt(start)
+                .setMembershipId(membership.toString())
+                .setPeriod(1)
+                .setRequestKey("key")
+                .setPaymentId(payment.toString())
+                .setProviderId(provider.toString())
+                .setAmount(new BigDecimal("149.90"))
+                .setCurrency("TRY")
+                .build();
+        kafka.send(MEMBERSHIP_PAYMENTS, membership.toString(), event).get();
     }
 
     private void sell(UUID booking, SaleEvent event) throws Exception {

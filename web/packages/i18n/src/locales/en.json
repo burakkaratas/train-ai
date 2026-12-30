@@ -94,7 +94,8 @@
     "releasing": "Releasing…",
     "slots": "{{count}} seats",
     "quantity": "{{count}} tickets, section {{section}}",
-    "range": "{{start}} – {{end}}"
+    "range": "{{start}} – {{end}}",
+    "discount": "Membership discount: −{{price}}"
   },
   "problem": {
     "title": "That did not work",
@@ -139,7 +140,20 @@
     "rentals": "Rentable resources (of the whole period)",
     "resource": "Resource",
     "booked": "Booked time",
-    "hours": "{{hours}} hours"
+    "hours": "{{hours}} hours",
+    "memberships": "Memberships",
+    "membershipsHint": "Current members; joined and left within the chosen period.",
+    "noMemberships": "You have no members yet.",
+    "members": "Members",
+    "membersPastDue": "Payment overdue",
+    "membersJoined": "Joined",
+    "membersLeft": "Left",
+    "churn": "Churn",
+    "noChurn": "No members at the start of the period",
+    "plan": "Plan",
+    "planChange": "Joined / left",
+    "planRevenue": "Plan revenue ({{currency}})",
+    "planRevenueCount": "{{payments}} membership payments; not included in the net revenue above"
   },
   "manage": {
     "menu": "Sections",
@@ -195,7 +209,32 @@
     "minMinutes": "Shortest (min)",
     "maxMinutes": "Longest (min)",
     "remove": "Remove",
-    "define": "Define resource"
+    "define": "Define resource",
+    "plans": "Membership plans",
+    "newPlan": "New plan",
+    "noPlans": "You have no plans yet.",
+    "backToPlans": "Back to plans",
+    "openPlan": "Open the plan",
+    "planHint": "An open plan accepts members right away. Terms change later with a new version.",
+    "fee": "Fee ({{currency}})",
+    "period": "Period (months)",
+    "discount": "Discount (%)",
+    "earlyAccess": "Early access (hours)",
+    "maxOpenHolds": "Open hold limit (empty: standard)",
+    "planOpen": "Accepting members",
+    "version": "Version {{number}}",
+    "newVersion": "Publish a new version",
+    "newVersionHint": "New members join on these terms; current members keep theirs until their period ends.",
+    "publishVersion": "Publish the version",
+    "closePlan": "Close the plan",
+    "closePlanTitle": "Close “{{name}}”?",
+    "closePlanConsequence": "No new members; current memberships end with their period and do not renew. This cannot be undone.",
+    "members": "Members",
+    "membersHint": "Members are not identified; they see the same number on their own screen.",
+    "noMembers": "This plan has no members.",
+    "memberSince": "since {{at}}",
+    "memberUntil": "period ends {{at}}",
+    "memberLeaving": "leaving at the end of the period"
   },
   "booking": {
     "discover": "Discover",
@@ -266,5 +305,49 @@
     "cancelConfirm": "Cancel and refund",
     "cancelKeep": "Keep it",
     "cancelRefused": "The cancellation was not accepted and your booking is still valid. The event or range may have started."
+  },
+  "plan": {
+    "title": "Membership plans",
+    "intro": "A membership applies to the sales of the provider who opened the plan.",
+    "ofProvider": "Plans of this provider.",
+    "all": "All plans",
+    "link": "Membership plans of this provider",
+    "none": "No plans are accepting members.",
+    "back": "Back to the plans",
+    "fee": "{{price}} / {{months}} mo",
+    "discount": "{{percent}}% off bookings",
+    "earlyAccess": "{{hours}} hours of early access to sales",
+    "maxOpenHolds": "{{holds}} open holds at a time",
+    "noPerks": "No extra benefits.",
+    "closed": "This plan no longer accepts members.",
+    "renews": "The membership lasts {{months}} mo and renews itself until you cancel.",
+    "subscribe": "Pay {{price}} and join"
+  },
+  "membership": {
+    "mine": "My memberships",
+    "empty": "You have no memberships yet.",
+    "back": "Back to my memberships",
+    "untitled": "Membership",
+    "newTerms": "Terms that will apply on renewal",
+    "status": {
+      "PENDING_PAYMENT": "Awaiting payment",
+      "ACTIVE": "Member",
+      "PAST_DUE": "Payment overdue",
+      "EXPIRED": "Ended",
+      "CANCELED": "Cancelled"
+    },
+    "note": {
+      "paying": "Your payment is being taken. You can close this page; the result will be in My memberships.",
+      "unpaid": "The payment failed. Pay by {{at}} to start the membership.",
+      "pastDue": "The renewal payment failed. The membership ends unless you pay by {{at}}.",
+      "renews": "Renews at {{at}}.",
+      "ending": "Cancelled; your benefits last until {{at}} and it will not renew.",
+      "ended": "This membership has ended."
+    },
+    "cancel": "Cancel the membership",
+    "cancelTitle": "Cancel this membership?",
+    "cancelConfirm": "End the membership",
+    "cancelAtPeriodEnd": "Your benefits last until {{at}} and it will not renew. The payment is not refunded. This cannot be undone.",
+    "cancelNow": "It has not been paid, so the membership closes right away."
   }
 }

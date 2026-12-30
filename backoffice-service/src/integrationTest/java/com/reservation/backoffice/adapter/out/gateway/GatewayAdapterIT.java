@@ -15,6 +15,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import com.reservation.backoffice.application.AuditEntry;
 import com.reservation.backoffice.application.EventDetail;
+import com.reservation.backoffice.application.MembershipFees;
+import com.reservation.backoffice.application.MembershipSummary;
+import com.reservation.backoffice.application.PlanDetail;
 import com.reservation.backoffice.application.Reconciliation;
 import com.reservation.backoffice.application.Revenue;
 import com.reservation.platform.client.ReservationServiceClientAutoConfiguration;
@@ -99,6 +102,54 @@ class GatewayAdapterIT {
                                 new Revenue.Day(LocalDate.parse("2026-12-03"), "TRY", new BigDecimal("150.00"), 2, 1)),
                         Instant.parse("2026-12-24T09:12:03Z")));
         GATEWAY.verify(getRequestedFor(urlEqualTo("/api/v1/reports/revenue?from=2026-12-01&to=2026-12-08"))
+                .withHeader("Authorization", equalTo("Bearer user-token")));
+    }
+
+    /** Üyelik raporları reporting'den, plan ve üyeleri membership-service'ten; hepsi gateway'de (ADR-0107). */
+    @Test
+    void membershipsComeFromTheReportsAndThePlanFromItsOwner() {
+        UUID plan = UUID.fromString("0193f0a0-0000-7000-8000-000000000061");
+        UUID member = UUID.fromString("0193f0a0-0000-7000-8000-000000000071");
+        GATEWAY.stubFor(get(urlEqualTo("/api/v1/reports/memberships?from=2026-12-01&to=2026-12-08"))
+                .willReturn(okJson("""
+                        {"total":{"current":3,"pastDue":1,"leaving":0,"atStart":4,"joined":1,"left":2,"churn":0.5},
+                         "plans":[{"planId":"%s","members":{"current":3,"pastDue":1,"leaving":0,"atStart":0,
+                          "joined":1,"left":2,"churn":null}}],"asOf":"2026-12-24T09:12:03Z"}""".formatted(plan))));
+        GATEWAY.stubFor(get(urlEqualTo("/api/v1/reports/membership-revenue?from=2026-12-01&to=2026-12-08"))
+                .willReturn(okJson("""
+                        {"days":[{"day":"2026-12-03","currency":"TRY","amount":299.80,"payments":2}],"asOf":null}""")));
+        GATEWAY.stubFor(get(urlEqualTo("/api/v1/plans/" + plan)).willReturn(okJson("""
+                        {"id":"%s","providerId":"%s","name":"Altın","current":{"number":1},"closedAt":null}""".formatted(plan, PROVIDER))));
+        GATEWAY.stubFor(get(urlEqualTo("/api/v1/plans/" + plan + "/members?limit=100"))
+                .willReturn(okJson("""
+                        {"items":[{"id":"%s","status":"PAST_DUE","planVersion":1,"startedAt":"2026-11-03T10:00:00Z",
+                          "validUntil":"2026-12-03T10:00:00Z","cancelRequested":false}],"next":null}""".formatted(member))));
+
+        assertThat(adapter.memberships(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-08")))
+                .isEqualTo(new MembershipSummary(
+                        new MembershipSummary.Members(3, 1, 0, 1, 2, 0.5),
+                        java.util.List.of(new MembershipSummary.PlanMembers(
+                                plan, new MembershipSummary.Members(3, 1, 0, 1, 2, null))),
+                        Instant.parse("2026-12-24T09:12:03Z")));
+        assertThat(adapter.membershipFees(LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-08")))
+                .isEqualTo(new MembershipFees(
+                        java.util.List.of(new MembershipFees.Day(
+                                LocalDate.parse("2026-12-03"), "TRY", new BigDecimal("299.80"), 2)),
+                        null));
+        assertThat(adapter.plan(plan))
+                .isEqualTo(new PlanDetail(
+                        plan,
+                        PROVIDER,
+                        "Altın",
+                        null,
+                        java.util.List.of(new PlanDetail.Member(
+                                member,
+                                "PAST_DUE",
+                                1,
+                                Instant.parse("2026-11-03T10:00:00Z"),
+                                Instant.parse("2026-12-03T10:00:00Z"),
+                                false))));
+        GATEWAY.verify(getRequestedFor(urlEqualTo("/api/v1/plans/" + plan + "/members?limit=100"))
                 .withHeader("Authorization", equalTo("Bearer user-token")));
     }
 

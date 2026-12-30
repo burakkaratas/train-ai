@@ -15,8 +15,12 @@ import { BookingPage } from "./routes/booking.tsx";
 import { BookingsPage } from "./routes/bookings.tsx";
 import { Discover } from "./routes/discover.tsx";
 import { EventPage } from "./routes/event.tsx";
+import { MembershipPage } from "./routes/membership.tsx";
+import { MembershipsPage } from "./routes/memberships.tsx";
+import { PlanPage } from "./routes/plan.tsx";
+import { PlansPage } from "./routes/plans.tsx";
 import { ResourcePage } from "./routes/resource.tsx";
-import { validateDiscoverSearch, validateEventSearch, validateResourceSearch } from "./search.ts";
+import { validateDiscoverSearch, validateEventSearch, validatePlansSearch, validateResourceSearch } from "./search.ts";
 
 function Layout() {
   const { t } = useTranslation();
@@ -33,6 +37,9 @@ function Layout() {
           </Link>
           <Link to="/bookings" activeOptions={{ exact: true }} className="underline">
             {t("booking.mine")}
+          </Link>
+          <Link to="/memberships" activeOptions={{ exact: true }} className="underline">
+            {t("membership.mine")}
           </Link>
           {me.data ? <AccountActions name={me.data.name} /> : null}
         </>
@@ -68,7 +75,39 @@ const bookingRoute = createRoute({
   path: "/bookings/$bookingId",
   component: BookingPage,
 });
-const routeTree = rootRoute.addChildren([indexRoute, eventRoute, resourceRoute, bookingsRoute, bookingRoute]);
+// Üyelik sayfaları ilk yükte inmez (JS bütçesi, ADR-0100): çoğu ziyaret keşif ve rezervasyon.
+const plansRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/plans",
+  validateSearch: validatePlansSearch,
+  component: PlansPage,
+});
+const planRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/plans/$planId",
+  component: PlanPage,
+});
+const membershipsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/memberships",
+  component: MembershipsPage,
+});
+const membershipRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/memberships/$membershipId",
+  component: MembershipPage,
+});
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  eventRoute,
+  resourceRoute,
+  bookingsRoute,
+  bookingRoute,
+  plansRoute,
+  planRoute,
+  membershipsRoute,
+  membershipRoute,
+]);
 
 /** Tarayıcıda varsayılan geçmiş; testte `createMemoryHistory`. */
 export function createAppRouter(history?: RouterHistory) {

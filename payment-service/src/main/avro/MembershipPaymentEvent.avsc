@@ -2,7 +2,7 @@
   "type": "record",
   "name": "MembershipPaymentEvent",
   "namespace": "com.reservation.events.payment",
-  "doc": "Üyelik döneminin ücretinin sonucu (ADR-0104). Topic membership-payment.events, anahtar membershipId. payment.events'ten ayrı: rezervasyonun tüketicileri (saga, raporlama) üyelik ücretini görmez. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
+  "doc": "Üyelik döneminin ücretinin sonucu (ADR-0104). Topic membership-payment.events, anahtar membershipId. payment.events'ten ayrı: rezervasyonun tüketicileri (saga, gelir raporu) üyelik ücretini görmez. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
   "fields": [
     {"name": "eventId", "type": "string", "doc": "Olayın kimliği (UUID). Aynı sonuç yeniden yayınlanabilir (tekrar gelen komut); tüketici idempotent."},
     {
@@ -25,6 +25,19 @@
       "type": ["null", "string"],
       "default": null,
       "doc": "Sağlayıcının ret nedeni; yalnızca DECLINED'da dolu."
-    }
+    },
+    {
+      "name": "providerId",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "Planın sahibi sağlayıcı (ADR-0107): plan geliri raporunun güvenlik anahtarı. step-15.7'de varsayılanla eklendi: null, alan eklenmeden önce yayınlanmış olay."
+    },
+    {
+      "name": "amount",
+      "type": ["null", {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}],
+      "default": null,
+      "doc": "Ücretin tutarı (ADR-0107); step-15.7'de varsayılanla eklendi."
+    },
+    {"name": "currency", "type": ["null", "string"], "default": null, "doc": "ISO 4217 (TRY, EUR); amount doluysa dolu."}
   ]
 }

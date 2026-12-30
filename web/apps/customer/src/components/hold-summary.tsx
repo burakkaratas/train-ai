@@ -32,6 +32,13 @@ export function HoldSummary({ hold, onRelease, releasing }: HoldSummaryProps) {
     <Card data-testid="hold-summary" className="mt-6">
       <CardTitle>{t("hold.title")}</CardTitle>
       <CardDescription>{hold.description}</CardDescription>
+      {hold.discount ? (
+        <CardDescription data-testid="hold-discount">
+          {t("hold.discount", {
+            price: formatMoney(hold.discount.amount, hold.discount.currency, i18n.language),
+          })}
+        </CardDescription>
+      ) : null}
       <CardDescription>
         {t("hold.price", { price: formatMoney(hold.price.amount, hold.price.currency, i18n.language) })}
       </CardDescription>

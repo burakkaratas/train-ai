@@ -6,7 +6,8 @@ import { afterAll, afterEach, beforeAll } from "vitest";
 import { queryClient } from "./api.ts";
 import { App } from "./app.tsx";
 import type { Event, Resource } from "./inventory.ts";
-import type { EventOccupancy, Funnel, Revenue } from "./reporting.ts";
+import type { Plan } from "./membership.ts";
+import type { EventOccupancy, Funnel, MembershipReport, MembershipRevenue, Revenue } from "./reporting.ts";
 
 export const origin = window.location.origin;
 export const server = setupServer();
@@ -93,6 +94,28 @@ export const OCCUPANCY: EventOccupancy = {
   ],
 };
 
+export const PLAN_ID = "0193a000-0000-7000-8000-0000000000c1";
+
+export const PLAN: Plan = {
+  id: PLAN_ID,
+  providerId: OWNER,
+  name: "Altın",
+  createdAt: "2026-12-01T10:00:00Z",
+  closedAt: null,
+  current: {
+    number: 1,
+    amount: 150,
+    currency: "TRY",
+    periodMonths: 1,
+    discountPercent: 10,
+    earlyAccessHours: 24,
+    maxOpenHolds: null,
+    publishedAt: "2026-12-01T10:00:00Z",
+  },
+};
+
+const NO_MEMBERS = { current: 0, pastDue: 0, leaving: 0, atStart: 0, joined: 0, left: 0, churn: null };
+
 export function inventoryHandlers({ events = [], resources = [] }: { events?: Event[]; resources?: Resource[] } = {}) {
   return [
     http.get(`${origin}/api/v1/events`, () => HttpResponse.json({ items: events, next: null })),
@@ -113,13 +136,22 @@ function found(items: readonly { id: string }[], id: unknown) {
 export function reportHandlers({
   revenue = { asOf: null, days: [] },
   funnel = { asOf: null, steps: [] },
+  memberships = { total: NO_MEMBERS, plans: [], asOf: null },
+  membershipRevenue = { days: [], asOf: null },
+  plans = [],
 }: {
   revenue?: Revenue;
   funnel?: Funnel;
+  memberships?: MembershipReport;
+  membershipRevenue?: MembershipRevenue;
+  plans?: Plan[];
 } = {}) {
   return [
     http.get(`${origin}/api/v1/reports/revenue`, () => HttpResponse.json(revenue)),
     http.get(`${origin}/api/v1/reports/funnel`, () => HttpResponse.json(funnel)),
+    http.get(`${origin}/api/v1/reports/memberships`, () => HttpResponse.json(memberships)),
+    http.get(`${origin}/api/v1/reports/membership-revenue`, () => HttpResponse.json(membershipRevenue)),
+    http.get(`${origin}/api/v1/plans`, () => HttpResponse.json({ items: plans, next: null })),
     http.get(`${origin}/api/v1/reports/occupancy/events/:id`, () => HttpResponse.json(OCCUPANCY)),
     http.get(`${origin}/api/v1/reports/occupancy/resources/:id`, ({ params }) =>
       HttpResponse.json({

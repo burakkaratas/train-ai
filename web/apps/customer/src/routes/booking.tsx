@@ -17,7 +17,6 @@ import {
   type Booking,
   type BookingTarget,
   isInProgress,
-  PAYMENT_METHODS,
   type PaymentMethod,
   useBooking,
   useBookingTarget,
@@ -26,6 +25,8 @@ import {
   type VersionedBooking,
 } from "../bookings.ts";
 import { Countdown } from "../components/countdown.tsx";
+import { PaymentFailure } from "../components/payment-failure.tsx";
+import { PaymentMethods } from "../components/payment-methods.tsx";
 import { RequestState } from "../components/request-state.tsx";
 import { describeItems } from "../lib/booking-items.ts";
 
@@ -113,11 +114,10 @@ function useSlow(status: Booking["status"]): boolean {
 }
 
 function Payment({ booking, price }: { booking: Booking; price: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [method, setMethod] = useState<PaymentMethod>("card");
   const payment = usePay(booking.id);
   const failure = booking.paymentFailure;
-  const failureKey = `booking.failure.${failure}`;
 
   return (
     <form
@@ -127,27 +127,8 @@ function Payment({ booking, price }: { booking: Booking; price: string }) {
         payment.pay(method);
       }}
     >
-      {failure && !payment.isPending ? (
-        <Alert data-testid="payment-failure" data-reason={failure}>
-          {i18n.exists(failureKey) ? t(failureKey) : t("booking.failure.other", { reason: failure })}
-        </Alert>
-      ) : null}
-      <fieldset className="flex flex-col gap-2" disabled={payment.isPending}>
-        <legend className="mb-1 text-sm font-medium">{t("booking.method")}</legend>
-        {PAYMENT_METHODS.map((option) => (
-          <label key={option} className="flex items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="payment-method"
-              value={option}
-              checked={method === option}
-              onChange={() => setMethod(option)}
-            />
-            {t(`booking.methods.${option}`)}
-          </label>
-        ))}
-      </fieldset>
-      <p className="text-sm text-muted-foreground">{t("booking.testNotice")}</p>
+      {failure && !payment.isPending ? <PaymentFailure reason={failure} /> : null}
+      <PaymentMethods value={method} onChange={setMethod} disabled={payment.isPending} />
       <div>
         <Button type="submit" disabled={payment.isPending}>
           {payment.isPending ? t("booking.paying") : t("booking.pay", { price })}

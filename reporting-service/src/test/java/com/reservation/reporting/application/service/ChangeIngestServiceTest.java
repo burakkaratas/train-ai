@@ -11,6 +11,9 @@ import com.reservation.reporting.domain.BookingStatus;
 import com.reservation.reporting.domain.CatalogChange;
 import com.reservation.reporting.domain.CatalogStatus;
 import com.reservation.reporting.domain.ChangeSource;
+import com.reservation.reporting.domain.MembershipChange;
+import com.reservation.reporting.domain.MembershipFee;
+import com.reservation.reporting.domain.MembershipState;
 import com.reservation.reporting.domain.PaymentChange;
 import com.reservation.reporting.domain.PaymentOutcome;
 import com.reservation.reporting.domain.SaleChange;
@@ -110,12 +113,28 @@ class ChangeIngestServiceTest {
         assertThat(writer.calls).containsExactly("sales 3", "advance SALE " + T0.plusSeconds(8));
     }
 
+    /** Üyelik ve ücreti iki topic, iki su seviyesi (ADR-0107). */
+    @Test
+    void membershipsAndTheirFeesMoveTheirOwnWatermarks() {
+        service.memberships(List.of(membership(T0.plusSeconds(6)), membership(T0)));
+        service.membershipFees(List.of(fee(T0.plusSeconds(2)), fee(T0.plusSeconds(3))));
+
+        assertThat(writer.calls)
+                .containsExactly(
+                        "memberships 2",
+                        "advance MEMBERSHIP " + T0.plusSeconds(6),
+                        "fees 2",
+                        "advance MEMBERSHIP_PAYMENT " + T0.plusSeconds(3));
+    }
+
     @Test
     void anEmptyBatchWritesNothing() {
         service.bookings(List.of());
         service.payments(List.of());
         service.catalog(List.of());
         service.sales(List.of());
+        service.memberships(List.of());
+        service.membershipFees(List.of());
 
         assertThat(writer.calls).isEmpty();
     }
@@ -190,6 +209,31 @@ class ChangeIngestServiceTest {
                 UUID.randomUUID());
     }
 
+    private static MembershipChange membership(Instant at) {
+        return new MembershipChange(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                MembershipState.ACTIVE,
+                T0,
+                false,
+                at,
+                1,
+                UUID.randomUUID());
+    }
+
+    private static MembershipFee fee(Instant at) {
+        return new MembershipFee(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                1,
+                BigDecimal.TEN,
+                "TRY",
+                at,
+                UUID.randomUUID());
+    }
+
     static final class RecordingWriter implements ReadModelWriter {
 
         final List<String> calls = new ArrayList<>();
@@ -216,6 +260,16 @@ class ChangeIngestServiceTest {
                 throw new IllegalArgumentException("ClickHouse unavailable");
             }
             calls.add("sales " + changes.size());
+        }
+
+        @Override
+        public void memberships(List<MembershipChange> changes) {
+            calls.add("memberships " + changes.size());
+        }
+
+        @Override
+        public void membershipFees(List<MembershipFee> fees) {
+            calls.add("fees " + fees.size());
         }
 
         @Override

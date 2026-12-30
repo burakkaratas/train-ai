@@ -5,11 +5,21 @@ import { useTranslation } from "react-i18next";
 import { AsOf } from "../components/as-of.tsx";
 import { BarTable } from "../components/bar-table.tsx";
 import { EventOccupancyTable } from "../components/event-occupancy.tsx";
+import { MembershipSection } from "../components/membership-section.tsx";
 import { RevenueChart, revenueSeries } from "../components/revenue-chart.tsx";
 import { useOwnEvents, useOwnResources } from "../inventory.ts";
 import { type DayRange, DEFAULT_PERIOD, daysOf, lastDays, PERIODS } from "../lib/period.ts";
 import { useMe } from "../me.ts";
-import { type FunnelStatus, useEventOccupancies, useFunnel, useResourceOccupancies, useRevenue } from "../reporting.ts";
+import { useOwnPlans } from "../membership.ts";
+import {
+  type FunnelStatus,
+  useEventOccupancies,
+  useFunnel,
+  useMembershipReport,
+  useMembershipRevenue,
+  useResourceOccupancies,
+  useRevenue,
+} from "../reporting.ts";
 
 const route = getRouteApi("/");
 
@@ -28,6 +38,8 @@ export function Reports() {
   const range = lastDays(days, new Date());
   const revenueShown = !useRevenue(range).isPending;
   const funnelShown = !useFunnel(range).isPending && revenueShown;
+  const memberships = [useMembershipReport(range), useMembershipRevenue(range), useOwnPlans({ limit: 100 })];
+  const membershipsShown = funnelShown && memberships.every((query) => !query.isPending);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -47,7 +59,8 @@ export function Reports() {
       </div>
       <RevenueSection range={range} />
       <FunnelSection range={range} shown={revenueShown} />
-      <OccupancySection range={range} shown={funnelShown} />
+      <MembershipSection range={range} shown={funnelShown} />
+      <OccupancySection range={range} shown={membershipsShown} />
     </div>
   );
 }

@@ -26,6 +26,7 @@
     {"name": "earlyAccessHours", "type": "int", "doc": "Genel satıştan kaç saat önce alabildiği."},
     {"name": "maxOpenHolds", "type": ["null", "int"], "default": null, "doc": "Aynı anda açık tutma kotası; null: sistemin taban sınırı."},
     {"name": "validUntil", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Avantajların bittiği an (UTC, hariç). Bitiş için olay beklenmez, saatle karşılaştırılır."},
-    {"name": "cancelRequested", "type": "boolean", "doc": "Müşteri iptal istedi: dönem sonunda yenilenmez."}
+    {"name": "cancelRequested", "type": "boolean", "doc": "Müşteri iptal istedi: dönem sonunda yenilenmez."},
+    {"name": "startedAt", "type": ["null", {"type": "long", "logicalType": "timestamp-millis"}], "default": null, "doc": "Üyeliğin başladığı an: ilk ücretin alınması (ADR-0107). step-15.7'de varsayılanla eklendi: null, alan eklenmeden önce yayınlanmış olay."}
   ]
 }

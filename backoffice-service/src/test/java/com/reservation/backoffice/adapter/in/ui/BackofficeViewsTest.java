@@ -7,10 +7,14 @@ import static org.mockito.Mockito.when;
 
 import com.reservation.backoffice.application.AuditEntry;
 import com.reservation.backoffice.application.EventDetail;
+import com.reservation.backoffice.application.MembershipFees;
+import com.reservation.backoffice.application.MembershipSummary;
+import com.reservation.backoffice.application.PlanDetail;
 import com.reservation.backoffice.application.Reconciliation;
 import com.reservation.backoffice.application.Revenue;
 import com.reservation.backoffice.application.port.out.AuditTimeline;
 import com.reservation.backoffice.application.port.out.Events;
+import com.reservation.backoffice.application.port.out.Plans;
 import com.reservation.backoffice.application.port.out.Reports;
 import com.vaadin.browserless.SpringBrowserlessTest;
 import com.vaadin.flow.component.button.Button;
@@ -45,6 +49,9 @@ class BackofficeViewsTest extends SpringBrowserlessTest {
 
     @MockitoBean
     Reports reports;
+
+    @MockitoBean
+    Plans plans;
 
     @MockitoBean
     Events events;
@@ -93,6 +100,95 @@ class BackofficeViewsTest extends SpringBrowserlessTest {
         test(find(Button.class).withId("load").single()).click();
 
         assertThat(find(Span.class).withId("as-of").single().getText()).isEqualTo("Okuma modeli henüz yenilenmedi");
+    }
+
+    /** Sayılar ve plan geliri okuma modelinden; plan seçilince adı ve üyeleri sahibinden. */
+    @Test
+    void membershipsShowTheCountsTheFeesAndTheMembersOfTheChosenPlan() {
+        LocalDate from = LocalDate.parse("2026-11-24");
+        LocalDate to = LocalDate.parse("2026-12-25");
+        UUID plan = UUID.fromString("0193f0a0-0000-7000-8000-000000000061");
+        UUID provider = UUID.fromString("0b9e0a3c-7a51-4a8b-9a77-1f2e3d4c5b6a");
+        var counts = new MembershipSummary.Members(40, 2, 3, 12, 4, 0.125);
+        when(reports.memberships(from, to))
+                .thenReturn(new MembershipSummary(
+                        counts,
+                        List.of(new MembershipSummary.PlanMembers(plan, counts)),
+                        Instant.parse("2026-12-24T09:12:03Z")));
+        when(reports.membershipFees(from, to))
+                .thenReturn(new MembershipFees(
+                        List.of(new MembershipFees.Day(
+                                LocalDate.parse("2026-12-23"), "TRY", new BigDecimal("1798.80"), 12)),
+                        Instant.parse("2026-12-24T09:10:00Z")));
+        when(plans.plan(plan))
+                .thenReturn(new PlanDetail(
+                        plan,
+                        provider,
+                        "Altın",
+                        null,
+                        List.of(new PlanDetail.Member(
+                                EVENT, "ACTIVE", 2, NOW, Instant.parse("2027-01-24T09:15:00Z"), true))));
+        navigate(MembershipView.class);
+
+        test(find(Button.class).withId("load").single()).click();
+
+        assertThat(find(Span.class).withId("total").single().getText())
+                .isEqualTo("40 üye · 12 katılan · 4 ayrılan · ayrılma %12.5");
+        assertThat(find(Span.class).withId("as-of").single().getText()).isEqualTo("Veri 09:12:03 UTC itibarıyla");
+        assertThat(find(Span.class).withId("fees-as-of").single().getText()).isEqualTo("Veri 09:10:00 UTC itibarıyla");
+        assertThat(grid("fees").getCellText(0, 2)).isEqualTo("1798.80");
+        assertThat(grid("members").size()).isZero();
+
+        grid("plans").clickRow(0);
+
+        assertThat(find(Span.class).withId("plan").single().getText())
+                .isEqualTo("Altın · sağlayıcı " + provider + " · en yeni 1 üyelik");
+        assertThat(grid("members").getCellText(0, 1)).isEqualTo("ACTIVE");
+        assertThat(grid("members").getCellText(0, 5)).isEqualTo("istendi");
+    }
+
+    /** Aralığın başında üye yoksa oran yazılmaz: %0 "kimse ayrılmadı" demek olurdu. */
+    @Test
+    void membershipsWithoutMembersAtTheStartHaveNoChurn() {
+        when(reports.memberships(LocalDate.parse("2026-11-24"), LocalDate.parse("2026-12-25")))
+                .thenReturn(new MembershipSummary(new MembershipSummary.Members(0, 0, 0, 0, 0, null), List.of(), null));
+        when(reports.membershipFees(LocalDate.parse("2026-11-24"), LocalDate.parse("2026-12-25")))
+                .thenReturn(new MembershipFees(List.of(), null));
+        navigate(MembershipView.class);
+
+        test(find(Button.class).withId("load").single()).click();
+
+        assertThat(find(Span.class).withId("total").single().getText()).endsWith("ayrılma —");
+        assertThat(find(Span.class).withId("as-of").single().getText()).isEqualTo("Okuma modeli henüz yenilenmedi");
+    }
+
+    /** Kapalı planın üyeleri de okunur; sahibin boş verdiği tarih "null" diye yazılmaz. */
+    @Test
+    void aClosedPlanIsMarkedAndMissingDatesStayEmpty() {
+        LocalDate from = LocalDate.parse("2026-11-24");
+        LocalDate to = LocalDate.parse("2026-12-25");
+        UUID plan = UUID.fromString("0193f0a0-0000-7000-8000-000000000062");
+        var counts = new MembershipSummary.Members(1, 0, 0, 0, 0, 0.0);
+        when(reports.memberships(from, to))
+                .thenReturn(
+                        new MembershipSummary(counts, List.of(new MembershipSummary.PlanMembers(plan, counts)), NOW));
+        when(reports.membershipFees(from, to)).thenReturn(new MembershipFees(List.of(), NOW));
+        when(plans.plan(plan))
+                .thenReturn(new PlanDetail(
+                        plan,
+                        EVENT,
+                        "Gümüş",
+                        NOW,
+                        List.of(new PlanDetail.Member(EVENT, "PAST_DUE", 1, null, null, false))));
+        navigate(MembershipView.class);
+        test(find(Button.class).withId("load").single()).click();
+
+        grid("plans").clickRow(0);
+
+        assertThat(find(Span.class).withId("plan").single().getText()).startsWith("Gümüş (kapalı) · ");
+        assertThat(grid("members").getCellText(0, 3)).isEmpty();
+        assertThat(grid("members").getCellText(0, 4)).isEmpty();
+        assertThat(grid("members").getCellText(0, 5)).isEmpty();
     }
 
     @Test

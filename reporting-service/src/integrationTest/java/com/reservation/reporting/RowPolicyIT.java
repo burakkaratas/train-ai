@@ -41,7 +41,9 @@ class RowPolicyIT {
             "fact_sale",
             "revenue_daily",
             "occupancy_event",
-            "funnel_daily");
+            "funnel_daily",
+            "membership_current",
+            "fact_membership_payment");
 
     static final Instant AT = Instant.parse("2026-12-24T10:00:00Z");
 
@@ -76,6 +78,12 @@ class RowPolicyIT {
             owner("INSERT INTO fact_sale VALUES (" + uuid(provider) + ", " + uuid(booking) + ", 'FLOOR', "
                     + millis(AT) + ", 'QUANTITY', " + uuid(event) + ", NULL, 2, NULL, NULL, " + uuid(UUID.randomUUID())
                     + ")");
+            owner("INSERT INTO membership_current VALUES (" + uuid(provider) + ", " + uuid(UUID.randomUUID()) + ", "
+                    + uuid(UUID.randomUUID()) + ", 'ACTIVE', " + millis(AT) + ", NULL, false, 1, "
+                    + uuid(UUID.randomUUID()) + ")");
+            owner("INSERT INTO fact_membership_payment VALUES (" + uuid(provider) + ", " + millis(AT) + ", "
+                    + uuid(UUID.randomUUID()) + ", " + uuid(UUID.randomUUID()) + ", 1, 149.90, 'TRY', "
+                    + uuid(UUID.randomUUID()) + ")");
         }
         for (String view : List.of("revenue_daily_refresh", "occupancy_event_refresh")) {
             admin("SYSTEM REFRESH VIEW " + ReservationClickHouse.DATABASE + "." + view);

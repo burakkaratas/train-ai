@@ -47,6 +47,16 @@ class MessagingConfiguration {
         return ReservationTopics.deadLetter(CatalogEventListener.TOPIC);
     }
 
+    @Bean
+    NewTopic membershipEventsDeadLetterTopic() {
+        return ReservationTopics.deadLetter(MembershipEventListener.TOPIC);
+    }
+
+    @Bean
+    NewTopic membershipPaymentEventsDeadLetterTopic() {
+        return ReservationTopics.deadLetter(MembershipPaymentEventListener.TOPIC);
+    }
+
     /** Platformun hata işleyicisinin yerine ({@code @ConditionalOnMissingBean}); kurtarıcı aynı. */
     @Bean
     DefaultErrorHandler readModelErrorHandler(DeadLetterPublishingRecoverer deadLetters) {

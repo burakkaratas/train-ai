@@ -35,9 +35,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v{version}/reports")
 class AnalyticsReportController {
 
-    private static final String DAYS_400 = "from ya da to yok ya da okunamadı (`PLT-VAL-0002`); from to'dan önce değil"
+    static final String DAYS_400 = "from ya da to yok ya da okunamadı (`PLT-VAL-0002`); from to'dan önce değil"
             + " (`RPT-VAL-0001`); aralık 366 günden uzun (`RPT-VAL-0002`)";
-    private static final String FORBIDDEN = "Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir sağlayıcının"
+    static final String FORBIDDEN = "Müşteri: rol yetmiyor (`PLT-SEC-0002`); sağlayıcı başka bir sağlayıcının"
             + " raporunu istedi (`RPT-BUS-0001`)";
 
     private final AnalyticsReports reports;

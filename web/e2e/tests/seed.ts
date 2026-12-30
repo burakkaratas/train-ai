@@ -56,6 +56,15 @@ export class Seed {
     return created.id;
   }
 
+  /** Aylık 150 TRY'lik, %10 indirimli açık plan. */
+  async plan(name: string): Promise<string> {
+    const created = await this.post<{ id: string }>("/api/v1/plans", {
+      name,
+      terms: { amount: 150, currency: "TRY", periodMonths: 1, discountPercent: 10 },
+    });
+    return created.id;
+  }
+
   /** Beş gün sonra başlayan, yayımlanmış etkinlik: A 750 TRY, SAHA 300 TRY. */
   async publishedEvent(name: string, resourceId: string): Promise<string> {
     const startsAt = new Date(Date.now() + 5 * 24 * 60 * 60_000);

@@ -20,12 +20,17 @@ test.describe("erişilebilirlik: WCAG 2.2 AA (ADR-0100)", () => {
     const hall = await seed.hall(`Salon ${stamp}`);
     const room = await seed.room(`Oda ${stamp}`);
     const event = await seed.publishedEvent(`Konser ${stamp}`, hall);
+    const plan = await seed.plan(`Plan ${stamp}`);
 
     await expectScreen(page, "/", "Keşfet · Rezervasyon");
     await expectScreen(page, `/events/${event}`, `Konser ${stamp} · Rezervasyon`);
     await expectScreen(page, `/events/${event}?section=SAHA`, `Konser ${stamp} · Rezervasyon`);
     await expectScreen(page, `/resources/${room}`, `Oda ${stamp} · Rezervasyon`);
     await expectScreen(page, "/bookings", "Rezervasyonlarım · Rezervasyon");
+
+    await expectScreen(page, "/plans", "Üyelik planları · Rezervasyon");
+    await expectScreen(page, `/plans/${plan}`, `Plan ${stamp} · Rezervasyon`);
+    await expectScreen(page, "/memberships", "Üyeliklerim · Rezervasyon");
 
     await expectScreen(page, "/provider/", "Raporlar · Sağlayıcı paneli");
     await expectScreen(page, "/provider/events", "Etkinlikler · Sağlayıcı paneli");
@@ -34,6 +39,13 @@ test.describe("erişilebilirlik: WCAG 2.2 AA (ADR-0100)", () => {
     await expectScreen(page, "/provider/resources", "Kaynaklar · Sağlayıcı paneli");
     await expectScreen(page, "/provider/resources/new", "Yeni kaynak · Sağlayıcı paneli");
     await expectScreen(page, `/provider/resources/${hall}`, `Salon ${stamp} · Sağlayıcı paneli`);
+    await expectScreen(page, "/provider/plans", "Üyelik planları · Sağlayıcı paneli");
+    await expectScreen(page, "/provider/plans/new", "Yeni plan · Sağlayıcı paneli");
+    await expectScreen(page, `/provider/plans/${plan}`, `Plan ${stamp} · Sağlayıcı paneli`);
+    await page.getByRole("button", { name: "Planı kapat" }).click();
+    await expectAccessible(page);
+    await page.getByRole("dialog").getByRole("button", { name: "Planı kapat" }).click();
+    await expect(page.getByTestId("plan-status")).toContainText("Kapatıldı");
   });
 
   test("yalnızca klavye: ara, yer seç, tut, öde, iptal et", async ({ page }) => {

@@ -44,6 +44,12 @@ class JdbcMembershipRepository implements MembershipRepository {
     static final String OF_CUSTOMER_BEFORE =
             SELECT + " where m.customer_id = :customer and m.id < :before order by m.id desc limit :limit";
 
+    static final String OF_PLAN_FIRST =
+            SELECT + " where m.plan_id = :plan and m.started_at is not null order by m.id desc limit :limit";
+
+    static final String OF_PLAN_BEFORE = SELECT
+            + " where m.plan_id = :plan and m.started_at is not null and m.id < :before order by m.id desc limit :limit";
+
     static final String DUE = "select id from membership where due_at <= :now order by due_at limit :limit";
 
     private final JdbcClient jdbc;
@@ -137,9 +143,21 @@ class JdbcMembershipRepository implements MembershipRepository {
 
     @Override
     public List<Membership> findByCustomer(UUID customerId, @Nullable MembershipId before, int limit) {
-        JdbcClient.StatementSpec statement = jdbc.sql(before == null ? OF_CUSTOMER_FIRST : OF_CUSTOMER_BEFORE)
-                .param("customer", customerId)
-                .param("limit", limit);
+        return page(
+                jdbc.sql(before == null ? OF_CUSTOMER_FIRST : OF_CUSTOMER_BEFORE)
+                        .param("customer", customerId),
+                before,
+                limit);
+    }
+
+    @Override
+    public List<Membership> findByPlan(PlanId planId, @Nullable MembershipId before, int limit) {
+        return page(
+                jdbc.sql(before == null ? OF_PLAN_FIRST : OF_PLAN_BEFORE).param("plan", planId.value()), before, limit);
+    }
+
+    private static List<Membership> page(JdbcClient.StatementSpec statement, @Nullable MembershipId before, int limit) {
+        statement = statement.param("limit", limit);
         if (before != null) {
             statement = statement.param("before", before.value());
         }

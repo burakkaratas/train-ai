@@ -2,6 +2,7 @@ import { Button, Card, CardDescription, CardTitle, Field, Input, ProblemAlert, u
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { NumberField } from "../components/number-field.tsx";
 import { useDefineResource } from "../inventory.ts";
 import {
   CURRENCY,
@@ -109,40 +110,6 @@ export function NewResource() {
         </Button>
       </form>
     </Card>
-  );
-}
-
-function NumberField({
-  label,
-  value,
-  min,
-  max,
-  step,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  min: number;
-  max?: number;
-  step?: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field label={label}>
-      {(id) => (
-        <Input
-          id={id}
-          type="number"
-          required
-          min={min}
-          max={max}
-          step={step}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className="w-32"
-        />
-      )}
-    </Field>
   );
 }
 
