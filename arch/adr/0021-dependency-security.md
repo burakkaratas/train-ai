@@ -274,3 +274,17 @@ zamanlanmış koşu düşünce `dependency-check` etiketli açık issue'ya yorum
 Advisory Database, bağımlılık grafiği her push'ta) ve her push'ta imajların Trivy kapısı var; dependency-check NVD'nin CVSS
 eşiğini (7.0) ve KEV'i ekliyor, kalır. Soru kullanıcıya sorulmadı, önerilen seçildi (2026-12-25). Anahtarı depo sahibi
 alır ve secret olarak ekler.
+
+**Güncelleme (2027-01-02, #45):** NVD anahtarı artık gerekmiyor. Veri API'den değil, NVD'nin yayımladığı toplu dosyalardan
+iner (`nvd.datafeedUrl`, dependency-check'in belgelediği yol). Ölçüldü (yerel, derleme dahil): boş veritabanıyla bütün
+projeler 7 dk 47 sn, dolu veritabanıyla 1 dk 44 sn. Sorulmadı, önerilen seçildi.
+
+* **Neden API ve anahtar değil:** dışarıdan alınacak, saklanacak ve yenilenecek bir gizli bilgi gerekmez; yerelde de
+  ayarsız çalışır. NVD dosyaları bırakırsa anahtarlı API'ye dönülür.
+* **Bedeli 1, dosyalar bazen bir iki hafta yenilenmiyor** (dependency-check belgesi). Tarama o sırada yeşil kalır ama yeni
+  açığı görmez; `nvd-feed-age.sh` son dosya yedi günden eskiyse işi düşürür.
+* **Bedeli 2, sunucu yavaşlayabiliyor.** İlk denemede tek bir dosyanın zaman aşımı bir projeyi taranmamış bıraktı, eklenti
+  yeniden denemedi. `dependency-check.sh` yalnızca veri indirme hatasında en çok üç kez dener.
+* **İlk tam taramanın bulgusu:** CVE-2026-52746 (7.5, `com.dashjoin:jsonata`, yedi serviste), yanlış eşleşme. Açık npm
+  paketinin düzenli ifadesinde; Java uyarlaması kötü girdiyi (40.000 tekrar) 2 ms'de reddetti. 2027-06-30'a kadar bastırıldı.
+* **Kaynak:** [dependency-check: NVD yansıları ve toplu dosyalar](https://dependency-check.github.io/DependencyCheck/data/mirrornvd.html)

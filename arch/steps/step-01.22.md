@@ -29,7 +29,7 @@ build.gradle.kts (kök)                                  dependencyCheckAll: yed
 4. **Tarama `check`'e bağlı değil.** Normal build ve PR'lar NVD'ye bağımlı değil.
 5. **Dependabot haftada bir:** yamalar ve küçük sürümler tek PR, büyükler ayrı; Spring Boot ile Spring Cloud ve sekiz
    wrapper birlikte. Yeni sürüm 3 gün (büyük sürüm 7 gün) bekletilir.
-6. **NVD anahtarı ortamdan:** `NVD_API_KEY`. Depoya hiçbir anahtar girmez.
+6. **NVD anahtarı gerekmez** (2027-01-02, #45): veri NVD'nin toplu dosyalarından iner; ilk hâlinde API ve `NVD_API_KEY` vardı.
 
 **Bugünkü sonuç:** yedi projede tek bulgu, CVE-2026-54285 (OpenTelemetry 1.68.0, dokuz jar, CVSS 5.3, orta). Eşiğin
 altında: build geçer, iş özetinde görünür.
@@ -55,8 +55,7 @@ altında: build geçer, iş özetinde görünür.
 
 ## Kendin dene
 
-İlk tarama NVD veritabanını indirir: anahtarsız ~25 dk, ~245 MB (`~/.gradle/dependency-check-data`). Anahtarınız
-varsa önce ortam değişkenine koyun (PowerShell: `$env:NVD_API_KEY = "..."`).
+İlk tarama NVD veritabanını indirir: birkaç dakika, ~260 MB (`~/.gradle/dependency-check-data`).
 
 ```bash
 ./gradlew --continue dependencyCheckAll                      # yedi build; ikinci çalıştırmadan itibaren ~3 dk
@@ -83,7 +82,7 @@ docker run --rm -v "${PWD}:/repo" -w /repo rhysd/actionlint:1.7.12
 docker run --rm -v "${PWD}:/w" -w /w python:3.13-slim sh -c "pip install -q check-jsonschema && check-jsonschema --schemafile https://json.schemastore.org/dependabot-2.0.json .github/dependabot.yml"
 ```
 
-**Push'tan sonra, GitHub'da bir kez:** Settings → Secrets and variables → Actions: `NVD_API_KEY`. Güvenlik
+**Push'tan sonra, GitHub'da bir kez:** Settings'in güvenlik
 bölümünde (Advanced Security): Dependency graph, Dependabot alerts, Dependabot security updates açık. Workflow'lar
 henüz GitHub'da çalışmadı.
 

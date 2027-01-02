@@ -8,8 +8,7 @@
 // "check"e bağlı değil: tarama NVD veritabanına (ilk indirme uzun) ve ağa bağlıdır. Normal build bunlara bağlı
 // kalmasın diye CI'da ayrı bir iş her gün çalıştırır (.github/workflows/dependency-check.yml).
 //
-// NVD API anahtarı ortam değişkeninden okunur, depoya girmez: NVD_API_KEY. Anahtarsız da çalışır ama güncelleme çok
-// yavaştır (NVD istek sınırı). Anahtar: https://nvd.nist.gov/developers/request-an-api-key
+// Anahtar gerekmez: veri NVD'nin API'sinden değil, yayımladığı toplu dosyalardan iner (#45).
 
 plugins {
     java
@@ -39,7 +38,9 @@ dependencyCheck {
             ?: throw GradleException("infra/gradle/dependency-check-suppressions.xml bulunamadı ($rootDir üstünde)")
 
     nvd {
-        apiKey = providers.environmentVariable("NVD_API_KEY")
+        // NVD'nin yıllık dosyaları ve son sekiz günün değişiklikleri ("modified"). API anahtarsız istemciye 429 dönüyor,
+        // veritabanı hiç inmiyordu (#45). Boş veritabanında bütün yıllar iner, sonra çoğu gün yalnızca "modified".
+        datafeedUrl = "https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz"
     }
 
     analyzers {

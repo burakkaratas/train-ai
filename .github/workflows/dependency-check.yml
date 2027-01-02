@@ -8,11 +8,9 @@
 # Önbellek: NVD veritabanı (~/.gradle/dependency-check-data) bir koşudan diğerine taşınır, her gün yalnızca fark
 # iner. Geri yükleme ve kaydetme ayrı adımlar: açık bulunup iş kırılsa da güncellenen veritabanı kaydedilir.
 #
-# NVD anahtarsız istemciyi 429 ile sınırlıyor; veritabanı hiç inmiyordu ve iş 2026-12-16'dan beri her gün düştü (#45).
-# Anahtar depo secret'ı NVD_API_KEY (https://nvd.nist.gov/developers/request-an-api-key). Yoksa iş taramaya girmeden,
-# yirmi altı yeniden deneme beklemeden düşer. Zamanlanmış koşu düşünce "dependency-check" etiketli açık issue'ya yorum
-# yazılır (yoksa açılır): kırmızı iş günlerce görülmeden kalmaz. Anahtarsız da günlük çalışan: Dependabot uyarıları
-# (bağımlılık grafiği her push'ta, GitHub Advisory Database) ve her push'ta imajların Trivy kapısı.
+# Anahtar yok: NVD'nin API'si anahtarsız istemciye 429 dönüyordu, iş 2026-12-16'dan beri her gün düştü (#45). Veri artık
+# NVD'nin toplu dosyalarından iner (ayar build-logic'te). O dosyalar bazen günlerce yenilenmiyor; "Veri tazeliği" adımı
+# bunu yakalar. Zamanlanmış koşu düşünce "dependency-check" etiketli açık issue'ya yorum yazılır (yoksa açılır).
 name: dependency-check
 
 on:
@@ -74,23 +72,10 @@ jobs:
           key: nvd-${{ github.run_id }}
           restore-keys: nvd-
 
-      - name: NVD anahtarı
-        env:
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: |
-          if [[ -z "$NVD_API_KEY" ]]; then
-            echo "::error title=NVD_API_KEY yok::Depo secret'ı NVD_API_KEY tanımlı değil. NVD anahtarsız istemciye 429 dönüyor, veritabanı inmez (#45). Anahtar: https://nvd.nist.gov/developers/request-an-api-key"
-            exit 1
-          fi
-
       - name: Tarama
-        env:
-          # Depo secret'ı; loga ve yapılandırma dosyasına yazılmaz (eklenti ortamdan okur, ADR-0045).
-          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         # Tarama önce veritabanını günceller (ilk build; diğerleri kilidi bekler ve güncel veritabanını kullanır).
         # Ayrı bir dependencyCheckUpdate adımı yok: 13.1.0'da o görev KEV adresi gibi analizör ayarlarını uygulamıyor.
-        # --continue: bir projede açık bulununca diğerleri yine taranır; iş sonunda kırılır.
-        run: ./gradlew --continue dependencyCheckAll
+        run: .github/scripts/dependency-check.sh
 
       - name: Gradle önbelleği (kaydet)
         if: ${{ success() && steps.gradle-cache.outputs.cache-hit != 'true' }}
@@ -112,6 +97,11 @@ jobs:
       - name: Özet
         if: ${{ !cancelled() }}
         run: .github/scripts/dependency-check-summary.sh >> "$GITHUB_STEP_SUMMARY"
+
+      # NVD dosyaları yenilemeyi bırakırsa tarama yeşil kalır ama yeni açıkları görmez.
+      - name: Veri tazeliği
+        if: ${{ !cancelled() }}
+        run: .github/scripts/nvd-feed-age.sh
 
       - name: Raporlar
         if: ${{ !cancelled() }}

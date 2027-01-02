@@ -16,4 +16,11 @@
   </suppress>
 -->
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+  <suppress until="2027-06-30Z">
+    <notes>CVE-2026-52746 yanlış eşleşme (#45, 2027-01-02): açık npm'deki jsonata'nın ISO-8601 düzenli ifadesinde
+      (GHSA-86vw-mfpg-wwv9). com.dashjoin:jsonata ayrı bir Java uyarlaması; tarihi java.time ile ayrıştırıyor, kötü
+      girdide (40.000 tekrar) 2 ms'de döndü. Apicurio'nun serde'siyle geliyor; kodumuz JSONata ifadesi çalıştırmıyor.</notes>
+    <packageUrl regex="true">^pkg:maven/com\.dashjoin/jsonata@.*$</packageUrl>
+    <cve>CVE-2026-52746</cve>
+  </suppress>
 </suppressions>
