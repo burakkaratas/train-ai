@@ -2,7 +2,6 @@ package com.reservation.booking.application.port.in;
 
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import java.util.UUID;
@@ -21,10 +20,8 @@ public interface BookingCommands {
      *   <li>Etkinlik satışta değilse 409 ({@code BKG-BUS-0002}).
      *   <li>inventory'ye ulaşılamazsa 502 ({@code PLT-API-0001}); başka bir hatası 502 ({@code PLT-API-0002}).
      * </ul>
-     *
-     * @param contact müşterinin e-postası ve dili (token'dan); sonraki olayların bildirimi buna gider (ADR-0072)
      */
-    Placement place(HoldRef hold, UUID customerId, Contact contact);
+    Placement place(HoldRef hold, UUID customerId);
 
     /**
      * Rezervasyonun ödemesini ister (ADR-0047, ADR-0074): rezervasyon {@code PAYING} olur, {@code PAYMENT_REQUESTED}

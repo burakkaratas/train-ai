@@ -479,7 +479,7 @@ class ReadModelIngestIT {
                         UUID.randomUUID().toString(), "FLOOR", UUID.randomUUID().toString()))
                 .setPrice(new Money(new BigDecimal("480.00"), "TRY"))
                 .setExpiresAt(start.plusSeconds(600))
-                .setRecipient(new Recipient("ayse@reservation.test", "tr"))
+                .setRecipient(new Recipient())
                 .setVersion(version)
                 .build();
         kafka.send(BOOKINGS, booking.toString(), event).get();

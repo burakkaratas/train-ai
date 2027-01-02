@@ -173,6 +173,14 @@ final class AuditInterceptor implements MethodInterceptor {
         return user.roles().contains(Roles.SERVICE) ? Optional.empty() : Optional.of(user);
     }
 
+    /**
+     * Kaydın adı. Kendi kaydolan kullanıcının adı e-postasıdır; denetim satırı silinemediği için oraya kişisel veri
+     * yazılmaz, kimliği yazılır (ADR-0108).
+     */
+    private static String displayName(AuthenticatedUser actor) {
+        return actor.username().contains("@") ? actor.id().toString() : actor.username();
+    }
+
     private static @Nullable String traceId() {
         SpanContext span = Span.current().getSpanContext();
         return span.isValid() ? span.getTraceId() : null;
@@ -197,7 +205,7 @@ final class AuditInterceptor implements MethodInterceptor {
                 EventOutcome outcome, @Nullable String code, @Nullable String before, @Nullable String after) {
             return new AuditRecord(
                     actor.id(),
-                    actor.username(),
+                    displayName(actor),
                     actor.roles(),
                     audited.action(),
                     audited.target(),

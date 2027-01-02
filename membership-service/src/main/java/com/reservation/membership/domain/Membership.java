@@ -15,7 +15,6 @@ import org.jspecify.annotations.Nullable;
  * <p><b>Para alınmışken üyelik kapanmaz.</b> Sonucu beklenen ödeme varken ne müşteri vazgeçebilir ne de süre dolar; komut,
  * sonuç gelene kadar yeniden gönderilir. Bu yüzden karşılıksız ücret ve iade yolu yok.
  *
- * @param contact bildirimlerin alıcısı
  * @param providerId planın sahibi; üyelik yalnızca onun etkinlik ve kaynaklarında geçerli
  * @param version üyenin girdiği plan sürümü; plan değişse de dönem sonuna kadar bu
  * @param period dönemin sırası, 1'den
@@ -30,7 +29,6 @@ import org.jspecify.annotations.Nullable;
 public record Membership(
         MembershipId id,
         UUID customerId,
-        Contact contact,
         ProviderId providerId,
         PlanId planId,
         PlanVersion version,
@@ -51,7 +49,6 @@ public record Membership(
     public Membership {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(customerId, "customerId");
-        Objects.requireNonNull(contact, "contact");
         Objects.requireNonNull(providerId, "providerId");
         Objects.requireNonNull(planId, "planId");
         Objects.requireNonNull(version, "version");
@@ -70,7 +67,6 @@ public record Membership(
     public static Membership subscribe(
             MembershipId id,
             UUID customerId,
-            Contact contact,
             Plan plan,
             int seenVersion,
             String method,
@@ -91,7 +87,6 @@ public record Membership(
         return new Membership(
                 id,
                 customerId,
-                contact,
                 plan.providerId(),
                 plan.id(),
                 plan.current(),
@@ -138,7 +133,6 @@ public record Membership(
         return Optional.of(new Membership(
                 id,
                 customerId,
-                contact,
                 providerId,
                 planId,
                 version,
@@ -183,7 +177,6 @@ public record Membership(
         return new Membership(
                 id,
                 customerId,
-                contact,
                 providerId,
                 planId,
                 version,
@@ -228,7 +221,6 @@ public record Membership(
         return new Membership(
                 id,
                 customerId,
-                contact,
                 providerId,
                 planId,
                 version,
@@ -257,7 +249,6 @@ public record Membership(
         return new Membership(
                 id,
                 customerId,
-                contact,
                 providerId,
                 planId,
                 agreed == null ? version : agreed,
@@ -305,7 +296,6 @@ public record Membership(
         return new Membership(
                 id,
                 customerId,
-                contact,
                 providerId,
                 planId,
                 version,

@@ -54,7 +54,6 @@ class BookingTest {
                 EXPIRES,
                 booking.createdAt(),
                 null,
-                Contact.NONE,
                 null,
                 null,
                 2,
@@ -196,7 +195,6 @@ class BookingTest {
                         EXPIRES,
                         booking.createdAt(),
                         null,
-                        Contact.NONE,
                         null,
                         null,
                         0,
@@ -287,7 +285,7 @@ class BookingTest {
     }
 
     private static Booking open(HoldQuote quote) {
-        return Booking.open(BookingId.newId(NOW.toEpochMilli()), CUSTOMER, Contact.NONE, HOLD, quote, NOW);
+        return Booking.open(BookingId.newId(NOW.toEpochMilli()), CUSTOMER, HOLD, quote, NOW);
     }
 
     private static void notFound(HoldQuote quote) {

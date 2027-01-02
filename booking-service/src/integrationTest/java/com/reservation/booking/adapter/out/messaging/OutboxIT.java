@@ -2,7 +2,6 @@ package com.reservation.booking.adapter.out.messaging;
 
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -32,13 +31,7 @@ class OutboxIT extends AbstractOutboxIT {
                 UUID.randomUUID(),
                 Money.of(new BigDecimal("250"), "TRY"),
                 NOW.plusSeconds(600));
-        Booking booking = Booking.open(
-                new BookingId(UUID.fromString(key)),
-                CUSTOMER,
-                new Contact("ayse@reservation.test", "tr"),
-                hold,
-                quote,
-                NOW);
+        Booking booking = Booking.open(new BookingId(UUID.fromString(key)), CUSTOMER, hold, quote, NOW);
         return BookingEventMapper.toEvent(booking, eventId, NOW);
     }
 }

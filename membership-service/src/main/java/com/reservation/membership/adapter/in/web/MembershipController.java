@@ -2,7 +2,6 @@ package com.reservation.membership.adapter.in.web;
 
 import com.reservation.membership.application.port.in.MembershipCommands;
 import com.reservation.membership.application.port.in.MembershipQueries;
-import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.PlanId;
@@ -89,11 +88,7 @@ class MembershipController {
                 request,
                 user,
                 () -> commands.subscribe(
-                        new PlanId(request.planId()),
-                        request.planVersion(),
-                        request.paymentMethod(),
-                        user.id(),
-                        new Contact(user.email(), user.locale())));
+                        new PlanId(request.planId()), request.planVersion(), request.paymentMethod(), user.id()));
     }
 
     @PostMapping(path = "/{id}/payment", version = "1")

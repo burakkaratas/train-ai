@@ -74,7 +74,7 @@ public abstract class AbstractErrorMessageOverrideIT {
         assertThat(jdbc.queryForList(
                         "select version from platform_schema_history where success order by installed_rank",
                         String.class))
-                .containsExactly("0", "1", "2", "3", "4", "5");
+                .containsExactly("0", "1", "2", "3", "4", "5", "6");
     }
 
     /** Değişiklik ve silme denetim kaydı bırakır (ADR-0088): önce ve sonra, mesajın kendisi. */

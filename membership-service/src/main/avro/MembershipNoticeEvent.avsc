@@ -2,7 +2,7 @@
   "type": "record",
   "name": "MembershipNoticeEvent",
   "namespace": "com.reservation.events.membership",
-  "doc": "Üyeye bildirim isteği (ADR-0106). Topic membership-notice.events, anahtar membershipId; e-postayı notification-service gönderir. membership.events'ten ayrı, çünkü o sıkıştırılmış ve süresiz: alıcı (kişisel veri) yalnızca burada, topic'in saklama süresi kadar durur. Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir.",
+  "doc": "Üyeye bildirim isteği (ADR-0106). Topic membership-notice.events, anahtar membershipId; e-postayı notification-service gönderir. Alıcıyı yalnızca kimliğiyle taşır; adresi ve dili notification-service Keycloak'tan okur (ADR-0108). Evrim kuralı FULL_TRANSITIVE: alan yalnızca varsayılanla eklenir, varsayılanı olan alan çıkarılabilir.",
   "fields": [
     {"name": "eventId", "type": "string", "doc": "Bildirimin kimliği (UUID). Tüketici bununla tekrar gelen mesajı ayıklar."},
     {
@@ -22,8 +22,6 @@
     {"name": "currency", "type": "string", "doc": "ISO 4217 (TRY, EUR)."},
     {"name": "validUntil", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Ücreti alınmış son dönemin bitişi (UTC, hariç)."},
     {"name": "payBy", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Ücretin alınması gereken son an (UTC); PAYMENT_FAILED'da anlamlı."},
-    {"name": "email", "type": ["null", "string"], "default": null, "doc": "Alıcı: üye olan kullanıcının JWT'sinden. Yoksa bildirim gönderilmez. Kişisel veri: loglara maskeli yazılır."},
-    {"name": "locale", "type": "string", "default": "tr", "doc": "BCP 47 dil etiketi (tr, en)."},
     {"name": "customerId", "type": ["null", "string"], "default": null, "doc": "Üyenin kimliği (JWT sub). notification-service adresi ve dili bununla Keycloak'tan okur (ADR-0108). step-15.8'de varsayılanla eklendi: null, alan eklenmeden önce yazılmış mesaj."}
   ]
 }

@@ -60,6 +60,9 @@ class AuditTrailIT {
     private static final String MIGRATION =
             "/com/reservation/platform/persistence/migration/V5__create_audit_event.sql";
 
+    private static final String WITHOUT_EMAIL =
+            "/com/reservation/platform/persistence/migration/V6__audit_actor_without_email.sql";
+
     private static final UUID ADA = UUID.fromString("0193f000-0000-7000-8000-00000000000a");
 
     private final PGSimpleDataSource owner = dataSource(SCHEMA + "_owner", ReservationPostgres.ownerPassword(SCHEMA));
@@ -80,12 +83,16 @@ class AuditTrailIT {
 
     @BeforeEach
     void createTheTables() throws SQLException, IOException {
-        try (InputStream migration = Objects.requireNonNull(getClass().getResourceAsStream(MIGRATION))) {
+        migrate(MIGRATION);
+        execute("create table audit_it_thing (id int primary key)");
+        signIn(List.of("PROVIDER"));
+    }
+
+    private void migrate(String script) throws SQLException, IOException {
+        try (InputStream migration = Objects.requireNonNull(getClass().getResourceAsStream(script))) {
             execute(new String(migration.readAllBytes(), StandardCharsets.UTF_8)
                     .replace("${application_role}", SCHEMA));
         }
-        execute("create table audit_it_thing (id int primary key)");
-        signIn(List.of("PROVIDER"));
     }
 
     @AfterEach
@@ -211,6 +218,33 @@ class AuditTrailIT {
         assertThat(records()).extracting(row -> row.get("action")).containsExactly("thing.create");
     }
 
+    /** Kendi kaydolan kullanıcının adı e-postasıdır: silinemeyen satıra adres değil kimliği yazılır (ADR-0108). */
+    @Test
+    void anEmailUsernameIsRecordedAsTheId() {
+        signIn("deniz@example.test", List.of("PROVIDER"));
+
+        commands.create(12);
+
+        assertThat(records())
+                .singleElement()
+                .satisfies(row -> assertThat(row.get("actor_name")).isEqualTo(ADA.toString()));
+    }
+
+    /** V6 (ADR-0108): eski satırdaki adres kimliğe döner, öbür satırlar aynı kalır; tablo yine değiştirilemez. */
+    @Test
+    void oldEmailNamesAreReplacedAndTheTableStaysAppendOnly() throws SQLException, IOException {
+        commands.create(13);
+        execute("insert into audit_event (actor_id, actor_name, actor_roles, action, target_type, outcome)"
+                + " values ('" + ADA + "', 'deniz@example.test', 'PROVIDER', 'thing.create', 'thing', 'success')");
+
+        migrate(WITHOUT_EMAIL);
+
+        assertThat(records()).extracting(row -> row.get("actor_name")).containsExactly("ada", ADA.toString());
+        assertThatThrownBy(() ->
+                        asOwner.sql("update audit_event set actor_name = 'x'").update())
+                .hasMessageContaining("audit_event is append-only");
+    }
+
     private List<@Nullable Integer> things() {
         return asOwner.sql("select id from audit_it_thing order by id")
                 .query(Integer.class)
@@ -225,10 +259,14 @@ class AuditTrailIT {
     }
 
     private static void signIn(List<String> roles) {
+        signIn("ada", roles);
+    }
+
+    private static void signIn(String username, List<String> roles) {
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")
                 .subject(ADA.toString())
-                .claim("preferred_username", "ada")
+                .claim("preferred_username", username)
                 .claim("realm_access", Map.of("roles", roles))
                 .build();
         SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt));

@@ -1,6 +1,5 @@
 package com.reservation.membership.adapter.out.messaging;
 
-import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.MembershipTerms;
@@ -38,14 +37,7 @@ class OutboxIT extends AbstractOutboxIT {
                 new PlanTerms(Money.of(BigDecimal.TEN, "TRY"), 1, 10, 0, null),
                 NOW);
         Membership active = Membership.subscribe(
-                        new MembershipId(UUID.fromString(key)),
-                        UUID.randomUUID(),
-                        Contact.NONE,
-                        plan,
-                        1,
-                        "card",
-                        TERMS,
-                        NOW)
+                        new MembershipId(UUID.fromString(key)), UUID.randomUUID(), plan, 1, "card", TERMS, NOW)
                 .captured(1, TERMS, NOW)
                 .orElseThrow();
         return MembershipMessageMapper.toEvent(active, Objects.requireNonNull(active.validUntil()), eventId);

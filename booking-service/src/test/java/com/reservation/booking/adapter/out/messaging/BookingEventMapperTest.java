@@ -6,7 +6,6 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.CancellationReason;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -34,7 +33,7 @@ class BookingEventMapperTest {
 
     @Test
     void theEventCarriesTheBooking() {
-        Booking booking = open(new HoldRef.Slot(EVENT, HOLD), "250", new Contact("ayse@reservation.test", "en"));
+        Booking booking = open(new HoldRef.Slot(EVENT, HOLD), "250");
 
         BookingEvent event = BookingEventMapper.toEvent(booking, EVENT_ID, NOW.plusSeconds(5));
 
@@ -45,15 +44,12 @@ class BookingEventMapperTest {
         assertThat(event.getCustomerId()).isEqualTo(CUSTOMER.toString());
         assertThat(event.getProviderId()).isEqualTo(PROVIDER.toString());
         assertThat(event.getExpiresAt()).isEqualTo(booking.expiresAt());
-        assertThat(event.getRecipient().getEmail()).isEqualTo("ayse@reservation.test");
-        assertThat(event.getRecipient().getLocale()).isEqualTo("en");
     }
 
     /** Şemanın tutarı decimal(12, 2): ölçek her zaman 2 (250 → 250.00); para birimi ISO 4217. */
     @Test
     void theAmountHasTheScaleOfTheSchema() {
-        BookingEvent event =
-                BookingEventMapper.toEvent(open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE), EVENT_ID, NOW);
+        BookingEvent event = BookingEventMapper.toEvent(open(new HoldRef.Slot(EVENT, HOLD), "250"), EVENT_ID, NOW);
 
         assertThat(event.getPrice().getAmount()).isEqualTo(new BigDecimal("250.00"));
         assertThat(event.getPrice().getAmount().scale()).isEqualTo(2);
@@ -72,7 +68,7 @@ class BookingEventMapperTest {
 
     @Test
     void theTypeFollowsTheStatus() {
-        Booking pending = open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE);
+        Booking pending = open(new HoldRef.Slot(EVENT, HOLD), "250");
         UUID payment = UUID.randomUUID();
 
         assertThat(typeOf(pending)).isEqualTo(BookingEventType.CREATED);
@@ -90,7 +86,7 @@ class BookingEventMapperTest {
     @Test
     void aCancellationCarriesThePaymentAndTheReason() {
         UUID payment = UUID.randomUUID();
-        Booking cancelling = open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE)
+        Booking cancelling = open(new HoldRef.Slot(EVENT, HOLD), "250")
                 .paying()
                 .confirmed(payment)
                 .cancelling(CancellationReason.EVENT_CANCELLED);
@@ -110,7 +106,7 @@ class BookingEventMapperTest {
     /** Olay rezervasyonun sürümünü taşır (ADR-0082): okuma modeli son durumu bununla seçer. */
     @Test
     void theEventCarriesTheBookingsVersion() {
-        Booking pending = open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE);
+        Booking pending = open(new HoldRef.Slot(EVENT, HOLD), "250");
         Booking reopened = pending.paying().paymentFailed("card-declined");
 
         assertThat(BookingEventMapper.toEvent(pending, EVENT_ID, NOW).getVersion())
@@ -122,8 +118,7 @@ class BookingEventMapperTest {
     /** Ödeme isteği (ADR-0074): yöntem ve payment'ın anahtarı olayda; öbür olaylarda alan boş. */
     @Test
     void aPaymentRequestCarriesTheMethodAndTheKey() {
-        Booking paying =
-                open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE).paying();
+        Booking paying = open(new HoldRef.Slot(EVENT, HOLD), "250").paying();
 
         BookingEvent event = BookingEventMapper.toEvent(paying, EVENT_ID, NOW, new PaymentRequest("card", "key-1"));
 
@@ -133,28 +128,17 @@ class BookingEventMapperTest {
                 .isNull();
     }
 
-    /** E-postası yoksa alıcı boş (bildirim gitmez); dili yoksa varsayılan dil. */
-    @Test
-    void aMissingContactIsEmptyWithTheDefaultLocale() {
-        BookingEvent event =
-                BookingEventMapper.toEvent(open(new HoldRef.Slot(EVENT, HOLD), "250", Contact.NONE), EVENT_ID, NOW);
-
-        assertThat(event.getRecipient().getEmail()).isNull();
-        assertThat(event.getRecipient().getLocale()).isEqualTo("tr");
-    }
-
     private static Object allocationOf(HoldRef hold) {
-        return BookingEventMapper.toEvent(open(hold, "250", Contact.NONE), EVENT_ID, NOW)
-                .getAllocation();
+        return BookingEventMapper.toEvent(open(hold, "250"), EVENT_ID, NOW).getAllocation();
     }
 
     private static BookingEventType typeOf(Booking booking) {
         return BookingEventMapper.toEvent(booking, EVENT_ID, NOW).getType();
     }
 
-    private static Booking open(HoldRef hold, String amount, Contact contact) {
+    private static Booking open(HoldRef hold, String amount) {
         HoldQuote quote = new HoldQuote(
                 hold.holdId(), CUSTOMER, PROVIDER, Money.of(new BigDecimal(amount), "TRY"), NOW.plusSeconds(600));
-        return Booking.open(BookingId.newId(NOW.toEpochMilli()), CUSTOMER, contact, hold, quote, NOW);
+        return Booking.open(BookingId.newId(NOW.toEpochMilli()), CUSTOMER, hold, quote, NOW);
     }
 }

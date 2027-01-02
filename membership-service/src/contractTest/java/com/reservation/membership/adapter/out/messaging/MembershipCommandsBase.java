@@ -1,6 +1,5 @@
 package com.reservation.membership.adapter.out.messaging;
 
-import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.MembershipNotice;
@@ -105,7 +104,6 @@ public abstract class MembershipCommandsBase {
         return Membership.subscribe(
                 new MembershipId(uuid("71")),
                 UUID.fromString("44444444-4444-4444-8444-444444444444"),
-                new Contact("john@reservation.test", "en"),
                 plan(maxOpenHolds),
                 1,
                 "card",

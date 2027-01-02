@@ -22,9 +22,7 @@ outputMessage:
       amount: 1200.00
       currency: TRY
     expiresAt: "2026-12-21T10:10:00Z"
-    recipient:
-      email: john@reservation.test
-      locale: en
+    recipient: {}
     version: 5
     paymentId: 0193f0a0-0000-7000-8000-000000000098
   matchers:

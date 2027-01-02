@@ -68,9 +68,6 @@ class BookingNotificationIT {
     static final String TOPIC = "booking.events";
     static final String DEAD_LETTER = "booking.events.DLT";
 
-    /** Olayın taşıdığı adres artık okunmaz (ADR-0108): hiçbir testte bu adrese e-posta gitmemeli. */
-    static final String ADDRESS_IN_THE_EVENT = "olaydaki@reservation.test";
-
     /** infra/compose.yaml'daki imajla aynı. */
     static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:v1.35.1")
             .withExposedPorts(1025, 8025)
@@ -200,7 +197,7 @@ class BookingNotificationIT {
                 .hasSize(1);
     }
 
-    /** Hesabı silinmiş müşteri (ADR-0108): olaydaki eski adrese de e-posta gitmez, olay DLT'ye düşmez; sıradaki işlenir. */
+    /** Hesabı silinmiş müşteri (ADR-0108): e-posta gitmez, olay DLT'ye düşmez; sıradaki işlenir. */
     @Test
     void aDeletedAccountGetsNoMailAndTheListenerGoesOn() throws Exception {
         BookingEvent deleted = event(BookingEventType.CREATED, UUID.randomUUID());
@@ -210,7 +207,7 @@ class BookingNotificationIT {
 
         assertThat(waitFor(() -> messagesTo("ada@reservation.test"), list -> !list.isEmpty()))
                 .hasSize(1);
-        assertThat(messagesTo(ADDRESS_IN_THE_EVENT)).isEmpty();
+        assertThat(messages()).as("silinen hesaba giden yok").hasSize(1);
     }
 
     /** Realm'deki kullanıcının kimliği: alıcıyı notification bununla gerçek Keycloak'tan okur. */
@@ -237,7 +234,7 @@ class BookingNotificationIT {
                                 : new SlotAllocation(UUID.randomUUID().toString(), eventId))
                 .setPrice(new Money(new BigDecimal("250.00"), "TRY"))
                 .setExpiresAt(Instant.now().plusSeconds(600))
-                .setRecipient(new Recipient(ADDRESS_IN_THE_EVENT, "tr"))
+                .setRecipient(new Recipient())
                 .build();
     }
 
@@ -271,10 +268,13 @@ class BookingNotificationIT {
         return header == null ? "" : new String(header.value(), StandardCharsets.UTF_8);
     }
 
+    private static JsonNode messages() throws Exception {
+        return JSON.readTree(get("/api/v1/messages")).path("messages");
+    }
+
     private static List<JsonNode> messagesTo(String address) throws Exception {
-        JsonNode body = JSON.readTree(get("/api/v1/messages"));
         List<JsonNode> found = new ArrayList<>();
-        for (JsonNode message : body.path("messages")) {
+        for (JsonNode message : messages()) {
             for (JsonNode to : message.path("To")) {
                 if (address.equals(to.path("Address").asString())) {
                     found.add(message);

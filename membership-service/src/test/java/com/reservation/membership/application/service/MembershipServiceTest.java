@@ -7,7 +7,6 @@ import com.reservation.membership.application.port.in.MembershipQueries.Membersh
 import com.reservation.membership.application.port.out.MembershipMessages;
 import com.reservation.membership.application.port.out.MembershipRepository;
 import com.reservation.membership.application.port.out.PlanRepository;
-import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.MembershipNotice;
@@ -90,7 +89,7 @@ class MembershipServiceTest {
         rejected(() -> subscribe(AYSE), "MBR-BUS-0006");
         assertThat(messages.payments).hasSize(1);
         assertThat(subscribe(MEHMET).customerId()).isEqualTo(MEHMET);
-        rejected(() -> service.subscribe(PlanId.newId(1), 1, "card", AYSE, Contact.NONE), "MBR-BUS-0001");
+        rejected(() -> service.subscribe(PlanId.newId(1), 1, "card", AYSE), "MBR-BUS-0001");
     }
 
     @Test
@@ -247,7 +246,7 @@ class MembershipServiceTest {
     }
 
     private Membership subscribe(UUID customer) {
-        return service.subscribe(plan.id(), 1, "card", customer, Contact.NONE);
+        return service.subscribe(plan.id(), 1, "card", customer);
     }
 
     private Plan plan() {

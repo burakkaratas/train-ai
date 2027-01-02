@@ -3,7 +3,6 @@ package com.reservation.booking.adapter.out.messaging;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.CancellationReason;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -47,17 +46,14 @@ public abstract class BookingEventsBase {
         var hold = new HoldRef.Slot(
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000c1"),
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d1"));
-        events.publish(
-                open("0193f0a0-0000-7000-8000-0000000000b1", hold, "250", new Contact("john@reservation.test", "en")),
-                NOW);
+        events.publish(open("0193f0a0-0000-7000-8000-0000000000b1", hold, "250"), NOW);
     }
 
     public void bookingExpired() {
         var hold = new HoldRef.Range(
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000f1"),
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d2"));
-        Booking open =
-                open("0193f0a0-0000-7000-8000-0000000000b2", hold, "1200", new Contact("ayse@reservation.test", null));
+        Booking open = open("0193f0a0-0000-7000-8000-0000000000b2", hold, "1200");
         events.publish(open.expired(), NOW.plusSeconds(600));
     }
 
@@ -67,8 +63,7 @@ public abstract class BookingEventsBase {
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000c3"),
                 "FLOOR",
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d3"));
-        Booking open =
-                open("0193f0a0-0000-7000-8000-0000000000b3", hold, "480", new Contact("john@reservation.test", "en"));
+        Booking open = open("0193f0a0-0000-7000-8000-0000000000b3", hold, "480");
         events.paymentRequested(open.paying(), "card", "0193f0a0-0000-3000-8000-0000000000e3", NOW.plusSeconds(60));
     }
 
@@ -78,7 +73,7 @@ public abstract class BookingEventsBase {
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000c7"),
                 "FLOOR",
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d7"));
-        events.publish(open("0193f0a0-0000-7000-8000-0000000000b7", hold, "480", Contact.NONE), NOW);
+        events.publish(open("0193f0a0-0000-7000-8000-0000000000b7", hold, "480"), NOW);
     }
 
     /** Okuma modeli için (ADR-0082): aralık tutmasının rezervasyonu ödendi ve satıldı, sürüm 3. */
@@ -86,13 +81,13 @@ public abstract class BookingEventsBase {
         var hold = new HoldRef.Range(
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000f8"),
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d8"));
-        Booking open = open("0193f0a0-0000-7000-8000-0000000000b8", hold, "1200", Contact.NONE);
+        Booking open = open("0193f0a0-0000-7000-8000-0000000000b8", hold, "1200");
         events.publish(open.paying().confirmed(UUID.randomUUID()), NOW.plusSeconds(120));
     }
 
     /** İptal isteği (ADR-0094): onaylı aralık rezervasyonunu müşteri iptal etti; sürüm 4, ödemesi ve nedeniyle. */
     public void cancelRequested() {
-        Booking confirmed = confirmedRange("0193f0a0-0000-7000-8000-0000000000b8", "98", Contact.NONE);
+        Booking confirmed = confirmedRange("0193f0a0-0000-7000-8000-0000000000b8", "98");
         events.publish(confirmed.cancelling(CancellationReason.CUSTOMER), NOW.plusSeconds(180));
     }
 
@@ -101,8 +96,7 @@ public abstract class BookingEventsBase {
         var hold = new HoldRef.Slot(
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000c9"),
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d9"));
-        Booking open =
-                open("0193f0a0-0000-7000-8000-0000000000b9", hold, "250", new Contact("ayse@reservation.test", "tr"));
+        Booking open = open("0193f0a0-0000-7000-8000-0000000000b9", hold, "250");
         Booking cancelling = open.paying()
                 .confirmed(UUID.fromString("0193f0a0-0000-7000-8000-000000000099"))
                 .cancelling(CancellationReason.EVENT_CANCELLED);
@@ -111,25 +105,24 @@ public abstract class BookingEventsBase {
 
     /** İptal reddedildi (ADR-0094): aralık başlamış, rezervasyon onaylı kaldı; sürüm 5, ret nedeni olayda yok. */
     public void bookingCancelRejected() {
-        Booking confirmed = confirmedRange(
-                "0193f0a0-0000-7000-8000-0000000000b8", "98", new Contact("john@reservation.test", "en"));
+        Booking confirmed = confirmedRange("0193f0a0-0000-7000-8000-0000000000b8", "98");
         events.cancellationRejected(
                 confirmed.cancelling(CancellationReason.CUSTOMER).kept(), "INV-BUS-0021", NOW.plusSeconds(240));
     }
 
     /** f1 kaynağındaki aralık rezervasyonu ödendi ve satıldı (sürüm 3), ödemesi {@code 9x}. */
-    private static Booking confirmedRange(String id, String payment, Contact contact) {
+    private static Booking confirmedRange(String id, String payment) {
         var hold = new HoldRef.Range(
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000f1"),
                 UUID.fromString("0193f0a0-0000-7000-8000-0000000000d8"));
-        return open(id, hold, "1200", contact)
+        return open(id, hold, "1200")
                 .paying()
                 .confirmed(UUID.fromString("0193f0a0-0000-7000-8000-0000000000" + payment));
     }
 
-    private static Booking open(String id, HoldRef hold, String amount, Contact contact) {
+    private static Booking open(String id, HoldRef hold, String amount) {
         HoldQuote quote = new HoldQuote(
                 hold.holdId(), CUSTOMER, PROVIDER, Money.of(new BigDecimal(amount), "TRY"), NOW.plusSeconds(600));
-        return Booking.open(new BookingId(UUID.fromString(id)), CUSTOMER, contact, hold, quote, NOW);
+        return Booking.open(new BookingId(UUID.fromString(id)), CUSTOMER, hold, quote, NOW);
     }
 }

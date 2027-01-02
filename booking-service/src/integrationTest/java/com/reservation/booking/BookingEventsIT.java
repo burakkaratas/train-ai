@@ -16,6 +16,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -72,6 +74,9 @@ class BookingEventsIT {
     ConsumerFactory<?, ?> consumers;
 
     @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
     SagaCommands.Sender saga;
 
     final String ayse = ReservationKeycloak.accessToken("ayse");
@@ -81,9 +86,8 @@ class BookingEventsIT {
 
     /**
      * Açılan ve ödenen rezervasyon: anahtarı rezervasyonun kimliği olan üç olay, sırayla CREATED, PAYMENT_REQUESTED
-     * (ADR-0074) ve satış olayından sonra CONFIRMED. Olay sağlayıcıyı, ayırmayı, fiyatı ve alıcıyı (token'daki e-posta ve
-     * dil) taşır; satış olayından sonraki yayın token olmadan yapılır, alıcıyı rezervasyonun satırından alır. Ödeme
-     * isteği yöntemi ve payment'ın anahtarını taşır; öbürleri taşımaz.
+     * (ADR-0074) ve satış olayından sonra CONFIRMED. Olay sağlayıcıyı, ayırmayı ve fiyatı taşır; müşteriyi yalnızca
+     * kimliğiyle (ADR-0108). Ödeme isteği yöntemi ve payment'ın anahtarını taşır; öbürleri taşımaz.
      */
     @Test
     void aPaidBookingIsPublishedAsCreatedRequestedThenConfirmed() {
@@ -107,9 +111,21 @@ class BookingEventsIT {
             assertThat(published.getAllocation()).isEqualTo(new SlotAllocation(event.toString(), hold.toString()));
             assertThat(published.getPrice().getAmount()).isEqualTo(new BigDecimal("750.00"));
             assertThat(published.getPrice().getCurrency()).isEqualTo("TRY");
-            assertThat(published.getRecipient().getEmail()).isEqualTo("ayse@reservation.test");
-            assertThat(published.getRecipient().getLocale()).isEqualTo("tr");
+            assertThat(published.toString()).as("ADR-0108: olay adres taşımaz").doesNotContain("@");
         });
+        // ADR-0108: müşterinin token'ında adresi var, ama ne satırda ne outbox'ta kalır.
+        assertThat(jdbc.sql("select b::text from booking b where id = :id")
+                        .param("id", UUID.fromString(id))
+                        .query(String.class)
+                        .single())
+                .doesNotContain("@");
+        assertThat(jdbc.sql("select payload from outbox_event where message_key = :id")
+                        .param("id", id)
+                        .query(byte[].class)
+                        .list())
+                .hasSize(3)
+                .allSatisfy(payload ->
+                        assertThat(new String(payload, StandardCharsets.UTF_8)).doesNotContain("@"));
         PaymentRequest request = Objects.requireNonNull(events.get(1).getPayment());
         assertThat(request.getMethod()).isEqualTo("card");
         // Müşterinin anahtarı payment'a olduğu gibi gitmez: rezervasyondan türetilmiş bir UUID.

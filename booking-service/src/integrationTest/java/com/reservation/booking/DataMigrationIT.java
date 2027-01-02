@@ -94,6 +94,26 @@ class DataMigrationIT {
                 .isZero();
     }
 
+    /** V14 (ADR-0108): saklanmış e-posta ve dil silinir, rezervasyon yerinde kalır; sütunlar eski podlar için durur. */
+    @Test
+    void storedContactsAreCleared() {
+        flyway("13").migrate();
+        UUID provider = UUID.randomUUID();
+        UUID booking = insertOldBooking(provider);
+        jdbc.update("update booking set contact_email = 'ayse@reservation.test', contact_locale = 'tr'");
+
+        flyway("latest").migrate();
+
+        assertThat(jdbc.queryForObject("select b::text from booking b where id = ?", String.class, booking))
+                .contains(provider.toString())
+                .doesNotContain("@");
+        assertThat(jdbc.queryForObject(
+                        "select contact_email is null and contact_locale is null from booking where id = ?",
+                        Boolean.class,
+                        booking))
+                .isTrue();
+    }
+
     /**
      * V11 (ADR-0094): eski rezervasyonlar nedensiz kalır; neden yalnızca iptalde ve iptalde zorunlu
      * ({@code booking_cancellation_check}), durum denetimi yeni iki durumu tanır.

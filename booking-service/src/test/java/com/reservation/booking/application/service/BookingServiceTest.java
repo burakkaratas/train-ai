@@ -12,7 +12,6 @@ import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
 import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.CancellationReason;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -55,9 +54,8 @@ class BookingServiceTest {
 
     static final Money PRICE = Money.of(new BigDecimal("750.00"), "TRY");
     /** Rezervasyonu açanın e-postası ve dili (token'dan, ADR-0072). */
-    static final Contact CONTACT = new Contact("ayse@reservation.test", "tr");
-
     final Bookings bookings = new Bookings();
+
     final Inventory inventory = new Inventory();
     static final BookingExpiryProperties EXPIRY =
             new BookingExpiryProperties(Duration.ofMinutes(1), Duration.ofSeconds(10), 2);
@@ -90,7 +88,7 @@ class BookingServiceTest {
     void aHoldIsBookedAtItsQuote() {
         HoldRef hold = inventory.held(AYSE);
 
-        Placement placement = service.place(hold, AYSE, CONTACT);
+        Placement placement = service.place(hold, AYSE);
 
         assertThat(placement.created()).isTrue();
         assertThat(placement.booking().price()).isEqualTo(PRICE);
@@ -100,26 +98,25 @@ class BookingServiceTest {
         assertThat(inventory.asked).containsExactly(AYSE);
     }
 
-    /** Olay (ADR-0072): açılan rezervasyon bir kez yayınlanır, açılış anıyla ve alıcısıyla; tekrarlanan istek yayınlamaz. */
+    /** Olay (ADR-0072): açılan rezervasyon bir kez yayınlanır, açılış anıyla; tekrarlanan istek yayınlamaz. */
     @Test
     void anOpenedBookingIsPublishedOnce() {
         HoldRef hold = inventory.held(AYSE);
-        Booking booking = service.place(hold, AYSE, CONTACT).booking();
+        Booking booking = service.place(hold, AYSE).booking();
 
-        service.place(hold, AYSE, CONTACT);
+        service.place(hold, AYSE);
 
         assertThat(events.published).containsExactly(Map.entry(booking, NOW));
-        assertThat(booking.contact()).isEqualTo(CONTACT);
     }
 
     /** Yarışı kaybeden istek kazananı döner ama yayınlamaz: kazanan kendi olayını yayınladı. */
     @Test
     void theLoserOfARaceDoesNotPublish() {
         HoldRef hold = inventory.held(AYSE);
-        bookings.racing = Booking.open(
-                BookingId.newId(NOW.toEpochMilli()), AYSE, CONTACT, hold, inventory.quote(hold, AYSE), NOW);
+        bookings.racing =
+                Booking.open(BookingId.newId(NOW.toEpochMilli()), AYSE, hold, inventory.quote(hold, AYSE), NOW);
 
-        service.place(hold, AYSE, CONTACT);
+        service.place(hold, AYSE);
 
         assertThat(events.published).isEmpty();
     }
@@ -127,9 +124,9 @@ class BookingServiceTest {
     @Test
     void aRepeatedRequestReturnsTheBookingWithoutAskingInventory() {
         HoldRef hold = inventory.held(AYSE);
-        Booking first = service.place(hold, AYSE, CONTACT).booking();
+        Booking first = service.place(hold, AYSE).booking();
 
-        Placement again = service.place(hold, AYSE, CONTACT);
+        Placement again = service.place(hold, AYSE);
 
         assertThat(again).isEqualTo(new Placement(first, false));
         assertThat(inventory.asked).hasSize(1);
@@ -138,11 +135,10 @@ class BookingServiceTest {
     @Test
     void anotherCustomersOrAnotherAddressesBookingIsNotFound() {
         HoldRef hold = inventory.held(AYSE);
-        service.place(hold, AYSE, CONTACT);
+        service.place(hold, AYSE);
 
-        notFound(() -> service.place(hold, JOHN, CONTACT), "BKG-BUS-0001");
-        notFound(
-                () -> service.place(new HoldRef.Slot(UUID.randomUUID(), hold.holdId()), AYSE, CONTACT), "BKG-BUS-0001");
+        notFound(() -> service.place(hold, JOHN), "BKG-BUS-0001");
+        notFound(() -> service.place(new HoldRef.Slot(UUID.randomUUID(), hold.holdId()), AYSE), "BKG-BUS-0001");
         assertThat(inventory.asked).hasSize(1);
     }
 
@@ -150,11 +146,11 @@ class BookingServiceTest {
     @Test
     void theConcurrentWinnerIsReturned() {
         HoldRef hold = inventory.held(AYSE);
-        Booking winner = Booking.open(
-                BookingId.newId(NOW.toEpochMilli()), AYSE, CONTACT, hold, inventory.quote(hold, AYSE), NOW);
+        Booking winner =
+                Booking.open(BookingId.newId(NOW.toEpochMilli()), AYSE, hold, inventory.quote(hold, AYSE), NOW);
         bookings.racing = winner;
 
-        assertThat(service.place(hold, AYSE, CONTACT)).isEqualTo(new Placement(winner, false));
+        assertThat(service.place(hold, AYSE)).isEqualTo(new Placement(winner, false));
         assertThat(bookings.rows).containsOnlyKeys(winner.id());
     }
 
@@ -164,17 +160,16 @@ class BookingServiceTest {
         bookings.racing = Booking.open(
                 BookingId.newId(NOW.toEpochMilli()),
                 JOHN,
-                Contact.NONE,
                 hold,
                 new HoldQuote(hold.holdId(), JOHN, ORHAN, PRICE, NOW.plus(Duration.ofMinutes(10))),
                 NOW);
 
-        notFound(() -> service.place(hold, AYSE, CONTACT), "BKG-BUS-0001");
+        notFound(() -> service.place(hold, AYSE), "BKG-BUS-0001");
     }
 
     @Test
     void aCustomerGetsOnlyTheirOwnBooking() {
-        Booking booking = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+        Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
 
         assertThat(service.get(booking.id(), AYSE)).isEqualTo(booking);
         notFound(() -> service.get(booking.id(), JOHN), "BKG-BUS-0003");
@@ -185,10 +180,10 @@ class BookingServiceTest {
     void theListIsPagedWithACursor() {
         List<Booking> placed = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
-            placed.add(service.place(inventory.held(AYSE), AYSE, CONTACT).booking());
+            placed.add(service.place(inventory.held(AYSE), AYSE).booking());
         }
         placed.sort(Comparator.comparing(booking -> booking.id().value()));
-        service.place(inventory.held(JOHN), JOHN, CONTACT);
+        service.place(inventory.held(JOHN), JOHN);
 
         BookingPage first = service.list(null, 2, false, AYSE);
         assertThat(first.items()).containsExactlyElementsOf(placed.subList(0, 2));
@@ -206,8 +201,7 @@ class BookingServiceTest {
     @Nested
     class Pay {
 
-        final Booking booking =
-                service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+        final Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
 
         Booking pay(String key) {
             return service.pay(booking.id(), AYSE, "card", key);
@@ -307,8 +301,7 @@ class BookingServiceTest {
     @Nested
     class Outcome {
 
-        final Booking booking =
-                service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+        final Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
         final Booking paying = service.pay(booking.id(), AYSE, "card", "k1");
         final UUID payment = UUID.randomUUID();
 
@@ -365,7 +358,7 @@ class BookingServiceTest {
         /** Sonucu beklemeyen rezervasyona gelen sonuç (istek hiç yapılmadı, ya da başka servisin kaydı) atlanır. */
         @Test
         void anOutcomeForABookingNotPayingIsIgnored() {
-            Booking pending = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+            Booking pending = service.place(inventory.held(AYSE), AYSE).booking();
 
             service.sold(pending.id(), payment);
             service.sold(BookingId.newId(NOW.toEpochMilli()), payment);
@@ -393,7 +386,7 @@ class BookingServiceTest {
         final Booking confirmed = confirmed(inventory.held(AYSE));
 
         Booking confirmed(HoldRef hold) {
-            Booking booking = service.place(hold, AYSE, CONTACT).booking();
+            Booking booking = service.place(hold, AYSE).booking();
             service.pay(booking.id(), AYSE, "card", UUID.randomUUID().toString());
             service.sold(booking.id(), payment);
             return bookings.findById(booking.id()).orElseThrow();
@@ -436,7 +429,7 @@ class BookingServiceTest {
         /** Onaylı olmayan rezervasyon 409; iptali süren de ikinci kez iptal edilmez. */
         @Test
         void onlyAConfirmedBookingIsCancelled() {
-            Booking pending = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+            Booking pending = service.place(inventory.held(AYSE), AYSE).booking();
             service.cancel(confirmed.id(), AYSE, ExpectedVersion.any());
 
             for (BookingId id : List.of(pending.id(), confirmed.id())) {
@@ -523,7 +516,7 @@ class BookingServiceTest {
                 onEvent.add(confirmed(inventory.heldOn(AYSE, event)));
             }
             Booking pendingOnEvent =
-                    service.place(inventory.heldOn(AYSE, event), AYSE, CONTACT).booking();
+                    service.place(inventory.heldOn(AYSE, event), AYSE).booking();
             Booking otherEvent = confirmed(inventory.held(AYSE));
 
             assertThat(service.eventCancelled(event)).isEqualTo(onEvent.size());
@@ -563,8 +556,7 @@ class BookingServiceTest {
     @Nested
     class Expire {
 
-        final Booking booking =
-                service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+        final Booking booking = service.place(inventory.held(AYSE), AYSE).booking();
         final Instant due = booking.expiresAt().plus(EXPIRY.grace());
 
         Booking stored() {
@@ -653,7 +645,7 @@ class BookingServiceTest {
         @Test
         void aScanClosesEveryDueBookingPageByPage() {
             for (int i = 0; i < 4; i++) {
-                service.place(inventory.held(AYSE), AYSE, CONTACT);
+                service.place(inventory.held(AYSE), AYSE);
             }
             clock.now = due;
 
@@ -918,15 +910,15 @@ class BookingServiceTest {
     void bookingsAreCountedByKindAndStatus() {
         HoldRef hold = inventory.held(AYSE);
         String kind = hold.kind().name().toLowerCase(Locale.ROOT);
-        Booking paid = service.place(hold, AYSE, CONTACT).booking();
-        service.place(hold, AYSE, CONTACT);
+        Booking paid = service.place(hold, AYSE).booking();
+        service.place(hold, AYSE);
         service.pay(paid.id(), AYSE, "card", "k1");
         service.sold(paid.id(), UUID.randomUUID());
         service.sold(paid.id(), UUID.randomUUID());
-        Booking failing = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+        Booking failing = service.place(inventory.held(AYSE), AYSE).booking();
         service.pay(failing.id(), AYSE, "card", "k2");
         service.refunded(failing.id(), UUID.randomUUID());
-        Booking expiring = service.place(inventory.held(AYSE), AYSE, CONTACT).booking();
+        Booking expiring = service.place(inventory.held(AYSE), AYSE).booking();
         clock.now = expiring.expiresAt().plus(EXPIRY.grace());
         service.expireDue();
 

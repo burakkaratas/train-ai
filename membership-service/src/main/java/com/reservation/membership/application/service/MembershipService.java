@@ -6,7 +6,6 @@ import com.reservation.membership.application.port.in.MembershipQueries;
 import com.reservation.membership.application.port.out.MembershipMessages;
 import com.reservation.membership.application.port.out.MembershipRepository;
 import com.reservation.membership.application.port.out.PlanRepository;
-import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.MembershipNotice;
@@ -68,14 +67,12 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
     }
 
     @Override
-    public Membership subscribe(
-            PlanId planId, int planVersion, String paymentMethod, UUID customerId, Contact contact) {
+    public Membership subscribe(PlanId planId, int planVersion, String paymentMethod, UUID customerId) {
         Plan plan = plans.findById(planId).orElseThrow(() -> Plan.notFound(planId));
         Instant now = now();
         Membership membership = Membership.subscribe(
                 MembershipId.newId(clock.millis()),
                 customerId,
-                contact,
                 plan,
                 planVersion,
                 paymentMethod,

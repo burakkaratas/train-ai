@@ -27,9 +27,6 @@ final class BookingEventMapper {
     /** Kayıt servisine kayıtlı şemanın tutar ölçeği (decimal(12, 2)); veritabanındaki sütunla aynı. */
     static final int AMOUNT_SCALE = 2;
 
-    /** Kullanıcı dil seçmediyse (Keycloak'ın varsayılan dili, ADR-0034). */
-    static final String DEFAULT_LOCALE = "tr";
-
     private BookingEventMapper() {}
 
     static BookingEvent toEvent(Booking booking, UUID eventId, Instant occurredAt) {
@@ -48,7 +45,6 @@ final class BookingEventMapper {
             Instant occurredAt,
             BookingEventType type,
             @Nullable PaymentRequest payment) {
-        String locale = booking.contact().locale();
         UUID paymentId = booking.paymentId();
         return BookingEvent.newBuilder()
                 .setEventId(eventId.toString())
@@ -62,7 +58,7 @@ final class BookingEventMapper {
                         booking.price().amount().setScale(AMOUNT_SCALE, RoundingMode.UNNECESSARY),
                         booking.price().currency().getCurrencyCode()))
                 .setExpiresAt(booking.expiresAt())
-                .setRecipient(new Recipient(booking.contact().email(), locale == null ? DEFAULT_LOCALE : locale))
+                .setRecipient(new Recipient())
                 .setPayment(payment)
                 .setVersion(booking.version())
                 .setPaymentId(paymentId == null ? null : paymentId.toString())

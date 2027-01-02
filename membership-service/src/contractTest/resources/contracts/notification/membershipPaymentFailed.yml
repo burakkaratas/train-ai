@@ -18,8 +18,6 @@ outputMessage:
     currency: TRY
     validUntil: "2027-01-29T10:01:00Z"
     payBy: "2027-02-05T10:01:00Z"
-    email: john@reservation.test
-    locale: en
   matchers:
     body:
       - path: $.eventId

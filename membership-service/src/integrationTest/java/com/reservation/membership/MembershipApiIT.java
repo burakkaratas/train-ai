@@ -345,8 +345,14 @@ class MembershipApiIT {
                         MembershipNoticeType.RENEWAL_REMINDER,
                         MembershipNoticeType.PAYMENT_FAILED);
         assertThat(notices(active.id(), 3))
-                .extracting(MembershipNoticeEvent::getEmail)
-                .containsOnly("ayse@reservation.test");
+                .allSatisfy(notice -> assertThat(notice.toString())
+                        .as("ADR-0108: bildirim adres taşımaz")
+                        .doesNotContain("@"));
+        assertThat(jdbc.sql("select m::text from membership m where id = :id")
+                        .param("id", active.id())
+                        .query(String.class)
+                        .single())
+                .doesNotContain("@");
         assertThat(notices(active.id(), 3))
                 .extracting(MembershipNoticeEvent::getCustomerId)
                 .containsOnly(ReservationKeycloak.subject(ReservationKeycloak.accessToken("ayse"))

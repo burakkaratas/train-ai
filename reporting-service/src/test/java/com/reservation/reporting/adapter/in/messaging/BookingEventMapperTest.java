@@ -127,7 +127,7 @@ class BookingEventMapperTest {
                 .setAllocation(allocation)
                 .setPrice(new Money(new BigDecimal("250.00"), "TRY"))
                 .setExpiresAt(OPENED.plusSeconds(600))
-                .setRecipient(new Recipient("ayse@reservation.test", "tr"))
+                .setRecipient(new Recipient())
                 .setVersion(version)
                 .build();
     }

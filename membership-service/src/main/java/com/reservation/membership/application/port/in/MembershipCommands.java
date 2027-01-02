@@ -1,6 +1,5 @@
 package com.reservation.membership.application.port.in;
 
-import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.PlanId;
@@ -17,7 +16,7 @@ public interface MembershipCommands {
      * ({@code MBR-BUS-0001}); kapalıysa ({@code MBR-BUS-0004}), sürüm yürürlükte değilse ({@code MBR-BUS-0005}) ya da
      * müşterinin bu sağlayıcıda açık bir üyeliği varsa ({@code MBR-BUS-0006}) 409.
      */
-    Membership subscribe(PlanId plan, int planVersion, String paymentMethod, UUID customerId, Contact contact);
+    Membership subscribe(PlanId plan, int planVersion, String paymentMethod, UUID customerId);
 
     /** Alınamayan ücreti (ilk ya da yenileme) yeniden dener; ücret beklenmiyorsa ya da sürüyorsa 409 ({@code MBR-BUS-0008}). */
     Membership retryPayment(MembershipId id, String paymentMethod, UUID customerId);

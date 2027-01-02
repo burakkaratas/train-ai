@@ -1,7 +1,6 @@
 package com.reservation.membership.adapter.out.persistence;
 
 import com.reservation.membership.application.port.out.MembershipRepository;
-import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.MembershipStatus;
@@ -64,20 +63,16 @@ class JdbcMembershipRepository implements MembershipRepository {
                                 insert into membership (id, customer_id, provider_id, plan_id, plan_version, status, period,
                                                         payment_attempt, payment_method, payment_failure,
                                                         payment_resend_at, pay_by, started_at, valid_until,
-                                                        cancel_requested_at, due_at, created_at, updated_at, revision,
-                                                        contact_email, contact_locale)
+                                                        cancel_requested_at, due_at, created_at, updated_at, revision)
                                 values (:id, :customer, :provider, :plan, :planVersion, :status, :period, :attempt, :method,
                                         :failure, cast(:resendAt as timestamptz), :payBy, cast(:startedAt as timestamptz),
                                         cast(:validUntil as timestamptz), cast(:cancelRequestedAt as timestamptz),
-                                        cast(:dueAt as timestamptz), :createdAt, :updatedAt, :revision,
-                                        cast(:email as varchar), cast(:locale as varchar))
+                                        cast(:dueAt as timestamptz), :createdAt, :updatedAt, :revision)
                                 on conflict (customer_id, provider_id)
                                       where status in ('PENDING_PAYMENT', 'ACTIVE', 'PAST_DUE') do nothing"""), membership)
                         .param("customer", membership.customerId())
                         .param("provider", membership.providerId().value())
                         .param("plan", membership.planId().value())
-                        .param("email", membership.contact().email())
-                        .param("locale", membership.contact().locale())
                         .param("createdAt", utc(membership.createdAt()))
                         .update()
                 == 1;
@@ -177,7 +172,6 @@ class JdbcMembershipRepository implements MembershipRepository {
         return new Membership(
                 new MembershipId(uuid(rs, "id")),
                 uuid(rs, "customer_id"),
-                new Contact(rs.getString("contact_email"), rs.getString("contact_locale")),
                 new ProviderId(uuid(rs, "provider_id")),
                 new PlanId(uuid(rs, "plan_id")),
                 JdbcPlanRepository.version(rs, ""),

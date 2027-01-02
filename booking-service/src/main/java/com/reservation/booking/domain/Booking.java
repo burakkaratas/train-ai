@@ -21,7 +21,6 @@ import org.jspecify.annotations.Nullable;
  * @param expiresAt tutmanın bitişi; ödeme bu ana kadar
  * @param paymentId payment-service'teki ödeme: rezervasyon ödendiyse ({@code CONFIRMED}, {@code CANCELLING},
  *     {@code CANCELLED}) ya da ödenip satılamadıysa ({@code FAILED}). İptalde kalır: iade edilen odur
- * @param contact bildirimin alıcısı (ADR-0072): rezervasyonu açan kullanıcının e-postası ve dili
  * @param paymentFailure son ödeme denemesi neden alınamadı (ADR-0074): sağlayıcının ret nedeni ya da
  *     {@link #PROVIDER_UNREACHABLE}. Yalnızca ödeme bekleyen rezervasyonda; yeni deneme siler
  * @param cancellation iptalin nedeni (ADR-0094): yalnızca iptal edilen ({@code CANCELLING}) ve iptal edilmiş
@@ -40,7 +39,6 @@ public record Booking(
         Instant expiresAt,
         Instant createdAt,
         @Nullable UUID paymentId,
-        Contact contact,
         @Nullable String paymentFailure,
         @Nullable CancellationReason cancellation,
         long version,
@@ -61,7 +59,6 @@ public record Booking(
         Objects.requireNonNull(status, "status");
         Objects.requireNonNull(expiresAt, "expiresAt");
         Objects.requireNonNull(createdAt, "createdAt");
-        Objects.requireNonNull(contact, "contact");
         if (version < FIRST_VERSION) {
             throw new SystemException(PlatformErrorCodes.UNEXPECTED, null);
         }
@@ -71,8 +68,7 @@ public record Booking(
      * Teklifle açılan rezervasyon. Teklif başka bir tutmanın ya da başka bir müşterinin olamaz (inventory denetler);
      * yine de olursa "tutma yok": başkasının tutmasına rezervasyon açılmaz.
      */
-    public static Booking open(
-            BookingId id, UUID customerId, Contact contact, HoldRef hold, HoldQuote quote, Instant now) {
+    public static Booking open(BookingId id, UUID customerId, HoldRef hold, HoldQuote quote, Instant now) {
         if (!quote.holdId().equals(hold.holdId()) || !quote.holderId().equals(customerId)) {
             throw holdNotFound(hold);
         }
@@ -86,7 +82,6 @@ public record Booking(
                 quote.expiresAt(),
                 now.truncatedTo(ChronoUnit.MICROS),
                 null,
-                contact,
                 null,
                 null,
                 FIRST_VERSION,
@@ -216,7 +211,6 @@ public record Booking(
                 expiresAt,
                 createdAt,
                 payment,
-                contact,
                 failure,
                 reason,
                 version + 1,

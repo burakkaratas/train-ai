@@ -5,7 +5,6 @@ import com.reservation.booking.application.port.in.BookingCommands.Placement;
 import com.reservation.booking.application.port.in.BookingQueries;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
-import com.reservation.booking.domain.Contact;
 import com.reservation.platform.concurrency.ExpectedVersion;
 import com.reservation.platform.idempotency.IdempotencyKey;
 import com.reservation.platform.idempotency.IdempotentRequests;
@@ -100,7 +99,7 @@ class BookingController {
             responseCode = "503",
             description = "inventory'nin devresi açık (`PLT-API-0004`): `Retry-After` kadar sonra yeniden deneyin")
     ResponseEntity<BookingResponse> place(@Valid @RequestBody PlaceBookingRequest request, AuthenticatedUser user) {
-        Placement placement = commands.place(request.hold(), user.id(), new Contact(user.email(), user.locale()));
+        Placement placement = commands.place(request.hold(), user.id());
         BookingResponse body = BookingResponse.from(placement.booking(), clock.instant());
         if (!placement.created()) {
             return ResponseEntity.ok(body);

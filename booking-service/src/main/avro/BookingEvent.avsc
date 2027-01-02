@@ -86,15 +86,8 @@
     },
     {
       "name": "recipient",
-      "doc": "Bildirimin alıcısı: rezervasyonu açan kullanıcının JWT'sinden (email, locale). Kişisel veri: loglara maskeli yazılır.",
-      "type": {
-        "type": "record",
-        "name": "Recipient",
-        "fields": [
-          {"name": "email", "type": ["null", "string"], "default": null, "doc": "Yoksa bildirim gönderilmez."},
-          {"name": "locale", "type": "string", "default": "tr", "doc": "BCP 47 dil etiketi (tr, en)."}
-        ]
-      }
+      "doc": "Boş kayıt (ADR-0108): e-posta ve dil step-15.8'de çıkarıldı, notification-service ikisini customerId ile Keycloak'tan okur. Alanın kendisi kalır: varsayılanı yok, FULL_TRANSITIVE çıkarılmasına izin vermez.",
+      "type": {"type": "record", "name": "Recipient", "fields": []}
     },
     {
       "name": "payment",

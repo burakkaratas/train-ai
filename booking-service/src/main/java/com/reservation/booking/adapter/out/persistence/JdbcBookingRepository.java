@@ -5,7 +5,6 @@ import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.CancellationReason;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HeldItems;
 import com.reservation.booking.domain.HoldKind;
 import com.reservation.booking.domain.HoldRef;
@@ -44,7 +43,7 @@ class JdbcBookingRepository implements BookingRepository {
 
     private static final String COLUMNS = """
             id, customer_id, provider_id, kind, hold_id, event_id, section, resource_id, price_amount, price_currency,
-            status, expires_at, created_at, payment_id, contact_email, contact_locale, payment_failure,
+            status, expires_at, created_at, payment_id, payment_failure,
             cancellation_reason, version, items""";
 
     /** Tutmanın rezervasyonu: kimlik koruma tablosundan, rezervasyon kimlikle (tek partition). */
@@ -122,8 +121,7 @@ class JdbcBookingRepository implements BookingRepository {
                         )
                         select booking_id, :customer, :provider, :kind, :hold, cast(:event as uuid),
                                cast(:section as varchar), cast(:resource as uuid), :amount, :currency, :status,
-                               :expiresAt, :createdAt, cast(:payment as uuid), cast(:email as varchar),
-                               cast(:locale as varchar), cast(:failure as varchar), cast(:cancellation as varchar),
+                               :expiresAt, :createdAt, cast(:payment as uuid), cast(:failure as varchar), cast(:cancellation as varchar),
                                :version, cast(:items as jsonb)
                           from claimed""")
                         .param("id", booking.id().value())
@@ -140,8 +138,6 @@ class JdbcBookingRepository implements BookingRepository {
                         .param("expiresAt", utc(booking.expiresAt()))
                         .param("createdAt", utc(booking.createdAt()))
                         .param("payment", booking.paymentId())
-                        .param("email", booking.contact().email())
-                        .param("locale", booking.contact().locale())
                         .param("failure", booking.paymentFailure())
                         .param("cancellation", reason(booking))
                         .param("version", booking.version())
@@ -286,7 +282,6 @@ class JdbcBookingRepository implements BookingRepository {
                 instant(rs, "expires_at"),
                 instant(rs, "created_at"),
                 rs.getObject("payment_id", UUID.class),
-                new Contact(rs.getString("contact_email"), rs.getString("contact_locale")),
                 rs.getString("payment_failure"),
                 reason(rs.getString("cancellation_reason")),
                 rs.getLong("version"),

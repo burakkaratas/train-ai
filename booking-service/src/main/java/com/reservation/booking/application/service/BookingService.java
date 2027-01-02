@@ -13,7 +13,6 @@ import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingPage;
 import com.reservation.booking.domain.BookingStatus;
 import com.reservation.booking.domain.CancellationReason;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.StatusTotal;
@@ -97,14 +96,14 @@ class BookingService
     }
 
     @Override
-    public Placement place(HoldRef hold, UUID customerId, Contact contact) {
+    public Placement place(HoldRef hold, UUID customerId) {
         Optional<Booking> existing = bookings.findByHold(hold.holdId());
         if (existing.isPresent()) {
             return new Placement(sameRequest(existing.get(), hold, customerId), false);
         }
         HoldQuote quote = inventory.quote(hold, customerId);
         Instant now = clock.instant();
-        Booking booking = Booking.open(BookingId.newId(now.toEpochMilli()), customerId, contact, hold, quote, now);
+        Booking booking = Booking.open(BookingId.newId(now.toEpochMilli()), customerId, hold, quote, now);
         if (written(() -> bookings.insert(booking), () -> events.publish(booking, now))) {
             metrics.created(hold.kind());
             return new Placement(booking, true);

@@ -6,7 +6,6 @@ import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
 import com.reservation.booking.domain.BookingStatus;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -94,6 +93,6 @@ class BookingVersionIT {
                 UUID.randomUUID(),
                 Money.of(new BigDecimal("10.00"), "EUR"),
                 now.plus(Duration.ofMinutes(10)));
-        return Booking.open(id, customer, Contact.NONE, new HoldRef.Slot(EVENT, hold), quote, now);
+        return Booking.open(id, customer, new HoldRef.Slot(EVENT, hold), quote, now);
     }
 }

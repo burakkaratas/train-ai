@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.events.membership.MembershipEvent;
 import com.reservation.events.membership.MembershipStatus;
-import com.reservation.membership.domain.Contact;
 import com.reservation.membership.domain.Membership;
 import com.reservation.membership.domain.MembershipId;
 import com.reservation.membership.domain.MembershipNotice;
@@ -82,18 +81,16 @@ class MembershipMessageMapperTest {
         assertThatThrownBy(() -> event(pending)).isInstanceOf(SystemException.class);
     }
 
-    /** E-postasız token'la açılan üyelik: alıcı boş, dil varsayılan; bildirim gönderilmez ama olay okunur. */
+    /** Bildirim üyeyi yalnızca kimliğiyle taşır: adresi ve dili notification Keycloak'tan okur (ADR-0108). */
     @Test
-    void aNoticeWithoutAContactHasNoRecipient() {
+    void aNoticeCarriesTheMemberByIdOnly() {
         Membership active = pending("TRY", null).captured(1, TERMS, NOW).orElseThrow();
         Instant end = Instant.parse("2027-01-29T10:00:00Z");
 
         for (MembershipNotice notice : MembershipNotice.values()) {
             var event = MembershipMessageMapper.toNotice(notice, active, "Altın", end, UUID.randomUUID());
             assertThat(event.getType().name()).isEqualTo(notice.name());
-            assertThat(event.getEmail()).isNull();
             assertThat(event.getCustomerId()).isEqualTo(active.customerId().toString());
-            assertThat(event.getLocale()).isEqualTo("tr");
             assertThat(event.getAmount()).isEqualTo(new BigDecimal("500.00"));
         }
     }
@@ -105,7 +102,7 @@ class MembershipMessageMapperTest {
 
     private static Membership pending(String currency, @org.jspecify.annotations.Nullable Integer maxOpenHolds) {
         return Membership.subscribe(
-                MembershipId.newId(0), CUSTOMER, Contact.NONE, plan(currency, maxOpenHolds), 1, "card", TERMS, NOW);
+                MembershipId.newId(0), CUSTOMER, plan(currency, maxOpenHolds), 1, "card", TERMS, NOW);
     }
 
     private static Plan plan(String currency, @org.jspecify.annotations.Nullable Integer maxOpenHolds) {

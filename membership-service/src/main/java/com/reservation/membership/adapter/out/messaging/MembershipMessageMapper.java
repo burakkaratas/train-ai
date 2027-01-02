@@ -23,9 +23,6 @@ final class MembershipMessageMapper {
     /** Avro şemasındaki ölçek (decimal, scale 2). */
     private static final int AMOUNT_SCALE = 2;
 
-    /** Token'da dil yoksa: Keycloak'ın varsayılanı (ADR-0034). */
-    private static final String DEFAULT_LOCALE = "tr";
-
     private MembershipMessageMapper() {}
 
     static MembershipPaymentCommand toCharge(Membership membership, UUID commandId, Instant issuedAt) {
@@ -71,7 +68,6 @@ final class MembershipMessageMapper {
             MembershipNotice notice, Membership membership, String planName, Instant validUntil, UUID eventId) {
         PlanVersion renewal = membership.renewal().version();
         var price = (renewal == null ? membership.version() : renewal).terms().price();
-        String locale = membership.contact().locale();
         return MembershipNoticeEvent.newBuilder()
                 .setEventId(eventId.toString())
                 .setType(
@@ -89,8 +85,6 @@ final class MembershipMessageMapper {
                 .setCurrency(price.currency().getCurrencyCode())
                 .setValidUntil(validUntil)
                 .setPayBy(membership.payBy())
-                .setEmail(membership.contact().email())
-                .setLocale(locale == null ? DEFAULT_LOCALE : locale)
                 .build();
     }
 

@@ -22,9 +22,7 @@ outputMessage:
       amount: 250.00
       currency: TRY
     expiresAt: "2026-12-21T10:10:00Z"
-    recipient:
-      email: ayse@reservation.test
-      locale: tr
+    recipient: {}
     version: 5
     paymentId: 0193f0a0-0000-7000-8000-000000000099
     cancellation: EVENT_CANCELLED

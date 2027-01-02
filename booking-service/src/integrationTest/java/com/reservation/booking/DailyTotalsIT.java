@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.reservation.booking.application.port.out.BookingRepository;
 import com.reservation.booking.domain.Booking;
 import com.reservation.booking.domain.BookingId;
-import com.reservation.booking.domain.Contact;
 import com.reservation.booking.domain.HoldQuote;
 import com.reservation.booking.domain.HoldRef;
 import com.reservation.booking.domain.Money;
@@ -124,7 +123,7 @@ class DailyTotalsIT {
                 UUID.randomUUID(),
                 new Money(new BigDecimal(amount), Currency.getInstance(currency)),
                 at.plus(15, ChronoUnit.MINUTES));
-        Booking booking = Booking.open(BookingId.newId(at.toEpochMilli()), customer, Contact.NONE, hold, quote, at);
+        Booking booking = Booking.open(BookingId.newId(at.toEpochMilli()), customer, hold, quote, at);
         assertThat(bookings.insert(booking)).isTrue();
     }
 }

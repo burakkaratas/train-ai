@@ -22,7 +22,6 @@ class MembershipTest {
     static final Instant END = Instant.parse("2027-02-28T10:00:00Z");
 
     static final Instant REMINDER = Instant.parse("2027-02-21T10:00:00Z");
-    static final Contact CONTACT = new Contact("ayse@reservation.test", "tr");
     static final UUID AYSE = UUID.randomUUID();
     static final Requester ORHAN = Requester.user(UUID.randomUUID());
 
@@ -296,13 +295,6 @@ class MembershipTest {
     }
 
     @Test
-    void theContactIsNotPrinted() {
-        assertThat(CONTACT.toString()).isEqualTo("Contact[email=***, locale=tr]");
-        assertThat(Contact.NONE.toString()).isEqualTo("Contact[email=null, locale=null]");
-        assertThat(pending.toString()).doesNotContain("ayse@");
-    }
-
-    @Test
     void onlyItsCustomerOwnsIt() {
         assertThat(pending.belongsTo(AYSE)).isTrue();
         assertThat(pending.belongsTo(UUID.randomUUID())).isFalse();
@@ -321,7 +313,7 @@ class MembershipTest {
     }
 
     private static Membership subscribe(Plan plan, int seen) {
-        return Membership.subscribe(MembershipId.newId(0), AYSE, CONTACT, plan, seen, "card", TERMS, NOW);
+        return Membership.subscribe(MembershipId.newId(0), AYSE, plan, seen, "card", TERMS, NOW);
     }
 
     private static PlanTerms terms(int amount) {
