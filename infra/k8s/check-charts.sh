@@ -125,6 +125,19 @@ for environment in dev test prod; do
   fi
 done
 
+echo "==> Keycloak Admin API adresi (ADR-0108)"
+# notification-service alıcıyı buradan okur. Adres ortamın kendi Keycloak'ı olmalı (prod'da cluster dışında): yanlış adres
+# servisi düşürmez, her bildirimi DLT'ye yollar.
+for environment in dev test prod; do
+  manifest="$OUT/env-$environment/reservation/charts/notification-service/templates/service.yaml"
+  internal=$(awk '/RESERVATION_KEYCLOAK_INTERNALURI:/ {gsub(/"/, "", $2); print $2; exit}' "$manifest")
+  admin=$(awk '/SPRING_HTTP_SERVICECLIENT_KEYCLOAK_BASE_URL:/ {gsub(/"/, "", $2); print $2; exit}' "$manifest")
+  echo "  $environment: ${admin:-yok}"
+  if [[ -z "$admin" || "$admin" != "${internal/\/realms\//\/admin\/realms\/}" ]]; then
+    echo "  $environment: Admin API adresi realm'in adresinden ($internal) türemiyor"; exit 1
+  fi
+done
+
 echo "==> kubeconform (Kubernetes $KUBERNETES_VERSION)"
 # Gateway API ve Envoy Gateway kaynaklarının şemaları CRD kataloğundan. İndirilen şemalar önbellekte kalır.
 mkdir -p "$SCHEMA_CACHE"

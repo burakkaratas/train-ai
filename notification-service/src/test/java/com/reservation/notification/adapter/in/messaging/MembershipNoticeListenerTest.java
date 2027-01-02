@@ -11,11 +11,15 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 /** Alanların eşlemesi sözleşme testinde; burada her tür ve tanınmayan tür. */
 class MembershipNoticeListenerTest {
+
+    private static final UUID CUSTOMER = UUID.randomUUID();
 
     private final List<Notice> notices = new ArrayList<>();
     private final MembershipNoticeListener listener = new MembershipNoticeListener(notices::add);
@@ -24,7 +28,28 @@ class MembershipNoticeListenerTest {
     @ParameterizedTest
     @EnumSource(MembershipNoticeType.class)
     void everyKnownTypeIsNotified(MembershipNoticeType type) {
-        listener.on(MembershipNoticeEvent.newBuilder()
+        listener.on(event(type, CUSTOMER.toString()));
+
+        if (type == MembershipNoticeType.UNKNOWN) {
+            assertThat(notices).isEmpty();
+        } else {
+            assertThat(notices).singleElement().isInstanceOfSatisfying(MembershipNotice.class, notice -> {
+                assertThat(notice.type().name()).isEqualTo(type.name());
+                assertThat(notice.customerId()).isEqualTo(CUSTOMER);
+            });
+        }
+    }
+
+    /** step-15.8'den önce yazılmış mesajda müşteri yok: alıcı bulunamaz, dinleyici düşmez (ADR-0108). */
+    @Test
+    void aNoticeWithoutACustomerIsSkipped() {
+        listener.on(event(MembershipNoticeType.WELCOME, null));
+
+        assertThat(notices).isEmpty();
+    }
+
+    private static MembershipNoticeEvent event(MembershipNoticeType type, @Nullable String customerId) {
+        return MembershipNoticeEvent.newBuilder()
                 .setEventId(UUID.randomUUID().toString())
                 .setType(type)
                 .setOccurredAt(Instant.EPOCH)
@@ -34,16 +59,7 @@ class MembershipNoticeListenerTest {
                 .setCurrency("TRY")
                 .setValidUntil(Instant.EPOCH)
                 .setPayBy(Instant.EPOCH)
-                .build());
-
-        if (type == MembershipNoticeType.UNKNOWN) {
-            assertThat(notices).isEmpty();
-        } else {
-            assertThat(notices).singleElement().isInstanceOfSatisfying(MembershipNotice.class, notice -> {
-                assertThat(notice.type().name()).isEqualTo(type.name());
-                assertThat(notice.email()).isNull();
-                assertThat(notice.locale().getLanguage()).isEqualTo("tr");
-            });
-        }
+                .setCustomerId(customerId)
+                .build();
     }
 }

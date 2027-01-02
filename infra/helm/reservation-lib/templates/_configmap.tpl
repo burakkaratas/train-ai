@@ -19,6 +19,10 @@ data:
   # ayrımın aynısı.
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: {{ required "global.keycloak.issuerUri gerekli" $keycloak.issuerUri | quote }}
   RESERVATION_KEYCLOAK_INTERNALURI: {{ required "global.keycloak.internalUri gerekli" $keycloak.internalUri | quote }}
+  {{- if .Values.keycloakAdmin }}
+  # Kullanıcının adresi ve dili Keycloak'ın Admin API'sinden (ADR-0108): realm'in cluster içindeki adresinden türer.
+  SPRING_HTTP_SERVICECLIENT_KEYCLOAK_BASE_URL: {{ $keycloak.internalUri | replace "/realms/" "/admin/realms/" | quote }}
+  {{- end }}
   {{- if .Values.database }}
   SPRING_DATASOURCE_URL: {{ required "global.datasource.url gerekli" ($global.datasource | default dict).url | quote }}
   {{- with ($global.datasource | default dict).poolSize }}

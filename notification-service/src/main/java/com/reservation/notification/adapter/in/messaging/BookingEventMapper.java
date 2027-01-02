@@ -11,7 +11,6 @@ import com.reservation.notification.domain.NoticeType;
 import com.reservation.platform.error.PlatformErrorCodes;
 import com.reservation.platform.error.SystemException;
 import java.util.Currency;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -39,12 +38,11 @@ final class BookingEventMapper {
                 UUID.fromString(event.getEventId()),
                 type,
                 UUID.fromString(event.getBookingId()),
+                UUID.fromString(event.getCustomerId()),
                 allocation(event.getAllocation()),
                 event.getPrice().getAmount(),
                 Currency.getInstance(event.getPrice().getCurrency()),
                 event.getExpiresAt(),
-                event.getRecipient().getEmail(),
-                Locale.forLanguageTag(event.getRecipient().getLocale()),
                 cancellation(event.getCancellation())));
     }
 

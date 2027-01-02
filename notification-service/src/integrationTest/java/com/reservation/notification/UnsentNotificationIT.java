@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.reservation.events.booking.BookingEvent;
 import com.reservation.events.booking.BookingEventType;
+import com.reservation.platform.test.ReservationKeycloak;
 import java.time.Duration;
 import java.time.Instant;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -15,6 +16,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Gönderilemeyen bildirim (ADR-0072): SMTP'ye ulaşılamıyor (kapalı port). Olay üstel beklemeyle yeniden denenir,
@@ -39,12 +42,18 @@ class UnsentNotificationIT {
         }
     }
 
+    @DynamicPropertySource
+    static void keycloak(DynamicPropertyRegistry registry) {
+        ReservationKeycloak.registerAdminApi(registry);
+    }
+
     @Autowired
     KafkaTemplate<String, Object> kafka;
 
     @Test
     void afterTheRetriesTheEventGoesToTheDeadLetterTopic() throws Exception {
-        BookingEvent event = BookingNotificationIT.event(BookingEventType.CREATED, "ada@reservation.test", "tr");
+        BookingEvent event =
+                BookingNotificationIT.event(BookingEventType.CREATED, BookingNotificationIT.customer("ada"));
         Instant sent = Instant.now();
 
         kafka.send(BookingNotificationIT.TOPIC, event.getBookingId(), event).get();

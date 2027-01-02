@@ -12,6 +12,7 @@ outputMessage:
     type: RENEWAL_REMINDER
     occurredAt: "2027-01-22T10:01:00Z"
     membershipId: 0193f0a0-0000-7000-8000-000000000071
+    customerId: 44444444-4444-4444-8444-444444444444
     planName: Altın
     amount: 179.90
     currency: TRY

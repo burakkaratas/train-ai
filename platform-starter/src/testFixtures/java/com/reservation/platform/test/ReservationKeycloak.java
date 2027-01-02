@@ -78,6 +78,14 @@ public final class ReservationKeycloak {
         registry.add(CLIENT_SECRET, () -> "${spring.application.name}");
     }
 
+    /** Keycloak'ın Admin API'sini çağıran servis için ({@code spring.http.serviceclient.keycloak}, ADR-0108). */
+    public static void registerAdminApi(DynamicPropertyRegistry registry) {
+        registerIssuer(registry);
+        registry.add(
+                "spring.http.serviceclient.keycloak.base-url",
+                () -> issuerUri().replace("/realms/" + REALM, "/admin/realms/" + REALM));
+    }
+
     /** Realm'deki bir kullanıcı için access token (password grant). Kullanıcılar: ayse, john, orhan, zeynep, ada. */
     public static String accessToken(String username) {
         return passwordGrant(issuerUri(), DEV_CLIENT, username, PASSWORD);

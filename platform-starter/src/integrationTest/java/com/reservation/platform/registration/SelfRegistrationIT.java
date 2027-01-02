@@ -70,8 +70,16 @@ class SelfRegistrationIT {
         HttpResponse<String> form = browser.get("/protocol/openid-connect/registrations?client_id=reservation-web"
                 + "&response_type=code&scope=openid&redirect_uri=" + encode(REDIRECT)
                 + "&code_challenge_method=S256&code_challenge=" + "a".repeat(43));
-        HttpResponse<String> waiting =
+        HttpResponse<String> refused =
                 submit(browser, form, Map.of("email", email, "firstName", "Deniz", "lastName", "Er"));
+        assertThat(refused.body())
+                .as("koşullar kabul edilmeden hesap açılmaz (ADR-0108)")
+                .contains("input-error-terms-accepted");
+        HttpResponse<String> waiting = submit(
+                browser,
+                refused,
+                Map.of("email", email, "firstName", "Deniz", "lastName", "Er", "termsAccepted", "on"));
+        assertThat(waiting.body()).doesNotContain("input-error-terms-accepted");
         assertThat(waiting.statusCode())
                 .as("uygulamaya dönmez, doğrulama bekler")
                 .isEqualTo(200);

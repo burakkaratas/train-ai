@@ -347,6 +347,10 @@ class MembershipApiIT {
         assertThat(notices(active.id(), 3))
                 .extracting(MembershipNoticeEvent::getEmail)
                 .containsOnly("ayse@reservation.test");
+        assertThat(notices(active.id(), 3))
+                .extracting(MembershipNoticeEvent::getCustomerId)
+                .containsOnly(ReservationKeycloak.subject(ReservationKeycloak.accessToken("ayse"))
+                        .toString());
     }
 
     /** Kabul ölçütü (step-15.6): süresinde alınamayan yenileme üyeliği bitirir; müşteri yeniden üye olabilir. */

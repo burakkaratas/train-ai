@@ -83,6 +83,7 @@ final class MembershipMessageMapper {
                         })
                 .setOccurredAt(membership.updatedAt())
                 .setMembershipId(membership.id().toString())
+                .setCustomerId(membership.customerId().toString())
                 .setPlanName(planName)
                 .setAmount(price.amount().setScale(AMOUNT_SCALE, RoundingMode.UNNECESSARY))
                 .setCurrency(price.currency().getCurrencyCode())

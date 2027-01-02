@@ -56,7 +56,12 @@ export async function registerCustomer(page: Page, firstName: string, lastName: 
   await page.locator("#email").fill(email);
   await page.locator("#firstName").fill(firstName);
   await page.locator("#lastName").fill(lastName);
-  await page.locator("#kc-register-form").locator("[type=submit]").click();
+  const register = page.locator("#kc-register-form").locator("[type=submit]");
+  // Koşullar kabul edilmeden hesap açılmaz (ADR-0108): form hatayla geri gelir.
+  await register.click();
+  await expect(page.locator("#input-error-terms-accepted")).toBeVisible();
+  await page.locator("#termsAccepted").check();
+  await register.click();
 
   await page.goto(await linkMailedTo(page, email));
   await page.locator("#password-new").fill(PASSWORD);

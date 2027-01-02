@@ -11,6 +11,7 @@ import com.reservation.events.booking.SlotAllocation;
 import com.reservation.events.membership.MembershipNoticeEvent;
 import com.reservation.events.membership.MembershipNoticeType;
 import com.reservation.platform.test.ReservationKafka;
+import com.reservation.platform.test.ReservationKeycloak;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -52,7 +53,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Olaydan e-postaya (ADR-0072): gerçek Kafka, Apicurio Registry ve Mailpit. booking'in yayınladığı olayı burada test
- * yayınlar (aynı şema, aynı serializer); notification okur ve e-postayı Mailpit'e yollar. Tekrar gelen olay ikinci
+ * yayınlar (aynı şema, aynı serializer); notification okur, alıcıyı gerçek Keycloak'tan bulur (ADR-0108) ve e-postayı Mailpit'e yollar. Tekrar gelen olay ikinci
  * e-postayı göndermez, okunamayan mesaj beklemeden DLT'ye düşer. Gönderilemeyen bildirim: {@code UnsentNotificationIT}.
  */
 @SpringBootTest(
@@ -67,6 +68,9 @@ class BookingNotificationIT {
     static final String TOPIC = "booking.events";
     static final String DEAD_LETTER = "booking.events.DLT";
 
+    /** Olayın taşıdığı adres artık okunmaz (ADR-0108): hiçbir testte bu adrese e-posta gitmemeli. */
+    static final String ADDRESS_IN_THE_EVENT = "olaydaki@reservation.test";
+
     /** infra/compose.yaml'daki imajla aynı. */
     static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:v1.35.1")
             .withExposedPorts(1025, 8025)
@@ -78,6 +82,7 @@ class BookingNotificationIT {
 
     @DynamicPropertySource
     static void mail(DynamicPropertyRegistry registry) {
+        ReservationKeycloak.registerAdminApi(registry);
         registry.add("spring.mail.host", MAILPIT::getHost);
         registry.add("spring.mail.port", () -> MAILPIT.getMappedPort(1025));
     }
@@ -111,7 +116,7 @@ class BookingNotificationIT {
 
     @Test
     void aCreatedBookingSendsAMailInTheUsersLanguage() throws Exception {
-        BookingEvent event = event(BookingEventType.CREATED, "john@reservation.test", "en");
+        BookingEvent event = event(BookingEventType.CREATED, customer("john"));
 
         kafka.send(TOPIC, event.getBookingId(), event).get();
 
@@ -127,12 +132,12 @@ class BookingNotificationIT {
 
     @Test
     void theSameEventTwiceSendsOneMail() throws Exception {
-        BookingEvent event = event(BookingEventType.CONFIRMED, "ayse@reservation.test", "tr");
+        BookingEvent event = event(BookingEventType.CONFIRMED, customer("ayse"));
 
         kafka.send(TOPIC, event.getBookingId(), event).get();
         kafka.send(TOPIC, event.getBookingId(), event).get();
         // Sonraki olay aynı bölümde (aynı anahtar): o işlendiğinde öncekiler de işlenmiştir.
-        BookingEvent marker = event(BookingEventType.EXPIRED, "ayse@reservation.test", "tr", event.getBookingId());
+        BookingEvent marker = event(BookingEventType.EXPIRED, customer("ayse"), event.getBookingId());
         kafka.send(TOPIC, marker.getBookingId(), marker).get();
 
         List<JsonNode> mails = waitFor(() -> messagesTo("ayse@reservation.test"), list -> list.size() >= 2);
@@ -151,7 +156,7 @@ class BookingNotificationIT {
             kafka.send("membership-notice.events", id, event).get();
         }
 
-        List<JsonNode> mails = waitFor(() -> messagesTo("elif@reservation.test"), list -> list.size() >= 2);
+        List<JsonNode> mails = waitFor(() -> messagesTo("orhan@reservation.test"), list -> list.size() >= 2);
         assertThat(mails)
                 .extracting(mail -> mail.path("Subject").asString())
                 .containsExactlyInAnyOrder("Üyeliğiniz başladı", "Üyeliğiniz sona erdi");
@@ -168,7 +173,7 @@ class BookingNotificationIT {
                 .setCurrency("TRY")
                 .setValidUntil(Instant.now())
                 .setPayBy(Instant.now())
-                .setEmail("elif@reservation.test")
+                .setCustomerId(customer("orhan").toString())
                 .build();
     }
 
@@ -183,7 +188,7 @@ class BookingNotificationIT {
             producer.send(new ProducerRecord<>(TOPIC, key, "not avro".getBytes(StandardCharsets.UTF_8)))
                     .get();
         }
-        BookingEvent next = event(BookingEventType.CREATED, "zeynep@reservation.test", "tr");
+        BookingEvent next = event(BookingEventType.CREATED, customer("zeynep"));
         kafka.send(TOPIC, next.getBookingId(), next).get();
 
         ConsumerRecord<String, byte[]> dead = deadLetter(key);
@@ -195,18 +200,36 @@ class BookingNotificationIT {
                 .hasSize(1);
     }
 
-    static BookingEvent event(BookingEventType type, String email, String locale) {
-        return event(type, email, locale, UUID.randomUUID().toString());
+    /** Hesabı silinmiş müşteri (ADR-0108): olaydaki eski adrese de e-posta gitmez, olay DLT'ye düşmez; sıradaki işlenir. */
+    @Test
+    void aDeletedAccountGetsNoMailAndTheListenerGoesOn() throws Exception {
+        BookingEvent deleted = event(BookingEventType.CREATED, UUID.randomUUID());
+        kafka.send(TOPIC, deleted.getBookingId(), deleted).get();
+        BookingEvent marker = event(BookingEventType.CONFIRMED, customer("ada"), deleted.getBookingId());
+        kafka.send(TOPIC, marker.getBookingId(), marker).get();
+
+        assertThat(waitFor(() -> messagesTo("ada@reservation.test"), list -> !list.isEmpty()))
+                .hasSize(1);
+        assertThat(messagesTo(ADDRESS_IN_THE_EVENT)).isEmpty();
     }
 
-    static BookingEvent event(BookingEventType type, String email, String locale, String bookingId) {
+    /** Realm'deki kullanıcının kimliği: alıcıyı notification bununla gerçek Keycloak'tan okur. */
+    static UUID customer(String username) {
+        return ReservationKeycloak.subject(ReservationKeycloak.accessToken(username));
+    }
+
+    static BookingEvent event(BookingEventType type, UUID customerId) {
+        return event(type, customerId, UUID.randomUUID().toString());
+    }
+
+    static BookingEvent event(BookingEventType type, UUID customerId, String bookingId) {
         String eventId = UUID.randomUUID().toString();
         return BookingEvent.newBuilder()
                 .setEventId(eventId)
                 .setType(type)
                 .setOccurredAt(Instant.now())
                 .setBookingId(bookingId)
-                .setCustomerId(UUID.randomUUID().toString())
+                .setCustomerId(customerId.toString())
                 .setProviderId(UUID.randomUUID().toString())
                 .setAllocation(
                         type == BookingEventType.CREATED
@@ -214,7 +237,7 @@ class BookingNotificationIT {
                                 : new SlotAllocation(UUID.randomUUID().toString(), eventId))
                 .setPrice(new Money(new BigDecimal("250.00"), "TRY"))
                 .setExpiresAt(Instant.now().plusSeconds(600))
-                .setRecipient(new Recipient(email, locale))
+                .setRecipient(new Recipient(ADDRESS_IN_THE_EVENT, "tr"))
                 .build();
     }
 

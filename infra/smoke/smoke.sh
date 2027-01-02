@@ -344,7 +344,7 @@ if [[ -n "$WEB_URL" ]]; then
 fi
 
 # Bildirim (ADR-0072): booking olayı Kafka'ya yazar, notification-service okuyup Mailpit'e gönderir. Konu ayse'nin
-# dilinde (belirteçteki locale, olayda taşınır). Mailpit'in arama API'si gövdede de arar: rezervasyon numarası yeter.
+# dilinde (adresi ve dili notification-service Keycloak'tan okur, ADR-0108). Mailpit'in arama API'si gövdede de arar: rezervasyon numarası yeter.
 # Olay ve e-posta istekten sonra, ayrı bir yolda: en çok 30 saniye beklenir. MAILPIT_URL boşsa atlanır.
 if [[ -n "$MAILPIT_URL" ]]; then
   echo "Bildirim ($MAILPIT_URL)"

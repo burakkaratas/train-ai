@@ -9,3 +9,5 @@ redis: true
 # Olay tüketimi ve e-posta (ADR-0072): global.kafka.* ve global.mail.host.
 kafka: true
 mail: true
+# Alıcının adresi ve dili Keycloak'ın Admin API'sinden (ADR-0108); adres global.keycloak.internalUri'den türer.
+keycloakAdmin: true

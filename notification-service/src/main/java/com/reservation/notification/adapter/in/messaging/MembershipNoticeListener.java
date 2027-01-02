@@ -6,7 +6,6 @@ import com.reservation.notification.domain.MembershipNotice;
 import com.reservation.platform.logging.EventOutcome;
 import com.reservation.platform.logging.LogEvents;
 import java.util.Currency;
-import java.util.Locale;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -16,7 +15,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * {@code membership-notice.events}'in dinleyicisi (ADR-0106). Yeniden deneme ve DLT {@link BookingEventListener}'daki gibi;
- * tanınmayan tür ({@code UNKNOWN}: membership yeni bir bildirim ekledi) atlanır.
+ * tanınmayan tür ({@code UNKNOWN}: membership yeni bir bildirim ekledi) atlanır. Müşterisi olmayan mesaj step-15.8'den
+ * önce yazılmıştır: alıcısı bulunamaz, uyarıyla atlanır (ADR-0108).
  */
 @Component
 class MembershipNoticeListener {
@@ -40,17 +40,23 @@ class MembershipNoticeListener {
                     .log("Unknown membership notice type, skipped");
             return;
         }
+        String customerId = event.getCustomerId();
+        if (customerId == null) {
+            LogEvents.event(LOG.atWarn(), "notification.skip", EventOutcome.FAILURE)
+                    .addKeyValue("event.id", event.getEventId())
+                    .log("Membership notice without a customer, skipped");
+            return;
+        }
         notifications.notify(new MembershipNotice(
                 UUID.fromString(event.getEventId()),
                 type,
                 UUID.fromString(event.getMembershipId()),
+                UUID.fromString(customerId),
                 event.getPlanName(),
                 event.getAmount(),
                 Currency.getInstance(event.getCurrency()),
                 event.getValidUntil(),
-                event.getPayBy(),
-                event.getEmail(),
-                Locale.forLanguageTag(event.getLocale())));
+                event.getPayBy()));
     }
 
     private static MembershipNotice.@Nullable Type type(MembershipNoticeEvent event) {

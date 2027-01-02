@@ -7,6 +7,7 @@ import com.reservation.notification.domain.BookingNotice;
 import com.reservation.notification.domain.CancellationReason;
 import com.reservation.notification.domain.MembershipNotice;
 import com.reservation.notification.domain.NoticeType;
+import com.reservation.notification.domain.Recipient;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -37,7 +38,7 @@ class SmtpNoticeMailerTest {
     @Test
     void aTurkishCreatedNoticeForASection() {
         UUID event = UUID.randomUUID();
-        mailer.send(notice(NoticeType.CREATED, new Allocation.Quantity(event, "SAHA"), "tr"), "ayse@reservation.test");
+        mailer.send(notice(NoticeType.CREATED, new Allocation.Quantity(event, "SAHA")), to("ayse", "tr"));
 
         SimpleMailMessage mail = sent.getFirst();
         assertThat(mail.getTo()).containsExactly("ayse@reservation.test");
@@ -52,9 +53,8 @@ class SmtpNoticeMailerTest {
 
     @Test
     void anEnglishNoticeAndAnUnsupportedLanguageFallsBackToTurkish() {
-        mailer.send(
-                notice(NoticeType.EXPIRED, new Allocation.Range(UUID.randomUUID()), "en-GB"), "john@reservation.test");
-        mailer.send(notice(NoticeType.EXPIRED, new Allocation.Range(UUID.randomUUID()), "de"), "x@reservation.test");
+        mailer.send(notice(NoticeType.EXPIRED, new Allocation.Range(UUID.randomUUID())), to("john", "en-GB"));
+        mailer.send(notice(NoticeType.EXPIRED, new Allocation.Range(UUID.randomUUID())), to("x", "de"));
 
         assertThat(sent.get(0).getSubject()).isEqualTo("Your booking has expired");
         assertThat(sent.get(1).getSubject()).isEqualTo("Rezervasyonunuzun süresi doldu");
@@ -63,33 +63,31 @@ class SmtpNoticeMailerTest {
     /** İptal e-postası nedeni cümle olarak taşır (ADR-0094); nedensiz bildirim genel cümleyi. */
     @Test
     void aCancellationNoticeNamesItsReason() {
-        mailer.send(notice(NoticeType.CANCELLED, new Allocation.Range(UUID.randomUUID()), "tr"), "x@reservation.test");
+        mailer.send(notice(NoticeType.CANCELLED, new Allocation.Range(UUID.randomUUID())), to("x", "tr"));
         mailer.send(
                 new BookingNotice(
                         UUID.randomUUID(),
                         NoticeType.CANCELLED,
                         UUID.randomUUID(),
+                        UUID.randomUUID(),
                         new Allocation.Slot(UUID.randomUUID()),
                         new BigDecimal("250.00"),
                         Currency.getInstance("TRY"),
                         Instant.parse("2026-12-21T10:10:00Z"),
-                        "x@reservation.test",
-                        Locale.ENGLISH,
                         CancellationReason.CUSTOMER),
-                "x@reservation.test");
+                to("x", "en"));
         mailer.send(
                 new BookingNotice(
                         UUID.randomUUID(),
                         NoticeType.CANCELLED,
                         UUID.randomUUID(),
+                        UUID.randomUUID(),
                         new Allocation.Slot(UUID.randomUUID()),
                         new BigDecimal("250.00"),
                         Currency.getInstance("TRY"),
                         Instant.parse("2026-12-21T10:10:00Z"),
-                        "x@reservation.test",
-                        Locale.ENGLISH,
                         null),
-                "x@reservation.test");
+                to("x", "en"));
 
         assertThat(sent.get(0).getSubject()).isEqualTo("Rezervasyonunuz iptal edildi");
         assertThat(sent.get(0).getText())
@@ -105,7 +103,7 @@ class SmtpNoticeMailerTest {
     @EnumSource(MembershipNotice.Type.class)
     void everyMembershipNoticeHasATextInBothLanguages(MembershipNotice.Type type) {
         for (String language : List.of("tr", "en")) {
-            mailer.send(membership(type, language), "x@reservation.test");
+            mailer.send(membership(type), to("x", language));
         }
 
         assertThat(sent).hasSize(2).allSatisfy(mail -> {
@@ -117,25 +115,24 @@ class SmtpNoticeMailerTest {
 
     @Test
     void theReminderTellsTheFeeAndTheEndAndTheFailureItsDeadline() {
-        mailer.send(membership(MembershipNotice.Type.RENEWAL_REMINDER, "tr"), "x@reservation.test");
-        mailer.send(membership(MembershipNotice.Type.PAYMENT_FAILED, "tr"), "x@reservation.test");
+        mailer.send(membership(MembershipNotice.Type.RENEWAL_REMINDER), to("x", "tr"));
+        mailer.send(membership(MembershipNotice.Type.PAYMENT_FAILED), to("x", "tr"));
 
         assertThat(sent.getFirst().getText()).contains("179,90", "29 Oca 2027 13:01");
         assertThat(sent.getLast().getText()).contains("179,90", "5 Şub 2027 13:01");
     }
 
-    private static MembershipNotice membership(MembershipNotice.Type type, String locale) {
+    private static MembershipNotice membership(MembershipNotice.Type type) {
         return new MembershipNotice(
                 UUID.randomUUID(),
                 type,
+                UUID.randomUUID(),
                 UUID.randomUUID(),
                 "Altın",
                 new BigDecimal("179.90"),
                 Currency.getInstance("TRY"),
                 Instant.parse("2027-01-29T10:01:00Z"),
-                Instant.parse("2027-02-05T10:01:00Z"),
-                "x@reservation.test",
-                Locale.forLanguageTag(locale));
+                Instant.parse("2027-02-05T10:01:00Z"));
     }
 
     @ParameterizedTest
@@ -146,7 +143,7 @@ class SmtpNoticeMailerTest {
                     new Allocation.Slot(UUID.randomUUID()),
                     new Allocation.Quantity(UUID.randomUUID(), "A"),
                     new Allocation.Range(UUID.randomUUID()))) {
-                mailer.send(notice(type, allocation, language), "x@reservation.test");
+                mailer.send(notice(type, allocation), to("x", language));
             }
         }
         assertThat(sent).hasSize(6).allSatisfy(mail -> {
@@ -155,17 +152,20 @@ class SmtpNoticeMailerTest {
         });
     }
 
-    private static BookingNotice notice(NoticeType type, Allocation allocation, String locale) {
+    private static Recipient to(String name, String language) {
+        return new Recipient(name + "@reservation.test", Locale.forLanguageTag(language));
+    }
+
+    private static BookingNotice notice(NoticeType type, Allocation allocation) {
         return new BookingNotice(
                 UUID.randomUUID(),
                 type,
+                UUID.randomUUID(),
                 UUID.randomUUID(),
                 allocation,
                 new BigDecimal("250.00"),
                 Currency.getInstance("TRY"),
                 Instant.parse("2026-12-21T10:10:00Z"),
-                "x@reservation.test",
-                Locale.forLanguageTag(locale),
                 type == NoticeType.CANCELLED ? CancellationReason.EVENT_CANCELLED : null);
     }
 }

@@ -16,6 +16,35 @@
   "defaultLocale": "tr",
   "accessTokenLifespan": 300,
   "smtpServer": { "host": "mailpit", "port": "1025", "from": "no-reply@reservation.test", "fromDisplayName": "Reservation" },
+  "registrationFlow": "registration",
+  "authenticationFlows": [
+    {
+      "alias": "registration",
+      "description": "Kayıt: Keycloak'ın yerleşik akışı ve koşulların kabulü (ADR-0108). Öbür akışları Keycloak içe aktarırken kendisi kurar.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "registration-page-form", "authenticatorFlow": true, "requirement": "REQUIRED", "priority": 10, "flowAlias": "registration form", "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "registration form",
+      "description": "Kayıt formu; koşul kutusu işaretlenmeden hesap açılmaz.",
+      "providerId": "form-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "registration-user-creation", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false },
+        { "authenticator": "registration-password-action", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 50, "userSetupAllowed": false },
+        { "authenticator": "registration-terms-and-conditions", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 70, "userSetupAllowed": false }
+      ]
+    }
+  ],
+  "localizationTexts": {
+    "tr": { "termsText": "Hesabını açmak, rezervasyonlarını ve ödemelerini yürütmek, bildirim göndermek için adını, e-posta adresini ve dilini işleriz. Hesabını istediğin zaman silebilirsin; rezervasyon ve ödeme kayıtları yasal süre boyunca adın ve e-postan olmadan saklanır." },
+    "en": { "termsText": "We process your name, email address and language to run your account, bookings and payments, and to send you notifications. You can delete your account at any time; booking and payment records are kept for the period required by law, without your name and email." }
+  },
   "defaultRole": { "name": "default-roles-reservation", "description": "Kayıt olan kullanıcının rolleri", "composite": true, "clientRole": false },
   "roles": {
     "realm": [
@@ -211,7 +240,7 @@
     {
       "clientId": "notification-service",
       "name": "notification-service servis hesabı",
-      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan. kc-admin-api kapsamıyla kullanıcının e-postasını ve dilini okur (view-users, ADR-0108).",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
@@ -221,6 +250,8 @@
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
+      "optionalClientScopes": ["kc-admin-api"],
       "protocolMappers": [
         {
           "name": "audience-reservation-api",
@@ -265,7 +296,7 @@
     {
       "clientId": "membership-service",
       "name": "membership-service servis hesabı",
-      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan.",
+      "description": "Servisler arası çağrılar: client credentials (ADR-0041). Gizli anahtar yalnızca yerelde istemcinin adı; üretimde ortamdan. kc-admin-api kapsamıyla silinen hesabın kullanıcısını siler (manage-users, ADR-0108).",
       "enabled": true,
       "publicClient": false,
       "clientAuthenticatorType": "client-secret",
@@ -275,6 +306,8 @@
       "directAccessGrantsEnabled": false,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": true,
+      "defaultClientScopes": ["web-origins", "acr", "profile", "roles", "basic", "email"],
+      "optionalClientScopes": ["kc-admin-api"],
       "protocolMappers": [
         {
           "name": "audience-reservation-api",
@@ -508,7 +541,8 @@
       "username": "service-account-notification-service",
       "enabled": true,
       "serviceAccountClientId": "notification-service",
-      "realmRoles": ["SERVICE"]
+      "realmRoles": ["SERVICE"],
+      "clientRoles": { "realm-management": ["view-users"] }
     },
     {
       "username": "service-account-saga-service",
@@ -520,7 +554,8 @@
       "username": "service-account-membership-service",
       "enabled": true,
       "serviceAccountClientId": "membership-service",
-      "realmRoles": ["SERVICE"]
+      "realmRoles": ["SERVICE"],
+      "clientRoles": { "realm-management": ["manage-users"] }
     },
     {
       "username": "service-account-reporting-service",

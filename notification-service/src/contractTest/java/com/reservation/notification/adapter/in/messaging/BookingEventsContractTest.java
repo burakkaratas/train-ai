@@ -13,7 +13,6 @@ import com.reservation.platform.contract.ConsumerMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -44,6 +43,9 @@ import sh.stubborn.contract.verifier.messaging.MessageVerifierSender;
 @AutoConfigureStubRunner(ids = "com.reservation:booking-service", generateStubs = true)
 class BookingEventsContractTest {
 
+    /** Sözleşmelerdeki müşteri; adresi notification Keycloak'tan okur (ADR-0108). */
+    private static final UUID CUSTOMER = UUID.fromString("44444444-4444-4444-8444-444444444444");
+
     @Autowired
     StubTrigger trigger;
 
@@ -56,7 +58,7 @@ class BookingEventsContractTest {
     }
 
     @Test
-    void aCreatedBookingBecomesANoticeInTheUsersLanguage() {
+    void aCreatedBookingBecomesANoticeToItsCustomer() {
         assertThat(trigger.trigger("booking_created")).isTrue();
 
         assertThat(notifications.notices).singleElement().satisfies(notice -> {
@@ -67,13 +69,12 @@ class BookingEventsContractTest {
             assertThat(notice.amount()).isEqualByComparingTo("250.00");
             assertThat(notice.currency().getCurrencyCode()).isEqualTo("TRY");
             assertThat(notice.expiresAt()).isEqualTo(Instant.parse("2026-12-21T10:10:00Z"));
-            assertThat(notice.email()).isEqualTo("john@reservation.test");
-            assertThat(notice.locale()).isEqualTo(Locale.ENGLISH);
+            assertThat(notice.customerId()).isEqualTo(CUSTOMER);
         });
     }
 
     @Test
-    void anExpiredRangeBookingBecomesANoticeInTurkish() {
+    void anExpiredRangeBookingBecomesANotice() {
         assertThat(trigger.trigger("booking_expired")).isTrue();
 
         assertThat(notifications.notices).singleElement().satisfies(notice -> {
@@ -81,8 +82,7 @@ class BookingEventsContractTest {
             assertThat(notice.allocation())
                     .isEqualTo(new Allocation.Range(UUID.fromString("0193f0a0-0000-7000-8000-0000000000f1")));
             assertThat(notice.amount()).isEqualByComparingTo("1200.00");
-            assertThat(notice.email()).isEqualTo("ayse@reservation.test");
-            assertThat(notice.locale()).isEqualTo(Locale.forLanguageTag("tr"));
+            assertThat(notice.customerId()).isEqualTo(CUSTOMER);
         });
     }
 
@@ -97,12 +97,11 @@ class BookingEventsContractTest {
             assertThat(notice.type()).isEqualTo(NoticeType.CANCELLED);
             assertThat(notice.bookingId()).isEqualTo(UUID.fromString("0193f0a0-0000-7000-8000-0000000000b9"));
             assertThat(notice.cancellation()).isEqualTo(CancellationReason.EVENT_CANCELLED);
-            assertThat(notice.email()).isEqualTo("ayse@reservation.test");
+            assertThat(notice.customerId()).isEqualTo(CUSTOMER);
         });
         assertThat(notifications.notices.getLast()).satisfies(notice -> {
             assertThat(notice.type()).isEqualTo(NoticeType.CANCEL_REJECTED);
             assertThat(notice.cancellation()).isNull();
-            assertThat(notice.locale()).isEqualTo(Locale.ENGLISH);
         });
     }
 

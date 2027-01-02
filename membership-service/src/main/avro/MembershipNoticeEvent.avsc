@@ -23,6 +23,7 @@
     {"name": "validUntil", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Ücreti alınmış son dönemin bitişi (UTC, hariç)."},
     {"name": "payBy", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Ücretin alınması gereken son an (UTC); PAYMENT_FAILED'da anlamlı."},
     {"name": "email", "type": ["null", "string"], "default": null, "doc": "Alıcı: üye olan kullanıcının JWT'sinden. Yoksa bildirim gönderilmez. Kişisel veri: loglara maskeli yazılır."},
-    {"name": "locale", "type": "string", "default": "tr", "doc": "BCP 47 dil etiketi (tr, en)."}
+    {"name": "locale", "type": "string", "default": "tr", "doc": "BCP 47 dil etiketi (tr, en)."},
+    {"name": "customerId", "type": ["null", "string"], "default": null, "doc": "Üyenin kimliği (JWT sub). notification-service adresi ve dili bununla Keycloak'tan okur (ADR-0108). step-15.8'de varsayılanla eklendi: null, alan eklenmeden önce yazılmış mesaj."}
   ]
 }

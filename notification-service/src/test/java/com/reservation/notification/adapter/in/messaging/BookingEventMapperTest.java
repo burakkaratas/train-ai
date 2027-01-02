@@ -17,16 +17,16 @@ import com.reservation.notification.domain.NoticeType;
 import com.reservation.platform.error.SystemException;
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** Olaydan bildirime: ayırma türü, dil, tanınmayan tür (ADR-0072). */
+/** Olaydan bildirime: ayırma türü, müşteri, tanınmayan tür (ADR-0072). */
 class BookingEventMapperTest {
 
     private static final String EVENT = "0193f0a0-0000-7000-8000-000000000001";
+    private static final String CUSTOMER = "0193f0a0-0000-7000-8000-000000000003";
     private static final String RESOURCE = "0193f0a0-0000-7000-8000-000000000002";
 
     @Test
@@ -46,15 +46,14 @@ class BookingEventMapperTest {
     }
 
     @Test
-    void theNoticeCarriesTypeAmountAndLanguage() {
+    void theNoticeCarriesTypeAmountAndCustomer() {
         BookingNotice notice =
                 notice(new SlotAllocation(EVENT, UUID.randomUUID().toString()), BookingEventType.CONFIRMED);
 
         assertThat(notice.type()).isEqualTo(NoticeType.CONFIRMED);
         assertThat(notice.amount()).isEqualByComparingTo("250.00");
         assertThat(notice.currency().getCurrencyCode()).isEqualTo("TRY");
-        assertThat(notice.locale()).isEqualTo(Locale.ENGLISH);
-        assertThat(notice.email()).isEqualTo("john@reservation.test");
+        assertThat(notice.customerId()).isEqualTo(UUID.fromString(CUSTOMER));
     }
 
     /** Yeni bir olay türünü (booking'in sonraki sürümü) bu sürüm UNKNOWN okur ve atlar: hata değil. */
@@ -129,7 +128,7 @@ class BookingEventMapperTest {
                 .setType(type)
                 .setOccurredAt(Instant.parse("2026-12-21T10:00:00Z"))
                 .setBookingId(UUID.randomUUID().toString())
-                .setCustomerId(UUID.randomUUID().toString())
+                .setCustomerId(CUSTOMER)
                 .setProviderId(UUID.randomUUID().toString())
                 .setAllocation(allocation)
                 .setPrice(new Money(new BigDecimal("250.00"), "TRY"))

@@ -6,6 +6,7 @@ import com.reservation.notification.domain.BookingNotice;
 import com.reservation.notification.domain.CancellationReason;
 import com.reservation.notification.domain.MembershipNotice;
 import com.reservation.notification.domain.Notice;
+import com.reservation.notification.domain.Recipient;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
 import java.time.format.DateTimeFormatter;
@@ -50,8 +51,9 @@ class SmtpNoticeMailer implements NoticeMailer {
     }
 
     @Override
-    public void send(Notice notice, String to) {
-        Locale locale = languageOf(notice.locale());
+    public void send(Notice notice, Recipient recipient) {
+        String to = recipient.email();
+        Locale locale = languageOf(recipient.locale());
         switch (notice) {
             case BookingNotice booking -> {
                 String key = "notice." + booking.type();

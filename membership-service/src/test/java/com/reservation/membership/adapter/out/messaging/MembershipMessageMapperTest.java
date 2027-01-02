@@ -92,6 +92,7 @@ class MembershipMessageMapperTest {
             var event = MembershipMessageMapper.toNotice(notice, active, "Altın", end, UUID.randomUUID());
             assertThat(event.getType().name()).isEqualTo(notice.name());
             assertThat(event.getEmail()).isNull();
+            assertThat(event.getCustomerId()).isEqualTo(active.customerId().toString());
             assertThat(event.getLocale()).isEqualTo("tr");
             assertThat(event.getAmount()).isEqualTo(new BigDecimal("500.00"));
         }

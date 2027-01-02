@@ -15,6 +15,24 @@ spring:
       mail.smtp.timeout: 3000
       mail.smtp.writetimeout: 3000
 
+  # Alıcının adresi ve dili Keycloak'tan (ADR-0108): realm'in yönetim adresi. Dağıtımda SPRING_HTTP_SERVICECLIENT_KEYCLOAK_BASE_URL.
+  http:
+    serviceclient:
+      keycloak:
+        base-url: http://localhost:8180/admin/realms/reservation
+  # Admin API'nin token'ı: servisin kendi hesabı, kc-admin-api kapsamıyla. Sağlayıcı ve gizli anahtar platformun
+  # servisler arası kaydından (ADR-0041); gizli anahtar tek yerden gelir.
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak-admin:
+            provider: reservation
+            client-id: ${spring.application.name}
+            client-secret: ${spring.security.oauth2.client.registration.reservation-service.client-secret:}
+            authorization-grant-type: client_credentials
+            scope: kc-admin-api
+
 server:
   port: 8084
 

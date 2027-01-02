@@ -127,6 +127,8 @@ services:
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET:-notification-service}
       # Bildirim e-postaları Mailpit'e (ADR-0072).
       SPRING_MAIL_HOST: mailpit
+      # Alıcının adresi ve dili (ADR-0108).
+      SPRING_HTTP_SERVICECLIENT_KEYCLOAK_BASE_URL: http://keycloak:8080/admin/realms/reservation
     depends_on:
       <<: *depends-on
       mailpit:

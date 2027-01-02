@@ -10,7 +10,6 @@ import com.reservation.platform.contract.ConsumerMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
 import java.time.Instant;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -43,7 +42,7 @@ class MembershipNoticeContractTest {
     RecordingNotifications notifications;
 
     @Test
-    void theReminderAndTheFailedFeeBecomeNoticesInTheMembersLanguage() {
+    void theReminderAndTheFailedFeeBecomeNoticesToTheMember() {
         assertThat(trigger.trigger("membership_renewal_reminder")).isTrue();
         assertThat(trigger.trigger("membership_payment_failed")).isTrue();
 
@@ -53,8 +52,7 @@ class MembershipNoticeContractTest {
             assertThat(notice.amount()).isEqualByComparingTo("179.90");
             assertThat(notice.currency().getCurrencyCode()).isEqualTo("TRY");
             assertThat(notice.validUntil()).isEqualTo(Instant.parse("2027-01-29T10:01:00Z"));
-            assertThat(notice.email()).isEqualTo("john@reservation.test");
-            assertThat(notice.locale()).isEqualTo(Locale.ENGLISH);
+            assertThat(notice.customerId()).isEqualTo(UUID.fromString("44444444-4444-4444-8444-444444444444"));
         });
         assertThat(notifications.notices)
                 .extracting(MembershipNotice::type)
