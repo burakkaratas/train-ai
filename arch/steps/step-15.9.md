@@ -55,3 +55,5 @@ Satır çıkarsa: nedeni giderilmiş olsa da yeniden gönderilmez, adres Kafka'y
 
 **Göçten `update`'i çıkar, yalnızca sütunu kaldır** (2027-01-02). İki servisin `DataMigrationIT`'i de düştü: sütun yoktu, e-posta hâlâ
 diskteki satırdaydı.
+
+**CI sonucu:** `451e897` (koşu 53290395103) yeşil.

@@ -151,7 +151,8 @@ class JdbcBookingRepository implements BookingRepository {
         return jdbc.sql("""
                         update booking set status = :status, payment_id = cast(:payment as uuid),
                                payment_failure = cast(:failure as varchar),
-                               cancellation_reason = cast(:cancellation as varchar), version = :version
+                               cancellation_reason = cast(:cancellation as varchar), version = :version,
+                               updated_at = now()
                          where id = :id and status = :expected and version = :previous""")
                         .param("status", next.status().name())
                         .param("payment", next.paymentId())

@@ -81,6 +81,25 @@ class BookingVersionIT {
         });
     }
 
+    /** Saklama süresi son değişiklikten sayılır (ADR-0109): her yazma anı yeniler. */
+    @Test
+    void everyChangeMovesTheMomentTheRetentionPeriodCountsFrom() {
+        Booking open = booking();
+        assertThat(bookings.insert(open)).isTrue();
+        jdbc.update(
+                "update booking set updated_at = '2015-01-01' where id = ?",
+                open.id().value());
+
+        assertThat(bookings.update(open.paying(), BookingStatus.PENDING_PAYMENT))
+                .isTrue();
+
+        assertThat(jdbc.queryForObject(
+                        "select updated_at > now() - interval '1 minute' from booking where id = ?",
+                        Boolean.class,
+                        open.id().value()))
+                .isTrue();
+    }
+
     private Booking booking() {
         Instant now = Instant.now();
         BookingId id = BookingId.newId(now.toEpochMilli());
