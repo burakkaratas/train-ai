@@ -44,6 +44,12 @@ public final class LogLineSchema {
     private static final Pattern UUID =
             Pattern.compile("\\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\b");
 
+    /**
+     * {@code span.id} 16 rastgele onaltılık hane; hepsi rakam çıkınca kart numarasına benzeyebilir
+     * ({@code 5365667946550652}). Yalnızca bu alan çıkarılır: mesajdaki ya da başka alandaki 16 rakam yine bulunur.
+     */
+    private static final Pattern SPAN_ID = Pattern.compile("(\"span\":\\{\"id\"|\"span\\.id\"):\"[0-9a-f]{16}\"");
+
     private LogLineSchema() {}
 
     /** Şema ihlalleri, okunur metin olarak; boşsa satır geçerli. */
@@ -60,7 +66,8 @@ public final class LogLineSchema {
 
     /** Satırın metninde geçen yasak değer kalıplarının adları. */
     public static List<String> sensitiveValues(String line) {
-        String text = UUID.matcher(line).replaceAll("uuid");
+        String text =
+                UUID.matcher(SPAN_ID.matcher(line).replaceAll("$1:\"span\"")).replaceAll("uuid");
         return FORBIDDEN_VALUES.entrySet().stream()
                 .filter(entry -> entry.getValue().matcher(text).find())
                 .map(Map.Entry::getKey)
