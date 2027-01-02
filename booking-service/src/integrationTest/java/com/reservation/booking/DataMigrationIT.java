@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.reservation.platform.test.ReservationPostgres;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
@@ -18,8 +19,8 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * Daraltma göçleri var olan veriyle: {@code V6__booking_provider_required_contact.sql} (ADR-0057 daraltması, ADR-0072)
- * ve {@code V10__booking_expiry_triggers_removed.sql} (ADR-0092 daraltması, #77). Servisin şeması zaten en son sürümde;
+ * Daraltma göçleri var olan veriyle: {@code V6__booking_provider_required_contact.sql} (ADR-0057 daraltması, ADR-0072),
+ * {@code V10__booking_expiry_triggers_removed.sql} (ADR-0092 daraltması, #77), {@code V14} ve {@code V15} (ADR-0108). Servisin şeması zaten en son sürümde;
  * bu test kendi boş PostgreSQL'ini açar, göçleri eski sürüme kadar çalıştırır, eski biçimde veri ekler, sonra göçü
  * çalıştırır. Yalnızca servisin SQL göçleri ({@code db/migration}); platformun tabloları (Quartz) burada yok, V6 ve V10'un
  * onları silen adımı boşa geçer. V10'un testi Quartz'ın üç tablosunu platformun V3'ündeki tanımla kendisi açar.
@@ -49,9 +50,9 @@ class DataMigrationIT {
         postgres.stop();
     }
 
-    /** Doldurulmuş rezervasyonlar: sağlayıcı yerinde kalır, sütun zorunlu olur; alıcının sütunları boş gelir. */
+    /** Doldurulmuş rezervasyonlar: sağlayıcı yerinde kalır, sütun zorunlu olur. */
     @Test
-    void filledBookingsKeepTheirProviderAndHaveNoRecipient() {
+    void filledBookingsKeepTheirProvider() {
         UUID provider = UUID.randomUUID();
         UUID booking = insertOldBooking(provider);
 
@@ -64,11 +65,6 @@ class DataMigrationIT {
                                 + " and column_name = 'provider_id'",
                         String.class))
                 .isEqualTo("NO");
-        assertThat(jdbc.queryForObject(
-                        "select contact_email is null and contact_locale is null from booking where id = ?",
-                        Boolean.class,
-                        booking))
-                .isTrue();
         assertThatThrownBy(() -> jdbc.update("update booking set provider_id = null where id = ?", booking))
                 .hasMessageContaining("provider_id");
     }
@@ -86,15 +82,10 @@ class DataMigrationIT {
         assertThatThrownBy(() -> flyway("latest").migrate())
                 .isInstanceOf(FlywayException.class)
                 .hasMessageContaining("2 rezervasyonun sağlayıcısı yok");
-        assertThat(jdbc.queryForObject(
-                        "select count(*) from information_schema.columns where table_name = 'booking'"
-                                + " and column_name like 'contact_%'",
-                        Integer.class))
-                .as("göç bir işlemde: yarım kalmaz")
-                .isZero();
+        assertThat(contactColumns()).as("göç bir işlemde: yarım kalmaz").isZero();
     }
 
-    /** V14 (ADR-0108): saklanmış e-posta ve dil silinir, rezervasyon yerinde kalır; sütunlar eski podlar için durur. */
+    /** V14 (ADR-0108): saklanmış e-posta ve dil silinir, rezervasyon yerinde kalır. */
     @Test
     void storedContactsAreCleared() {
         flyway("13").migrate();
@@ -102,7 +93,7 @@ class DataMigrationIT {
         UUID booking = insertOldBooking(provider);
         jdbc.update("update booking set contact_email = 'ayse@reservation.test', contact_locale = 'tr'");
 
-        flyway("latest").migrate();
+        flyway("14").migrate();
 
         assertThat(jdbc.queryForObject("select b::text from booking b where id = ?", String.class, booking))
                 .contains(provider.toString())
@@ -112,6 +103,28 @@ class DataMigrationIT {
                         Boolean.class,
                         booking))
                 .isTrue();
+    }
+
+    /**
+     * V15 (ADR-0108 daraltması, #97): geçişte eski podun V14'ten sonra yazdığı adres sütunla birlikte gider, diskteki
+     * satırda da kalmaz; rezervasyon yerinde kalır.
+     */
+    @Test
+    void contactColumnsAreDroppedWithTheValuesWrittenByOldPods() {
+        flyway("14").migrate();
+        UUID provider = UUID.randomUUID();
+        UUID booking = insertOldBooking(provider);
+        jdbc.update("update booking set contact_email = 'ayse@reservation.test', contact_locale = 'tr'");
+        String partition = Objects.requireNonNull(jdbc.queryForObject(
+                "select tableoid::regclass::text from booking where id = ?", String.class, booking));
+        assertThat(storedOnDisk(partition, "ayse@reservation.test")).isTrue();
+
+        flyway("latest").migrate();
+
+        assertThat(contactColumns()).as("üst tabloda ve partition'larda").isZero();
+        assertThat(storedOnDisk(partition, "ayse@reservation.test")).isFalse();
+        assertThat(jdbc.queryForObject("select provider_id from booking where id = ?", UUID.class, booking))
+                .isEqualTo(provider);
     }
 
     /**
@@ -181,6 +194,25 @@ class DataMigrationIT {
         assertThat(jdbc.queryForObject(
                         "select count(*) from qrtz_job_details where job_name = 'booking-expiry-scan'", Integer.class))
                 .isEqualTo(1);
+    }
+
+    private Integer contactColumns() {
+        return Objects.requireNonNull(jdbc.queryForObject(
+                "select count(*) from information_schema.columns where table_name like 'booking%'"
+                        + " and column_name like 'contact_%'",
+                Integer.class));
+    }
+
+    /** Diskteki satırlarda aranır: kaldırılan sütunun değeri sorguda görünmez ama satırın içinde kalabilir. */
+    private boolean storedOnDisk(String table, String text) {
+        jdbc.execute("create extension if not exists pageinspect");
+        // Güncellemenin bıraktığı ölü satırları temizler; yalnızca yaşayan satırlar kalır.
+        jdbc.execute("vacuum " + table);
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (
+                  select from generate_series(0, pg_relation_size(?::regclass) / 8192 - 1) page,
+                              heap_page_items(get_raw_page(?, page::int)) item
+                   where position(convert_to(?, 'UTF8') in item.t_data) > 0)""", Boolean.class, table, table, text));
     }
 
     private void createQuartzTables() {

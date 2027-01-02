@@ -11,13 +11,13 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * {@code V5__membership_contact_cleared.sql} (ADR-0108) var olan veriyle: servisin şeması zaten en son sürümde, bu test
- * kendi boş PostgreSQL'ini açar, V4'e kadar göçürür, alıcısı saklanmış bir üyelik ekler, sonra göçü çalıştırır.
+ * {@code V5__membership_contact_cleared.sql} ve {@code V7__membership_contact_dropped.sql} (ADR-0108) var olan veriyle: servisin şeması zaten en son sürümde, bu test
+ * kendi boş PostgreSQL'ini açar, V4'e kadar göçürür, alıcısı saklanmış bir üyelik ekler, sonra göçleri çalıştırır.
  */
 class DataMigrationIT {
 
     @Test
-    void storedContactsAreClearedAndTheMembershipStays() {
+    void storedContactsAreClearedThenDroppedAndTheMembershipStays() {
         try (var postgres = new PostgreSQLContainer(ReservationPostgres.IMAGE)) {
             postgres.start();
             var jdbc = new JdbcTemplate(
@@ -37,13 +37,38 @@ class DataMigrationIT {
                     select gen_random_uuid(), gen_random_uuid(), provider_id, id, 1, 'PENDING_PAYMENT', 1, 1, 'card', now(),
                            now(), now(), 1, 'ayse@reservation.test', 'tr' from p""");
 
-            migrate(postgres, "latest");
+            migrate(postgres, "6");
 
             assertThat(jdbc.queryForMap("select status, contact_email, contact_locale from membership"))
                     .containsAllEntriesOf(Map.of("status", "PENDING_PAYMENT"))
                     .containsEntry("contact_email", null)
                     .containsEntry("contact_locale", null);
+
+            // Geçişte eski podun V5'ten sonra yazdığı adres sütunla birlikte gider, diskteki satırda da kalmaz (#97).
+            jdbc.update("update membership set contact_email = 'ayse@reservation.test', contact_locale = 'tr'");
+            assertThat(storedOnDisk(jdbc, "membership", "ayse@reservation.test"))
+                    .isTrue();
+
+            migrate(postgres, "latest");
+
+            assertThat(jdbc.queryForMap("select * from membership"))
+                    .containsEntry("status", "PENDING_PAYMENT")
+                    .doesNotContainKeys("contact_email", "contact_locale");
+            assertThat(storedOnDisk(jdbc, "membership", "ayse@reservation.test"))
+                    .isFalse();
         }
+    }
+
+    /** Diskteki satırlarda aranır: kaldırılan sütunun değeri sorguda görünmez ama satırın içinde kalabilir. */
+    private static boolean storedOnDisk(JdbcTemplate jdbc, String table, String text) {
+        jdbc.execute("create extension if not exists pageinspect");
+        // Güncellemenin bıraktığı ölü satırları temizler; yalnızca yaşayan satırlar kalır.
+        jdbc.execute("vacuum " + table);
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (
+                  select from generate_series(0, pg_relation_size(?::regclass) / 8192 - 1) page,
+                              heap_page_items(get_raw_page(?, page::int)) item
+                   where position(convert_to(?, 'UTF8') in item.t_data) > 0)""", Boolean.class, table, table, text));
     }
 
     private static void migrate(PostgreSQLContainer postgres, String target) {

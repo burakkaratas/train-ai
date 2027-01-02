@@ -116,6 +116,10 @@ Bütünü (2027-01-02):
 
 CI (`7eecf4a`, koşu 53276059185) yeşil, ilk denemede: 34 işten 32 geçti, 2 atlandı (yalnızca PR'da koşanlar).
 
+**Güncelleme (2027-01-02, #97, [step-15.9](../steps/step-15.9.md)):** sütunlar kalktı (booking `V15`, membership `V7`). Yukarıdaki "adres sütunla
+birlikte gider" eksikti: PostgreSQL `drop column`'da satırı yeniden yazmaz, değer diskte kalır (ölçüldü). Göç önce değeri boşaltır, sonra
+sütunu kaldırır; ölü satırlar için dağıtımdan sonra `vacuum` çalıştırılır.
+
 ## Kaynaklar
 
 * [6698 sayılı KVKK, m.5, m.7](https://www.mevzuat.gov.tr/mevzuatmetin/1.5.6698.pdf)
