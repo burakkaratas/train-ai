@@ -74,3 +74,6 @@ Her deney tek değişiklik (2027-01-02):
 
 Önceki parçanın deneyleri (2026-12-30): Keycloak'ın 404'ü "hesap yok" sayılmazsa, her hata "hesap yok" sayılırsa ve
 `kc-admin-api` kapsamı istenmezse notification-service testleri düşer; prod'da sabit Admin API adresi `check-charts.sh`'te düşer.
+
+**CI sonucu:** `7eecf4a` (koşu 53276059185) yeşil, ilk denemede: hesap silme akışı Playwright'ta, hesap uçları smoke'ta; ikisi de compose'da ve
+kind'da.

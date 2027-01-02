@@ -1,6 +1,6 @@
 ---
-status: "proposed"
-date: 2026-12-30
+status: "accepted"
+date: 2027-01-02
 decision-makers: [proje ekibi]
 ---
 
@@ -20,7 +20,7 @@ görünmez. Bugün e-posta giriş token'ından `booking.contact_email` ve `membe
 * **Dışa aktarma:** ekran, servislerin kullanıcıya zaten açık uçlarını okuyup tek dosya yapar (önerilen) · bir servis öbürlerinden toplar
 * **Koşulların kabulü:** Keycloak'ın kayıt formundaki onay adımı (önerilen) · kendi tablomuz
 
-## Karar (öneri; sorulmadı, önerilen seçildi)
+## Karar (sorulmadı, önerilen seçildi)
 
 * **E-posta olaylardan ve tablolardan çıkar.** notification-service alıcının adresini ve dilini gönderirken Keycloak'tan okur. ADR-0072 ve
   ADR-0106 bunu yetki ve bağımlılık yüzünden elemişti. Silme koşulu dengeyi değiştirir: kopya yoksa temizlenecek yer de yoktur.
@@ -103,6 +103,18 @@ realm dosyasında eylem kapalıydı ve `53f545a` kabul anını hiç saklamıyord
 | Eylem sonradan açılınca eski kayıt | Boş kalır: geçmiş kabul geri gelmez |
 
 Realm dosyasındaki eylem listesi Keycloak'ın varsayılan 14 eyleminin tamamıdır; yalnızca biri açıldı.
+
+Bütünü (2027-01-02):
+
+| Denetim | Sonuç |
+|---|---|
+| Silinen e-posta membership-service'in hiçbir tablosunda yok, outbox dahil (`AccountApiIT`) | Geçti |
+| Kayıt, indirme, silme, bir daha girememe (`account.spec.ts`) | Compose'da ve kind'da geçti |
+| `oasdiff` (step-15.7'ye göre) | Kırıcı değişiklik yok |
+| `check-charts.sh` | Geçti |
+| Kır ve gör | 4/4 düştü ([step-15.8](../steps/step-15.8.md)) |
+
+CI (`7eecf4a`, koşu 53276059185) yeşil, ilk denemede: 34 işten 32 geçti, 2 atlandı (yalnızca PR'da koşanlar).
 
 ## Kaynaklar
 
