@@ -31,6 +31,8 @@ class ReservationTopicsTest {
 
         assertThat(topic.name()).isEqualTo("membership.events");
         assertThat(topic.numPartitions()).isEqualTo(ReservationTopics.PARTITIONS);
-        assertThat(topic.configs()).containsEntry("cleanup.policy", "compact");
+        assertThat(topic.configs())
+                .containsEntry("cleanup.policy", "compact")
+                .containsEntry("max.compaction.lag.ms", "604800000");
     }
 }

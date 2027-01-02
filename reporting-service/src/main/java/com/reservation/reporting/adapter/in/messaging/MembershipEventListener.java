@@ -25,6 +25,6 @@ class MembershipEventListener {
 
     @KafkaListener(topics = TOPIC, batch = "true")
     void on(List<ConsumerRecord<String, @Nullable MembershipEvent>> records) {
-        ingest.memberships(EventBatch.read(records, MembershipEventMapper::change, deadLetters));
+        ingest.memberships(EventBatch.readCompacted(records, MembershipEventMapper::change, deadLetters));
     }
 }

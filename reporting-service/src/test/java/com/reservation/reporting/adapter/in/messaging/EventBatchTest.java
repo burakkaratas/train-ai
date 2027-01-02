@@ -64,6 +64,20 @@ class EventBatchTest {
         assertThat(EventBatch.missing("amount").args()).containsExactly("amount", "null");
     }
 
+    /** Silme mesajı atlanır; okunamayan kaydın değeri de boştur ama yine DLT'ye gider. */
+    @Test
+    void aTombstoneOfACompactedTopicIsSkipped() {
+        List<ConsumerRecord<String, @Nullable BookingEvent>> records = List.of(
+                record(0, null),
+                unreadable(1),
+                record(2, BookingEventMapperTest.event(BookingEventType.CREATED, SLOT, 1)));
+
+        List<BookingChange> changes = EventBatch.readCompacted(records, BookingEventMapper::change, recoverer);
+
+        assertThat(changes).extracting(BookingChange::version).containsExactly(1L);
+        assertThat(deadLetters).containsExactly("1 DeserializationException");
+    }
+
     private static BookingEvent withBookingId(String id) {
         return BookingEventMapperTest.event(BookingEventType.CREATED, SLOT, 1, id);
     }

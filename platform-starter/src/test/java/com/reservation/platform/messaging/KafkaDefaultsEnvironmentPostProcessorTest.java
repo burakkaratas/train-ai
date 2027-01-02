@@ -40,6 +40,17 @@ class KafkaDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("http://localhost:8280/apis/registry/v3");
     }
 
+    /** Koddaki topic ayarı, önceden açılmış topic'e de uygulanır (ADR-0109). */
+    @Test
+    void topicSettingsReachExistingTopics() {
+        var environment = withClientId("membership");
+
+        postProcessor.postProcessEnvironment(environment, new SpringApplication());
+
+        assertThat(environment.getProperty("spring.kafka.admin.modify-topic-configs"))
+                .isEqualTo("true");
+    }
+
     /** Değer Avro; okunamayan mesaj tüketiciyi durdurmaz, hatası kayda konur (ADR-0072). */
     @Test
     void valuesAreAvroAndBrokenMessagesDoNotStopTheConsumer() {

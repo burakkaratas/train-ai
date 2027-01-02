@@ -6,15 +6,20 @@ import com.reservation.platform.retention.RetentionProperties;
 import com.reservation.platform.retention.RetentionPurge;
 import com.reservation.platform.retention.RetentionRule;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.core.ConsumerFactory;
 
 /**
  * Servisin saklama kuralları (ADR-0109) gerçek şemada. Saat 2026'nın ortası, sınır 1 Ocak 2016: yalnızca testin eski
@@ -31,6 +36,9 @@ class RetentionIT {
     @Autowired
     private List<RetentionRule> rules;
 
+    @Autowired
+    private ConsumerFactory<?, ?> consumers;
+
     @Test
     void onlyClosedMembershipsPastTheirPeriodAreDeleted() {
         insert("2015 bitti", "EXPIRED", "2015-12-01");
@@ -41,6 +49,28 @@ class RetentionIT {
 
         assertThat(names("select payment_method from membership where created_at < '2016-01-01'"))
                 .containsExactlyInAnyOrder("2016 değişti", "2015 açık");
+        execute("delete from membership where created_at < '2016-01-01'");
+    }
+
+    /** Silinen üyeliğin olayı sıkıştırılmış topic'te kalmasın: yalnızca silinenin anahtarına boş değer gider. */
+    @Test
+    void aDeletedMembershipIsAlsoRemovedFromItsTopic() {
+        insert("silinen", "EXPIRED", "2015-12-01");
+        insert("kalan", "EXPIRED", "2016-02-01");
+        String deleted = names("select id::text from membership where payment_method = 'silinen'")
+                .getFirst();
+
+        purge();
+
+        assertThat(names(
+                        "select message_key from outbox_event where event_type = 'tombstone' and topic = 'membership.events'"
+                                + " and message_key = '" + deleted + "'"))
+                .hasSize(1);
+        assertThat(names("select o.message_key from outbox_event o join membership m on m.id::text = o.message_key"
+                        + " where o.event_type = 'tombstone'"))
+                .isEmpty();
+        ConsumerRecord<?, ?> last = lastMessage(deleted);
+        assertThat(last.value()).isNull();
         execute("delete from membership where created_at < '2016-01-01'");
     }
 
@@ -58,6 +88,21 @@ class RetentionIT {
         assertThat(names("select customer_id::text from account_deletion where requested_at = '2022-05-01' order by 1"))
                 .containsExactly("00000000-0000-4000-8000-000000002023", "00000000-0000-4000-8000-000000002024");
         execute("delete from account_deletion where requested_at = '2022-05-01'");
+    }
+
+    private ConsumerRecord<?, ?> lastMessage(String key) {
+        try (Consumer<?, ?> consumer = consumers.createConsumer("it-" + UUID.randomUUID(), "it", null)) {
+            consumer.subscribe(List.of("membership.events"));
+            Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
+            while (Instant.now().isBefore(deadline)) {
+                for (ConsumerRecord<?, ?> message : consumer.poll(Duration.ofMillis(500))) {
+                    if (key.equals(message.key())) {
+                        return message;
+                    }
+                }
+            }
+        }
+        throw new AssertionError("Silme mesajı gelmedi: " + key);
     }
 
     private void insert(String name, String status, String updatedAt) {

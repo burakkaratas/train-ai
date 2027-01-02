@@ -493,6 +493,20 @@ class OutboxRelayIT {
                 .containsExactly("recent", "failed", "k-a");
     }
 
+    /** Silme satırı anahtarı boş değerle gönderir, sırası yazılış sırasıdır; okunamayan yükle karışmaz. */
+    @Test
+    void aTombstoneIsSentAsAnEmptyValueInOrder() {
+        write("a");
+        insertRaw(Outbox.TOMBSTONE, new byte[0]);
+        insertRaw("com.reservation.events.Unknown", new byte[0]);
+
+        assertThat(relay(PROPERTIES).relayPending()).isEqualTo(2);
+
+        assertThat(broker.history()).extracting(ProducerRecord::key).containsExactly("k-a", "k-raw");
+        assertThat(broker.history().getLast().value()).isNull();
+        assertThat(states()).containsExactly("sent", "sent", "failed");
+    }
+
     private void write(String... names) {
         for (String name : names) {
             transactions.executeWithoutResult(_ -> outbox.add(TOPIC, "k-" + name, event(name)));
@@ -628,7 +642,7 @@ class OutboxRelayIT {
                     autoComplete,
                     new FirstPartition(),
                     (topic, key) -> String.valueOf(key).getBytes(StandardCharsets.UTF_8),
-                    (topic, value) -> AvroPayloads.encode((SpecificRecord) value));
+                    (topic, value) -> value == null ? null : AvroPayloads.encode((SpecificRecord) value));
         }
 
         @Override

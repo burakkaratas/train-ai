@@ -229,7 +229,8 @@ class ReadModelIngestIT {
 
     /**
      * Üyelik (ADR-0107): tekrar gelen ve geç gelen eski sürüm son durumu değiştirmez; ayrıldığı an kapandığı an. Yeniden
-     * yayınlanan ücret bir kez sayılır, reddedilen hiç; rezervasyonun ödemelerine yazılmaz.
+     * yayınlanan ücret bir kez sayılır, reddedilen hiç; rezervasyonun ödemelerine yazılmaz. Silme mesajı (ADR-0109) atlanır:
+     * geçmiş rapor değişmez, DLT'ye kayıt düşmez.
      */
     @Test
     void membershipsEndInTheirLatestStateAndTheirFeesAreCountedOnce() throws Exception {
@@ -238,6 +239,7 @@ class ReadModelIngestIT {
         join(key, membership, MembershipStatus.ACTIVE, 1, 0);
         join(key, membership, MembershipStatus.CANCELED, 3, 600);
         join(key, membership, MembershipStatus.ACTIVE, 2, 60);
+        kafka.send(MEMBERSHIPS, key, null).get();
         join(key, booking(), MembershipStatus.ACTIVE, 99, 60);
         UUID payment = UUID.randomUUID();
         fee(membership, payment, MembershipPaymentEventType.CAPTURED);
@@ -256,6 +258,8 @@ class ReadModelIngestIT {
         assertThat(rows("SELECT toString(sum(amount)) FROM fact_membership_payment FINAL" + mine()))
                 .containsExactly("299.8");
         assertThat(count("SELECT count() FROM fact_payment" + mine())).isZero();
+        assertThat(deadLetterKeys(MEMBERSHIPS + ".DLT", Set.of(key), Duration.ofSeconds(3)))
+                .isEmpty();
     }
 
     /**

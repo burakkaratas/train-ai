@@ -37,6 +37,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -44,6 +46,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.producer.Producer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,7 +61,9 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -107,6 +117,9 @@ class MembershipHoldIT {
 
     @Autowired
     KafkaTemplate<String, Object> kafka;
+
+    @Autowired
+    ConsumerFactory<?, ?> consumers;
 
     final Requester provider = Requester.user(UUID.randomUUID());
     final Requester customer = Requester.user(UUID.randomUUID());
@@ -165,6 +178,38 @@ class MembershipHoldIT {
         awaitCopy(marker, 1);
 
         assertThat(quantities.hold(event, SAHA, 1, customer).price()).isEqualTo(tl("240"));
+    }
+
+    /** Sahibinin sildiği üyelik kopyadan gider; silme mesajı DLT'ye düşmez (ADR-0109). */
+    @Test
+    void aTombstoneRemovesTheCopy() throws Exception {
+        publish(1, 20, 0, null, Duration.ofDays(30));
+
+        kafka.send("membership.events", membership.toString(), null).get(10, TimeUnit.SECONDS);
+        // Kopyada olmayanın silinmesi de hata değil.
+        kafka.send("membership.events", membership.toString(), null).get(10, TimeUnit.SECONDS);
+        awaitMarker();
+
+        assertThat(copies()).isZero();
+        assertThat(deadLettered(membership, Duration.ofSeconds(3))).isFalse();
+    }
+
+    /** Okunamayan olayın değeri de boş görünür: silme sanılmaz, kopya kalır, kayıt DLT'ye gider. */
+    @Test
+    void anUnreadableEventIsNotATombstone() throws Exception {
+        publish(1, 20, 0, null, Duration.ofDays(30));
+
+        ProducerFactory<String, Object> raw = kafka.getProducerFactory()
+                .copyWithConfigurationOverride(
+                        Map.of(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class));
+        try (Producer<String, Object> producer = raw.createProducer()) {
+            producer.send(new ProducerRecord<>("membership.events", membership.toString(), new byte[] {0, 1, 2, 3}))
+                    .get(10, TimeUnit.SECONDS);
+        }
+        awaitMarker();
+
+        assertThat(copies()).isOne();
+        assertThat(deadLettered(membership, WAIT)).isTrue();
     }
 
     @Test
@@ -245,6 +290,33 @@ class MembershipHoldIT {
             throws Exception {
         send(membership, version, discount, hours, maxOpenHolds, validFor);
         awaitCopy(membership, version);
+    }
+
+    /** Aynı anahtar aynı bölüm: işaret üyeliği yazıldıysa önceki mesajlar da işlenmiştir. */
+    private void awaitMarker() throws Exception {
+        UUID marker = UUID.randomUUID();
+        send(marker, 1, 0, 0, null, Duration.ofDays(1));
+        awaitCopy(marker, 1);
+    }
+
+    private int copies() {
+        return Objects.requireNonNull(
+                database.queryForObject("select count(*) from membership where id = ?", Integer.class, membership));
+    }
+
+    private boolean deadLettered(UUID key, Duration wait) {
+        try (Consumer<?, ?> consumer = consumers.createConsumer("it-" + UUID.randomUUID(), "it", null)) {
+            consumer.subscribe(List.of("membership.events.DLT"));
+            Instant deadline = Instant.now().plus(wait);
+            while (Instant.now().isBefore(deadline)) {
+                for (ConsumerRecord<?, ?> message : consumer.poll(Duration.ofMillis(200))) {
+                    if (key.toString().equals(message.key())) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
     }
 
     private void awaitCopy(UUID id, long version) throws InterruptedException {

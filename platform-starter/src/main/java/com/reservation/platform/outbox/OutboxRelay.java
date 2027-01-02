@@ -254,14 +254,13 @@ public final class OutboxRelay implements SmartLifecycle {
     }
 
     private CompletableFuture<?> send(Pending row) {
-        SpecificRecord event = row.event();
-        if (event == null) {
+        if (row.unreadable() != null) {
             return CompletableFuture.completedFuture(null);
         }
         // Olayı yazan isteğin izinde: üreticinin span'i onun çocuğu, tüketicinin izi istekten kopmaz.
         Context parent = row.traceParent() == null ? Context.root() : propagator.extract(Context.root(), row, GETTER);
         try (Scope _ = parent.makeCurrent()) {
-            return circuit.send(() -> kafka.send(row.topic(), row.key(), event));
+            return circuit.send(() -> kafka.send(row.topic(), row.key(), row.event()));
         }
     }
 
@@ -306,14 +305,15 @@ public final class OutboxRelay implements SmartLifecycle {
                 .log("Outbox event set aside, it cannot be sent");
     }
 
-    /** Satır ve yükü; yük okunamazsa olay boş, hata dolu (gönderilmez, kenara konur). */
+    /** Satır ve yükü. Silme satırında ikisi de boş; yük okunamazsa hata dolu (gönderilmez, kenara konur). */
     private static Pending pending(ResultSet rows, int index) throws SQLException {
         SpecificRecord event = null;
         SystemException unreadable = null;
         try {
-            event = AvroPayloads.decode(
-                    Objects.requireNonNull(rows.getString("event_type")),
-                    Objects.requireNonNull(rows.getBytes("payload")));
+            String type = Objects.requireNonNull(rows.getString("event_type"));
+            if (!Outbox.TOMBSTONE.equals(type)) {
+                event = AvroPayloads.decode(type, Objects.requireNonNull(rows.getBytes("payload")));
+            }
         } catch (SystemException failure) {
             unreadable = failure;
         }
@@ -327,7 +327,7 @@ public final class OutboxRelay implements SmartLifecycle {
                 rows.getString("trace_parent"));
     }
 
-    /** Bekleyen satır: olay ya da okunamamasının nedeni. */
+    /** Bekleyen satır: olay, okunamamasının nedeni ya da ikisi de boşsa silme (tombstone). */
     record Pending(
             long id,
             UUID eventId,

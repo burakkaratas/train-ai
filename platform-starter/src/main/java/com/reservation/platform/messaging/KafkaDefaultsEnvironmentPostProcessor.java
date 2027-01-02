@@ -43,6 +43,8 @@ import org.springframework.core.env.MapPropertySource;
  *       ({@code ReservationTopics.PARTITIONS}; fazlası boşta durur), iki {@code poll} arası en çok {@value #MAX_POLL_INTERVAL_MILLIS} ms:
  *       en kötü parti (100 kaydın hepsi dört denemeyle, ~3,5 s bekleme + işleme) 300 s'lik varsayılanı aşar ve broker
  *       tüketiciyi gruptan atardı. Çökmüş tüketiciyi kalp atışı yakalar ({@code session.timeout.ms} 45 s, varsayılan).
+ *   <li>Koddaki topic ayarı var olan topic'e de uygulanır ({@code modify-topic-configs}): Spring Kafka varsayılanda
+ *       ayarı yalnızca topic'i açarken yazar.
  *   <li>İstemcinin açılıştaki ayar dökümü ({@code AbstractConfig}, INFO) yazılmaz.
  * </ul>
  *
@@ -84,6 +86,8 @@ public final class KafkaDefaultsEnvironmentPostProcessor implements EnvironmentP
         defaults.put("spring.kafka.bootstrap-servers", "localhost:9092");
         defaults.put("spring.kafka.client-id", clientId);
         defaults.put("spring.kafka.properties.apicurio.registry.url", "http://localhost:8280/apis/registry/v3");
+
+        defaults.put("spring.kafka.admin.modify-topic-configs", "true");
 
         defaults.put("spring.kafka.producer.key-serializer", "org.apache.kafka.common.serialization.StringSerializer");
         defaults.put("spring.kafka.producer.value-serializer", "io.apicurio.registry.serde.avro.AvroKafkaSerializer");

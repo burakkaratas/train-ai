@@ -24,6 +24,11 @@ class InMemoryMembershipRepository implements MembershipRepository {
     }
 
     @Override
+    public void delete(UUID membership) {
+        memberships.remove(membership);
+    }
+
+    @Override
     public boolean saveIfNewer(Membership membership) {
         Membership known = memberships.get(membership.id());
         if (known != null && known.version() >= membership.version()) {

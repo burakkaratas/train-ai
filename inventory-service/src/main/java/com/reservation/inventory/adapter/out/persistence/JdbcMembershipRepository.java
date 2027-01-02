@@ -73,6 +73,14 @@ class JdbcMembershipRepository implements MembershipRepository {
                 == 1;
     }
 
+    @Override
+    @Transactional
+    public void delete(UUID membership) {
+        jdbc.sql("delete from membership where id = :id")
+                .param("id", membership)
+                .update();
+    }
+
     private static Membership membership(ResultSet rs, int rowNum) throws SQLException {
         return new Membership(
                 Objects.requireNonNull(rs.getObject("id", UUID.class)),

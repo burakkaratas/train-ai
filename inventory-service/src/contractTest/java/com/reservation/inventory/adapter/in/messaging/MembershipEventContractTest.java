@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -71,6 +72,11 @@ class MembershipEventContractTest {
         public void apply(Membership membership) {
             applied.add(membership);
         }
+
+        @Override
+        public void remove(UUID membership) {
+            throw new AssertionError("Sözleşmede silme mesajı yok");
+        }
     }
 
     /** Dinleyici, kaydedici ve sözleşmenin mesajını dinleyiciye ileten gönderici; başka bean yok. */
@@ -88,7 +94,12 @@ class MembershipEventContractTest {
             AvroEventTrust.install();
             return ConsumerMessages.sender(Map.of(
                     MembershipEventListener.TOPIC,
-                    payload -> memberships.on(ConsumerMessages.read(payload, MembershipEvent.class))));
+                    payload -> memberships.on(new ConsumerRecord<>(
+                            MembershipEventListener.TOPIC,
+                            0,
+                            0,
+                            "key",
+                            ConsumerMessages.read(payload, MembershipEvent.class)))));
         }
     }
 }

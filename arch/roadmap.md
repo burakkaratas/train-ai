@@ -237,6 +237,7 @@ aynı şekilde (#47). Alt adımlar [ADR-0101](adr/0101-uyelik-modeli.md)'de kesi
 | step-15.8 | Kişisel veri (#95, ADR-0108): e-posta yalnızca Keycloak'ta; koşulların kabulü kayıtta; Hesabım ekranında veri indirme ve hesap silme | `AccountApiIT` (silinen e-posta servisin hiçbir tablosunda yok), `SelfRegistrationIT` (kabul anı), `account.spec.ts` (kayıt → indir → sil → giremez), göç testleri; kır ve gör |
 | step-15.9 | Daraltma (#97, ADR-0108): `contact_email` ve `contact_locale` booking ve membership tablolarından kalktı | `DataMigrationIT` (sütun yok, e-posta diskteki satırda da yok); kır ve gör |
 | step-15.10 | Saklama süresi (#98, ADR-0109): süresi dolan rezervasyon, ödeme, saga, üyelik, satış ve silme isteğini silen günlük iş; varsayılan kapalı | `RetentionPurgeTest` (yıl sınırı, alt sınır, kapalıyken dokunmaz), `RetentionPurgeIT`, beş serviste `RetentionIT`; kır ve gör |
+| step-15.11 | Silme mesajı (#99, ADR-0109): saklama işinin sildiği üyelik `membership.events`'ten ve inventory'nin kopyasından da gider; sıkıştırma en geç 7 günde başlar | membership `RetentionIT` (boş değer Kafka'da), `MembershipHoldIT` (kopya gider, okunamayan olay silme sanılmaz), `ReadModelIngestIT` ve `EventBatchTest` (atlanır, DLT'ye düşmez), `OutboxRelayIT`; kır ve gör |
 
 ## step-16: Uçtan uca testler
 

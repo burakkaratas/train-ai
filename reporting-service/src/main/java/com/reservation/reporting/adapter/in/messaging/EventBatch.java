@@ -25,7 +25,9 @@ import org.springframework.kafka.support.serializer.SerializationUtils;
  *       yazılamayan (alan eksik, {@code RPT-SYS-0001}) kayıt hemen DLT'ye yazılır, platformun kurtarıcısıyla
  *       (okunamayan ham baytlarıyla);
  *   <li>okuma modeline yazılmayan tür (satılamayan satış, {@code REJECTED}) ve tanınmayan tür ({@code UNKNOWN}: üretici
- *       yeni bir tür ekledi, bu sürüm bilmiyor) atlanır: hata değil, şema evriminin beklenen hali.
+ *       yeni bir tür ekledi, bu sürüm bilmiyor) atlanır: hata değil, şema evriminin beklenen hali;
+ *   <li>sıkıştırılmış topic'te boş değer silme mesajıdır (tombstone, ADR-0109) ve atlanır ({@link #readCompacted}).
+ *       Öbür topic'lerde boş değer beklenmez, DLT'ye gider.
  * </ul>
  *
  * <p>Kayıt başına yeniden deneme yok: çeviri saf bir fonksiyon, ikinci denemede de aynı sonucu verir. Yazma hatası
@@ -46,11 +48,33 @@ final class EventBatch {
             List<ConsumerRecord<String, @Nullable E>> records,
             Function<E, @Nullable C> change,
             ConsumerRecordRecoverer deadLetters) {
+        return read(records, change, deadLetters, false);
+    }
+
+    /**
+     * Sıkıştırılmış topic'in partisi. Silinen kaydın okuma modelindeki satırı kalır: müşteri kimliği taşımıyor, geçmiş
+     * raporlar değişmemeli.
+     */
+    static <E, C> List<C> readCompacted(
+            List<ConsumerRecord<String, @Nullable E>> records,
+            Function<E, @Nullable C> change,
+            ConsumerRecordRecoverer deadLetters) {
+        return read(records, change, deadLetters, true);
+    }
+
+    private static <E, C> List<C> read(
+            List<ConsumerRecord<String, @Nullable E>> records,
+            Function<E, @Nullable C> change,
+            ConsumerRecordRecoverer deadLetters,
+            boolean tombstones) {
         List<C> changes = new ArrayList<>(records.size());
         for (ConsumerRecord<String, @Nullable E> record : records) {
             DeserializationException unreadable = SerializationUtils.getExceptionFromHeader(
                     record, KafkaUtils.VALUE_DESERIALIZER_EXCEPTION_HEADER, DESERIALIZATION_LOG);
             E event = record.value();
+            if (tombstones && unreadable == null && event == null) {
+                continue;
+            }
             if (unreadable != null || event == null) {
                 deadLetter(record, unreadable != null ? unreadable : missing("value"), deadLetters);
                 continue;

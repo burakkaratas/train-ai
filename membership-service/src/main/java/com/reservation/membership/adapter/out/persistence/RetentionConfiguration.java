@@ -9,14 +9,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class RetentionConfiguration {
 
-    /** Yalnızca kapanmış üyelik. */
+    /** Yalnızca kapanmış üyelik. Olayı sıkıştırılmış topic'te {@code customerId} ile durur: silme mesajı onu da götürür. */
     @Bean
     RetentionRule membershipRetention() {
-        return new RetentionRule("membership", RetentionPeriod.BUSINESS_RECORD, """
+        return RetentionRule.withTombstones("membership", RetentionPeriod.BUSINESS_RECORD, """
                 delete from membership where id in (
                     select id from membership
                      where id < :idBefore and updated_at < :before and status in ('EXPIRED', 'CANCELED')
-                     order by id limit :batch)""");
+                     order by id limit :batch)""", "membership.events");
     }
 
     /** Tamamlanmış silme isteği. Anahtarı Keycloak'ın kimliği, zamana göre sıralı değil; tablo küçük, taranır. */

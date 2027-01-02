@@ -1,6 +1,7 @@
 package com.reservation.platform.messaging;
 
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.common.config.TopicConfig;
 import org.springframework.kafka.config.TopicBuilder;
 
 /**
@@ -12,6 +13,9 @@ public final class ReservationTopics {
 
     /** Ölçeklenme payı: bir tüketici grubunda en çok bu kadar kopya paralel okur. */
     static final int PARTITIONS = 3;
+
+    /** Sıkıştırmanın en geç başlayacağı süre (ms): 7 gün. */
+    static final String MAX_COMPACTION_LAG_MILLIS = "604800000";
 
     private static final String DEAD_LETTER_SUFFIX = ".DLT";
 
@@ -25,9 +29,16 @@ public final class ReservationTopics {
     /**
      * Sıkıştırılmış olay topic'i ({@code cleanup.policy=compact}, ADR-0101): Kafka her anahtarın son mesajını süresiz tutar.
      * Yalnızca varlığın tam durumunu taşıyan olaylar için; silinmesi gereken kişisel veri yazılmaz.
+     *
+     * <p>Silinen varlığın anahtarına boş değer (tombstone) yazılır. Kafka varsayılan ayarla ancak topic'in yarısı eskiyince
+     * sıkıştırır; az yazılan topic'te silinen kayıt yıllarca kalabilirdi. {@code max.compaction.lag.ms} buna sınır koyar.
      */
     public static NewTopic compacted(String name) {
-        return TopicBuilder.name(name).partitions(PARTITIONS).compact().build();
+        return TopicBuilder.name(name)
+                .partitions(PARTITIONS)
+                .compact()
+                .config(TopicConfig.MAX_COMPACTION_LAG_MS_CONFIG, MAX_COMPACTION_LAG_MILLIS)
+                .build();
     }
 
     /** Tüketicinin DLT'si: {@code <topic>.DLT}, tek bölüm (az ve elle incelenen mesaj). */

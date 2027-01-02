@@ -14,4 +14,7 @@ public interface MembershipRepository {
 
     /** Yeni üyeliği ekler, var olanı yalnızca sürüm daha yeniyse günceller. Yazıldıysa {@code true}. */
     boolean saveIfNewer(Membership membership);
+
+    /** Üyeliği kopyadan siler; yoksa bir şey olmaz. */
+    void delete(UUID membership);
 }

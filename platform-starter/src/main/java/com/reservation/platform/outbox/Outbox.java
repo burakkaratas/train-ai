@@ -9,6 +9,13 @@ import org.apache.avro.specific.SpecificRecord;
 public interface Outbox {
 
     /**
+     * Silme satırının {@code event_type}'ı: yükü boştur, yayınlayıcı anahtarı boş değerle (tombstone) gönderir. Kafka
+     * sıkıştırırken anahtarın eski olaylarını siler. Olay sınıfları {@code com.reservation.events} paketinde, bu adla
+     * karışmaz. Satırı {@link com.reservation.platform.retention.RetentionRule#withTombstones} yazar.
+     */
+    String TOMBSTONE = "tombstone";
+
+    /**
      * Olayı çağıranın işlemine yazar.
      *
      * @param topic olayın topic'i

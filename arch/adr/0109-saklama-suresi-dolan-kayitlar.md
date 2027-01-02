@@ -64,6 +64,11 @@ yıl tutar. Süresi dolanı silen bir şey yok (#98). KVKK m.7/1, işleme nedeni
   silme mesajı (tombstone) gönderilmiyor.
 * Yedekler ADR-0108'deki gibi kapsam dışı.
 
+**Güncelleme (2027-01-02, #99, [step-15.11](../steps/step-15.11.md)):** ikinci madde kapandı (sorulmadı, önerilen seçildi). Silinen
+üyeliğin anahtarına boş değer (tombstone) gider; silme ve outbox satırı aynı cümlede (`RetentionRule.withTombstones`). inventory kopyasını
+siler, reporting mesajı atlar. Kafka eski olayı hemen değil, sıkıştırınca siler: `max.compaction.lag.ms` 7 gün. Silmenin açılması için
+kalan tek koşul hukukçunun onayı.
+
 ### Sonuçlar
 
 * İyi: yeni tablo tek bir kural bildirir; sınır ve takvim hesabı tek yerde.
