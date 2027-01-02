@@ -54,3 +54,5 @@ Her deney tek değişiklik (2027-01-02), beşi de düştü:
 3. **Açık rezervasyonu da sil.** booking `RetentionIT`.
 4. **Koruma satırını (`booking_hold`) bırak.** booking `RetentionIT`.
 5. **Satışı silerken slotun bağını boşaltma.** inventory `RetentionIT`; yabancı anahtar silmeyi durdurur.
+
+**CI sonucu:** `f4e3864` (koşu 53299832105) yeşil, ilk denemede; göç ve saklama işi compose'da ve kind'da açılan servislerde.

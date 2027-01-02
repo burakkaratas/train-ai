@@ -1,5 +1,5 @@
 ---
-status: "proposed"
+status: "accepted"
 date: 2027-01-02
 decision-makers: [proje ekibi]
 ---
@@ -25,7 +25,7 @@ yıl tutar. Süresi dolanı silen bir şey yok (#98). KVKK m.7/1, işleme nedeni
 * **Bölümlenmiş tablo:** satır silmek (önerilen) · partition düşürmek
 * **Başlangıç durumu:** kapalı, hukukçu onayından sonra açılır (önerilen) · açık
 
-## Karar (öneri; sorulmadı, önerilen seçildi)
+## Karar (sorulmadı, önerilen seçildi)
 
 * **Platform `RetentionPurge`, servis `RetentionRule` bildirir.** Kural tek bir silme cümlesidir; sınırı, partiyi (1000 satır) ve zamanı
   platform verir. Her gün 02:30 UTC'de, cluster'da tek kopyada.
@@ -75,6 +75,8 @@ yıl tutar. Süresi dolanı silen bir şey yok (#98). KVKK m.7/1, işleme nedeni
 
 Yerel (2027-01-02): platformda yıl sınırı, partiler, alt sınır ve kapalı durum; beş serviste kurallar gerçek şemada (`RetentionIT`). Süresi
 dolan gider; sonradan değişen ve kapanmamış olan kalır. Kır ve gör 5/5 düştü ([step-15.10](../steps/step-15.10.md)).
+
+CI (`f4e3864`, koşu 53299832105) yeşil, ilk denemede: 34 işten 32 geçti, 2 atlandı (yalnızca PR'da koşanlar).
 
 ## Kaynaklar
 
