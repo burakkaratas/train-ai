@@ -349,5 +349,25 @@
     "cancelConfirm": "End the membership",
     "cancelAtPeriodEnd": "Your benefits last until {{at}} and it will not renew. The payment is not refunded. This cannot be undone.",
     "cancelNow": "It has not been paid, so the membership closes right away."
+  },
+  "account": {
+    "title": "My account",
+    "none": "Not recorded",
+    "name": "Name",
+    "email": "Email",
+    "registeredAt": "Registered",
+    "termsAcceptedAt": "Terms accepted",
+    "export": "Your data",
+    "exportDetail": "Your account details, bookings and memberships are downloaded as one JSON file.",
+    "exportAction": "Download my data",
+    "delete": "Delete account",
+    "deleteDetail": "Your name, email address and login are deleted. Booking and payment records are kept for the period required by law, without your name and email.",
+    "deleteAction": "Delete my account",
+    "deleteTitle": "Delete your account?",
+    "deleteConfirm": "Delete the account permanently",
+    "deleteMemberships": "Your memberships end right away; the rest of the period is not refunded.",
+    "deleteBookings": "Your bookings stay valid, but you can no longer see or cancel them. Cancel the ones you do not want first.",
+    "deleteLogin": "This cannot be undone.",
+    "deleted": "Your account deletion was requested and will finish within a few minutes. You can sign out."
   }
 }

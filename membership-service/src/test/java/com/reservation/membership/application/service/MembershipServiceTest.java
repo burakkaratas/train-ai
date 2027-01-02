@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.reservation.membership.application.port.in.MembershipQueries.MembershipPage;
+import com.reservation.membership.application.port.out.AccountDeletionRepository;
 import com.reservation.membership.application.port.out.MembershipMessages;
 import com.reservation.membership.application.port.out.MembershipRepository;
 import com.reservation.membership.application.port.out.PlanRepository;
@@ -51,12 +52,14 @@ class MembershipServiceTest {
 
     final Memberships memberships = new Memberships();
     final Messages messages = new Messages();
+    final AccountDeletionRepository deletions = Mockito.mock(AccountDeletionRepository.class);
     final InMemoryMetricReader reader = InMemoryMetricReader.create();
     final PlanRepository plans = Mockito.mock(PlanRepository.class);
     final TestClock clock = new TestClock();
     final MembershipService service = new MembershipService(
             memberships,
             plans,
+            deletions,
             messages,
             new MembershipMetrics(OpenTelemetrySdk.builder()
                     .setMeterProvider(SdkMeterProvider.builder()
@@ -149,6 +152,34 @@ class MembershipServiceTest {
         assertThat(service.members(plan.id(), page.next(), 1, provider).items()).hasSize(1);
         rejected(() -> service.members(plan.id(), null, 1, Requester.user(AYSE)), "MBR-BUS-0001");
         rejected(() -> service.members(PlanId.newId(1), null, 1, provider), "MBR-BUS-0001");
+    }
+
+    /** Silinmesi istenmiş hesapta yeni üyelik açılmaz, ücreti de istenmez (ADR-0108). */
+    @Test
+    void anAccountBeingDeletedCannotSubscribe() {
+        Mockito.when(deletions.isRequested(AYSE)).thenReturn(true);
+
+        rejected(() -> subscribe(AYSE), "MBR-BUS-0011");
+
+        assertThat(messages.payments).isEmpty();
+        assertThat(subscribe(MEHMET).status()).isEqualTo(MembershipStatus.PENDING_PAYMENT);
+    }
+
+    /** Hesap silme: sonucu beklenen ücret varken bitmez; sonuç gelince biter ve yayınlanır. Başkasınınkine dokunulmaz. */
+    @Test
+    void closingAllWaitsForThePaymentInProgress() {
+        MembershipId id = subscribe(AYSE).id();
+        MembershipId other = subscribe(MEHMET).id();
+
+        assertThat(service.closeAll(AYSE)).isFalse();
+        assertThat(service.get(id, AYSE).status()).isEqualTo(MembershipStatus.PENDING_PAYMENT);
+
+        service.captured(id, 1);
+        assertThat(service.closeAll(AYSE)).isTrue();
+        assertThat(service.closeAll(AYSE)).as("tekrarı").isTrue();
+        assertThat(service.get(id, AYSE).status()).isEqualTo(MembershipStatus.CANCELED);
+        assertThat(messages.published).containsExactly("ACTIVE 1", "CANCELED 2");
+        assertThat(service.get(other, MEHMET).status()).isEqualTo(MembershipStatus.PENDING_PAYMENT);
     }
 
     /** İkinci iptal hiçbir şey yazmaz, yayınlamaz. */
@@ -375,6 +406,14 @@ class MembershipServiceTest {
                     .sorted(Comparator.comparing((Membership row) -> row.id().toString())
                             .reversed())
                     .limit(limit)
+                    .toList();
+        }
+
+        @Override
+        public List<MembershipId> findOpen(UUID customerId) {
+            return rows.values().stream()
+                    .filter(row -> row.belongsTo(customerId) && row.status().isOpen())
+                    .map(Membership::id)
                     .toList();
         }
 

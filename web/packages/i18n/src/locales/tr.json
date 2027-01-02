@@ -349,5 +349,25 @@
     "cancelConfirm": "Üyeliği bitir",
     "cancelAtPeriodEnd": "Avantajların {{at}} anına kadar sürer, sonra yenilenmez. Alınan ücret iade edilmez. Geri alınamaz.",
     "cancelNow": "Ücreti alınmadığı için üyelik hemen kapanır."
+  },
+  "account": {
+    "title": "Hesabım",
+    "none": "Kayıt yok",
+    "name": "Ad",
+    "email": "E-posta",
+    "registeredAt": "Kayıt tarihi",
+    "termsAcceptedAt": "Koşulların kabulü",
+    "export": "Verilerin",
+    "exportDetail": "Hesap bilgilerin, rezervasyonların ve üyeliklerin tek bir JSON dosyasında iner.",
+    "exportAction": "Verilerimi indir",
+    "delete": "Hesabı sil",
+    "deleteDetail": "Adın, e-posta adresin ve girişin silinir. Rezervasyon ve ödeme kayıtları yasal süre boyunca adın ve e-postan olmadan saklanır.",
+    "deleteAction": "Hesabımı sil",
+    "deleteTitle": "Hesabın silinsin mi?",
+    "deleteConfirm": "Hesabı kalıcı olarak sil",
+    "deleteMemberships": "Üyeliklerin hemen biter, kalan dönemin ücreti iade edilmez.",
+    "deleteBookings": "Rezervasyonların geçerli kalır ama onları artık göremez ve iptal edemezsin. İptal etmek istediklerini önce iptal et.",
+    "deleteLogin": "Bu işlem geri alınamaz.",
+    "deleted": "Hesabının silinmesi istendi, birkaç dakika içinde tamamlanır. Çıkış yapabilirsin."
   }
 }

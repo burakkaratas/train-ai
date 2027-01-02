@@ -79,7 +79,7 @@ class MembershipController {
             responseCode = "409",
             description =
                     "Plan kapatılmış (`MBR-BUS-0004`), yeni sürümü yayınlanmış (`MBR-BUS-0005`) ya da bu sağlayıcıda"
-                            + " açık bir üyeliğiniz var (`MBR-BUS-0006`)")
+                            + " açık bir üyeliğiniz var (`MBR-BUS-0006`) ya da hesabınızın silinmesi istenmiş (`MBR-BUS-0011`)")
     ResponseEntity<MembershipResponse> subscribe(
             @Valid @RequestBody SubscribeRequest request, IdempotencyKey key, AuthenticatedUser user) {
         return accepted(

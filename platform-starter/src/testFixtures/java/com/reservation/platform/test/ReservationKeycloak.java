@@ -88,7 +88,12 @@ public final class ReservationKeycloak {
 
     /** Realm'deki bir kullanıcı için access token (password grant). Kullanıcılar: ayse, john, orhan, zeynep, ada. */
     public static String accessToken(String username) {
-        return passwordGrant(issuerUri(), DEV_CLIENT, username, PASSWORD);
+        return accessToken(username, PASSWORD);
+    }
+
+    /** Testin kendi açtığı kullanıcı için: realm'in parola kuralı sabit test parolasını kabul etmez (ADR-0102). */
+    public static String accessToken(String username, String password) {
+        return passwordGrant(issuerUri(), DEV_CLIENT, username, password);
     }
 
     /**

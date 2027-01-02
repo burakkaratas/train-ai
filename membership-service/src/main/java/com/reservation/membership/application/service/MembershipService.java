@@ -3,6 +3,7 @@ package com.reservation.membership.application.service;
 import com.reservation.membership.application.port.in.MembershipCommands;
 import com.reservation.membership.application.port.in.MembershipProgress;
 import com.reservation.membership.application.port.in.MembershipQueries;
+import com.reservation.membership.application.port.out.AccountDeletionRepository;
 import com.reservation.membership.application.port.out.MembershipMessages;
 import com.reservation.membership.application.port.out.MembershipRepository;
 import com.reservation.membership.application.port.out.PlanRepository;
@@ -43,6 +44,7 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
 
     private final MembershipRepository memberships;
     private final PlanRepository plans;
+    private final AccountDeletionRepository deletions;
     private final MembershipMessages messages;
     private final MembershipMetrics metrics;
     private final MembershipProperties properties;
@@ -52,6 +54,7 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
     MembershipService(
             MembershipRepository memberships,
             PlanRepository plans,
+            AccountDeletionRepository deletions,
             MembershipMessages messages,
             MembershipMetrics metrics,
             MembershipProperties properties,
@@ -59,6 +62,7 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
             Clock clock) {
         this.memberships = memberships;
         this.plans = plans;
+        this.deletions = deletions;
         this.messages = messages;
         this.metrics = metrics;
         this.properties = properties;
@@ -79,6 +83,10 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
                 properties.terms(),
                 now);
         transactions.executeWithoutResult(_ -> {
+            deletions.lock(customerId);
+            if (deletions.isRequested(customerId)) {
+                throw new BusinessException(Reason.CONFLICT, "MBR-BUS-0011");
+            }
             if (!memberships.add(membership)) {
                 throw new BusinessException(
                         Reason.CONFLICT, "MBR-BUS-0006", plan.providerId().value());
@@ -120,6 +128,14 @@ class MembershipService implements MembershipCommands, MembershipQueries, Member
             }
         }
         return processed;
+    }
+
+    @Override
+    public boolean closeAll(UUID customerId) {
+        for (MembershipId id : memberships.findOpen(customerId)) {
+            progressed(id, current -> current.terminated(now()));
+        }
+        return memberships.findOpen(customerId).isEmpty();
     }
 
     @Override

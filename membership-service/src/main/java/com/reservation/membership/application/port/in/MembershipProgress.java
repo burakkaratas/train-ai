@@ -1,6 +1,7 @@
 package com.reservation.membership.application.port.in;
 
 import com.reservation.membership.domain.MembershipId;
+import java.util.UUID;
 
 /** Giriş portu: üyeliği müşteri dışında ilerletenler, payment'ın sonucu ve saat (ADR-0104). Hepsi tekrarlanabilir. */
 public interface MembershipProgress {
@@ -22,4 +23,11 @@ public interface MembershipProgress {
      * @return ilerletilen üyelik sayısı
      */
     int processDue();
+
+    /**
+     * Hesabı silinen müşterinin açık üyeliklerini bitirir ({@code Membership#terminated}, ADR-0108).
+     *
+     * @return açık üyelik kalmadıysa {@code true}; ücretinin sonucu beklenen varsa {@code false}
+     */
+    boolean closeAll(UUID customerId);
 }

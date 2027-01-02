@@ -247,6 +247,13 @@ done
 expect "[.items[] | select(.bookingId == \"$BOOKING_ID\")] | first | .price.amount == $TOTAL and .providerId == \"$PROVIDER_ID\"" true \
   "rezervasyon sağlayıcının raporunda: onaylı, $TOTAL, kendi kimliğiyle"
 
+# Kişisel veri (ADR-0108): kullanıcı kendi verisini Keycloak'tan okur; sağlayıcı hesabı silinmez. Silmenin kendisi Playwright'ta
+# (account.spec.ts): burada tohum kullanıcı silinirdi.
+echo "Hesap (membership-service -> Keycloak)"
+call GET /api/v1/account "$CUSTOMER" 200
+expect '.email | contains("@")' true "kullanıcının e-postası Keycloak'tan"
+call DELETE /api/v1/account "$PROVIDER" 409
+
 # Üyelik raporu (ADR-0107): sağlayıcı üyeyi planında (kim olduğu yazılmadan) ve raporunda görür, başka sağlayıcı görmez.
 # Plan geliri ayrı uçta. Senaryo atlandıysa (açık üyelik önceden var) planın üyesi yok, denetim de atlanır.
 if [[ -n "${MEMBERSHIP_ID:-}" ]]; then

@@ -158,6 +158,8 @@ services:
       SPRING_FLYWAY_PASSWORD: ${MEMBERSHIP_OWNER_DB_PASSWORD:-membership_owner}
       SPRING_DATA_REDIS_PASSWORD: ${MEMBERSHIP_REDIS_PASSWORD:-membership}
       SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_RESERVATION_SERVICE_CLIENT_SECRET: ${MEMBERSHIP_CLIENT_SECRET:-membership-service}
+      # Kişisel veri ve hesap silme (ADR-0108).
+      SPRING_HTTP_SERVICECLIENT_KEYCLOAK_BASE_URL: http://keycloak:8080/admin/realms/reservation
     depends_on: *depends-on
 
   # Raporlar (ADR-0081): PostgreSQL'i yok; ClickHouse'a göçler için sahibiyle, raporlar için salt okur kullanıcıyla

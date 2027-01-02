@@ -48,10 +48,11 @@ spring:
                 - RateLimit=api
                 - CircuitBreaker=booking-service
             # Üyelik planları (ADR-0103): sağlayıcı yönetir, müşteri okur. Üyelikler (ADR-0104): müşterinin kendisininkiler.
+            # Hesap (ADR-0108): kullanıcının kişisel verisi ve silme isteği.
             - id: membership-service
               uri: ${services.membership-service.url}
               predicates:
-                - Path=/api/v1/plans,/api/v1/plans/**,/api/v1/memberships,/api/v1/memberships/**
+                - Path=/api/v1/plans,/api/v1/plans/**,/api/v1/memberships,/api/v1/memberships/**,/api/v1/account
               filters:
                 - RateLimit=api
                 - CircuitBreaker=membership-service

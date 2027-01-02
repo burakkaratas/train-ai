@@ -29,6 +29,9 @@ public interface MembershipRepository {
     /** Planın başlamış üyelikleri, kapanmışlar dahil, kimliğe göre azalan. */
     List<Membership> findByPlan(PlanId planId, @Nullable MembershipId before, int limit);
 
+    /** Müşterinin açık üyelikleri ({@code MembershipStatus#isOpen}). */
+    List<MembershipId> findOpen(UUID customerId);
+
     /** {@link Membership#dueAt} anı gelmiş üyelikler, en eskisi önce. */
     List<MembershipId> findDue(Instant now, int limit);
 }

@@ -8,3 +8,5 @@ database: true
 redis: true
 # Olaylar ve komutlar (ADR-0104): global.kafka.*.
 kafka: true
+# Kişisel veri ve hesap silme Keycloak'ın Admin API'sinden (ADR-0108); adres global.keycloak.internalUri'den türer.
+keycloakAdmin: true

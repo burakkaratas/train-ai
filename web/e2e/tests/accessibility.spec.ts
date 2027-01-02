@@ -31,6 +31,7 @@ test.describe("erişilebilirlik: WCAG 2.2 AA (ADR-0100)", () => {
     await expectScreen(page, "/plans", "Üyelik planları · Rezervasyon");
     await expectScreen(page, `/plans/${plan}`, `Plan ${stamp} · Rezervasyon`);
     await expectScreen(page, "/memberships", "Üyeliklerim · Rezervasyon");
+    await expectScreen(page, "/account", "Hesabım · Rezervasyon");
 
     await expectScreen(page, "/provider/", "Raporlar · Sağlayıcı paneli");
     await expectScreen(page, "/provider/events", "Etkinlikler · Sağlayıcı paneli");

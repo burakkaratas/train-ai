@@ -17,6 +17,7 @@ görünmez. Bugün e-posta giriş token'ından `booking.contact_email` ve `membe
 * **E-postanın yeri:** yalnızca Keycloak'ta, bildirim gönderilirken okunur (önerilen) · kopyalar kalır, silme olayı temizler, topic'ler
   kısa saklanır · kopyalar kişi başına anahtarla şifrelenir, silmede anahtar yok edilir
 * **Silmeyi kim yürütür:** membership-service'te bir istek ve zamanlanmış iş (önerilen) · Keycloak'ın kendi "hesabı sil" eylemi
+* **Dışa aktarma:** ekran, servislerin kullanıcıya zaten açık uçlarını okuyup tek dosya yapar (önerilen) · bir servis öbürlerinden toplar
 * **Koşulların kabulü:** Keycloak'ın kayıt formundaki onay adımı (önerilen) · kendi tablomuz
 
 ## Karar (öneri; sorulmadı, önerilen seçildi)
@@ -39,10 +40,37 @@ görünmez. Bugün e-posta giriş token'ından `booking.contact_email` ve `membe
 * **Admin API token'ı ayrı bir istemci kaydından** (`keycloak-admin`): aynı servis hesabı, `kc-admin-api` kapsamıyla. Öbür servislere giden
   token bu kapsamı taşımaz.
 * **`MembershipNoticeEvent`'e `customerId` eklendi** (varsayılan `null`). Alandan önce yazılmış mesajın alıcısı bulunamaz; uyarıyla atlanır.
-* **Hesap silme:** istek kaydedilir, üyelikler biter, Keycloak kullanıcısı silinir. İkinci silme 404 döner ve başarı sayılır; iş bu
-  yüzden güvenle yeniden denenir.
-* **Rezervasyon ve ödeme kayıtlarında `customer_id` kalır.** Kullanıcı silinince kimliği bir kişiye bağlayan kayıt sistemde kalmaz.
-* **Koşulların kabulü** kayıtta zorunlu; Keycloak anını kullanıcının `terms_and_conditions` özniteliğine yazar.
+* **Hesap silme:** `DELETE /api/v1/account` isteği kaydeder (202). Zamanlanmış iş önce açık üyelikleri bitirir, sonra Keycloak
+  kullanıcısını siler. İkinci silme 404 döner ve başarı sayılır; iş bu yüzden güvenle yeniden denenir.
+* **Ücretinin sonucu beklenen üyelik varken silinmez:** para alınmışken üyelik kapanmaz (ADR-0104). İstek bir dakikada bir yeniden
+  denenir. Biten üyeliğin kalan dönemi iade edilmez; onay penceresi bunu söyler.
+* **Rezervasyonlar iptal edilmez.** Geçerli kalırlar ama sahibi artık onları göremez; ekran önce iptal etmesini ister.
+* **Sağlayıcı ve yönetici hesabını buradan silemez** (409): etkinliklerinde başkalarının rezervasyonları var.
+* **Silinmesi istenmiş hesap yeni üyelik açamaz.** Access token kullanıcı silindikten sonra da süresi dolana kadar (5 dakika) geçerlidir.
+  Üye olma ile silme isteği müşteri başına bir danışma kilidiyle sıraya girer.
+* **Dışa aktarma ekranda birleşir:** kişisel veri (`GET /api/v1/account`), rezervasyonlar ve üyelikler tek JSON dosyası. Bir parça
+  okunamazsa dosya inmez. Yeni servisler arası yetki gerekmedi.
+* **Koşulların kabulü** kayıtta zorunlu; Keycloak anını kullanıcının `terms_and_conditions` özniteliğine yazar. Bunun için realm'de
+  `TERMS_AND_CONDITIONS` eylemi açık olmalı (Doğrulama).
+
+### Ne kalır, ne kadar
+
+| Kayıt | Silmeden sonra | Dayanak |
+|---|---|---|
+| Ad, e-posta, dil, giriş | Silinir | KVKK m.7/1 |
+| Rezervasyon, ödeme, üyelik | `customer_id` ile kalır; ad ve e-posta hiç yazılmaz | KVKK m.5/2 (ç); TTK m.82/5: 10 yıl, takvim yılının bitişinden (82/6). VUK m.253'teki 5 yıl bunun içinde |
+| Silme isteği (`account_deletion`) | Kimlik, istek ve bitiş anı | Yönetmelik m.7/3: silme işleminin kaydı en az 3 yıl |
+
+Yönetmelik m.12 talebin 30 günde sonuçlanmasını ister; burada dakikalar sürer. `customer_id` takma kimliktir, kayıtlar
+anonimleştirilmiş sayılmaz: bu yüzden dayanakları ayrıca yazılı. Tablo hukuki görüş yerine geçmez; canlıya çıkmadan bir hukukçu
+bakmalı.
+
+### Bilinen sınırlar
+
+* 10 yılı dolan kayıtları silen iş yok; en eski kayıt 2026'dan.
+* Ad ve e-posta, web-bff'in Redis oturumunda da durur (OIDC kimliği). Silme ekranı çıkış düğmesini gösterir. Başka cihazdaki oturum
+  kullanılmazsa 30 dakikada düşer.
+* Keycloak'ın ve PostgreSQL'in yedekleri bu kararın dışında.
 
 ### Doğrulama
 
@@ -65,7 +93,22 @@ Realm dosyasından içe aktarma (2026-12-30, geçici Keycloak 26.8.2):
 | `authenticationFlows`'a yalnızca kayıt akışını yazmak | Öbür yerleşik akışları Keycloak kendisi kurar |
 | Koşul metni | `localizationTexts.termsText` kayıt formunda iki dilde görünür |
 
+Kabul anı (2027-01-02, geçici Keycloak 26.8.2, kayıt formundan gerçek kayıt). Yukarıdaki ön deney özniteliği dolu görmüştü, ama
+realm dosyasında eylem kapalıydı ve `53f545a` kabul anını hiç saklamıyordu:
+
+| Realm | Kullanıcının öznitelikleri |
+|---|---|
+| Kutu zorunlu, `TERMS_AND_CONDITIONS` eylemi kapalı (varsayılan) | Boş. Profilde gizli de değil: yönetilmeyen öznitelikler açılınca da yok |
+| Kutu zorunlu, eylem açık | `terms_and_conditions` dolu, servis hesabı okur |
+| Eylem sonradan açılınca eski kayıt | Boş kalır: geçmiş kabul geri gelmez |
+
+Realm dosyasındaki eylem listesi Keycloak'ın varsayılan 14 eyleminin tamamıdır; yalnızca biri açıldı.
+
 ## Kaynaklar
+
+* [6698 sayılı KVKK, m.5, m.7](https://www.mevzuat.gov.tr/mevzuatmetin/1.5.6698.pdf)
+* [6102 sayılı TTK, m.82](https://www.mevzuat.gov.tr/mevzuatmetin/1.5.6102.pdf)
+* [VUK m.253, TÜRMOB özeti](https://www.turmob.org.tr/BasinOdasi/BasinArsiv/Detay/9682a497-ca2e-487e-abb6-fe3440cdfa69/vuk-a-gore-defter-ve-belgelerin-saklanma-sureleri-ve-ozellikli-durumlar) (ikincil kaynak; resmî metne ulaşılamadı)
 
 * [Keycloak yükseltme rehberi: Admin API'de audience denetimi (26.8.2)](https://github.com/keycloak/keycloak/blob/26.8.2/docs/documentation/upgrading/topics/changes/changes-26_8_2.adoc)
 * [Kişisel Verilerin Silinmesi, Yok Edilmesi veya Anonim Hale Getirilmesi Hakkında Yönetmelik](https://www.kvkk.gov.tr/Icerik/5441/KISISEL-VERILERIN-SILINMESI-YOK-EDILMESI-VEYA-ANONIM-HALE-GETIRILMESI-HAKKINDA-YONETMELIK)

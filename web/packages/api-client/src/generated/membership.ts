@@ -4,6 +4,34 @@
  */
 
 export interface paths {
+    "/api/v1/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kullanıcının kişisel verisini döner
+         * @description Ad, e-posta, dil, kayıt ve koşulların kabul anı; Keycloak'tan okunur, serviste saklanmaz.
+         *
+         *     **Yetki:** CUSTOMER, PROVIDER, ADMIN
+         */
+        get: operations["getAccount"];
+        put?: never;
+        post?: never;
+        /**
+         * Hesabın silinmesini ister
+         * @description Beklemeden kabul edilir (202), geri alınmaz. Açık üyelikler hemen biter, kalan dönemin ücreti iade edilmez; ardından ad, e-posta ve giriş silinir. Rezervasyonlar geçerli kalır; rezervasyon ve ödeme kayıtları ad ve e-posta olmadan saklanır. Tekrarlanan istek bir şey değiştirmez.
+         *
+         *     **Yetki:** CUSTOMER, PROVIDER, ADMIN
+         */
+        delete: operations["deleteAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/audit-events": {
         parameters: {
             query?: never;
@@ -294,6 +322,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountResponse: {
+            email?: string | null;
+            firstName?: string | null;
+            lastName?: string | null;
+            /**
+             * @description Kullanıcının seçtiği dil
+             * @example tr
+             */
+            locale?: string | null;
+            /** Format: date-time */
+            registeredAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Kayıtta koşulların kabul edildiği an; kabul istenmeden açılmış hesapta yok
+             */
+            termsAcceptedAt?: string | null;
+        };
         AuditEventResponse: {
             /** @example event.publish */
             action: string;
@@ -568,6 +613,98 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kişisel veri */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountResponse"];
+                };
+            };
+            /** @description Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`) ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Hesap silinmiş (`MBR-BUS-0012`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Silme istendi */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token yok, geçersiz ya da süresi dolmuş (`PLT-SEC-0001`). Yanıt başlığı: WWW-Authenticate: Bearer */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Token geçerli ama izin yok: rol yetmiyor (`PLT-SEC-0002`) ya da kaynak bu kullanıcıya ait değil (servisin kendi kodu) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Sağlayıcı ya da yönetici hesabı (`MBR-BUS-0010`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     listAuditEvents: {
         parameters: {
             query: {
@@ -882,7 +1019,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
-            /** @description Plan kapatılmış (`MBR-BUS-0004`), yeni sürümü yayınlanmış (`MBR-BUS-0005`) ya da bu sağlayıcıda açık bir üyeliğiniz var (`MBR-BUS-0006`); ya da aynı Idempotency-Key ile ilk istek sürüyor, biraz sonra aynı anahtarla yeniden deneyin (`PLT-BUS-0005`) */
+            /** @description Plan kapatılmış (`MBR-BUS-0004`), yeni sürümü yayınlanmış (`MBR-BUS-0005`) ya da bu sağlayıcıda açık bir üyeliğiniz var (`MBR-BUS-0006`) ya da hesabınızın silinmesi istenmiş (`MBR-BUS-0011`); ya da aynı Idempotency-Key ile ilk istek sürüyor, biraz sonra aynı anahtarla yeniden deneyin (`PLT-BUS-0005`) */
             409: {
                 headers: {
                     [name: string]: unknown;

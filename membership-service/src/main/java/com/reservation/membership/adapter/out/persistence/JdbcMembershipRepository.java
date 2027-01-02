@@ -168,6 +168,16 @@ class JdbcMembershipRepository implements MembershipRepository {
                 .list();
     }
 
+    @Override
+    public List<MembershipId> findOpen(UUID customerId) {
+        return jdbc.sql("""
+                        select id from membership
+                         where customer_id = :customer and status in ('PENDING_PAYMENT', 'ACTIVE', 'PAST_DUE')""")
+                .param("customer", customerId)
+                .query((rs, _) -> new MembershipId(uuid(rs, "id")))
+                .list();
+    }
+
     private static Membership membership(ResultSet rs, int rowNum) throws SQLException {
         return new Membership(
                 new MembershipId(uuid(rs, "id")),

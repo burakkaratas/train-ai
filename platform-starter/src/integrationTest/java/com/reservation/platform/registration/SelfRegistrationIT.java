@@ -9,6 +9,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -98,6 +99,16 @@ class SelfRegistrationIT {
         assertThat(claims.path("realm_access").path("roles").valueStream().map(JsonNode::asString))
                 .contains("CUSTOMER")
                 .doesNotContain("PROVIDER", "ADMIN", "SERVICE");
+
+        // Kutunun zorunlu olması yetmez: Keycloak kabul anını yalnızca TERMS_AND_CONDITIONS eylemi açıkken yazar.
+        String accepted = user(browser, claims.path("sub").asString())
+                .path("attributes")
+                .path("terms_and_conditions")
+                .path(0)
+                .asString("");
+        assertThat(accepted).as("koşulların kabul anı (ADR-0108)").isNotEmpty();
+        assertThat(Instant.ofEpochSecond(Long.parseLong(accepted)))
+                .isBetween(Instant.now().minusSeconds(300), Instant.now().plusSeconds(60));
     }
 
     private static Map<String, String> passwords(String password) {
@@ -140,6 +151,28 @@ class SelfRegistrationIT {
                         PASSWORD)),
                 "Content-Type",
                 "application/x-www-form-urlencoded");
+    }
+
+    /** Kullanıcı, membership-service'in okuduğu yoldan: Admin API, servis hesabı ve {@code kc-admin-api} kapsamı. */
+    private static JsonNode user(BrowserSession browser, String id) {
+        HttpResponse<String> token = browser.post(
+                "/protocol/openid-connect/token",
+                body(Map.of(
+                        "grant_type",
+                        "client_credentials",
+                        "client_id",
+                        "membership-service",
+                        "client_secret",
+                        "membership-service",
+                        "scope",
+                        "kc-admin-api")),
+                "Content-Type",
+                "application/x-www-form-urlencoded");
+        String bearer = JSON.readTree(token.body()).path("access_token").asString();
+        HttpResponse<String> found = browser.get(
+                realm().replace("/realms/", "/admin/realms/") + "/users/" + id, "Authorization", "Bearer " + bearer);
+        assertThat(found.statusCode()).as(found.body()).isEqualTo(200);
+        return JSON.readTree(found.body());
     }
 
     private static JsonNode claims(HttpResponse<String> response) {

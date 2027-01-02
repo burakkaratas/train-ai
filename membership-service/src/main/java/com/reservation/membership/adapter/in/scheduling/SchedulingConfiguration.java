@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** membership'in Quartz işi (ADR-0044). */
+/** membership'in Quartz işleri (ADR-0044). */
 @Configuration(proxyBeanMethods = false)
 class SchedulingConfiguration {
 
@@ -22,6 +22,18 @@ class SchedulingConfiguration {
     Trigger membershipDeadlineTrigger(
             @Qualifier("membershipDeadline") JobDetail job,
             @Value("${membership.deadlines.interval:10s}") Duration interval) {
+        return ScheduledJobs.every(job, interval);
+    }
+
+    @Bean
+    JobDetail accountDeletion() {
+        return ScheduledJobs.recurringJob(AccountDeletionJob.class, AccountDeletionJob.NAME);
+    }
+
+    @Bean
+    Trigger accountDeletionTrigger(
+            @Qualifier("accountDeletion") JobDetail job,
+            @Value("${membership.account-deletion.interval:10s}") Duration interval) {
         return ScheduledJobs.every(job, interval);
     }
 }

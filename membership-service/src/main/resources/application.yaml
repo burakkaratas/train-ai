@@ -10,6 +10,24 @@ spring:
       use:
         path-segment: 1
       supported: 1
+  # Kişisel veri ve hesap silme Keycloak'ta (ADR-0108): realm'in yönetim adresi. Dağıtımda
+  # SPRING_HTTP_SERVICECLIENT_KEYCLOAK_BASE_URL.
+  http:
+    serviceclient:
+      keycloak:
+        base-url: http://localhost:8180/admin/realms/reservation
+  # Admin API'nin token'ı: servisin kendi hesabı, kc-admin-api kapsamıyla. Sağlayıcı ve gizli anahtar platformun servisler
+  # arası kaydından (ADR-0041).
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak-admin:
+            provider: reservation
+            client-id: ${spring.application.name}
+            client-secret: ${spring.security.oauth2.client.registration.reservation-service.client-secret:}
+            authorization-grant-type: client_credentials
+            scope: kc-admin-api
 
 server:
   port: 8089
@@ -44,3 +62,8 @@ membership:
   # Vakti gelen üyeliklere (yeniden gönderim, hatırlatma, dönem sonu, yeniden deneme, süre aşımı) bakan Quartz işinin aralığı.
   deadlines:
     interval: 10s
+  # Hesap silme (ADR-0108): istekler bu aralıkla yürütülür; bitirilemeyen (ücretin sonucu bekleniyor, Keycloak yok) bu süre
+  # sonra yeniden denenir.
+  account-deletion:
+    interval: 10s
+    retry-after: 1m

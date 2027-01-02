@@ -194,6 +194,33 @@ public record Membership(
     }
 
     /**
+     * Hesap siliniyor (ADR-0108): açık üyelik dönem sonu beklenmeden biter, avantajı da. Ödeme sürüyorsa boş: para alınmışken
+     * üyelik kapanmaz, sonuç beklenir. Kapanmış üyelikte de boş.
+     */
+    public Optional<Membership> terminated(Instant now) {
+        if (!status.isOpen() || payment.inProgress()) {
+            return Optional.empty();
+        }
+        return Optional.of(new Membership(
+                id,
+                customerId,
+                providerId,
+                planId,
+                version,
+                MembershipStatus.CANCELED,
+                period,
+                payment,
+                payBy,
+                startedAt,
+                validUntil != null && validUntil.isAfter(now) ? now : validUntil,
+                Renewal.NONE,
+                cancelRequestedAt == null ? now : cancelRequestedAt,
+                createdAt,
+                now,
+                revision + 1));
+    }
+
+    /**
      * Zamanın üyeliğe ne yaptığı ({@link #dueAt}): sonucu gelmeyen ödeme yeniden istenir, yenileme hatırlatılır, dönemi biten
      * yenilenir ya da kapanır, alınamayan yenileme ücreti yeniden denenir, süresinde ödenmeyen düşer. Vakti gelmediyse boş.
      *

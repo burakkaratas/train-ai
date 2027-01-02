@@ -126,15 +126,16 @@ for environment in dev test prod; do
 done
 
 echo "==> Keycloak Admin API adresi (ADR-0108)"
-# notification-service alıcıyı buradan okur. Adres ortamın kendi Keycloak'ı olmalı (prod'da cluster dışında): yanlış adres
-# servisi düşürmez, her bildirimi DLT'ye yollar.
-for environment in dev test prod; do
-  manifest="$OUT/env-$environment/reservation/charts/notification-service/templates/service.yaml"
+# notification-service alıcıyı buradan okur, membership-service hesabı buradan siler. Adres ortamın kendi Keycloak'ı olmalı
+# (prod'da cluster dışında): yanlış adres servisi düşürmez, her bildirimi DLT'ye yollar ve hesap hiç silinmez.
+for target in {dev,test,prod}/{notification,membership}-service; do
+  environment=${target%%/*}
+  manifest="$OUT/env-$environment/reservation/charts/${target#*/}/templates/service.yaml"
   internal=$(awk '/RESERVATION_KEYCLOAK_INTERNALURI:/ {gsub(/"/, "", $2); print $2; exit}' "$manifest")
   admin=$(awk '/SPRING_HTTP_SERVICECLIENT_KEYCLOAK_BASE_URL:/ {gsub(/"/, "", $2); print $2; exit}' "$manifest")
-  echo "  $environment: ${admin:-yok}"
+  echo "  $target: ${admin:-yok}"
   if [[ -z "$admin" || "$admin" != "${internal/\/realms\//\/admin\/realms\/}" ]]; then
-    echo "  $environment: Admin API adresi realm'in adresinden ($internal) türemiyor"; exit 1
+    echo "  $target: Admin API adresi realm'in adresinden ($internal) türemiyor"; exit 1
   fi
 done
 

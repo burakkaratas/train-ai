@@ -14,7 +14,8 @@ public interface MembershipCommands {
     /**
      * Planın müşterinin gördüğü sürümüne üye eder ve ücretini ister; sonuç olayla gelir. Plan yoksa 404
      * ({@code MBR-BUS-0001}); kapalıysa ({@code MBR-BUS-0004}), sürüm yürürlükte değilse ({@code MBR-BUS-0005}) ya da
-     * müşterinin bu sağlayıcıda açık bir üyeliği varsa ({@code MBR-BUS-0006}) 409.
+     * müşterinin bu sağlayıcıda açık bir üyeliği varsa ({@code MBR-BUS-0006}) ya da hesabının silinmesi istenmişse
+     * ({@code MBR-BUS-0011}) 409.
      */
     Membership subscribe(PlanId plan, int planVersion, String paymentMethod, UUID customerId);
 

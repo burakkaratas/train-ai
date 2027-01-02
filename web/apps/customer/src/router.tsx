@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { AccountActions } from "./components/account-actions.tsx";
 import { useMe } from "./me.ts";
+import { AccountPage } from "./routes/account.tsx";
 import { BookingPage } from "./routes/booking.tsx";
 import { BookingsPage } from "./routes/bookings.tsx";
 import { Discover } from "./routes/discover.tsx";
@@ -40,6 +41,9 @@ function Layout() {
           </Link>
           <Link to="/memberships" activeOptions={{ exact: true }} className="underline">
             {t("membership.mine")}
+          </Link>
+          <Link to="/account" activeOptions={{ exact: true }} className="underline">
+            {t("account.title")}
           </Link>
           {me.data ? <AccountActions name={me.data.name} /> : null}
         </>
@@ -97,6 +101,7 @@ const membershipRoute = createRoute({
   path: "/memberships/$membershipId",
   component: MembershipPage,
 });
+const accountRoute = createRoute({ getParentRoute: () => rootRoute, path: "/account", component: AccountPage });
 const routeTree = rootRoute.addChildren([
   indexRoute,
   eventRoute,
@@ -107,6 +112,7 @@ const routeTree = rootRoute.addChildren([
   planRoute,
   membershipsRoute,
   membershipRoute,
+  accountRoute,
 ]);
 
 /** Tarayıcıda varsayılan geçmiş; testte `createMemoryHistory`. */

@@ -50,6 +50,31 @@ class MembershipTest {
         rejected(() -> subscribe(plan.close(ORHAN, NOW), 1), "MBR-BUS-0004");
     }
 
+    /** Hesap silinince (ADR-0108) üyelik dönem sonu beklenmeden biter; ödeme sürerken ve kapanmışken dokunulmaz. */
+    @Test
+    void aTerminatedMembershipEndsAtOnce() {
+        Instant later = NOW.plusSeconds(60);
+        assertThat(pending.terminated(later)).as("ödemesi sürüyor").isEmpty();
+
+        Membership ended = active().terminated(later).orElseThrow();
+        assertThat(ended.status()).isEqualTo(MembershipStatus.CANCELED);
+        assertThat(ended.validUntil()).isEqualTo(later);
+        assertThat(ended.cancelRequestedAt()).isEqualTo(later);
+        assertThat(ended.dueAt()).isNull();
+        assertThat(ended.revision()).isEqualTo(2);
+        assertThat(ended.terminated(later)).as("tekrarı").isEmpty();
+
+        Membership canceling = active().cancel(NOW.plusSeconds(1));
+        assertThat(canceling.terminated(later).orElseThrow().cancelRequestedAt())
+                .as("önceki iptalin anı kalır")
+                .isEqualTo(NOW.plusSeconds(1));
+        Instant afterTheEnd = Instant.parse("2027-04-01T10:00:00Z");
+        assertThat(active().terminated(afterTheEnd).orElseThrow().validUntil())
+                .as("geçmiş dönem uzamaz")
+                .isEqualTo(Instant.parse("2027-02-28T10:00:00Z"));
+        assertThat(declined().terminated(later).orElseThrow().validUntil()).isNull();
+    }
+
     /** Dönem takvim ayıyla: 31 Ocak'ın bir ay sonrası Şubat'ın son günü. */
     @Test
     void thePaymentStartsThePeriod() {

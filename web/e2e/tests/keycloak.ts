@@ -25,7 +25,7 @@ export async function login(page: Page, username: keyof typeof USERS, path = "/"
 }
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://localhost:8025";
-const PASSWORD = "uzun-bir-sifre-1";
+export const PASSWORD = "uzun-bir-sifre-1";
 
 /** Adrese gelen son e-postadaki bağlantı; e-posta gelene kadar bekler. */
 async function linkMailedTo(page: Page, address: string): Promise<string> {
@@ -48,7 +48,7 @@ async function linkMailedTo(page: Page, address: string): Promise<string> {
   return link;
 }
 
-/** Yeni müşteri: kayıt formu, e-postadaki bağlantı, şifre; sonunda uygulamada giriş yapılmış olur (ADR-0102). */
+/** Yeni müşteri: kayıt formu, e-postadaki bağlantı, şifre; sonunda uygulamada giriş yapılmış olur (ADR-0102). E-postasını döner. */
 export async function registerCustomer(page: Page, firstName: string, lastName: string) {
   const email = `deniz-${Date.now()}@example.test`;
   await page.goto("/");
@@ -68,4 +68,5 @@ export async function registerCustomer(page: Page, firstName: string, lastName: 
   await page.locator("#password-confirm").fill(PASSWORD);
   await page.locator("[type=submit]").first().click();
   await expect(page.getByTestId("user-name")).toHaveText(`${firstName} ${lastName}`);
+  return email;
 }

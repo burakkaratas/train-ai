@@ -13,6 +13,8 @@ package com.reservation.membership.domain;
  *    │    └──► CANCELED                             (müşteri ödemeden vazgeçti)
  *    └──► EXPIRED                                   (ilk ücret süresinde alınamadı)
  * </pre>
+ *
+ * <p>Hesap silinince (ADR-0108) açık üyelik hangi durumda olursa olsun {@code CANCELED} olur.
  */
 public enum MembershipStatus {
     /** İlk ücret bekleniyor: ödeme sürüyor ya da reddedildi, yeniden denenebilir. Avantaj yok. */

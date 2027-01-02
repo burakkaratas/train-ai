@@ -9,6 +9,7 @@ import com.reservation.platform.contract.ConsumerMessages;
 import com.reservation.platform.messaging.AvroEventTrust;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,6 +71,11 @@ class MembershipPaymentContractTest {
         @Override
         public int processDue() {
             throw new UnsupportedOperationException("dinleyici zamanlanmış iş çalıştırmaz");
+        }
+
+        @Override
+        public boolean closeAll(UUID customerId) {
+            throw new UnsupportedOperationException();
         }
     }
 
